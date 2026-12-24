@@ -5,12 +5,17 @@ record per non-pipeline operation — plus in-memory OTEL spans, so the
 frontend can render an activity timeline and trace viewer.
 """
 
+from datetime import datetime
+from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import JSONResponse
+from pydantic import Field
 
+from cognee.api.DTO import InDTO, OutDTO
 from cognee.exceptions import CogneeApiError
+from cognee.modules.call_log.methods import get_calls, record_call
 from cognee.modules.integrations.agent_identity import PLUGIN_EMAIL_TAG
 from cognee.modules.users.methods.get_authenticated_user import get_authenticated_user
 from cognee.modules.users.methods.get_visible_user_ids import get_visible_user_ids
@@ -26,8 +31,93 @@ from cognee.shared.logging_utils import get_logger
 logger = get_logger(__name__)
 
 
+class ToolCallDTO(InDTO):
+    """A tool call of the MCP server that no request of the call log stands for."""
+
+    tool: str = Field(pattern=r"^[a-z][a-z0-9_]{0,63}$")
+    success: bool
+    duration_ms: int = Field(ge=0)
+    dataset_ids: list[UUID] = Field(default_factory=list)
+
+
+class CallDatasetDTO(OutDTO):
+    # "private": it exists and the caller may not read it, so it has no name here.
+    state: Literal["readable", "private", "deleted"]
+    name: str | None
+
+
+class CallDTO(OutDTO):
+    id: UUID
+    created_at: datetime
+    user_email: str | None
+    team: str | None
+    source: str
+    action: str
+    tool: str | None
+    datasets: list[CallDatasetDTO]
+    target: str | None
+    success: bool
+    duration_ms: int
+
+
+class CallsDTO(OutDTO):
+    sees_team: bool
+    total: int
+    calls: list[CallDTO]
+
+
 def get_activity_router() -> APIRouter:
     router = APIRouter()
+
+    @router.get("/calls", response_model=CallsDTO)
+    async def get_call_log(
+        since: datetime | None = Query(None, description="Only calls from this time on."),
+        source: Literal["web", "mcp", "api"] | None = Query(None),
+        success: bool | None = Query(None),
+        user_id: UUID | None = Query(None, description="Only the calls of this user."),
+        limit: int = Query(50, ge=1, le=200),
+        offset: int = Query(0, ge=0),
+        user: User = Depends(get_authenticated_user),
+    ):
+        """
+        List who called this server and what they did, newest first.
+
+        Everybody gets their own calls. Who can manage the members of the team they work in
+        (`sees_team`) also gets the calls made in that team, and in no other. A dataset the
+        caller may not read is "private" and has no name.
+
+        Recorded are searches, writes, deletions, shares and changes of members, and every tool
+        call of an MCP server in API mode. Questions, answers and stored text are not. The
+        source is what the client says of itself. Rows are kept CALL_LOG_RETENTION_DAYS days.
+        """
+        return await get_calls(
+            user,
+            since=since,
+            source=source,
+            success=success,
+            user_id=user_id,
+            limit=limit,
+            offset=offset,
+        )
+
+    @router.post("/calls", status_code=status.HTTP_204_NO_CONTENT)
+    async def add_tool_call(call: ToolCallDTO, user: User = Depends(get_authenticated_user)):
+        """
+        Record a tool call of the MCP server that reads only, as a call of the caller.
+
+        The MCP server sends this itself. What a tool changes is recorded by the request that
+        changes it, whether or not this is sent.
+        """
+        await record_call(
+            user_id=user.id,
+            tenant_id=user.tenant_id,
+            source="mcp",
+            action=call.tool,
+            tool=call.tool,
+            dataset_ids=call.dataset_ids,
+            success=call.success,
+            duration_ms=call.duration_ms,
+        )
 
     @router.get("/pipeline-runs")
     async def get_pipeline_runs(

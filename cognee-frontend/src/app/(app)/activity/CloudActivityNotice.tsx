@@ -1,12 +1,9 @@
-/**
- * Open-source stub — the full activity log reveals real per-event workspace
- * usage and is a Cognee Cloud feature. Renders a text-only notice instead of
- * syncing the real page.
- */
+/** What a Cloud build of the open-source UI shows here: the activity of a Cloud workspace is
+ *  read in Cognee Cloud itself. */
 import { AsciiFrame } from "@/app/(app)/dashboard/partials/redesign/AsciiFrame";
 import { FONT, T } from "@/app/(app)/dashboard/partials/redesign/mono";
 
-export default function Page() {
+export default function CloudActivityNotice() {
   return (
     <div style={{ minHeight: "100%", padding: "24px 32px 32px" }}>
       <AsciiFrame label="Activity" minHeight={320}>

@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from cognee.modules.call_log.current_call import note_call
 from cognee.modules.data.methods.get_dataset_ids import get_dataset_ids
 from cognee.modules.data.models import Dataset
 from cognee.modules.users.models import User
@@ -41,5 +42,6 @@ async def get_authorized_existing_datasets(
     else:
         # If no datasets are provided, work with all existing datasets user has permission for.
         existing_datasets = await get_all_user_permission_datasets(user, permission_type)
+        note_call(dataset_ids=[dataset.id for dataset in existing_datasets])
 
     return existing_datasets

@@ -532,6 +532,8 @@ MCP_LOGIN_CLIENT_SECRET=...                            # the secret set at the A
 ```
 
 - At the API, `MCP_LOGIN_REDIRECT_URI` is `MCP_BASE_URL` followed by `/auth/callback`.
+- Served at the root of its address (`--path /`), the server can be registered with or without
+  a trailing slash: `https://cognee.example.com/mcp-server` and `https://cognee.example.com/mcp-server/`.
 - Sign-ins are kept, encrypted, in the directory `FASTMCP_HOME`. Put it on a volume, or
   everybody has to sign in again after the container is replaced.
 - The server then takes sign-ins only. An API key as the bearer token is refused, and it
@@ -818,7 +820,7 @@ docker run \
 - `API_TOKEN`: Authentication token, used over stdio (optional, required if API has authentication enabled)
 
 **API Mode behavior:**
-The MCP server exposes the memory API (`remember`, `recall`, `forget`), the session tools the Claude Code plugin's loop needs (`create_session`, `remember_turn`, `add_feedback`, `improve`, `list_sessions`, `get_session`), `list_datasets`, `create_dataset`, `code_search`, and the `cognify_status` progress check.
+The MCP server exposes the memory API (`remember`, `recall`, `forget`), the session tools the Claude Code plugin's loop needs (`create_session`, `remember_turn`, `add_feedback`, `improve`, `list_sessions`, `get_session`), `list_datasets`, `create_dataset`, `code_search`, the team tools, and the `cognify_status` progress check.
 In API mode these tools call the Cognee API server endpoints directly. Operational helpers such as
 `cognify`, `search`, `list_data`, `delete`, `prune`, and document retrieval helpers are
 kept internal and are not exposed as MCP tools.
@@ -830,7 +832,7 @@ The MCP server exposes its functionality through tools. Call them from any MCP c
 
 ### Available Tools
 
-The MCP server exposes thirteen tools. By default, clients see `remember`, `recall`, `forget`, `list_datasets`, `code_search`, `create_session`, `remember_turn` and `improve`. The other five tools are discoverable through `search_tools`.
+The MCP server exposes twenty tools. By default, clients see `remember`, `recall`, `forget`, `list_datasets`, `code_search`, `create_session`, `remember_turn` and `improve`. The other twelve tools are discoverable through `search_tools`.
 
 - **remember**: Store data in memory. Pass `data` for text, or `filename` + `content_base64` to ingest an uploaded file (up to 10 MB). With `session_id`: fast session cache (text only). Without `session_id`: permanent graph memory
 - **recall**: Search memory with auto-routing. Searches session cache first when `session_id` is provided, then falls through to the permanent graph. `only_context=True` returns the retrieved context instead of the answer. `retriever_specific_config` passes retriever options such as `max_subqueries` for `HYBRID_COMPLETION_DECOMPOSITION`; see [Recall defaults](#recall-defaults) for server-side defaults
@@ -844,6 +846,23 @@ The MCP server exposes thirteen tools. By default, clients see `remember`, `reca
 - **get_session**: Read a session's latest turns with their `qa_id`s and ratings. Unadvertised by default
 - **list_datasets** lists the datasets you can read, their UUIDs and whether each is owned or shared.
 - **create_dataset** creates an empty dataset under your account and returns its UUID. Find it through `search_tools`.
+
+### Team tools
+
+These need a Cognee API server. They act as the signed-in user, and the API decides what that user may do. None is advertised by default; find them through `search_tools`. Apart from the first two, each is about the team the user works in, the same one as in the web UI.
+
+- **list_teams** lists the user's teams and shows the one they work in.
+- **select_team** changes the team they work in, or leaves teams with `personal`. The web UI follows.
+- **share_dataset** shares a dataset with every member of the team. `access="read"` lets them search and read it, `"edit"` also lets them add data.
+- **unshare_dataset** takes the team's access away. No data is deleted.
+- **list_team_members** lists the members with their roles (owner and admins only).
+- **add_team_member** and **remove_team_member** change the members by e-mail address (owner and admins only).
+
+Creating a team and making somebody an admin stay in the web UI.
+
+### Call log
+
+In API mode every tool call is one row in the API's call log: who, when, which tool, on which datasets, and whether it worked. What was asked and answered is not recorded. See `CALL_LOG_RETENTION_DAYS` in `docs/runtime-configuration.md`.
 
 ### Shared datasets
 
@@ -996,7 +1015,7 @@ COGNEE_MCP_TOOL_MODE=all       # no search transform; advertise every tool
 
 Also settable per-process with `--tool-mode`. In `default`/`minimal` an agent calls `search_tools(query=...)` to find a tool and either calls it by name or goes through the `call_tool` proxy. Tiers are declared per tool via `@registry.tool(tags={...})` in `src/server.py`, so the pinned set is derived from the decorators rather than a separate list.
 
-`search_tools` returns up to `TOOL_SEARCH_MAX_RESULTS` (10) tools, sized for a catalog that will grow. The window only costs context on turns that actually call search; `tools/list` stays constant either way. See `tests/test_tool_search_benchmark.py` for the recall sweep behind the number.
+`search_tools` returns up to `TOOL_SEARCH_MAX_RESULTS` (15) tools, sized for a catalog that will grow. The window only costs context on turns that actually call search; `tools/list` stays constant either way. See `tests/test_tool_search_benchmark.py` for the recall sweep behind the number.
 
 #### Writing a tool so search can find it
 
@@ -1012,6 +1031,8 @@ Search works well on natural-language queries. Every phrasing below returns its 
 | "show the turns stored in a session" | `get_session` |
 | "create a new dataset" | `create_dataset` |
 | "what datasets do I have" (minimal mode) | `list_datasets` |
+| "share this dataset with my team" | `share_dataset` |
+| "who are the members of my team" | `list_team_members` |
 | "rate an answer" | `add_feedback` |
 | "the user says the answer was wrong" | `add_feedback` |
 

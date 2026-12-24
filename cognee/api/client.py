@@ -73,6 +73,7 @@ from cognee.api.v1.users.routers import (
 from cognee.api.v1.validate.routers import get_validate_router
 from cognee.api.v1.visualize.routers import get_schema_router
 from cognee.exceptions import CogneeApiError, remediation_for
+from cognee.modules.call_log.middleware import CallLogMiddleware
 from cognee.modules.users.authentication.redact_websocket_query_secrets import (
     install_websocket_query_param_redaction,
 )
@@ -179,6 +180,10 @@ async def lifespan(app: FastAPI):
     from cognee.modules.recall.config import get_recall_config
 
     get_recall_config()
+    # Same for CALL_LOG_RETENTION_DAYS.
+    from cognee.modules.call_log.config import get_call_log_config
+
+    get_call_log_config()
 
     from cognee.tasks.ingestion.save_data_item_to_storage import local_file_paths_configured
 
@@ -271,6 +276,8 @@ async def _stamp_operation_origin(request, call_next):
     with operation_origin_scope(ORIGIN_API), remote_caller_scope():
         return await call_next(request)
 
+
+app.add_middleware(CallLogMiddleware)
 
 # Read allowed origins from environment variable (comma-separated)
 CORS_ALLOWED_ORIGINS = os.getenv("CORS_ALLOWED_ORIGINS")

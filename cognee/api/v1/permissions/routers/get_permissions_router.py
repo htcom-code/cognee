@@ -6,6 +6,7 @@ from pydantic import EmailStr
 
 from cognee import __version__ as cognee_version
 from cognee.api.DTO import InDTO
+from cognee.modules.call_log.current_call import note_call
 from cognee.modules.users.methods import get_authenticated_user
 from cognee.modules.users.models import User
 from cognee.modules.users.permissions.methods import (
@@ -409,6 +410,7 @@ def get_permissions_router() -> APIRouter:
 
         from cognee.modules.users.tenants.methods import add_user_to_tenant
 
+        note_call(tenant_id=tenant_id)
         await add_user_to_tenant(user_id=user_id, tenant_id=tenant_id, owner_id=user.id)
 
         return JSONResponse(status_code=200, content={"message": "User added to tenant"})
@@ -489,6 +491,7 @@ def get_permissions_router() -> APIRouter:
 
         from cognee.modules.users.tenants.methods import create_tenant as create_tenant_method
 
+        note_call(target=tenant_name)
         tenant_id = await create_tenant_method(tenant_name=tenant_name, user_id=user.id)
 
         return JSONResponse(
@@ -523,6 +526,7 @@ def get_permissions_router() -> APIRouter:
 
         from cognee.modules.users.tenants.methods import select_tenant as select_tenant_method
 
+        note_call(target_id=payload.tenant_id)
         await select_tenant_method(user_id=user.id, tenant_id=payload.tenant_id)
 
         return JSONResponse(
@@ -665,6 +669,7 @@ def get_permissions_router() -> APIRouter:
 
         from cognee.modules.users.tenants.methods import add_email_to_tenant
 
+        note_call(target=str(body.email))
         await add_email_to_tenant(str(body.email), tenant_id, user.id)
 
         return JSONResponse(status_code=200, content={"message": "User added to tenant"})
