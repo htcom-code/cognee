@@ -42,7 +42,7 @@ async def requests(monkeypatch):
             created = {"name": "release_notes", "id": str(CREATED)}
             visible.append(created)
             return httpx.Response(200, json=created)
-        if request.url.path == "/api/v1/datasets/":
+        if request.url.path == "/api/v1/datasets":
             return httpx.Response(200, json=visible)
         return httpx.Response(200, json={"status": "completed"})
 
