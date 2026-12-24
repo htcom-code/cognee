@@ -1,0 +1,95 @@
+name: Fork GHCR Images
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit, branch or tag to build (defaults to the selected branch)
+        required: false
+        type: string
+
+concurrency:
+  group: fork-ghcr-images-${{ inputs.ref || github.sha }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    if: github.repository == 'htcom-code/cognee'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            suffix: ""
+            context: .
+          - name: ui
+            suffix: -ui
+            context: ./cognee-frontend
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          docker system prune -af
+          df -h /
+
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+
+      - name: Resolve commit
+        id: commit
+        env:
+          SUFFIX: ${{ matrix.suffix }}
+        run: |
+          SHA="$(git rev-parse HEAD)"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}${SUFFIX}:${SHA:0:7}" >> "$GITHUB_OUTPUT"
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          tags: ${{ steps.commit.outputs.image }}
+          labels: |
+            org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          # The path the UI is served under is fixed at build time. It is the repository
+          # variable UI_BASE_PATH; unset, the UI is built for the root of a host.
+          build-args: ${{ matrix.name == 'ui' && format('NEXT_PUBLIC_BASE_PATH={0}', vars.UI_BASE_PATH) || '' }}
+          cache-from: type=gha,scope=fork-ghcr-${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=fork-ghcr-${{ matrix.name }}
+
+      - name: Verify revision label
+        env:
+          IMAGE: ${{ steps.commit.outputs.image }}
+          EXPECTED: ${{ steps.commit.outputs.sha }}
+        run: |
+          docker pull "$IMAGE"
+          ACTUAL="$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE")"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::revision label is '$ACTUAL', expected '$EXPECTED'"
+            exit 1
+          fi
+          echo "### $IMAGE" >> "$GITHUB_STEP_SUMMARY"
+          echo "revision: \`$EXPECTED\`" >> "$GITHUB_STEP_SUMMARY"
