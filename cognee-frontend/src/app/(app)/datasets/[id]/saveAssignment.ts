@@ -1,9 +1,14 @@
+import type { Translator } from "@/i18n/types";
+import type en from "@/i18n/messages/en.json";
 import { notifications } from "@mantine/notifications";
 import { captureException } from "@/utils/monitoring";
 
+/** What is being chosen, by its key in the messages: "Prompt", "Ontology", ... */
+export type AssignmentLabel = keyof typeof en["dataset"]["choices"]["names"];
+
 interface AssignmentSave {
-  /** What is being chosen, as the toasts name it: "Prompt", "Ontology", ... */
-  label: string;
+  t: Translator<"dataset">;
+  label: AssignmentLabel;
   /** The choice as the toast shows it. */
   choice: string;
   datasetId: string;
@@ -24,19 +29,20 @@ interface AssignmentSave {
  * that times out is ambiguous (the pod may have stored it), so the message does
  * not claim the old value is still there. Always resolves.
  */
-export async function saveAssignment({ label, choice, datasetId, datasetName, save, onSaved, restore }: AssignmentSave): Promise<void> {
+export async function saveAssignment({ t, label, choice, datasetId, datasetName, save, onSaved, restore }: AssignmentSave): Promise<void> {
+  const name = t(`choices.names.${label}`);
   try {
     await save();
   } catch (err) {
     captureException(err, { context: "dataset-detail.save-assignment", datasetId, label });
     restore();
     notifications.show({
-      title: `${label} not confirmed`,
-      message: `Could not confirm that the ${label.toLowerCase()} of "${datasetName}" was changed. Reload the page to see what is stored, or try again.`,
+      title: t("choices.notConfirmed", { choice: name }),
+      message: t("choices.notConfirmedNote", { choice: name.toLowerCase(), dataset: datasetName }),
       color: "red",
     });
     return;
   }
   onSaved();
-  notifications.show({ title: `${label} updated`, message: `"${datasetName}" now uses "${choice}".`, color: "green", autoClose: 4000 });
+  notifications.show({ title: t("choices.updated", { choice: name }), message: t("choices.updatedNote", { dataset: datasetName, value: choice }), color: "green", autoClose: 4000 });
 }

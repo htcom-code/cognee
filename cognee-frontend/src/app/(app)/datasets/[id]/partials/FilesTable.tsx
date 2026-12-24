@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import type { ReactElement } from "react";
 import FileIcon, { getExtMeta, REPOSITORY_META } from "@/ui/elements/FileIcon";
 import SkeletonBar from "@/ui/elements/SkeletonBar";
@@ -28,9 +29,9 @@ const MEMORY_META = { fill: "rgba(188,155,255,0.20)", stroke: "#BC9BFF", text: "
 // (review-reported). The badge commits to nothing until the content answers.
 const PENDING_META = { fill: "rgba(255,255,255,0.06)", stroke: "rgba(237,236,234,0.30)", text: "rgba(237,236,234,0.30)", label: "" };
 
-function getTypeName(name: string, ext?: string): string {
+function getTypeName(name: string, ext: string | undefined, text: string): string {
   const e = (ext || name.split(".").pop() || "").toLowerCase();
-  const names: Record<string, string> = { pdf: "PDF", docx: "DOCX", doc: "DOC", md: "Markdown", txt: "Text", csv: "CSV", json: "JSON" };
+  const names: Record<string, string> = { pdf: "PDF", docx: "DOCX", doc: "DOC", md: "Markdown", txt: text, csv: "CSV", json: "JSON" };
   return names[e] || e.toUpperCase();
 }
 
@@ -54,12 +55,15 @@ export default function FilesTable({
   onRetry: () => void;
   deletingId?: string | null;
 }): ReactElement {
+  const t = useTranslations("dataset.files");
+  const tDataset = useTranslations("dataset");
+  const locale = useLocale();
   if (loadError && files.length === 0) {
     return (
       <div style={{ flex: 1, background: "rgba(255,255,255,0.06)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, padding: 48 }}>
-        <span style={{ fontSize: 15, color: "#F87171" }}>Couldn&rsquo;t load files</span>
-        <span style={{ fontSize: 13, color: "rgba(237,236,234,0.35)", textAlign: "center", maxWidth: 300 }}>Something went wrong reaching the server. Your files are safe — try again.</span>
-        <button onClick={onRetry} className="cursor-pointer hover:bg-white/10" style={{ background: "rgba(255,255,255,0.06)", color: "#EDECEA", border: "1px solid rgba(255,255,255,0.15)", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500 }}>Retry</button>
+        <span style={{ fontSize: 15, color: "#F87171" }}>{t("loadFailed")}</span>
+        <span style={{ fontSize: 13, color: "rgba(237,236,234,0.35)", textAlign: "center", maxWidth: 300 }}>{t("loadFailedNote")}</span>
+        <button onClick={onRetry} className="cursor-pointer hover:bg-white/10" style={{ background: "rgba(255,255,255,0.06)", color: "#EDECEA", border: "1px solid rgba(255,255,255,0.15)", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500 }}>{t("retry")}</button>
       </div>
     );
   }
@@ -67,8 +71,8 @@ export default function FilesTable({
   if (files.length === 0) {
     return (
       <div style={{ flex: 1, background: "rgba(255,255,255,0.06)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, padding: 48 }}>
-        <span style={{ fontSize: 15, color: "rgba(237,236,234,0.35)" }}>{search ? "No files match your search" : "No files yet"}</span>
-        <button onClick={onUploadClick} className="cursor-pointer hover:bg-[#5A0ED6]" style={{ background: "#6510F4", color: "#fff", border: "none", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500 }}>Upload files</button>
+        <span style={{ fontSize: 15, color: "rgba(237,236,234,0.35)" }}>{search ? t("noMatch") : t("none")}</span>
+        <button onClick={onUploadClick} className="cursor-pointer hover:bg-[#5A0ED6]" style={{ background: "#6510F4", color: "#fff", border: "none", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500 }}>{tDataset("uploadFiles")}</button>
       </div>
     );
   }
@@ -79,11 +83,11 @@ export default function FilesTable({
   return (
     <div style={{ background: "rgba(255,255,255,0.06)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, overflow: "hidden" }}>
       <div style={{ display: "flex", alignItems: "center", background: "rgba(255,255,255,0.04)", borderBottom: "1px solid rgba(255,255,255,0.1)", padding: "12px 20px" }}>
-        <span style={{ flex: 1, fontSize: 12, fontWeight: 700, color: "rgba(237,236,234,0.55)" }}>Name</span>
-        <span style={{ width: 85, fontSize: 12, fontWeight: 700, color: "rgba(237,236,234,0.55)", flexShrink: 0 }}>Processing</span>
-        <span style={{ width: 100, fontSize: 12, fontWeight: 700, color: "rgba(237,236,234,0.55)", flexShrink: 0 }}>Type</span>
-        <span style={{ width: 80, fontSize: 12, fontWeight: 700, color: "rgba(237,236,234,0.55)", flexShrink: 0 }}>Size</span>
-        <span style={{ width: 170, fontSize: 12, fontWeight: 700, color: "rgba(237,236,234,0.55)", flexShrink: 0 }}>Added</span>
+        <span style={{ flex: 1, fontSize: 12, fontWeight: 700, color: "rgba(237,236,234,0.55)" }}>{t("name")}</span>
+        <span style={{ width: 85, fontSize: 12, fontWeight: 700, color: "rgba(237,236,234,0.55)", flexShrink: 0 }}>{t("processing")}</span>
+        <span style={{ width: 100, fontSize: 12, fontWeight: 700, color: "rgba(237,236,234,0.55)", flexShrink: 0 }}>{t("type")}</span>
+        <span style={{ width: 80, fontSize: 12, fontWeight: 700, color: "rgba(237,236,234,0.55)", flexShrink: 0 }}>{t("size")}</span>
+        <span style={{ width: 170, fontSize: 12, fontWeight: 700, color: "rgba(237,236,234,0.55)", flexShrink: 0 }}>{t("added")}</span>
         <span style={{ width: 40, flexShrink: 0 }} />
       </div>
       {visible.map((file, i) => {
@@ -99,7 +103,7 @@ export default function FilesTable({
         // content lands here too — so it is typed as the text it is.
         const isMemory = isBlob && description?.kind === "memory";
         const meta = repository ? REPOSITORY_META : pending ? PENDING_META : isMemory ? MEMORY_META : getExtMeta(file.name, file.extension);
-        const typeName = repository ? "Repository" : isMemory ? "Memory" : getTypeName(file.name, file.extension);
+        const typeName = repository ? t("repository") : isMemory ? t("memory") : getTypeName(file.name, file.extension, t("text"));
         // A hash is not a name: a synced repository says what it is on its
         // label, any other blob says it in its content.
         const displayName = repository ? clipTitle(repository) : (isBlob ? textBlobLabel(description) : decodeURIComponent(file.name));
@@ -122,7 +126,7 @@ export default function FilesTable({
               {pending ? <SkeletonBar width={52} height={12} /> : typeName}
             </span>
             <span style={{ width: 80, fontSize: 13, color: "rgba(237,236,234,0.55)", flexShrink: 0 }}>{formatFileSize(file.size)}</span>
-            <span style={{ width: 170, fontSize: 13, color: "rgba(237,236,234,0.35)", flexShrink: 0 }}>{formatDate(file.createdAt, true)}</span>
+            <span style={{ width: 170, fontSize: 13, color: "rgba(237,236,234,0.35)", flexShrink: 0 }}>{formatDate(file.createdAt, true, locale)}</span>
             <div style={{ width: 40, display: "flex", justifyContent: "flex-end", flexShrink: 0 }}>
               <button
                 onClick={() => onDelete(file.id)}
@@ -131,7 +135,7 @@ export default function FilesTable({
                 style={{ background: "none", border: "none", opacity: deletingId === file.id ? 0.3 : 0.5, transition: "opacity 150ms", cursor: deletingId === file.id ? "default" : "pointer" }}
                 onMouseEnter={(e) => { if (deletingId !== file.id) e.currentTarget.style.opacity = "1"; }}
                 onMouseLeave={(e) => { if (deletingId !== file.id) e.currentTarget.style.opacity = "0.5"; }}
-                title="Delete file"
+                title={tDataset("deleteFile")}
               >
                 <TrashIcon />
               </button>
@@ -141,7 +145,7 @@ export default function FilesTable({
       })}
       {hidden > 0 && (
         <div style={{ padding: "12px 20px", fontSize: 12, color: "rgba(237,236,234,0.35)", textAlign: "center", borderTop: "1px solid rgba(255,255,255,0.07)" }}>
-          Showing {fmtCount(MAX_RENDERED_ROWS)} of {fmtCount(files.length)} files
+          {t("showing", { shown: fmtCount(MAX_RENDERED_ROWS), total: fmtCount(files.length) })}
         </div>
       )}
     </div>

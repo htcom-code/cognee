@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import type en from "@/i18n/messages/en.json";
 import { withBasePath } from "@/utils/withBasePath";
 import { useCallback } from "react";
 import { usePathname } from "next/navigation";
@@ -56,22 +58,22 @@ function Slash() {
 
 // ── Page name from path ──
 
-const ROUTE_LABELS: Record<string, string> = {
-  "/": "Overview", "/dashboard": "Overview",
-  "/datasets": "Datasets", "/sessions": "Sessions", "/search": "Search",
-  "/knowledge-graph": "Mindmap",
+const ROUTE_LABELS: Record<string, keyof typeof en["header"]["pages"]> = {
+  "/": "overview", "/dashboard": "overview",
+  "/datasets": "datasets", "/sessions": "sessions", "/search": "search",
+  "/knowledge-graph": "mindmap",
   // /business is the same page as /knowledge-graph (page.tsx re-exports
   // BusinessPage) but had no entry here, so visiting it directly fell back
   // to a derived "Business" breadcrumb while the nav-linked /knowledge-graph
   // correctly showed "Mindmap" for identical content.
-  "/business": "Mindmap",
-  "/integrations": "Integrations",
-  "/api-keys": "API Keys",
-  "/settings": "Settings",
-  "/onboarding": "Onboarding", "/members": "Members",
-  "/memory-gap-analysis": "Memory coverage",
-  "/analytics": "Analytics",
-  "/activity": "Activity",
+  "/business": "mindmap",
+  "/integrations": "integrations",
+  "/api-keys": "apiKeys",
+  "/settings": "settings",
+  "/onboarding": "onboarding", "/members": "members",
+  "/memory-gap-analysis": "memoryCoverage",
+  "/analytics": "analytics",
+  "/activity": "activity",
 };
 
 // ── TopBar ──
@@ -81,6 +83,7 @@ function PlusIcon() {
 }
 
 export default function TopBar() {
+  const t = useTranslations("header");
   const cloud = isCloudEnvironment();
   const { data: cloudUser } = useCurrentUser(cloud);
   const { data: localUser } = useLocalUser();
@@ -91,7 +94,7 @@ export default function TopBar() {
 
   // Derive page label
   const basePath = "/" + (pathname.split("/").filter(Boolean)[0] || "");
-  const pageName = ROUTE_LABELS[basePath] || basePath.slice(1).charAt(0).toUpperCase() + basePath.slice(2).replace(/-/g, " ");
+  const pageName = ROUTE_LABELS[basePath] ? t(`pages.${ROUTE_LABELS[basePath]}`) : basePath.slice(1).charAt(0).toUpperCase() + basePath.slice(2).replace(/-/g, " ");
 
   // Check if we're on a dataset detail page
   const isDatasetDetail = /^\/datasets\/.+$/.test(pathname);
@@ -202,9 +205,9 @@ export default function TopBar() {
         {isDatasetDetail ? (
           <>
             <Slash />
-            <Link href="/datasets" className="hover:opacity-70" style={{ fontSize: 14, fontWeight: 500, color: "rgba(237,236,234,0.55)" }}>Datasets</Link>
+            <Link href="/datasets" className="hover:opacity-70" style={{ fontSize: 14, fontWeight: 500, color: "rgba(237,236,234,0.55)" }}>{t("pages.datasets")}</Link>
             <Slash />
-            <span style={{ fontSize: 14, fontWeight: 500, color: "rgba(237,236,234,0.7)" }}>Documents</span>
+            <span style={{ fontSize: 14, fontWeight: 500, color: "rgba(237,236,234,0.7)" }}>{t("documents")}</span>
           </>
         ) : basePath !== "/" && basePath !== "/dashboard" ? (
           <><Slash /><span style={{ fontSize: 14, fontWeight: 500, color: "rgba(237,236,234,0.7)" }}>{pageName}</span></>

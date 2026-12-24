@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { useTranslations } from "next-intl";
 import { notifications } from "@mantine/notifications";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
 import { useFilter } from "@/ui/layout/FilterContext";
@@ -31,6 +32,7 @@ export interface DatasetUploadState {
 }
 
 export function useDatasetUpload(): DatasetUploadState {
+  const tUpload = useTranslations("upload");
   const { cogniInstance } = useCogniInstance();
   const { datasets, setSelectedDataset, refreshDatasets } = useFilter();
   const { isUploading, upload } = useBrainUpload(cogniInstance);
@@ -97,7 +99,7 @@ export function useDatasetUpload(): DatasetUploadState {
       onProcessingError: (error) => {
         console.error("Dataset processing failed:", error);
         refreshDatasets();
-        const { title, message, isTimeout } = describeProcessingError(error);
+        const { title, message, isTimeout } = describeProcessingError(error, tUpload);
         notifications.show({ title, message, color: isTimeout ? "yellow" : "red" });
       },
     });

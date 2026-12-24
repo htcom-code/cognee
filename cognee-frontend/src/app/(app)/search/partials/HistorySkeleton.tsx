@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import SkeletonBar from "@/ui/elements/SkeletonBar";
 
@@ -14,7 +15,7 @@ export default function HistorySkeleton({
   showGroupLabel: boolean;
 }): ReactNode {
   return (
-    <div role="status" aria-label="Loading past conversations">
+    <div role="status" aria-label={useTranslations("search")("loadingHistory")}>
       {/* Stands in for a date heading, but only when no real group is above it
           — otherwise it reads as a second heading for the group it follows. */}
       {showGroupLabel && (

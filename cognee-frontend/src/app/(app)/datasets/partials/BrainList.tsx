@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ReactElement, ReactNode } from "react";
 import { Tooltip } from "@mantine/core";
 import SkeletonBar from "@/ui/elements/SkeletonBar";
@@ -38,32 +39,8 @@ const STATUS_DOT: Record<BrainStatus, string> = {
   loading: "#D4D4D8",
 };
 
-const STATUS_LABEL: Record<BrainStatus, string> = {
-  pending: "Pending",
-  running: "Processing",
-  completed: "Ready",
-  failed: "Failed",
-  failed_insufficient_credits: "Failed — insufficient credits",
-  empty: "Empty",
-  loading: "Loading",
-};
-
-const STATUS_HINT: Record<BrainStatus, string> = {
-  pending: "Queued, not started yet",
-  running: "Building the knowledge graph",
-  completed: "Processed and ready to query",
-  failed: "Processing failed",
-  failed_insufficient_credits: "Your workspace ran out of credits mid-run — top up on the billing page",
-  empty: "No documents added yet",
-  loading: "Loading",
-};
-
 const OUTDATED_DOT = "#F97316";
-const OUTDATED_LABEL = "Outdated";
-const OUTDATED_HINT = "Config changed — needs rebuilding";
 const INCOMPLETE_DOT = "#F59E0B";
-const INCOMPLETE_LABEL = "Partially processed";
-const INCOMPLETE_HINT = "Some imported items are not ready to search";
 
 export default function BrainList<T extends BrainListItem>({
   brains,
@@ -86,12 +63,13 @@ export default function BrainList<T extends BrainListItem>({
   onCreate: () => void;
   onDelete: (brain: T) => void;
 }): ReactElement {
+  const t = useTranslations("datasets");
   return (
     <div style={{ width: 312, flexShrink: 0, borderRight: "1px solid rgba(255,255,255,0.1)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
       <div style={{ height: 44, padding: "0 14px", borderBottom: "1px solid rgba(255,255,255,0.1)", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <span style={{ fontSize: 11, fontWeight: 700, color: "rgba(237,236,234,0.55)", letterSpacing: "0.08em", textTransform: "uppercase" }}>Datasets</span>
+        <span style={{ fontSize: 11, fontWeight: 700, color: "rgba(237,236,234,0.55)", letterSpacing: "0.08em", textTransform: "uppercase" }}>{t("title")}</span>
         <button onClick={onCreate} className="hover:bg-[#5A0ED6] cursor-pointer" style={{ background: "#6510F4", color: "#fff", border: "none", borderRadius: 6, padding: "3px 10px", fontSize: 11, fontWeight: 500, display: "flex", alignItems: "center", gap: 4 }}>
-          <PlusIcon /> New dataset
+          <PlusIcon /> {t("new")}
         </button>
       </div>
       {toolbar}
@@ -112,8 +90,9 @@ export default function BrainList<T extends BrainListItem>({
           const incomplete = ds.status === "completed" && (ds.processingCounts?.pending ?? 0) > 0;
           const isOutdated = outdatedIds.has(ds.id);
           const dotColor = isOutdated ? OUTDATED_DOT : incomplete ? INCOMPLETE_DOT : STATUS_DOT[ds.status];
-          const statusLabel = isOutdated ? OUTDATED_LABEL : incomplete ? INCOMPLETE_LABEL : STATUS_LABEL[ds.status];
-          const statusHint = isOutdated ? OUTDATED_HINT : incomplete ? INCOMPLETE_HINT : STATUS_HINT[ds.status];
+          const shownStatus = isOutdated ? "outdated" : incomplete ? "incomplete" : ds.status;
+          const statusLabel = t(`status.${shownStatus}`);
+          const statusHint = t(`statusHint.${shownStatus}`);
           return (
             <div key={ds.id} onClick={() => { if (!isPendingDataset(ds.id)) onSelect(ds.id); }}
               style={{
@@ -148,20 +127,20 @@ export default function BrainList<T extends BrainListItem>({
                 <span title={ds.name}>{ds.name}</span>
                 {ds.processingCounts && (
                   <span style={{ display: "block", fontSize: 11, fontWeight: 400, color: "rgba(237,236,234,0.6)", marginTop: 4 }}>
-                    {ds.processingCounts.completed} / {ds.processingCounts.total} ready · {ds.processingCounts.pending} remaining
+                    {t("counts", { completed: String(ds.processingCounts.completed), total: String(ds.processingCounts.total), pending: String(ds.processingCounts.pending) })}
                   </span>
                 )}
               </span>
               <span style={{ fontSize: 11, color: "rgba(237,236,234,0.35)", flexShrink: 0, minWidth: 16, textAlign: "right" }}>
-                {docsLoadingRow ? <SkeletonBar width={14} height={8} /> : processing ? "processing" : docsUnknown ? "N/A" : ds.documents}
+                {docsLoadingRow ? <SkeletonBar width={14} height={8} /> : processing ? t("processing") : docsUnknown ? t("unknown") : ds.documents}
               </span>
               {ds.name !== "default_dataset" && !isPendingDataset(ds.id) && (
                 <button
                   onClick={(e) => { e.stopPropagation(); onDelete(ds); }}
                   style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, padding: "3px 10px", fontSize: 11, fontWeight: 500, color: "rgba(237,236,234,0.7)", cursor: "pointer", flexShrink: 0 }}
-                  title="Delete dataset"
+                  title={t("deleteDataset")}
                 >
-                  Delete
+                  {t("delete")}
                 </button>
               )}
             </div>

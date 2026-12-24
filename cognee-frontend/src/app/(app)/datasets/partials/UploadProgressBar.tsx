@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { describeProgress, uploadFraction, type UploadProgress } from "@/modules/ingestion/uploadProgress";
 
 const ACCENT = "#6510F4";
@@ -14,6 +15,7 @@ const ACCENT = "#6510F4";
  * label instead — motion without a count we don't have.
  */
 export default function UploadProgressBar({ progress }: { progress: UploadProgress }): React.ReactElement | null {
+  const t = useTranslations("upload");
   if (progress.stage === "idle") return null;
 
   const isTransferring = progress.stage === "uploading" || progress.stage === "resuming";
@@ -37,11 +39,11 @@ export default function UploadProgressBar({ progress }: { progress: UploadProgre
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={isTransferring ? percent : undefined}
-      aria-valuetext={describeProgress(progress)}
+      aria-valuetext={describeProgress(progress, t)}
       aria-busy
     >
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-        <span style={{ fontSize: 12, color: ACCENT }}>{describeProgress(progress)}</span>
+        <span style={{ fontSize: 12, color: ACCENT }}>{describeProgress(progress, t)}</span>
         {isTransferring && (
           <span style={{ fontSize: 12, fontVariantNumeric: "tabular-nums", color: "rgba(237,236,234,0.55)" }}>
             {percent}%
@@ -65,7 +67,7 @@ export default function UploadProgressBar({ progress }: { progress: UploadProgre
 
       {isTransferring && progress.batchesTotal > 0 && (
         <span style={{ fontSize: 11, color: "rgba(237,236,234,0.4)" }}>
-          Batch {Math.min(progress.batchesCompleted + 1, progress.batchesTotal)} of {progress.batchesTotal}
+          {t("batch", { current: Math.min(progress.batchesCompleted + 1, progress.batchesTotal), total: progress.batchesTotal })}
         </span>
       )}
 

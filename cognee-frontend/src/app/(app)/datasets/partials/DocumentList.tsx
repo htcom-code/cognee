@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from "next-intl";
 import type { ReactElement } from "react";
 import { connectorRepository } from "@/modules/datasets/describeTextBlob";
 import FileIcon, { getExtMeta, REPOSITORY_META } from "@/ui/elements/FileIcon";
@@ -30,6 +31,8 @@ export default function DocumentList<T extends DocRow>({
   onDelete: (doc: T) => void;
 }): ReactElement {
   // The paging hook owns the live cap; this protects independent consumers.
+  const t = useTranslations("datasets");
+  const locale = useLocale();
   const { visible, hidden } = capRows(docs);
 
   return (
@@ -46,13 +49,13 @@ export default function DocumentList<T extends DocRow>({
               <ProcessingBadge completed={doc.completed} />
               <span style={{ fontSize: 11, color: "rgba(237,236,234,0.55)", fontWeight: 500, minWidth: 32, textAlign: "right" }}>{meta.label}</span>
               <span style={{ fontSize: 11, color: "rgba(237,236,234,0.35)", minWidth: 52, textAlign: "right" }}>{formatFileSize(doc.size ?? doc.dataSize)}</span>
-              <span style={{ fontSize: 11, color: "rgba(237,236,234,0.35)", minWidth: 80, textAlign: "right", whiteSpace: "nowrap" }}>{formatDate(doc.createdAt)}</span>
+              <span style={{ fontSize: 11, color: "rgba(237,236,234,0.35)", minWidth: 80, textAlign: "right", whiteSpace: "nowrap" }}>{formatDate(doc.createdAt, false, locale)}</span>
               <button
                 onClick={() => onDelete(doc)}
                 style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, padding: "3px 10px", fontSize: 11, fontWeight: 500, color: "rgba(237,236,234,0.7)", cursor: "pointer", flexShrink: 0 }}
-                title="Delete file"
+                title={t("deleteFile")}
               >
-                Delete
+                {t("delete")}
               </button>
             </div>
           </div>
@@ -60,7 +63,7 @@ export default function DocumentList<T extends DocRow>({
       })}
       {hidden > 0 && (
         <div style={{ padding: "8px 16px", fontSize: 11, color: "rgba(237,236,234,0.35)", textAlign: "center" }}>
-          Showing {fmtCount(MAX_RENDERED_ROWS)} of {fmtCount(docs.length)} documents
+          {t("showingDocuments", { shown: fmtCount(MAX_RENDERED_ROWS), total: fmtCount(docs.length) })}
         </div>
       )}
     </>

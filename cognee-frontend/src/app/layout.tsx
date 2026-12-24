@@ -4,6 +4,8 @@ import "./globals.css";
 import "tailwindcss";
 import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale } from "next-intl/server";
 import { mantineHtmlProps, MantineProvider } from "@mantine/core";
 import theme from "@/ui/theme/theme";
 import { Notifications } from "@mantine/notifications";
@@ -31,27 +33,29 @@ export const metadata: Metadata = {
   description: "Build AI memory with knowledge graphs.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="h-full" {...mantineHtmlProps}>
+    <html lang={await getLocale()} className="h-full" {...mantineHtmlProps}>
       <head>
         <RuntimeConfigScript />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased h-full`}
       >
-        <QueryProvider>
-          <MantineProvider theme={theme}>
-            <Notifications position="top-right" zIndex={10001} />
-            <OsPreferenceProvider>
-              {children}
-            </OsPreferenceProvider>
-          </MantineProvider>
-        </QueryProvider>
+        <NextIntlClientProvider>
+          <QueryProvider>
+            <MantineProvider theme={theme}>
+              <Notifications position="top-right" zIndex={10001} />
+              <OsPreferenceProvider>
+                {children}
+              </OsPreferenceProvider>
+            </MantineProvider>
+          </QueryProvider>
+        </NextIntlClientProvider>
       </body>
     </html>
   );

@@ -14,3 +14,28 @@ import "@testing-library/jest-dom";
 import fetchMock from "jest-fetch-mock";
 
 fetchMock.enableMocks();
+
+// Components are rendered here without the provider from the root layout, so
+// useTranslations and useLocale answer in English unless a test wraps what it
+// renders in NextIntlClientProvider.
+jest.mock("next-intl", () => {
+  const actual = jest.requireActual("next-intl");
+  const english = jest.requireActual("./src/i18n/testing").englishTranslator;
+  return {
+    ...actual,
+    useTranslations: (namespace: string) => {
+      try {
+        return actual.useTranslations(namespace);
+      } catch {
+        return english(namespace);
+      }
+    },
+    useLocale: () => {
+      try {
+        return actual.useLocale();
+      } catch {
+        return "en";
+      }
+    },
+  };
+});

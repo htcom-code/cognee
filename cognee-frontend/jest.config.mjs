@@ -25,7 +25,8 @@ const config = {
 };
 
 // uuid, d3 and its transitive deps ship ESM only ("type": "module"), so any suite
-// that reaches them (modules/business/* imports d3-color) dies on `export`
+// that reaches them (modules/business/* imports d3-color, translated components
+// import next-intl) dies on `export`
 // with an "unexpected token" before a single assertion runs.
 //
 // next/jest ignores all of node_modules and only *appends* whatever
@@ -40,7 +41,7 @@ const config = {
 // the exact shape depends on the transpilePackages it derives (today "geist"),
 // and hardcoding a replacement would silently drop those the next time they
 // change. The CSS-module entry it also sets is left alone.
-const ESM_DEPS = "uuid|d3-.*|internmap|delaunator|robust-predicates";
+const ESM_DEPS = "uuid|d3-.*|internmap|delaunator|robust-predicates|next-intl|use-intl|intl-messageformat|@formatjs/.*";
 
 function allowEsmDeps(pattern) {
   // "/node_modules/(?!.pnpm)(?!(geist)/)" and its ".pnpm/(?!(geist)@)" sibling

@@ -1,3 +1,4 @@
+import { englishTranslator } from "@/i18n/testing";
 import {
   describeProgress,
   formatBytes,
@@ -29,7 +30,7 @@ describe("withEstimateStage", () => {
 
 describe("describeProgress — estimating", () => {
   it("labels the estimate without a file counter", () => {
-    expect(describeProgress(progress({ stage: "estimating" }))).toBe("Estimating cost…");
+    expect(describeProgress(progress({ stage: "estimating" }), englishTranslator("upload"))).toBe("Estimating cost…");
   });
 });
 
@@ -41,7 +42,7 @@ describe("describeProgress — uploading", () => {
   // backend, so they are what moves.
   it("states the selection size without pretending to per-file progress", () => {
     const line = describeProgress(
-      progress({ stage: "uploading", filesTotal: 50, bytesTotal: 5_242_880, bytesSent: 1_048_576 }),
+      progress({ stage: "uploading", filesTotal: 50, bytesTotal: 5_242_880, bytesSent: 1_048_576 }), englishTranslator("upload"),
     );
     expect(line).toBe("Uploading 50 files — 1 MB of 5 MB");
     // Guards the regression: no "0/50", no "of 50 files".
@@ -50,7 +51,7 @@ describe("describeProgress — uploading", () => {
 
   it("moves as bytes move, while the file count stays put", () => {
     const seen = [0, 1_048_576, 3_145_728, 5_242_880].map((bytesSent) =>
-      describeProgress(progress({ stage: "uploading", filesTotal: 50, bytesTotal: 5_242_880, bytesSent })),
+      describeProgress(progress({ stage: "uploading", filesTotal: 50, bytesTotal: 5_242_880, bytesSent }), englishTranslator("upload")),
     );
     expect(new Set(seen).size).toBe(4);
     for (const line of seen) expect(line).toContain("Uploading 50 files");
@@ -58,12 +59,12 @@ describe("describeProgress — uploading", () => {
 
   it("says file, not files, for a single selection", () => {
     expect(
-      describeProgress(progress({ stage: "uploading", filesTotal: 1, bytesTotal: 2048, bytesSent: 1024 })),
+      describeProgress(progress({ stage: "uploading", filesTotal: 1, bytesTotal: 2048, bytesSent: 1024 }), englishTranslator("upload")),
     ).toBe("Uploading 1 file — 1 KB of 2 KB");
   });
 
   it("is silent when idle", () => {
-    expect(describeProgress(IDLE_PROGRESS)).toBe("");
+    expect(describeProgress(IDLE_PROGRESS, englishTranslator("upload"))).toBe("");
   });
 });
 
@@ -72,19 +73,19 @@ describe("describeProgress — resuming and processing", () => {
   // already accepted, not what is in flight.
   it("reports what already landed when resuming", () => {
     expect(
-      describeProgress(progress({ stage: "resuming", filesTotal: 100, filesCompleted: 80 })),
+      describeProgress(progress({ stage: "resuming", filesTotal: 100, filesCompleted: 80 }), englishTranslator("upload")),
     ).toBe("Resuming upload — 80/100 files already sent");
   });
 
   it("claims all files only when all of them got there", () => {
-    expect(describeProgress(progress({ stage: "processing", filesTotal: 40, filesCompleted: 40 }))).toBe(
+    expect(describeProgress(progress({ stage: "processing", filesTotal: 40, filesCompleted: 40 }), englishTranslator("upload"))).toBe(
       "Building the knowledge graph — all 40 files uploaded",
     );
   });
 
   it("names what was lost when a degraded session could not send everything", () => {
     const line = describeProgress(
-      progress({ stage: "processing", filesTotal: 100, filesCompleted: 30, unrecoverableFiles: 70 }),
+      progress({ stage: "processing", filesTotal: 100, filesCompleted: 30, unrecoverableFiles: 70 }), englishTranslator("upload"),
     );
     expect(line).toContain("30 of 100");
     expect(line).toContain("70");

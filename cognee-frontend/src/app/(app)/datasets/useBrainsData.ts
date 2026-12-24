@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { notifications } from "@mantine/notifications";
 import { captureException, recordUploadSuccess, recordUploadFailure } from "@/utils/monitoring";
@@ -48,6 +49,8 @@ export type { FileEntry, DisplayStatus, Dataset, UseBrainsDataResult } from "./b
 // selection, upload/paste/delete flows, and the create/delete/share modal
 // state. The page component is a pure view over what this returns.
 export function useBrainsData(): UseBrainsDataResult {
+  const t = useTranslations("datasets.notices");
+  const tUpload = useTranslations("upload");
   const { cogniInstance, isInitializing } = useCogniInstance();
   const { datasets: contextDatasets, refreshDatasets: refreshFilterDatasets } = useFilter();
   // Read as a one-shot fallback inside loadDatasets when getDatasets() itself
@@ -129,10 +132,10 @@ export function useBrainsData(): UseBrainsDataResult {
         list = contextDatasetsRef.current as DatasetRaw[];
         setDatasetsError(true);
         notifications.show({
-          title: list.length > 0 ? "Couldn't refresh your datasets" : "Couldn't load your datasets",
+          title: list.length > 0 ? t("refreshFailed") : t("loadFailed"),
           message: list.length > 0
-            ? "Showing the last known list — it may be out of date."
-            : "This can happen while a large upload is still processing. Try refreshing in a moment.",
+            ? t("stale")
+            : t("busy"),
           color: "yellow",
         });
       }
@@ -188,7 +191,7 @@ export function useBrainsData(): UseBrainsDataResult {
       setDatasetsError(true);
       setLoading(false);
     }
-  }, [cogniInstance]);
+  }, [cogniInstance, t]);
 
   useEffect(() => {
     if (!cogniInstance || isInitializing) return;
@@ -266,18 +269,18 @@ export function useBrainsData(): UseBrainsDataResult {
   async function handleUploadFiles(files: File[]): Promise<void> {
     if (!files.length) return;
     if (!cogniInstance) {
-      setUploadError("Your workspace isn't ready yet. Please wait a moment and try again.");
+      setUploadError(t("notReady"));
       return;
     }
     if (!selectedId) {
-      setUploadError("Select a dataset before uploading files.");
+      setUploadError(t("selectFirst"));
       return;
     }
     const ds = datasets.find((d) => d.id === selectedId);
     if (!ds) return;
 
     if (files.length > MAX_FILES_PER_UPLOAD) {
-      setUploadError(`You selected ${files.length} files. Please upload ${MAX_FILES_PER_UPLOAD} or fewer at a time.`);
+      setUploadError(tUpload("tooMany", { count: files.length, max: MAX_FILES_PER_UPLOAD }));
       return;
     }
 
@@ -339,7 +342,7 @@ export function useBrainsData(): UseBrainsDataResult {
       // that check is ever removed/changed the hook's own guard must still
       // surface an error instead of silently no-opping.
       onLimitExceeded: (selected) => {
-        setUploadError(`You selected ${selected.length} files. Please upload ${MAX_FILES_PER_UPLOAD} or fewer at a time.`);
+        setUploadError(tUpload("tooMany", { count: selected.length, max: MAX_FILES_PER_UPLOAD }));
       },
       onUploadError: (error, ctx) => {
         const errorName = error instanceof Error ? error.name : "UnknownError";
@@ -364,12 +367,12 @@ export function useBrainsData(): UseBrainsDataResult {
           // reloading is the action that actually finishes them.
           setUploadError(
             ctx.filesUploaded > 0
-              ? `Uploaded ${ctx.filesUploaded} of ${files.length} files before the connection stalled. The rest haven't been sent — reload the page to pick up where this left off.`
-              : "The upload stalled before any files were sent. Reload the page to resume it, or try again.",
+              ? tUpload("stalledPart", { uploaded: ctx.filesUploaded, total: files.length })
+              : tUpload("stalled"),
           );
         } else {
           captureException(error, { datasetId: ds.id, fileCount: files.length, totalBytes, durationMs: ctx.durationMs });
-          setUploadError(errorMessage || "Upload failed. Please try again.");
+          setUploadError(errorMessage || tUpload("failed"));
         }
       },
       onProcessed: async (ctx) => {
@@ -381,7 +384,7 @@ export function useBrainsData(): UseBrainsDataResult {
         const errorMessage = error instanceof Error ? error.message : String(error);
         captureException(error, { datasetId: ds.id, fileCount: files.length, totalBytes, durationMs: ctx.durationMs, stage: "processing" });
         trackProcessingFailed({ datasetId: ds.id, fileCount: files.length, totalBytes, durationMs: ctx.durationMs, errorMessage });
-        const { message, isTimeout } = describeProcessingError(error);
+        const { message, isTimeout } = describeProcessingError(error, tUpload);
         setUploadError(message);
         setCanRetryBuild(!isTimeout);
         // Refresh the doc list anyway — the files are there even though the
@@ -412,7 +415,7 @@ export function useBrainsData(): UseBrainsDataResult {
       await cognifyDataset({ id: ds.id, name: ds.name, data: [], status: "processing" }, cogniInstance, options);
     } catch (err) {
       console.error("Failed to retry build:", err);
-      setUploadError("Retrying the build failed. Please try again.");
+      setUploadError(t("retryFailed"));
       setCanRetryBuild(true);
     }
   }
@@ -459,7 +462,7 @@ export function useBrainsData(): UseBrainsDataResult {
     if (!trimmed || !cogniInstance) return false;
     setCreateError("");
     if (trimmed.includes(".")) {
-      setCreateError("Dataset name cannot contain periods.");
+      setCreateError(t("noPeriods"));
       return false;
     }
     // The input masks spaces to hyphens as the user types (CreateBrainModal)
@@ -467,7 +470,7 @@ export function useBrainsData(): UseBrainsDataResult {
     // snake_case, matching the naming convention datasets are stored under.
     const backendName = trimmed.toLowerCase().replace(/[\s-]+/g, "_");
     if (datasets.some((d) => d.name.toLowerCase().replace(/[\s-]+/g, "_") === backendName)) {
-      setCreateError("A dataset with this name already exists.");
+      setCreateError(t("nameTaken"));
       return false;
     }
     // The dataset is listed at once, as one being created, and the dialog closes: the
@@ -500,7 +503,7 @@ export function useBrainsData(): UseBrainsDataResult {
       // Back to the dialog with the name, so it can be tried again.
       setDatasets((prev) => prev.filter((d) => d.id !== placeholderId));
       setNewName(trimmed);
-      setCreateError("Failed to create dataset. Please try again.");
+      setCreateError(t("createFailed"));
       setShowCreate(true);
       return false;
     }

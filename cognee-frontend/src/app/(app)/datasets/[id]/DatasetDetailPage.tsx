@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import type { Translator } from "@/i18n/types";
 import { captureException, recordUploadSuccess, recordUploadFailure } from "@/utils/monitoring";
 import { isInsufficientCreditsError } from "@/utils/insufficientCredits";
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
@@ -116,18 +118,21 @@ Adhere to the rules strictly. Non-compliance will result in termination.`;
  * knows decides the wording: with no dataset known to use the key, the failure
  * was reading the settings, so the user is only told it could not be checked.
  */
-function ontologyDeletedNotice(key: string, unassigned: boolean, knownInUse: boolean): NotificationData {
-  if (unassigned) return { title: "Ontology deleted", message: `"${key}" removed.`, color: "green", autoClose: 4000 };
+function ontologyDeletedNotice(t: Translator<"dataset">, key: string, unassigned: boolean, knownInUse: boolean): NotificationData {
+  if (unassigned) return { title: t("notices.ontologyDeleted"), message: t("notices.removed", { name: key }), color: "green", autoClose: 4000 };
   if (knownInUse) {
-    return { title: "Ontology deleted, not unassigned", message: `"${key}" is gone, but the datasets that used it could not be updated and still have it selected. Choose another ontology for each of them.`, color: "yellow" };
+    return { title: t("notices.ontologyStillAssigned"), message: t("notices.ontologyStillAssignedNote", { name: key }), color: "yellow" };
   }
-  return { title: "Ontology deleted", message: `"${key}" removed, but the dataset settings could not be checked for it. If a dataset still has it selected, choose another ontology there.`, color: "yellow" };
+  return { title: t("notices.ontologyDeleted"), message: t("notices.ontologyUnchecked", { name: key }), color: "yellow" };
 }
 
 // ── Main Page ──
 
 
 export default function DatasetDetailPage({ datasetId }: { datasetId: string }) {
+  const t = useTranslations("dataset");
+  const tUpload = useTranslations("upload");
+  const tDatasets = useTranslations("datasets");
   const router = useRouter();
   const isMounted = useIsMounted();
   const { cogniInstance, isInitializing } = useCogniInstance();
@@ -245,7 +250,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
   const modelChoice = useAssignmentChoice({
     ...assignmentOptions,
     label: "Graph model",
-    describe: (id) => (id ? graphModels.find((m) => m.id === id)?.name ?? "Unknown" : "Automatic"),
+    describe: (id) => (id ? graphModels.find((m) => m.id === id)?.name ?? t("choices.unknown") : t("choices.automatic")),
     save: storeWith(assignGraphModelToDataset),
   });
   const promptChoice = useAssignmentChoice({ ...assignmentOptions, label: "Prompt", save: storeWith(assignPromptToDataset) });
@@ -259,10 +264,10 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
   // files dropped meanwhile are refused with a message; nothing is queued.
   const choicesSaving = modelChoice.saving || promptChoice.saving || ontologyChoice.saving;
   const choicesNotReady = choicesSaving || configStatus !== "loaded";
-  const alsoUsedElsewhere = (assignments: Record<string, string>, value: string, what: string): string => {
+  const alsoUsedElsewhere = (assignments: Record<string, string>, value: string, message: "promptAlsoUsed" | "ontologyAlsoUsed"): string => {
     const others = datasetsAssignedTo(assignments, value).filter((id) => id !== datasetId).length;
     if (others === 0) return "";
-    return ` ${others} other ${others === 1 ? "dataset uses" : "datasets use"} this ${what}; they go back to the default ${what} and their graphs need a rebuild.`;
+    return ` ${t(message, { count: others })}`;
   };
   const { load: loadModel } = modelChoice;
   const { load: loadPrompt } = promptChoice;
@@ -326,9 +331,9 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       setConfirmDeleteOntologyKey(null);
       // storedAssignments is what was loaded; a pick made on this page since is only in the selection.
       const knownInUse = selectedOntologyKey === key || datasetsAssignedTo(storedAssignments.ontologies, key).length > 0;
-      notifications.show(ontologyDeletedNotice(key, unassigned, knownInUse));
+      notifications.show(ontologyDeletedNotice(t, key, unassigned, knownInUse));
     } catch (err) {
-      notifications.show({ title: "Delete failed", message: err instanceof Error ? err.message : String(err), color: "red" });
+      notifications.show({ title: t("notices.deleteFailed"), message: err instanceof Error ? err.message : String(err), color: "red" });
     } finally {
       setDeletingOntology(false);
     }
@@ -353,11 +358,11 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
         setEditingPromptText(result.customPrompt);
         setShowCreatePromptModal(false);
         setShowPromptEditor(true);
-        notifications.show({ title: "Prompt generated", message: "Review and edit the prompt below.", color: "green", autoClose: 4000 });
+        notifications.show({ title: t("notices.promptGenerated"), message: t("notices.promptGeneratedNote"), color: "green", autoClose: 4000 });
       }
     } catch (err) {
       console.error("Generate prompt failed:", err);
-      notifications.show({ title: "Generation failed", message: err instanceof Error ? err.message : String(err), color: "red" });
+      notifications.show({ title: t("notices.generationFailed"), message: err instanceof Error ? err.message : String(err), color: "red" });
     } finally {
       setInferringPrompt(false);
     }
@@ -384,9 +389,9 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       }
       setConfirmDeletePrompt(false);
       setShowPromptEditor(false);
-      notifications.show({ title: "Prompt deleted", message: `"${name}" removed.`, color: "green", autoClose: 4000 });
+      notifications.show({ title: t("notices.promptDeleted"), message: t("notices.removed", { name }), color: "green", autoClose: 4000 });
     } catch (err) {
-      notifications.show({ title: "Delete failed", message: err instanceof Error ? err.message : String(err), color: "red" });
+      notifications.show({ title: t("notices.deleteFailed"), message: err instanceof Error ? err.message : String(err), color: "red" });
     } finally {
       setDeletingPrompt(false);
     }
@@ -396,7 +401,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
     if (!cogniInstance) return;
     const name = editingPromptName.trim();
     if (!name) {
-      notifications.show({ title: "Name required", message: "Please enter a prompt name.", color: "yellow" });
+      notifications.show({ title: t("notices.nameRequired"), message: t("notices.nameRequiredNote"), color: "yellow" });
       return;
     }
     setSavingPrompt(true);
@@ -410,10 +415,10 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       if (wordingChanged && name === selectedPromptName) noteStoredChange();
       // Saving the text does not assign it to this dataset; selecting does.
       promptChoice.select(name);
-      notifications.show({ title: "Prompt saved", message: `"${name}" saved.`, color: "green", autoClose: 4000 });
+      notifications.show({ title: t("notices.promptSaved"), message: t("notices.saved", { name }), color: "green", autoClose: 4000 });
     } catch (err) {
       console.error("Failed to save prompt:", err);
-      notifications.show({ title: "Failed", message: "Could not save prompt.", color: "red" });
+      notifications.show({ title: t("notices.failed"), message: t("notices.promptNotSaved"), color: "red" });
     } finally {
       setSavingPrompt(false);
     }
@@ -435,9 +440,9 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       const updated = await listOntologies(cogniInstance);
       setOntologies(updated);
       setShowUploadOntologyModal(false);
-      notifications.show({ title: "Ontology uploaded", message: `"${key}" is ready to use.`, color: "green", autoClose: 4000 });
+      notifications.show({ title: t("notices.ontologyUploaded"), message: t("notices.ontologyReady", { name: key }), color: "green", autoClose: 4000 });
     } catch (err) {
-      notifications.show({ title: "Upload failed", message: err instanceof Error ? err.message : String(err), color: "red" });
+      notifications.show({ title: tUpload("failedTitle"), message: err instanceof Error ? err.message : String(err), color: "red" });
       throw err;
     }
   }
@@ -480,11 +485,11 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
             // Convert the JSON Schema from the LLM into our internal format
             // Store as-is for now — the editor can display it
             modelSchema = mapInferredSchema(result.graphSchema);
-            notifications.show({ title: "Schema inferred", message: `Detected ${modelSchema.entities.length} entity types from your data.`, color: "green", autoClose: 4000 });
+            notifications.show({ title: t("notices.schemaInferred"), message: t("notices.schemaInferredNote", { count: modelSchema.entities.length }), color: "green", autoClose: 4000 });
           }
       } catch (err) {
         console.error("Infer schema failed:", err);
-        notifications.show({ title: "Inference failed", message: "Could not infer schema. Starting with blank model.", color: "yellow", autoClose: 4000 });
+        notifications.show({ title: t("notices.inferenceFailed"), message: t("notices.inferenceFailedNote"), color: "yellow", autoClose: 4000 });
       } finally {
         setInferring(false);
       }
@@ -509,7 +514,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       if (isMounted()) router.push(`/graph-models/${newModelId}`);
     } catch (err) {
       console.error("Failed to create model:", err);
-      notifications.show({ title: "Failed", message: "Could not create graph model.", color: "red" });
+      notifications.show({ title: t("notices.failed"), message: t("notices.modelNotCreated"), color: "red" });
     }
   }
 
@@ -568,16 +573,16 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
     if (!cogniInstance) return;
     if (choicesNotReady) {
       notifications.show(configStatus === "failed"
-        ? { title: "Settings not loaded", message: "This dataset's model, prompt and ontology could not be read, so nothing is built or uploaded with them. Try again.", color: "red" }
-        : { title: "Saving your settings", message: "Try again in a moment.", color: "yellow" });
+        ? { title: t("notices.settingsNotLoaded"), message: t("notices.settingsNotLoadedNote"), color: "red" }
+        : { title: t("notices.savingSettings"), message: t("notices.savingSettingsNote"), color: "yellow" });
       return;
     }
     const filesArray = Array.from(newFiles);
 
     if (filesArray.length > MAX_FILES_PER_UPLOAD) {
       notifications.show({
-        title: "Too many files",
-        message: `You selected ${filesArray.length} files. Please upload ${MAX_FILES_PER_UPLOAD} or fewer at a time.`,
+        title: tUpload("tooManyTitle"),
+        message: tUpload("tooMany", { count: filesArray.length, max: MAX_FILES_PER_UPLOAD }),
         color: "red",
       });
       return;
@@ -608,8 +613,8 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       // surface an error instead of silently no-opping.
       onLimitExceeded: (selected) => {
         notifications.show({
-          title: "Too many files",
-          message: `You selected ${selected.length} files. Please upload ${MAX_FILES_PER_UPLOAD} or fewer at a time.`,
+          title: tUpload("tooManyTitle"),
+          message: tUpload("tooMany", { count: selected.length, max: MAX_FILES_PER_UPLOAD }),
           color: "red",
         });
       },
@@ -643,18 +648,18 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
           // The pending files live in the upload session, so a reload is what
           // actually finishes them.
           notifications.show({
-            title: "Upload stalled",
+            title: tUpload("stalledTitle"),
             message:
               ctx.filesUploaded > 0
-                ? `Uploaded ${ctx.filesUploaded} of ${filesArray.length} files before the connection stalled. The rest haven't been sent — reload the page to pick up where this left off.`
-                : "The upload stalled before any files were sent. Reload the page to resume it, or try again.",
+                ? tUpload("stalledPart", { uploaded: ctx.filesUploaded, total: filesArray.length })
+                : tUpload("stalled"),
             color: "red",
             autoClose: false,
           });
         } else {
           captureException(error, { datasetId, fileCount: filesArray.length, totalBytes, durationMs: ctx.durationMs });
           notifications.show({
-            title: "Upload failed",
+            title: tUpload("failedTitle"),
             message: errorMessage,
             color: "red",
           });
@@ -690,7 +695,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
             error_message: errorMessage,
           },
         });
-        const { title, message, isTimeout } = describeProcessingError(error);
+        const { title, message, isTimeout } = describeProcessingError(error, tUpload);
         notifications.show({ title, message, color: isTimeout ? "yellow" : "red" });
       },
     });
@@ -758,7 +763,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       refetchStatuses();
     } catch (err) {
       console.error("Re-cognify failed:", err);
-      notifications.show({ title: "Rebuild failed", message: err instanceof Error ? err.message : String(err), color: "red" });
+      notifications.show({ title: t("notices.rebuildFailed"), message: err instanceof Error ? err.message : String(err), color: "red" });
       onError();
     }
   }
@@ -782,7 +787,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
     : files;
 
   if ((loading && files.length === 0) || isInitializing) {
-    return <><TrackPageView page="Dataset Detail" additionalProperties={{ dataset_id: datasetId }} /><PageLoading name="Files" /></>;
+    return <><TrackPageView page="Dataset Detail" additionalProperties={{ dataset_id: datasetId }} /><PageLoading name={tDatasets("files")} /></>;
   }
 
   return (
@@ -807,30 +812,30 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span style={{ fontSize: 22, fontWeight: 700, color: "#EDECEA" }}>{datasetName}</span>
             {datasetName === "default_dataset" && (
-              <span style={{ background: "rgba(188,155,255,0.20)", color: "#BC9BFF", border: "1px solid rgba(188,155,255,0.35)", fontSize: 11, fontWeight: 500, padding: "2px 8px", borderRadius: 4 }}>Default</span>
+              <span style={{ background: "rgba(188,155,255,0.20)", color: "#BC9BFF", border: "1px solid rgba(188,155,255,0.35)", fontSize: 11, fontWeight: 500, padding: "2px 8px", borderRadius: 4 }}>{t("default")}</span>
             )}
           </div>
           <span style={{ fontSize: 14, color: "rgba(237,236,234,0.55)", display: "flex", alignItems: "center", gap: 6 }}>
-            {filesTotal === null ? `${fmtCount(files.length)} loaded` : fmtCount(filesTotal)} documents
+            {filesTotal === null ? t("documentsLoaded", { count: fmtCount(files.length) }) : t("documents", { count: fmtCount(filesTotal) })}
             {datasetStatus === "processing" || processing ? (
               <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#6510F4", fontWeight: 500 }}>
                 · <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#6510F4" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ animation: "spin 1s linear infinite" }}><path d="M21 12a9 9 0 11-6.219-8.56" /></svg>
-                Processing
+                {t("processing")}
               </span>
             ) : datasetStatus === "failed_insufficient_credits" ? (
               <Link href="/billing" style={{ color: "#BC9BFF", fontWeight: 500, textDecoration: "underline", textUnderlineOffset: 2 }}>· Failed — insufficient credits</Link>
             ) : datasetStatus === "failed" ? (
-              <span style={{ color: "#EF4444", fontWeight: 500 }}>· Failed</span>
+              <span style={{ color: "#EF4444", fontWeight: 500 }}>· {t("failed")}</span>
             ) : graphOutdated || datasetStatus === "outdated" ? (
               <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#D97706", fontWeight: 500 }}>
-                · <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#F59E0B", display: "inline-block" }} /> Outdated
+                · <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#F59E0B", display: "inline-block" }} /> {t("outdated")}
               </span>
             ) : datasetStatus === "ready" ? (
               <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#22C55E", fontWeight: 500 }}>
-                · <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#22C55E", display: "inline-block" }} /> Ready
+                · <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#22C55E", display: "inline-block" }} /> {t("ready")}
               </span>
             ) : files.length === 0 ? (
-              <span style={{ color: "rgba(237,236,234,0.35)" }}>· Empty</span>
+              <span style={{ color: "rgba(237,236,234,0.35)" }}>· {t("empty")}</span>
             ) : null}
           </span>
         </div>
@@ -847,7 +852,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
               ) : (
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(237,236,234,0.7)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 2v6h-6" /><path d="M3 12a9 9 0 0115.36-6.36L21 8" /><path d="M3 22v-6h6" /><path d="M21 12a9 9 0 01-15.36 6.36L3 16" /></svg>
               )}
-              {syncing ? "Syncing..." : "Sync"}
+              {syncing ? t("syncing") : t("sync")}
             </button>
           )}
           {datasetName !== "default_dataset" && (
@@ -857,7 +862,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
               style={{ background: "rgba(255,255,255,0.06)", backdropFilter: "blur(12px)", color: "#EF4444", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, padding: "8px 16px", fontSize: 13, fontWeight: 500, display: "flex", alignItems: "center", gap: 6 }}
             >
               <TrashIcon />
-              Delete
+              {t("delete")}
             </button>
           )}
           <button
@@ -866,7 +871,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
             style={{ background: "rgba(255,255,255,0.06)", backdropFilter: "blur(12px)", color: "rgba(237,236,234,0.7)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, padding: "8px 16px", fontSize: 13, fontWeight: 500, display: "flex", alignItems: "center", gap: 6 }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(237,236,234,0.7)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" /><line x1="8.59" y1="13.51" x2="15.42" y2="17.49" /><line x1="15.41" y1="6.51" x2="8.59" y2="10.49" /></svg>
-            Share
+            {t("share")}
           </button>
           <button
             onClick={() => fileInputRef.current?.click()}
@@ -880,12 +885,12 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" /></svg>
           )}
           {combinedUploadProgress.stage === "idle"
-            ? "Upload files"
+            ? t("uploadFiles")
             : combinedUploadProgress.stage === "estimating"
-              ? "Estimating cost..."
+              ? t("estimating")
               : uploadStage === "processing"
-                ? "Building knowledge graph..."
-                : `Uploading ${uploadProgress.filesTotal} ${uploadProgress.filesTotal === 1 ? "file" : "files"}...`}
+                ? t("building")
+                : t("uploading", { count: uploadProgress.filesTotal })}
           </button>
         </div>
       </div>
@@ -914,8 +919,8 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       {/* Delete confirmation modal */}
       {showDeleteConfirm && (
         <DeleteConfirmModal
-          title="Delete dataset"
-          message={<>Are you sure you want to delete <strong>{datasetName}</strong>? This will permanently remove the dataset and all its files. This action cannot be undone.</>}
+          title={t("deleteDataset")}
+          message={t.rich("deleteDatasetQuestion", { name: datasetName, strong: (chunks) => <strong>{chunks}</strong> })}
           onConfirm={handleDeleteDataset}
           onCancel={() => setShowDeleteConfirm(false)}
           busy={deleting}
@@ -961,8 +966,8 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       {/* Delete prompt confirmation modal */}
       {confirmDeletePrompt && (
         <DeleteConfirmModal
-          title="Delete prompt"
-          message={<>Are you sure you want to delete <strong>{editingPromptName.trim() || "this prompt"}</strong>?{alsoUsedElsewhere(storedAssignments.prompts, editingPromptName.trim(), "prompt")} This action cannot be undone.</>}
+          title={t("deletePrompt")}
+          message={t.rich("deletePromptQuestion", { name: editingPromptName.trim() || t("thisPrompt"), alsoUsed: alsoUsedElsewhere(storedAssignments.prompts, editingPromptName.trim(), "promptAlsoUsed"), strong: (chunks) => <strong>{chunks}</strong> })}
           onConfirm={handleConfirmDeletePrompt}
           onCancel={() => setConfirmDeletePrompt(false)}
           busy={deletingPrompt}
@@ -972,8 +977,8 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       {/* Delete ontology confirmation modal */}
       {confirmDeleteOntologyKey && (
         <DeleteConfirmModal
-          title="Delete ontology"
-          message={<>Are you sure you want to delete <strong>{confirmDeleteOntologyKey}</strong>?{alsoUsedElsewhere(storedAssignments.ontologies, confirmDeleteOntologyKey, "ontology")} This action cannot be undone.</>}
+          title={t("deleteOntology")}
+          message={t.rich("deleteOntologyQuestion", { name: confirmDeleteOntologyKey, alsoUsed: alsoUsedElsewhere(storedAssignments.ontologies, confirmDeleteOntologyKey, "ontologyAlsoUsed"), strong: (chunks) => <strong>{chunks}</strong> })}
           onConfirm={() => handleDeleteOntology(confirmDeleteOntologyKey)}
           onCancel={() => setConfirmDeleteOntologyKey(null)}
           busy={deletingOntology}
@@ -983,8 +988,8 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       {/* Delete file confirmation modal */}
       {deleteFileTarget && (
         <DeleteConfirmModal
-          title="Delete file"
-          message={<>Are you sure you want to delete <strong>{connectorRepository(deleteFileTarget) ?? decodeFilename(deleteFileTarget.name)}</strong>? This action cannot be undone.</>}
+          title={t("deleteFile")}
+          message={t.rich("deleteFileQuestion", { name: connectorRepository(deleteFileTarget) ?? decodeFilename(deleteFileTarget.name), strong: (chunks) => <strong>{chunks}</strong> })}
           onConfirm={() => handleDelete(deleteFileTarget.id)}
           onCancel={() => setDeleteFileTarget(null)}
           busy={deletingFileId === deleteFileTarget.id}
@@ -996,7 +1001,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="7" cy="7" r="4.5" stroke="rgba(237,236,234,0.35)" strokeWidth="1.5" /><path d="M10.5 10.5L14 14" stroke="rgba(237,236,234,0.35)" strokeWidth="1.5" strokeLinecap="round" /></svg>
         <input
           type="text" value={search} onChange={(e) => setSearch(e.target.value)}
-          placeholder={hasMore ? "Search loaded files..." : "Search files..."}
+          placeholder={hasMore ? t("searchLoadedFiles") : t("searchFiles")}
           style={{ flex: 1, border: "none", outline: "none", fontSize: 14, color: "#EDECEA", background: "transparent", fontFamily: "inherit" }}
         />
         {search && <button onClick={() => setSearch("")} className="cursor-pointer" style={{ background: "none", border: "none", color: "rgba(237,236,234,0.35)", fontSize: 14 }}>&#10005;</button>}
@@ -1006,14 +1011,14 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       {configStatus === "failed" && (
         <div role="alert" style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.3)", borderRadius: 8, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12 }}>
           <span style={{ flex: 1, fontSize: 13, color: "#F87171" }}>
-            This dataset&apos;s graph model, prompt and ontology could not be loaded. Uploads and builds are paused so they do not run without them.
+            {t("settingsFailed")}
           </span>
           <button
             onClick={() => setConfigAttempt((attempt) => attempt + 1)}
             className="cursor-pointer"
             style={{ background: "rgba(239,68,68,0.2)", border: "1px solid rgba(239,68,68,0.35)", borderRadius: 6, padding: "6px 14px", fontSize: 13, fontWeight: 500, color: "#F87171", whiteSpace: "nowrap", fontFamily: "inherit" }}
           >
-            Try again
+            {t("tryAgain")}
           </button>
         </div>
       )}
@@ -1056,7 +1061,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
         <div style={{ background: "rgba(245,158,11,0.1)", border: "1px solid rgba(245,158,11,0.3)", borderRadius: 8, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12 }}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0 }}><path d="M8 1L1 14h14L8 1z" fill="rgba(245,158,11,0.25)" stroke="#F59E0B" strokeWidth="1" /><text x="8" y="12" textAnchor="middle" fontSize="9" fontWeight="700" fill="#FBBF24">!</text></svg>
           <span style={{ flex: 1, fontSize: 13, color: "#FBBF24" }}>
-            Knowledge graph is outdated. The graph model, prompt or ontology was changed since the last build.
+            {t("outdatedBanner")}
           </span>
           <button
             onClick={() => rebuildGraph(() => { setGraphOutdated(true); setDatasetStatus("outdated"); })}
@@ -1064,7 +1069,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
             className="cursor-pointer hover:bg-yellow-500/20"
             style={{ background: "rgba(245,158,11,0.2)", border: "1px solid rgba(245,158,11,0.35)", borderRadius: 6, padding: "6px 14px", fontSize: 13, fontWeight: 500, color: "#FBBF24", whiteSpace: "nowrap", fontFamily: "inherit" }}
           >
-            Rebuild graph
+            {t("rebuild")}
           </button>
         </div>
       )}
@@ -1091,7 +1096,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
         <div style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)", borderRadius: 8, padding: "12px 16px", display: "flex", alignItems: "center", gap: 12 }}>
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0 }}><path d="M8 1L1 14h14L8 1z" fill="rgba(239,68,68,0.25)" stroke="#EF4444" strokeWidth="1" /><text x="8" y="12" textAnchor="middle" fontSize="9" fontWeight="700" fill="#F87171">!</text></svg>
           <span style={{ flex: 1, fontSize: 13, color: "#F87171" }}>
-            Building the knowledge graph failed. Your files are still here — you can retry the build.
+            {t("failedBanner")}
           </span>
           <button
             onClick={() => rebuildGraph(() => setDatasetStatus("failed"))}
@@ -1099,7 +1104,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
             className="cursor-pointer hover:bg-red-500/20"
             style={{ background: "rgba(239,68,68,0.2)", border: "1px solid rgba(239,68,68,0.35)", borderRadius: 6, padding: "6px 14px", fontSize: 13, fontWeight: 500, color: "#F87171", whiteSpace: "nowrap", fontFamily: "inherit" }}
           >
-            Retry build
+            {t("retryBuild")}
           </button>
         </div>
       )}
@@ -1111,7 +1116,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
             <div style={{ width: 52, height: 52, background: "rgba(188,155,255,0.20)", border: "1px solid rgba(188,155,255,0.35)", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "center" }}>
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 17V7M12 7L7 12M12 7L17 12" stroke="#6510F4" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </div>
-            <span style={{ fontSize: 15, fontWeight: 700, color: "#BC9BFF" }}>Drop files to upload</span>
+            <span style={{ fontSize: 15, fontWeight: 700, color: "#BC9BFF" }}>{t("dropFiles")}</span>
           </div>
         </div>
       )}

@@ -13,11 +13,11 @@ export function formatDate(iso: string | null): string {
 
 /** Full, unambiguous timestamp (year + seconds) — for tables/logs where a
  *  short "Aug 6, 2:34 PM" (see `formatDate`) is too lossy to tell days/years apart. */
-export function formatDateTime(iso: string | null): string {
+export function formatDateTime(iso: string | null, locale = "en-US"): string {
   if (!iso) return "—";
   const d = parseServerIso(iso);
   if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("en-US", { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return d.toLocaleString(locale, { year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
 export function formatRelativeTime(iso?: string | null): string {

@@ -4,7 +4,7 @@
  * Set at build time (NEXT_PUBLIC_BASE_PATH, see next.config.ts): Next writes it
  * into the bundle, so a built image serves one path only.
  */
-const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+export const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
 /**
  * Put the base path in front of a root-relative URL; any other URL is returned as is.

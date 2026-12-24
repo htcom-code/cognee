@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactElement } from "react";
+import { useLocale, useTranslations } from "next-intl";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { CALLS_PER_PAGE, getCalls, type Call, type CallDataset, type CallFilters, type CallSource } from "@/modules/activity/getCalls";
 import { getTeamMembers } from "@/modules/permissions/teams";
@@ -8,49 +9,56 @@ import { useCogniInstance, useTenant } from "@/modules/tenant/TenantProvider";
 import { NO_TEAM_ID } from "@/modules/tenant/types";
 import { cardStyle, ghostButtonStyle, pageTitleStyle, selectStyle } from "@/ui/elements/panelTokens";
 import { formatDateTime, formatDuration } from "@/utils/formatDate";
+import type { Translator } from "@/i18n/types";
+import type en from "@/i18n/messages/en.json";
 import styles from "./CallLog.module.css";
 
 const PERIODS = [
-  { label: "Last 24 hours", hours: 24 },
-  { label: "Last 7 days", hours: 24 * 7 },
-  { label: "Last 30 days", hours: 24 * 30 },
-  { label: "All", hours: null },
+  { label: "day", hours: 24 },
+  { label: "week", hours: 24 * 7 },
+  { label: "month", hours: 24 * 30 },
+  { label: "all", hours: null },
 ] as const;
 
-const SOURCES: Record<CallSource, string> = { web: "Web", mcp: "MCP", api: "API" };
+const SOURCES: readonly CallSource[] = ["web", "mcp", "api"];
 
-const DATASET_STATES = { private: "Private dataset", deleted: "Deleted dataset" } as const;
+const COLUMNS = ["time", "person", "team", "source", "action", "dataset", "target", "result", "duration"] as const;
 
 function isSource(value: string): value is CallSource {
-  return value in SOURCES;
+  return (SOURCES as readonly string[]).includes(value);
 }
 
-/** "share_dataset" → "Share dataset": actions are the server's names, MCP tools included. */
-function actionLabel(action: string): string {
+/** Actions are the server's names, MCP tools included; one without a text reads "share_dataset" → "Share dataset". */
+function actionLabel(action: string, t: Translator<"activity">): string {
+  const key = `actions.${action as keyof typeof en["activity"]["actions"]}` as const;
+  if (t.has(key)) return t(key);
   const words = action.replaceAll("_", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function Dataset({ dataset }: { dataset: CallDataset }): ReactElement {
+  const t = useTranslations("activity");
   if (dataset.state === "readable") return <div>{dataset.name}</div>;
-  return <div className={styles.quiet}>{DATASET_STATES[dataset.state]}</div>;
+  return <div className={styles.quiet}>{t(`datasetStates.${dataset.state}`)}</div>;
 }
 
 function CallRow({ call }: { call: Call }): ReactElement {
+  const t = useTranslations("activity");
+  const locale = useLocale();
   return (
     <tr>
-      <td className={styles.nowrap}>{formatDateTime(call.createdAt)}</td>
-      <td>{call.userEmail ?? <span className={styles.quiet}>Deleted account</span>}</td>
-      <td>{call.team ?? <span className={styles.quiet}>Personal</span>}</td>
-      <td>{isSource(call.source) ? SOURCES[call.source] : call.source}</td>
-      <td>{actionLabel(call.action)}</td>
+      <td className={styles.nowrap}>{formatDateTime(call.createdAt, locale)}</td>
+      <td>{call.userEmail ?? <span className={styles.quiet}>{t("deletedAccount")}</span>}</td>
+      <td>{call.team ?? <span className={styles.quiet}>{t("personal")}</span>}</td>
+      <td>{isSource(call.source) ? t(`sources.${call.source}`) : call.source}</td>
+      <td>{actionLabel(call.action, t)}</td>
       <td>
         {call.datasets.length > 0
           ? call.datasets.map((dataset, index) => <Dataset key={index} dataset={dataset} />)
           : <span className={styles.quiet}>—</span>}
       </td>
       <td>{call.target ?? <span className={styles.quiet}>—</span>}</td>
-      <td className={call.success ? undefined : styles.failed}>{call.success ? "Success" : "Failed"}</td>
+      <td className={call.success ? undefined : styles.failed}>{call.success ? t("success") : t("failed")}</td>
       <td className={styles.nowrap}>{formatDuration(call.durationMs / 1000)}</td>
     </tr>
   );
@@ -58,6 +66,7 @@ function CallRow({ call }: { call: Call }): ReactElement {
 
 /** Who called this server, from where and what they did. The server decides whose calls are here. */
 export default function CallLog(): ReactElement {
+  const t = useTranslations("activity");
   const { localInstance } = useCogniInstance();
   const { tenant } = useTenant();
   const teamId = tenant && tenant.tenant_id !== NO_TEAM_ID ? tenant.tenant_id : null;
@@ -89,82 +98,79 @@ export default function CallLog(): ReactElement {
   return (
     <div className={styles.page}>
       <header className={styles.header}>
-        <h1 style={pageTitleStyle}>Activity</h1>
+        <h1 style={pageTitleStyle}>{t("title")}</h1>
         <p>
-          Searches, changes and shares made on the web, through MCP and through the API. Questions, answers and
-          document text are not recorded.{" "}
-          {seesTeam
-            ? "You see your own calls and those made in this team."
-            : "You see your own calls."}
+          {t("note")}{" "}
+          {seesTeam ? t("seesTeam") : t("seesOwn")}
         </p>
       </header>
 
       <div className={styles.filters}>
         <label>
-          Period
+          {t("period")}
           <select
             style={selectStyle}
             value={String(filters.hours)}
             onChange={(event) => filter({ hours: event.target.value === "null" ? null : Number(event.target.value) })}
           >
-            {PERIODS.map(({ label, hours }) => <option key={label} value={String(hours)}>{label}</option>)}
+            {PERIODS.map(({ label, hours }) => <option key={label} value={String(hours)}>{t(`periods.${label}`)}</option>)}
           </select>
         </label>
         <label>
-          Source
+          {t("source")}
           <select
             style={selectStyle}
             value={filters.source ?? ""}
             onChange={(event) => filter({ source: isSource(event.target.value) ? event.target.value : null })}
           >
-            <option value="">All</option>
-            {Object.entries(SOURCES).map(([source, label]) => <option key={source} value={source}>{label}</option>)}
+            <option value="">{t("all")}</option>
+            {SOURCES.map((source) => <option key={source} value={source}>{t(`sources.${source}`)}</option>)}
           </select>
         </label>
         <label>
-          Result
+          {t("result")}
           <select
             style={selectStyle}
             value={filters.success === null ? "" : String(filters.success)}
             onChange={(event) => filter({ success: event.target.value === "" ? null : event.target.value === "true" })}
           >
-            <option value="">All</option>
-            <option value="true">Success</option>
-            <option value="false">Failed</option>
+            <option value="">{t("all")}</option>
+            <option value="true">{t("success")}</option>
+            <option value="false">{t("failed")}</option>
           </select>
         </label>
         {seesTeam && (
           <label>
-            Person
+            {t("person")}
             <select
               style={selectStyle}
               value={filters.userId ?? ""}
               onChange={(event) => filter({ userId: event.target.value || null })}
             >
-              <option value="">Everyone</option>
+              <option value="">{t("everyone")}</option>
               {(members.data ?? []).map((member) => <option key={member.id} value={member.id}>{member.email}</option>)}
             </select>
           </label>
         )}
         <button type="button" style={ghostButtonStyle} disabled={calls.isFetching} onClick={() => void calls.refetch()}>
-          Refresh
+          {t("refresh")}
         </button>
       </div>
 
       <div style={cardStyle}>
         {calls.isError ? (
-          <div className={styles.message} role="alert">The activity log could not be loaded. Try Refresh.</div>
+          <div className={styles.message} role="alert">{t("loadFailed")}</div>
         ) : calls.isPending ? (
-          <div className={styles.message}>Loading…</div>
+          <div className={styles.message}>{t("loading")}</div>
         ) : calls.data.calls.length === 0 ? (
-          <div className={styles.message}>No calls match these filters.</div>
+          <div className={styles.message}>{t("empty")}</div>
         ) : (
           <div className={styles.scroll}>
             <table className={styles.table}>
               <thead>
                 <tr>
-                  {["Time", "Person", "Team", "Source", "Action", "Dataset", "Target", "Result", "Duration"].map((column) => (
-                    <th key={column} scope="col">{column}</th>
+                  {COLUMNS.map((column) => (
+                    <th key={column} scope="col">{t(`columns.${column}`)}</th>
                   ))}
                 </tr>
               </thead>
@@ -176,10 +182,10 @@ export default function CallLog(): ReactElement {
 
       {total > 0 && !calls.isError && (
         <div className={styles.pages}>
-          <span>{`${first + 1}–${Math.min(first + CALLS_PER_PAGE, total)} of ${total}`}</span>
+          <span>{t("range", { first: String(first + 1), last: String(Math.min(first + CALLS_PER_PAGE, total)), total: String(total) })}</span>
           <div>
-            <button type="button" style={ghostButtonStyle} disabled={page === 0} onClick={() => setPage(page - 1)}>Newer</button>
-            <button type="button" style={ghostButtonStyle} disabled={first + CALLS_PER_PAGE >= total} onClick={() => setPage(page + 1)}>Older</button>
+            <button type="button" style={ghostButtonStyle} disabled={page === 0} onClick={() => setPage(page - 1)}>{t("newer")}</button>
+            <button type="button" style={ghostButtonStyle} disabled={first + CALLS_PER_PAGE >= total} onClick={() => setPage(page + 1)}>{t("older")}</button>
           </div>
         </div>
       )}

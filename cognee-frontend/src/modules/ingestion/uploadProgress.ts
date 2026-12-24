@@ -1,3 +1,5 @@
+import type { Translator } from "@/i18n/types";
+
 // "estimating": the pre-upload cost estimate is analyzing the selection (it
 // reads/tokenizes PDF/DOCX text, so it can take real time). "uploading": bytes
 // are moving. "processing": every file landed and the knowledge-graph build is
@@ -78,28 +80,28 @@ export function withEstimateStage(progress: UploadProgress, isEstimating: boolea
 }
 
 /** The line shown next to the bar. Never a bare spinner — always counts. */
-export function describeProgress(progress: UploadProgress): string {
+export function describeProgress(progress: UploadProgress, t: Translator<"upload">): string {
   switch (progress.stage) {
     case "estimating":
       // No counter by design: "x/y files analyzed" reads as busywork for a
       // step that is usually quick. The bar's motion is the signal.
-      return "Estimating cost…";
+      return t("estimating");
     case "resuming":
-      return `Resuming upload — ${progress.filesCompleted}/${progress.filesTotal} files already sent`;
+      return t("resuming", { completed: progress.filesCompleted, total: progress.filesTotal });
     case "uploading":
       // No "x of n" here. Files are acknowledged ten at a time, so that counter
       // sat at 0/50 and then jumped to 10/50 — it looked stuck, and made a
       // working upload read as a broken one. The byte figures move continuously
       // and say the same thing without pretending to a precision we don't have.
-      return `Uploading ${progress.filesTotal} ${progress.filesTotal === 1 ? "file" : "files"} — ${formatBytes(progress.bytesSent)} of ${formatBytes(progress.bytesTotal)}`;
+      return t("uploading", { count: progress.filesTotal, sent: formatBytes(progress.bytesSent), size: formatBytes(progress.bytesTotal) });
     case "processing":
       // Never claim "all N" when N didn't get there. A session whose blobs
       // failed to persist reaches this stage with files still unsent, and
       // saying they were uploaded is the lie that made the loss silent.
       if (progress.unrecoverableFiles && progress.unrecoverableFiles > 0) {
-        return `Building the knowledge graph from ${progress.filesCompleted} of ${progress.filesTotal} files — ${progress.unrecoverableFiles} couldn't be uploaded and need re-selecting`;
+        return t("buildingPart", { completed: progress.filesCompleted, total: progress.filesTotal, missing: progress.unrecoverableFiles });
       }
-      return `Building the knowledge graph — all ${progress.filesTotal} files uploaded`;
+      return t("building", { total: progress.filesTotal });
     default:
       return "";
   }

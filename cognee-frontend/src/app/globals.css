@@ -85,6 +85,11 @@ body {
   line-height: 1.25;
 }
 
+/* Korean breaks between any two letters by default; keep its words whole. */
+html:lang(ko) {
+  word-break: keep-all;
+}
+
 @font-face {
   font-family: "TWKLausanne";
   src:
