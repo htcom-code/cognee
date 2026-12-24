@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/utils/withBasePath";
 import React, { useState } from "react";
 import Link from "next/link";
 import { trackEvent } from "@/modules/analytics";
@@ -190,7 +191,7 @@ export function LocalCogneeStep({ onBack, onSkip, standalone }: { onBack: () => 
             {/* CLOUD: device code login */}
             <div style={{ display: "flex", gap: 10, background: "#F0EDFF", border: "1px solid #DDD6FE", borderRadius: 8, padding: "10px 14px" }}>
               <span style={{ fontSize: 12, color: "#52525B", lineHeight: "18px" }}>
-                Connect your local Cognee SDK to your cloud tenant using the API Base URL and key from the <a href="/api-keys" style={{ color: "#6510F4", textDecoration: "underline" }}>API Keys</a> page. All operations (remember, recall) will route to cloud.
+                Connect your local Cognee SDK to your cloud tenant using the API Base URL and key from the <a href={withBasePath("/api-keys")} style={{ color: "#6510F4", textDecoration: "underline" }}>API Keys</a> page. All operations (remember, recall) will route to cloud.
               </span>
             </div>
 
@@ -210,7 +211,7 @@ export function LocalCogneeStep({ onBack, onSkip, standalone }: { onBack: () => 
               Copy your API Base URL and API key from the API Keys page.
             </span>
             <Link
-              href="/api-keys"
+              href={withBasePath("/api-keys")}
               onClick={() => trackEvent({ pageName: "Onboarding - Local Cognee", eventName: "local_go_to_api_keys" })}
               style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "#F0EDFF", color: "#6510F4", border: "1px solid #DDD6FE", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, textDecoration: "none", width: "fit-content" }}
             >
@@ -364,7 +365,7 @@ function McpServerContent() {
       ) : (
         <>
           <span style={{ color: "#71717A", fontSize: 12, lineHeight: "18px" }}>
-            Connect the MCP server to Cognee Cloud. Use your API Base URL and API key from the <Link href="/api-keys" style={{ color: "#6510F4", textDecoration: "underline" }} onClick={() => trackEvent({ pageName: "Onboarding - Agent", eventName: "mcp_go_to_api_keys" })}>API Keys</Link> page.
+            Connect the MCP server to Cognee Cloud. Use your API Base URL and API key from the <Link href={withBasePath("/api-keys")} style={{ color: "#6510F4", textDecoration: "underline" }} onClick={() => trackEvent({ pageName: "Onboarding - Agent", eventName: "mcp_go_to_api_keys" })}>API Keys</Link> page.
           </span>
           <MultiLineCode step="Agent" lines={[
             'cognee-mcp --transport sse --port 8001 \\',
@@ -383,7 +384,7 @@ function McpServerContent() {
       {mcpMode === "local" ? (
         <>
           <span style={{ color: "#71717A", fontSize: 12, lineHeight: "18px" }}>
-            Started with <code style={{ fontSize: 11 }}>cognee-cli -ui</code>: the client sends a Cognee API key from the <Link href="/api-keys" style={{ color: "#6510F4", textDecoration: "underline" }}>API Keys</Link> page. This server has no sign-in page.
+            Started with <code style={{ fontSize: 11 }}>cognee-cli -ui</code>: the client sends a Cognee API key from the <Link href={withBasePath("/api-keys")} style={{ color: "#6510F4", textDecoration: "underline" }}>API Keys</Link> page. This server has no sign-in page.
           </span>
           <MultiLineCode step="Agent" lines={[
             '{',
@@ -396,7 +397,7 @@ function McpServerContent() {
             '}',
           ]} />
           <span style={{ color: "#71717A", fontSize: 12, lineHeight: "18px" }}>
-            Started standalone with <code style={{ fontSize: 11 }}>cognee-mcp</code>: on first use the client opens a browser to sign in. Use default_user@example.com and its password: the DEFAULT_USER_PASSWORD you set, or <code style={{ fontSize: 11 }}>default_password</code> if you&apos;ve run <code style={{ fontSize: 11 }}>cognee-cli -ui</code> on this machine and haven&apos;t changed it. Or send an API key from the <Link href="/api-keys" style={{ color: "#6510F4", textDecoration: "underline" }}>API Keys</Link> page as <code style={{ fontSize: 11 }}>Authorization: Bearer &lt;key&gt;</code>.
+            Started standalone with <code style={{ fontSize: 11 }}>cognee-mcp</code>: on first use the client opens a browser to sign in. Use default_user@example.com and its password: the DEFAULT_USER_PASSWORD you set, or <code style={{ fontSize: 11 }}>default_password</code> if you&apos;ve run <code style={{ fontSize: 11 }}>cognee-cli -ui</code> on this machine and haven&apos;t changed it. Or send an API key from the <Link href={withBasePath("/api-keys")} style={{ color: "#6510F4", textDecoration: "underline" }}>API Keys</Link> page as <code style={{ fontSize: 11 }}>Authorization: Bearer &lt;key&gt;</code>.
           </span>
           <MultiLineCode step="Agent" lines={[
             '{',
@@ -512,7 +513,7 @@ export function AgentStep({ onBack, onSkip, standalone }: { onBack: () => void; 
               <span style={{ color: "#18181B", fontSize: 14, fontWeight: 500 }}>Connect your agent</span>
             </div>
             <span style={{ color: "#71717A", fontSize: 12, lineHeight: "18px" }}>
-              Use your API Base URL and API key from the <Link href="/api-keys" style={{ color: "#6510F4", textDecoration: "underline" }} onClick={() => trackEvent({ pageName: "Onboarding - Agent", eventName: "agent_go_to_api_keys" })}>API Keys</Link> page.
+              Use your API Base URL and API key from the <Link href={withBasePath("/api-keys")} style={{ color: "#6510F4", textDecoration: "underline" }} onClick={() => trackEvent({ pageName: "Onboarding - Agent", eventName: "agent_go_to_api_keys" })}>API Keys</Link> page.
             </span>
             <MultiLineCode step="Agent" lines={[
               "import asyncio",
@@ -565,7 +566,7 @@ export function AgentStep({ onBack, onSkip, standalone }: { onBack: () => void; 
               <span style={{ color: "#18181B", fontSize: 14, fontWeight: 500 }}>Create an API key</span>
             </div>
             <span style={{ color: "#71717A", fontSize: 12, lineHeight: "18px" }}>
-              Use the <Link href="/api-keys" style={{ color: "#6510F4", textDecoration: "underline" }}>API Keys</Link> page to create a key, or call the local backend endpoint directly.
+              Use the <Link href={withBasePath("/api-keys")} style={{ color: "#6510F4", textDecoration: "underline" }}>API Keys</Link> page to create a key, or call the local backend endpoint directly.
             </span>
             <div style={{ display: "flex", gap: 8, background: "#FEF3C7", border: "1px solid #FDE68A", borderRadius: 8, padding: "10px 14px", alignItems: "flex-start" }}>
               <span style={{ fontSize: 16, flexShrink: 0 }}>&#9888;</span>

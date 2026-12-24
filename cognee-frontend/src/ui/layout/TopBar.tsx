@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/utils/withBasePath";
 import { useEffect, useState, useCallback } from "react";
 import { usePathname } from "next/navigation";
 import { useCurrentUser } from "@/modules/users/useCurrentUser";
@@ -128,7 +129,7 @@ export default function TopBar() {
       <div className="flex items-center" style={{ gap: 8 }}>
         {/* Logo fixed-width box so workspace aligns with right edge of navbar (240px - 24px padding) */}
         <div style={{ width: 240, flexShrink: 0, display: "flex", alignItems: "center" }}>
-          <Image src="/cognee-logo-black.svg" alt="Cognee" width={110} height={32} loading="eager" style={{ width: 110, height: "auto", flexShrink: 0, filter: "invert(1)" }} />
+          <Image src={withBasePath("/cognee-logo-black.svg")} alt="Cognee" width={110} height={32} loading="eager" style={{ width: 110, height: "auto", flexShrink: 0, filter: "invert(1)" }} />
         </div>
 
         {/* 1. Workspace switcher */}
@@ -224,7 +225,7 @@ export default function TopBar() {
           // everyone else in the workspace already saw the new one.
           userName={cloud ? displayName(userMe?.profile ?? null, user?.name) : user?.name || ""}
           userEmail={user?.email || ""}
-          logoutHref={cloud ? "/api/signout" : "/local-signout"}
+          logoutHref={withBasePath(cloud ? "/api/signout" : "/local-signout")}
         />
       </div>
 

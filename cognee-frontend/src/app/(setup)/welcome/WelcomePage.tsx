@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/utils/withBasePath";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { notifications } from "@mantine/notifications";
@@ -200,7 +201,7 @@ export default function WelcomePage() {
               controls
               autoPlay
               playsInline
-              poster="/videos/full-demo-poster.jpg"
+              poster={withBasePath("/videos/full-demo-poster.jpg")}
               style={{
                 width: "100%",
                 aspectRatio: "1280 / 708",
@@ -211,7 +212,7 @@ export default function WelcomePage() {
                 display: "block",
               }}
             >
-              <source src="/videos/full-demo.mp4" type="video/mp4" />
+              <source src={withBasePath("/videos/full-demo.mp4")} type="video/mp4" />
             </video>
           </div>
         </div>

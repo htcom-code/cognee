@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/utils/withBasePath";
 import { startTransition, useActionState } from "react";
 import { IconButton } from "@/ui/elements";
 import { LoadingIndicator } from "@/ui/app";
@@ -45,7 +46,7 @@ export default function DeleteApiKeyButton({
         {isLoading ? (
           <LoadingIndicator />
         ) : (
-          <Image width={28} height={28} src={"/images/icons/x.svg"} alt={"X"} />
+          <Image width={28} height={28} src={withBasePath("/images/icons/x.svg")} alt={"X"} />
         )}
       </IconButton>
     </>

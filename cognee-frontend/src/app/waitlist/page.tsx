@@ -1,3 +1,4 @@
+import { withBasePath } from "@/utils/withBasePath";
 import TextLogo from "@/ui/app/logo/TextLogo";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ export default function WaitlistPage() {
         </div>
 
         <a
-          href="/api/signout"
+          href={withBasePath("/api/signout")}
           className="text-sm text-[#A09F9D] underline underline-offset-4 hover:text-[#EDECEA] transition-colors"
         >
           Sign out

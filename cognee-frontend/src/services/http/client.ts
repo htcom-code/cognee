@@ -1,3 +1,4 @@
+import { withBasePath } from "@/utils/withBasePath";
 import { toHttpError, normalizeError, HttpError } from "./errors";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -206,7 +207,7 @@ export function createHttpClient() {
           : callerSignal ?? timeoutController.signal;
 
       try {
-        let res = await fetch(ctx.url, {
+        let res = await fetch(withBasePath(ctx.url), {
           cache:       fetchOpts.cache,
           credentials: fetchOpts.credentials,
           integrity:   fetchOpts.integrity,

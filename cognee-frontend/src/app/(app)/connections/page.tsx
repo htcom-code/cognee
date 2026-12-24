@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/utils/withBasePath";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
@@ -232,7 +233,7 @@ export default function ConnectionsPage() {
   }
 
   if (loading || isInitializing) {
-    return <><TrackPageView page="Connections" /><div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", background: "#FFFFFF" }}><video src="/videos/mascot-waiting.mp4" autoPlay loop muted playsInline style={{ width: 200, height: "auto" }} /></div></>;
+    return <><TrackPageView page="Connections" /><div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", background: "#FFFFFF" }}><video src={withBasePath("/videos/mascot-waiting.mp4")} autoPlay loop muted playsInline style={{ width: 200, height: "auto" }} /></div></>;
   }
 
   const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [

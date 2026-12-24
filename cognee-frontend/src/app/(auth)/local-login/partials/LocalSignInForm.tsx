@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/utils/withBasePath";
 import { useState } from "react";
 import { Flex, Text, Title, TextInput, PasswordInput, Button } from "@mantine/core";
 
@@ -56,7 +57,7 @@ export default function LocalSignInForm() {
         return;
       }
 
-      window.location.href = "/";
+      window.location.href = withBasePath("/");
     } catch (err) {
       if (err instanceof TypeError) {
         setError(
