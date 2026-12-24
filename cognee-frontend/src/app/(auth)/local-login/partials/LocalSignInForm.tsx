@@ -6,6 +6,7 @@ import { Flex, Text, Title, TextInput, PasswordInput, Button } from "@mantine/co
 
 import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
 import ProviderSignIn from "./ProviderSignIn";
+import { getMcpLogin } from "./mcpLogin";
 
 const DEFAULT_EMAIL = "default_user@example.com";
 const DEFAULT_PASSWORD = "default_password";
@@ -57,7 +58,8 @@ export default function LocalSignInForm() {
         return;
       }
 
-      window.location.href = withBasePath("/");
+      const mcpLogin = getMcpLogin();
+      window.location.href = mcpLogin ? `${localApiUrl}/api/v1/auth/mcp-login?${mcpLogin}` : withBasePath("/");
     } catch (err) {
       if (err instanceof TypeError) {
         setError(

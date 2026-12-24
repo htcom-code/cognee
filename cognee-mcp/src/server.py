@@ -50,6 +50,7 @@ except ImportError:
 
 try:
     from .api_auth import ApiCredentialVerifier, CloudKeyVerifier
+    from .api_sign_in import api_sign_in_is_configured, create_api_sign_in
     from .caller import CallerMiddleware, get_caller_id
     from .oauth import (
         CogneeOAuthProvider,
@@ -59,6 +60,7 @@ try:
     )
 except ImportError:
     from api_auth import ApiCredentialVerifier, CloudKeyVerifier
+    from api_sign_in import api_sign_in_is_configured, create_api_sign_in
     from caller import CallerMiddleware, get_caller_id
     from oauth import (
         CogneeOAuthProvider,
@@ -399,11 +401,14 @@ def _network_auth(host: str, port: int, *, serve_url: str, serve_api_key: str):
     No network caller is served without proving who they are. What they prove
     it with depends on where the users live:
 
-    - API mode: a credential of the cognee API, checked by that API.
+    - API mode: a credential of the cognee API, checked by that API, or a
+      sign-in through the API's login page where that is configured.
     - Cognee Cloud (--serve-url): the cloud API key this server uses.
     - Direct mode: a sign-in with a cognee account, or one of its API keys.
     """
     if cognee_client.use_api:
+        if api_sign_in_is_configured():
+            return create_api_sign_in(cognee_client, _public_base_url(host, port))
         return ApiCredentialVerifier(cognee_client)
     if serve_url:
         if not serve_api_key:

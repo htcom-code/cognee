@@ -10,6 +10,7 @@ import base64
 import hashlib
 import importlib
 import json
+import re
 import secrets
 import socket
 import stat
@@ -1558,6 +1559,80 @@ def test_network_auth_follows_where_the_users_live(monkeypatch, tmp_path):
     assert isinstance(auth, oauth.CogneeOAuthProvider)
     assert str(auth.base_url).rstrip("/") == "http://localhost:8000"
     assert (tmp_path / "mcp_oauth").is_dir()
+
+
+@pytest.fixture
+def api_sign_in(monkeypatch, tmp_path):
+    """API mode with a browser sign-in, against an API that knows alice's login token."""
+    import fastmcp
+    from src import server
+
+    def api(request):
+        alice = request.headers.get("authorization") == "Bearer alice-login-token"
+        return httpx.Response(200, json={"id": ALICE}) if alice else httpx.Response(401)
+
+    monkeypatch.setattr(fastmcp.settings, "home", tmp_path)
+    monkeypatch.setattr(server, "cognee_client", _api_client(api))
+    monkeypatch.setenv("MCP_BASE_URL", BASE_URL)
+    monkeypatch.setenv("MCP_LOGIN_URL", "https://api.example.com/brain/api/v1/auth/mcp-login")
+    monkeypatch.setenv("MCP_LOGIN_CLIENT_SECRET", "mcp-secret")
+    return lambda: server._network_auth("127.0.0.1", 8000, serve_url="", serve_api_key="")
+
+
+def test_api_mode_sign_in_goes_through_the_api_and_calls_it_as_the_user(api_sign_in, monkeypatch):
+    from src import server
+
+    auth = api_sign_in()
+    monkeypatch.setattr(server.mcp, "auth", auth)
+    exchanges = []
+
+    async def exchange(self, *, url, **kwargs):
+        exchanges.append((url, kwargs["code"]))
+        return {
+            "access_token": "alice-login-token",
+            "refresh_token": "alice-refresh-token",
+            "expires_in": 3600,
+            "token_type": "bearer",
+        }
+
+    monkeypatch.setattr(
+        "fastmcp.server.auth.oauth_proxy.upstream.AsyncOAuth2Client.fetch_token", exchange
+    )
+    verifier = secrets.token_urlsafe(48)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
+    with _browser() as http:
+        client_id = http.post("/register", json={"redirect_uris": [REDIRECT_URI]}).json()[
+            "client_id"
+        ]
+        consent = _authorize(http, client_id, challenge.rstrip(b"=").decode()).headers["location"]
+        page = http.get(consent).text
+        form = dict(re.findall(r'<input[^>]*name="([^"]+)"[^>]*value="([^"]*)"', page))
+        to_api = http.post(consent, data={**form, "action": "approve"}).headers["location"]
+
+        assert to_api.startswith("https://api.example.com/brain/api/v1/auth/mcp-login?")
+        request = parse_qs(urlsplit(to_api).query)
+        assert request["client_id"] == ["cognee-mcp"]
+        assert request["redirect_uri"] == [f"{BASE_URL}/auth/callback"]
+        assert request["code_challenge_method"] == ["S256"]
+        back = http.get("/auth/callback", params={"code": "c", "state": request["state"][0]})
+        tokens = _redeem(http, client_id, verifier, back)
+
+    assert exchanges == [("http://api.test/api/v1/auth/mcp-token", "c")]
+    # The client never holds the API's token; a call is made with it all the same.
+    assert "alice" not in json.dumps(tokens)
+    caller = asyncio.run(auth.load_access_token(tokens["access_token"]))
+    assert (caller.token, caller.subject) == ("alice-login-token", ALICE)
+
+
+def test_api_mode_sign_in_needs_both_settings_and_the_login_token_scheme(api_sign_in, monkeypatch):
+    from src import server
+
+    monkeypatch.setattr(server.cognee_client, "api_auth_scheme", "x-api-key")
+    with pytest.raises(ValueError, match="x-api-key"):
+        api_sign_in()
+    monkeypatch.delenv("MCP_LOGIN_URL")
+    with pytest.raises(ValueError, match="MCP_LOGIN_URL"):
+        api_sign_in()
 
 
 @pytest.mark.parametrize(

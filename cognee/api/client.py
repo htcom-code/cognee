@@ -159,8 +159,10 @@ async def lifespan(app: FastAPI):
     get_refresh_token_lifetime()
     get_refresh_token_max_lifetime()
     # Same for LOGIN_*: a partial configuration raises here, naming what is missing.
+    from cognee.modules.users.authentication.mcp_login import get_mcp_login_config
     from cognee.modules.users.authentication.provider_login import get_provider_login_config
 
+    get_mcp_login_config()
     provider_login_config = get_provider_login_config()
     if provider_login_config is not None:
         from cognee.modules.users.tenants.methods import ensure_login_team

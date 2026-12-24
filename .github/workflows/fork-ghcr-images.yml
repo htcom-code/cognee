@@ -34,6 +34,10 @@ jobs:
           - name: ui
             suffix: -ui
             context: ./cognee-frontend
+          - name: mcp
+            suffix: -mcp
+            context: .
+            dockerfile: ./cognee-mcp/Dockerfile
     steps:
       - name: Free disk space
         run: |
@@ -67,6 +71,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile || format('{0}/Dockerfile', matrix.context) }}
           platforms: linux/amd64
           push: true
           provenance: false

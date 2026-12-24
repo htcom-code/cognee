@@ -1,11 +1,21 @@
+from typing import Literal
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
-from fastapi.responses import RedirectResponse
+from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 
 from cognee.modules.users.authentication.default.default_transport import default_transport
 from cognee.modules.users.authentication.get_client_auth_backend import get_client_auth_backend
+from cognee.modules.users.authentication.mcp_login import (
+    MCP_CLIENT_ID,
+    McpLoginConfig,
+    McpLoginError,
+    check_mcp_client,
+    create_login_code,
+    get_mcp_login_config,
+    redeem_login_code,
+)
 from cognee.modules.users.authentication.methods.authenticate_user import authenticate_user
 from cognee.modules.users.authentication.provider_login import (
     ProviderLoginConfig,
@@ -23,7 +33,7 @@ from cognee.modules.users.authentication.refresh_token import (
     get_refresh_token_lifetime,
     redeem_refresh_token,
 )
-from cognee.modules.users.methods import get_authenticated_user
+from cognee.modules.users.methods import get_authenticated_user, get_user
 from cognee.modules.users.methods.get_or_create_provider_user import get_or_create_provider_user
 from cognee.modules.users.models import User
 from cognee.modules.users.tenants.methods.login_team import get_login_team_id
@@ -111,6 +121,13 @@ def _require_provider_login_config() -> ProviderLoginConfig:
     return config
 
 
+def _require_mcp_login_config() -> McpLoginConfig:
+    config = get_mcp_login_config()
+    if config is None:
+        raise HTTPException(status_code=404, detail="MCP_LOGIN_NOT_CONFIGURED")
+    return config
+
+
 def get_auth_router():
     router = APIRouter()
 
@@ -189,18 +206,20 @@ def get_auth_router():
         return [{"key": client.provider.key, "name": client.provider.name} for client in clients]
 
     @router.get("/provider-login")
-    async def provider_login(request: Request, provider: str):
+    async def provider_login(request: Request, provider: str, mcp_login: str | None = None):
         """Start a login with a Google or GitHub account.
 
         Redirects the browser to the provider and sets a cookie that ties the provider's
-        answer to this browser. Returns 404 when the provider is not configured.
+        answer to this browser. mcp_login is the query of GET /mcp-login when this login is a
+        step of it, and the browser then returns there. Returns 404 when the provider is not
+        configured.
         """
         config = _require_provider_login_config()
         client = config.clients.get(provider)
         if client is None:
             raise HTTPException(status_code=404, detail="PROVIDER_LOGIN_NOT_CONFIGURED")
 
-        transaction = new_transaction(client)
+        transaction = new_transaction(client, mcp_login)
         response = RedirectResponse(
             get_authorization_url(config, client, transaction), status_code=303
         )
@@ -229,22 +248,105 @@ def get_auth_router():
         """
         config = _require_provider_login_config()
         response: Response
+        mcp_login = None
         try:
             transaction = decode_transaction(request.cookies.get(_transaction_cookie_name()), state)
+            mcp_login = transaction.mcp_login
             if error or not code:
                 raise ProviderLoginError("provider_refused")
             email = await fetch_allowed_email(config, code, transaction)
             user = await get_or_create_provider_user(email, await get_login_team_id(config))
         except ProviderLoginError as login_error:
             logger.warning("Provider login failed: %s", login_error.code)
-            query = urlencode({"login_error": login_error.code})
+            query = urlencode(
+                {"login_error": login_error.code} | ({"mcp_login": mcp_login} if mcp_login else {})
+            )
             response = RedirectResponse(f"{config.ui_url}/local-login?{query}", status_code=303)
         else:
-            response = RedirectResponse(f"{config.ui_url}/", status_code=303)
+            # Relative to this route, so that it holds behind a path prefix.
+            target = f"mcp-login?{mcp_login}" if mcp_login else f"{config.ui_url}/"
+            response = RedirectResponse(target, status_code=303)
             await _write_session(request, response, user, await create_refresh_token(user))
 
         _delete_cookie(response, _transaction_cookie_name(), _refresh_cookie_path(request))
         return response
+
+    @router.get("/mcp-login")
+    async def mcp_login(
+        request: Request,
+        client_id: str,
+        redirect_uri: str,
+        state: str,
+        code_challenge: str,
+        response_type: Literal["code"],
+        code_challenge_method: Literal["S256"],
+    ):
+        """Log a browser in for the MCP server (OAuth authorization endpoint).
+
+        A browser that is logged in is sent to the MCP server with a code; any other goes to
+        the login page first and comes back. Only the configured redirect address is
+        accepted. Returns 404 when the login is not configured.
+        """
+        config = _require_mcp_login_config()
+        if client_id != MCP_CLIENT_ID or redirect_uri != config.redirect_uri:
+            raise HTTPException(status_code=400, detail="MCP_LOGIN_UNKNOWN_CLIENT")
+
+        user = await redeem_refresh_token(request.cookies.get(_refresh_cookie_name(), ""))
+        if user is None:
+            query = urlencode({"mcp_login": request.url.query})
+            return RedirectResponse(f"{config.ui_url}/local-login?{query}", status_code=303)
+
+        query = urlencode({"code": create_login_code(user.id, code_challenge), "state": state})
+        return RedirectResponse(
+            f"{config.redirect_uri}?{query}",
+            status_code=303,
+            headers={"Cache-Control": "no-store"},
+        )
+
+    @router.post("/mcp-token")
+    async def mcp_token(
+        grant_type: str = Form(),
+        client_id: str = Form(),
+        client_secret: str = Form(),
+        code: str = Form(""),
+        code_verifier: str = Form(""),
+        refresh_token: str = Form(""),
+    ):
+        """Exchange a code of GET /mcp-login, or a refresh token, for an access token.
+
+        For the MCP server only, which proves itself with its client secret. The tokens are
+        those of a browser login and end the same way. A refused request returns an OAuth
+        error body with status 400, or 401 for a wrong client.
+        """
+        config = _require_mcp_login_config()
+        try:
+            check_mcp_client(config, client_id, client_secret)
+            if grant_type == "authorization_code":
+                user = await get_user(redeem_login_code(code, code_verifier))
+                if not user.is_active:
+                    raise McpLoginError("invalid_grant")
+                refresh_token = await create_refresh_token(user)
+            elif grant_type == "refresh_token":
+                user = await redeem_refresh_token(refresh_token)
+                if user is None:
+                    raise McpLoginError("invalid_grant")
+            else:
+                raise McpLoginError("unsupported_grant_type")
+        except McpLoginError as error:
+            return JSONResponse(
+                {"error": error.code}, status_code=401 if error.code == "invalid_client" else 400
+            )
+
+        strategy = get_client_auth_backend().get_strategy()
+        return JSONResponse(
+            {
+                "access_token": await strategy.write_token(user),
+                "token_type": "bearer",
+                "expires_in": strategy.lifetime_seconds,
+                "refresh_token": refresh_token,
+            },
+            headers={"Cache-Control": "no-store"},
+        )
 
     @router.get("/me")
     async def get_me(user: User = Depends(get_authenticated_user)):
