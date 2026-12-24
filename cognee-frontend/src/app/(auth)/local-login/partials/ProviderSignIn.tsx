@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Button, Text } from "@mantine/core";
 
 import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
+import { GithubIcon, GoogleIcon } from "@/ui/icons";
 
 // The reasons the backend puts in ?login_error= (ProviderLoginError codes) that the
 // user can act on. Any other code gets the general message with the code in it.
@@ -20,6 +21,8 @@ const ERROR_MESSAGES: Record<string, string> = {
 function describeError(code: string): string {
   return ERROR_MESSAGES[code] ?? `Sign-in failed (${code}). Ask your administrator.`;
 }
+
+const ICONS: Record<string, typeof GoogleIcon> = { google: GoogleIcon, github: GithubIcon };
 
 interface LoginProvider {
   key: string;
@@ -49,15 +52,19 @@ export default function ProviderSignIn({ onError }: { onError: (message: string)
       .catch((err) => console.warn("Failed to read the login providers:", err));
   }, []);
 
-  return providers.map(({ key, name }) => (
-    <Button
-      key={key}
-      component="a"
-      href={`${getLocalApiUrl()}/api/v1/auth/provider-login?provider=${key}`}
-      h="3rem"
-      className="!w-full !rounded-full !bg-transparent !text-[#EDECEA] hover:!bg-white/[0.06] !transition-colors !border !border-white/25"
-    >
-      <Text size="sm" fw={500}>Sign in with {name}</Text>
-    </Button>
-  ));
+  return providers.map(({ key, name }) => {
+    const Icon = ICONS[key];
+    return (
+      <Button
+        key={key}
+        component="a"
+        leftSection={Icon && <Icon width={18} height={18} />}
+        href={`${getLocalApiUrl()}/api/v1/auth/provider-login?provider=${key}`}
+        h="3rem"
+        className="!w-full !rounded-full !bg-transparent !text-[#EDECEA] hover:!bg-white/[0.06] !transition-colors !border !border-white/25"
+      >
+        <Text size="sm" fw={500}>Sign in with {name}</Text>
+      </Button>
+    );
+  });
 }
