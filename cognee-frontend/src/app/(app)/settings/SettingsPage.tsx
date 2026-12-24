@@ -1,5 +1,6 @@
 "use client";
 
+import AccountWidget from "./elements/AccountWidget";
 import ProfileWidget from "./elements/ProfileWidget";
 import SecurityWidget from "./elements/SecurityWidget";
 import TeamWidget from "./elements/TeamWidget";
@@ -16,16 +17,7 @@ export default function SettingsPage() {
         <p>Manage your account and session.</p>
       </header>
       <div className={styles.grid}>
-        {isCloudEnvironment() ? <ProfileWidget /> : (
-          <section className={styles.card} aria-labelledby="account-heading">
-            <h2 id="account-heading">Account</h2>
-            <p className={styles.subtitle}>Your local Cognee account</p>
-            <div className={styles.section}>
-              <span className={styles.badge}>Local workspace</span>
-              <p className={styles.subtitle}>You are signed in to your local Cognee instance. Profile editing is not available in this app.</p>
-            </div>
-          </section>
-        )}
+        {isCloudEnvironment() ? <ProfileWidget /> : <AccountWidget />}
         <SecurityWidget />
         {!isCloudEnvironment() && <TeamWidget />}
       </div>

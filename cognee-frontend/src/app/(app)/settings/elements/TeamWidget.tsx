@@ -2,8 +2,8 @@
 
 import { useState, type FormEvent, type ReactElement } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getMyCapabilities, setWorkspaceAdmin } from "@/modules/permissions/workspaceAdmins";
-import { NO_CAPABILITIES, toWorkspaceCapabilities } from "@/modules/permissions/workspaceCapabilities";
+import { setWorkspaceAdmin } from "@/modules/permissions/workspaceAdmins";
+import { NO_CAPABILITIES } from "@/modules/permissions/workspaceCapabilities";
 import {
   addTeamMember, createTeam, getMyTeams, getTeamMembers, removeTeamMember, selectTeam, type TeamMember,
 } from "@/modules/permissions/teams";
@@ -15,8 +15,7 @@ import { modalHintStyle, modalTitleStyle } from "@/ui/elements/modalStyles";
 import { notifyFailure, notifySuccess } from "@/utils/memberNotifications";
 import reloadPage from "@/utils/reloadPage";
 import styles from "../SettingsPage.module.css";
-
-const TEAMS_KEY = ["settings-teams"] as const;
+import { TEAMS_KEY, useTeamCapabilities } from "./useTeamCapabilities";
 
 function roleOf(member: TeamMember): string {
   if (member.isOwner) return "Owner";
@@ -34,12 +33,7 @@ export default function TeamWidget(): ReactElement {
   const [removing, setRemoving] = useState<TeamMember | null>(null);
 
   const teams = useQuery({ queryKey: TEAMS_KEY, queryFn: () => getMyTeams(localInstance), retry: false });
-  const { data: can = NO_CAPABILITIES } = useQuery({
-    queryKey: [...TEAMS_KEY, teamId, "capabilities"],
-    queryFn: async () => toWorkspaceCapabilities(await getMyCapabilities(teamId ?? "", localInstance)),
-    enabled: teamId !== null,
-    retry: false,
-  });
+  const { data: can = NO_CAPABILITIES } = useTeamCapabilities(teamId);
   const members = useQuery({
     queryKey: [...TEAMS_KEY, teamId, "members"],
     queryFn: () => getTeamMembers(teamId ?? "", localInstance),

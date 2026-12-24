@@ -17,7 +17,7 @@ export default function SecurityWidget() {
         <p className={styles.subtitle}>
           {cloud
             ? "Your password is managed by your authentication provider."
-            : "Your credentials are managed by your local Cognee instance."}
+            : "An account that signs in with Google or GitHub has no password here."}
         </p>
       </div>
       <div className={styles.section}>

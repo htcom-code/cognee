@@ -16,7 +16,6 @@
 .section { margin-top: 24px; }
 .section + .section { padding-top: 24px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .label { margin: 0 0 6px; font-size: 14px; font-weight: 500; }
-.badge { display: inline-block; margin-bottom: 12px; padding: 5px 10px; border-radius: 6px; color: #bc9bff; background: rgba(188, 155, 255, 0.1); font-size: 12px; }
 .logout { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; margin-top: 16px; padding: 8px 16px; border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 8px; color: #edecea; background: rgba(255, 255, 255, 0.04); font-size: 14px; text-decoration: none; }
 .logout:hover { background: rgba(255, 255, 255, 0.09); }
 .logout:focus-visible { outline: 2px solid #bc9bff; outline-offset: 3px; }

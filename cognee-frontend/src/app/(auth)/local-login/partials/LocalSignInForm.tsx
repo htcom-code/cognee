@@ -8,9 +8,6 @@ import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
 import ProviderSignIn from "./ProviderSignIn";
 import { getMcpLogin } from "./mcpLogin";
 
-const DEFAULT_EMAIL = "default_user@example.com";
-const DEFAULT_PASSWORD = "default_password";
-
 const INPUT_CLASSNAMES = {
   input: "!h-[44px] !bg-white/[0.06] !border-white/15 !rounded-xl !text-[#EDECEA] placeholder:!text-white/35 focus:!border-[#BC9BFF] !transition-colors",
   innerInput: "!text-[#EDECEA] placeholder:!text-white/35",
@@ -19,8 +16,8 @@ const INPUT_CLASSNAMES = {
 };
 
 export default function LocalSignInForm() {
-  const [email, setEmail] = useState(DEFAULT_EMAIL);
-  const [password, setPassword] = useState(DEFAULT_PASSWORD);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -63,7 +60,7 @@ export default function LocalSignInForm() {
     } catch (err) {
       if (err instanceof TypeError) {
         setError(
-          "Cannot connect to local backend at " + localApiUrl + ". Is it running?"
+          "Cannot connect to the server at " + localApiUrl + ". Is it running?"
         );
       } else {
         setError("Something went wrong. Please try again.");
@@ -84,7 +81,7 @@ export default function LocalSignInForm() {
           Welcome back
         </Title>
         <Text size="sm" className="!text-[#EDECEA]/85 !font-light !text-center">
-          Sign in to your local Cognee backend
+          Sign in to Cognee
         </Text>
       </Flex>
 
@@ -119,10 +116,6 @@ export default function LocalSignInForm() {
           autoComplete="current-password"
           classNames={INPUT_CLASSNAMES}
         />
-
-        <Text size="xs" className="!text-white/55 !font-light" mt={-4}>
-          Default credentials are pre-filled for local development
-        </Text>
 
         <Button
           type="submit"

@@ -5,6 +5,7 @@ let mockCloud = false;
 jest.mock("@/utils/isCloudEnvironment", () => ({ __esModule: true, default: () => mockCloud }));
 jest.mock("@/modules/analytics", () => ({ TrackPageView: () => null, trackPageEvent: jest.fn() }));
 jest.mock("../elements/ProfileWidget", () => ({ __esModule: true, default: () => <div>Editable profile</div> }));
+jest.mock("../elements/AccountWidget", () => ({ __esModule: true, default: () => <h2>Account</h2> }));
 jest.mock("../elements/TeamWidget", () => ({ __esModule: true, default: () => <div>Team members</div> }));
 
 it("shows local account information and uses local sign-out", () => {
