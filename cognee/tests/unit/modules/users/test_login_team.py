@@ -255,3 +255,17 @@ def test_the_member_list_names_the_owner_and_the_admins(client):
     assert [email for email, entry in members.items() if entry["is_owner"]] == [OWNER]
     assert members[admin]["capabilities"] == ["manage_users"]
     assert members[member]["capabilities"] == []
+
+
+def test_with_an_organization_any_address_can_be_added_or_own_the_team(client, monkeypatch):
+    monkeypatch.setenv("LOGIN_GITHUB_CLIENT_ID", "github-client")
+    monkeypatch.setenv("LOGIN_GITHUB_CLIENT_SECRET", "github-secret")
+    monkeypatch.setenv("LOGIN_GITHUB_ORGANIZATION", "example-org")
+    owner = f"{uuid4()}@example.org"
+    monkeypatch.setenv("LOGIN_TEAM_OWNER", owner)
+    team_id = client.portal.call(_team)
+    member = f"{uuid4()}@example.org"
+    _act_as(client, owner)
+
+    assert _add(client, team_id, member).status_code == 200
+    assert client.portal.call(_team_names, member) == ["Example"]

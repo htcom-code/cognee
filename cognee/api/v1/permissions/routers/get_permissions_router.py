@@ -639,7 +639,8 @@ def get_permissions_router() -> APIRouter:
         Add a person to a tenant by email address, before or after their first login.
 
         The caller must be able to manage users in the tenant. Only an address that may log
-        in with Google or GitHub (LOGIN_ALLOWED_EMAILS) is accepted.
+        in with Google or GitHub (LOGIN_ALLOWED_EMAILS) is accepted; with
+        LOGIN_GITHUB_ORGANIZATION set, that is any address.
 
         ## Path Parameters
         - **tenant_id** (UUID): The UUID of the tenant
