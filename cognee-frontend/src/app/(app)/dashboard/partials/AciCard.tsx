@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/utils/withBasePath";
 import React from "react";
 import { isAgentIntegrationKey } from "@/modules/agents/getAgentConnections";
 import { agentStatusText } from "@/app/(app)/dashboard/agentNodes";
@@ -170,6 +171,6 @@ function buildLogoNode(key: AciAgentKey, name: string): React.ReactElement {
       </svg>
     );
   }
-  const src = key === "claude-code" ? "/visuals/logos/claude.svg" : key === "codex" ? "/visuals/logos/codex.svg" : "/visuals/logos/openclaw.svg";
+  const src = withBasePath(key === "claude-code" ? "/visuals/logos/claude.svg" : key === "codex" ? "/visuals/logos/codex.svg" : "/visuals/logos/openclaw.svg");
   return <img src={src} alt={name} style={{ height: LOGO_H, width: "auto", maxWidth: 72, objectFit: "contain" }} />;
 }

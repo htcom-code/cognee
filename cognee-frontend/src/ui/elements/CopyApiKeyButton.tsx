@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/utils/withBasePath";
 import { IconButton } from "@/ui/elements";
 import { notifications } from "@mantine/notifications";
 import Image from "next/image";
@@ -25,7 +26,7 @@ export default function CopyApiKeyButton({
       <Image
         width={28}
         height={28}
-        src={"/images/icons/copy.svg"}
+        src={withBasePath("/images/icons/copy.svg")}
         alt={"Copy"}
       />
     </IconButton>

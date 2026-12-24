@@ -1,3 +1,5 @@
+import { withBasePath } from "@/utils/withBasePath";
+
 /**
  * A full page navigation, as its own module so it can be substituted in tests.
  *
@@ -12,5 +14,5 @@
  * navigation rather than a client-side route change.
  */
 export function navigateTo(url: string): void {
-  window.location.assign(url);
+  window.location.assign(withBasePath(url));
 }

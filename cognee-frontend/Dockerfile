@@ -33,6 +33,10 @@ COPY . .
 # open-source image, so there is nothing to configure per container.
 ENV NEXT_PUBLIC_IS_CLOUD_ENVIRONMENT=false
 ENV NEXT_TELEMETRY_DISABLED=1
+# The path the UI is served under, e.g. --build-arg NEXT_PUBLIC_BASE_PATH=/cognee.
+# Next writes it into the bundle, so it cannot be changed per container either.
+ARG NEXT_PUBLIC_BASE_PATH=""
+ENV NEXT_PUBLIC_BASE_PATH=$NEXT_PUBLIC_BASE_PATH
 
 RUN npm run build
 
@@ -62,6 +66,9 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
+# The value the UI was built with, for the health check below.
+ARG NEXT_PUBLIC_BASE_PATH=""
+ENV NEXT_PUBLIC_BASE_PATH=$NEXT_PUBLIC_BASE_PATH
 
 # Empty means "ask the browser": the UI then derives the backend host from the
 # address it was loaded from, which is right for the common localhost setup.
@@ -91,7 +98,7 @@ EXPOSE 3000
 # that proves both that the server is up and that COGNEE_BACKEND_URL resolved.
 # node:22 has a global fetch, so the runtime image needs no curl.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/runtime-config').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+(process.env.NEXT_PUBLIC_BASE_PATH||'')+'/api/runtime-config').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
 
 ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["node", "server.js"]

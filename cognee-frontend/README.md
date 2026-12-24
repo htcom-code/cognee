@@ -128,6 +128,21 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
 
+## Serving under a path
+
+To share a host name with other applications, build the UI for a path. The path is
+written into the bundle, so it is a build setting and not a container one:
+
+```bash
+docker build --build-arg NEXT_PUBLIC_BASE_PATH=/cognee -t cognee-ui cognee-frontend
+```
+
+Forward `/cognee` to the UI unchanged. Forward `/cognee/api/v1/` and `/cognee/health` to the
+backend without the `/cognee` prefix, start the UI with
+`COGNEE_BACKEND_URL=https://example.com/cognee`, and let the proxy rewrite the cookie
+paths, or the browser does not send the refresh cookie back (nginx:
+`proxy_cookie_path / /cognee/;`).
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

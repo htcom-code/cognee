@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/utils/withBasePath";
 import { trackEvent } from "@/modules/analytics";
 
 /**
@@ -52,7 +53,7 @@ export default function PodUnreachableCard({ pageName = "Dashboard", wakeFailed 
             Try again
           </button>
           <a
-            href="/api/signout"
+            href={withBasePath("/api/signout")}
             onClick={() => trackEvent({ pageName, eventName: "sign_out" })}
             style={{ background: "#6510F4", border: "none", borderRadius: 8, padding: "8px 18px", fontSize: 13, fontWeight: 500, color: "#fff", textDecoration: "none", display: "inline-flex", alignItems: "center" }}
           >

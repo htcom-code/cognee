@@ -42,6 +42,10 @@ const nextConfig: NextConfig = {
     ];
   },
 
+  // Serve the UI under a path of a shared host, e.g. "/cognee". Read at build time.
+  // Next validates it: it starts with a slash and does not end with one.
+  basePath: process.env.NEXT_PUBLIC_BASE_PATH ?? "",
+
   images: {
     remotePatterns: [{
       protocol: "https",

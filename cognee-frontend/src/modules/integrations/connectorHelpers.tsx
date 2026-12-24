@@ -1,5 +1,6 @@
 "use client";
 
+import { withBasePath } from "@/utils/withBasePath";
 import { useState, type ReactNode } from "react";
 import { CLAUDE_DESKTOP_MCP_ENTRY, COGNEE_MCP_SPEC, fillTemplate } from "@/data/prompts";
 import { terminalName } from "./agentSetupSteps";
@@ -9,7 +10,7 @@ import type { PreferredOs } from "@/ui/layout/OsPreferenceContext";
 const MONO_FONT = 'ui-monospace, Menlo, Monaco, "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", monospace';
 
 export function imgIcon(src: string, alt: string) {
-  return <img src={src} alt={alt} style={{ width: 24, height: 24, objectFit: "contain" }} />;
+  return <img src={withBasePath(src)} alt={alt} style={{ width: 24, height: 24, objectFit: "contain" }} />;
 }
 
 // Shell exports, deliberately — NOT the ~/.cognee/.env file the plugins use.

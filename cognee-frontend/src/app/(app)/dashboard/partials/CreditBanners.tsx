@@ -1,5 +1,7 @@
 "use client";
 
+import { withBasePath } from "@/utils/withBasePath";
+
 interface CreditBannersProps {
   creditsRemainingUsd: number | null;
   showLowBalanceBanner: boolean;
@@ -53,7 +55,7 @@ export function CreditBanners({
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
           {isOwner ? (
-            <a href="/billing" style={{ fontSize: 13, fontWeight: 500, color: "#FCA5A5", textDecoration: "underline", textUnderlineOffset: 3 }}>
+            <a href={withBasePath("/billing")} style={{ fontSize: 13, fontWeight: 500, color: "#FCA5A5", textDecoration: "underline", textUnderlineOffset: 3 }}>
               Top up credits →
             </a>
           ) : (
@@ -88,7 +90,7 @@ export function CreditBanners({
           <span style={{ fontSize: 13, color: "#D9C7FF" }}>You have a voucher? Redeem it here.</span>
         </div>
         <a
-          href="/billing"
+          href={withBasePath("/billing")}
           style={{
             flexShrink: 0,
             background: "var(--color-cognee-lavender)",
