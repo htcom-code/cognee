@@ -2,6 +2,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Query
 from fastapi.responses import JSONResponse
+from pydantic import EmailStr
 
 from cognee import __version__ as cognee_version
 from cognee.api.DTO import InDTO
@@ -30,6 +31,10 @@ from cognee.shared.utils import send_telemetry
 
 class SelectTenantDTO(InDTO):
     tenant_id: UUID | None = None
+
+
+class AddTenantUserDTO(InDTO):
+    email: EmailStr
 
 
 def get_permissions_router() -> APIRouter:
@@ -605,7 +610,7 @@ def get_permissions_router() -> APIRouter:
         user: User = Depends(get_authenticated_user),
     ):
         """
-        List all users in a tenant, with their roles.
+        List all users in a tenant, with their roles and personal capabilities.
 
         The authenticated user must be the tenant owner or have user-management
         permission (e.g. Admin role) in the tenant.
@@ -614,7 +619,10 @@ def get_permissions_router() -> APIRouter:
         - **tenant_id** (UUID): The UUID of the tenant (find yours via GET /api/v1/permissions/tenants/me)
 
         ## Response
-        Returns a JSON list of users: [{"id", "email", "roles": [{"id", "name"}]}].
+        Returns a JSON list of users: [{"id", "email", "roles": [{"id", "name"}],
+        "is_owner", "capabilities", "parent_user_id"}]. `capabilities` are those granted to
+        the person, without what a role or the tenant grants. `parent_user_id` is set for
+        an agent.
 
         ## Error Codes
         - **403 Forbidden**: Caller lacks user-management permission in the tenant
@@ -622,6 +630,43 @@ def get_permissions_router() -> APIRouter:
         user_list = await method_get_users_in_tenant(tenant_id=tenant_id, user=user)
 
         return JSONResponse(status_code=200, content=user_list)
+
+    @permissions_router.post("/tenants/{tenant_id}/users")
+    async def add_email_to_tenant_endpoint(
+        tenant_id: UUID, body: AddTenantUserDTO, user: User = Depends(get_authenticated_user)
+    ):
+        """
+        Add a person to a tenant by email address, before or after their first login.
+
+        The caller must be able to manage users in the tenant. Only an address that may log
+        in with Google or GitHub (LOGIN_ALLOWED_EMAILS) is accepted.
+
+        ## Path Parameters
+        - **tenant_id** (UUID): The UUID of the tenant
+
+        ## Request Parameters
+        - **email** (EmailStr): Address of the person to add
+
+        ## Error Codes
+        - **400 Bad Request**: The address may not log in to this server
+        - **403 Forbidden**: Caller lacks user-management permission in the tenant
+        - **409 Conflict**: The person is already in the tenant, or their account is not usable
+        """
+        send_telemetry(
+            "Permissions API Endpoint Invoked",
+            user,
+            additional_properties={
+                "endpoint": f"POST /v1/permissions/tenants/{tenant_id!s}/users",
+                "tenant_id": str(tenant_id),
+                "cognee_version": cognee_version,
+            },
+        )
+
+        from cognee.modules.users.tenants.methods import add_email_to_tenant
+
+        await add_email_to_tenant(str(body.email), tenant_id, user.id)
+
+        return JSONResponse(status_code=200, content={"message": "User added to tenant"})
 
     @permissions_router.get("/tenants/me")
     async def get_my_tenants(

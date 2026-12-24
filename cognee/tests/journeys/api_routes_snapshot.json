@@ -150,6 +150,7 @@
   "POST /api/v1/permissions/roles",
   "POST /api/v1/permissions/tenants",
   "POST /api/v1/permissions/tenants/select",
+  "POST /api/v1/permissions/tenants/{tenant_id}/users",
   "POST /api/v1/permissions/users/{user_id}/roles",
   "POST /api/v1/permissions/users/{user_id}/tenants",
   "POST /api/v1/provenance/anchor",

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Loader } from "@mantine/core";
 import { useCogniInstance, useTenant } from "@/modules/tenant/TenantProvider";
+import { NO_TEAM_ID } from "@/modules/tenant/types";
 import { useFilter } from "@/ui/layout/FilterContext";
 import { agentDisplayName } from "@/modules/agents/getAgents";
 import { trackEvent } from "@/modules/analytics";
@@ -34,7 +35,7 @@ export default function ShareDatasetModal({ datasetId, datasetName, onClose, pag
 
   // The tenant is itself a principal, so granting to it covers every current
   // AND future workspace member — nothing runs at member-join time.
-  const workspacePrincipalId = tenant?.tenant_id ?? null;
+  const workspacePrincipalId = tenant && tenant.tenant_id !== NO_TEAM_ID ? tenant.tenant_id : null;
 
   async function handleShare(principalId: string, permissions: SharePermission[] = ["read"]) {
     if (!cogniInstance) return;

@@ -81,6 +81,9 @@ class ProviderLoginConfig:
     ui_url: str
     # Lowercase addresses, and domains with their leading "@".
     allowed_emails: frozenset[str]
+    # The team every account made by this login joins, and who owns it. Both or neither.
+    team_name: str | None = None
+    team_owner: str | None = None
 
     def allows(self, email: str) -> bool:
         address = email.lower()
@@ -138,12 +141,21 @@ def get_provider_login_config() -> ProviderLoginConfig | None:
     if missing:
         raise ValueError(f"Provider login is partly configured. Also set: {', '.join(missing)}")
 
-    return ProviderLoginConfig(
+    team_name, team_owner = _setting("LOGIN_TEAM_NAME"), _setting("LOGIN_TEAM_OWNER").lower()
+    if bool(team_name) != bool(team_owner):
+        raise ValueError("LOGIN_TEAM_NAME and LOGIN_TEAM_OWNER must be set together")
+
+    config = ProviderLoginConfig(
         clients=clients,
         redirect_uri=shared["LOGIN_REDIRECT_URI"],
         ui_url=shared["LOGIN_UI_URL"].rstrip("/"),
         allowed_emails=_parse_allowed_emails(shared["LOGIN_ALLOWED_EMAILS"]),
+        team_name=team_name or None,
+        team_owner=team_owner or None,
     )
+    if team_owner and not config.allows(team_owner):
+        raise ValueError("LOGIN_TEAM_OWNER must be an address LOGIN_ALLOWED_EMAILS lets in")
+    return config
 
 
 def new_transaction(client: LoginClient) -> LoginTransaction:

@@ -2,11 +2,12 @@
 
 import { withBasePath } from "@/utils/withBasePath";
 import { useEffect, useState } from "react";
-import { Tenant } from "./types";
+import { NO_TEAM_ID, Tenant } from "./types";
 import { TenantContext, localInstance } from "./TenantContext";
 import { tokens } from "@/ui/theme/tokens";
 
 import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
+import { getMyTeams } from "@/modules/permissions/teams";
 import refreshLocalSession from "@/modules/users/refreshLocalSession";
 
 export function LocalProvider({ children }: { children: React.ReactNode }) {
@@ -46,10 +47,14 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
           throw new Error(`Local backend returned ${meResponse.status}: ${meResponse.statusText}`);
         }
 
+        const me: { tenant_id?: string | null } = await meResponse.json();
+        const team = me.tenant_id
+          ? (await getMyTeams(localInstance)).find(({ id }) => id === me.tenant_id)
+          : undefined;
         if (cancelled) return;
 
-        // Authenticated — set up the local instance
-        setTenant({ tenant_id: "local", tenant_name: "local" });
+        // Authenticated — set up the local instance, in the team the account works in.
+        setTenant({ tenant_id: team?.id ?? NO_TEAM_ID, tenant_name: team?.name ?? "local" });
       } catch (err) {
         if (cancelled) return;
 
