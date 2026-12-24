@@ -165,6 +165,13 @@ async def test_result_window_is_not_the_binding_constraint():
         ("show my chat history", "list_sessions"),
         ("show the turns stored in a session", "get_session"),
         ("create a new dataset", "create_dataset"),
+        ("which teams am I in", "list_teams"),
+        ("switch to another team", "select_team"),
+        ("share this dataset with my team", "share_dataset"),
+        ("stop sharing the dataset", "unshare_dataset"),
+        ("who are the members of my team", "list_team_members"),
+        ("add a person to the team", "add_team_member"),
+        ("remove a person from the team", "remove_team_member"),
         ("rate an answer", "add_feedback"),
         ("the user says the answer was wrong", "add_feedback"),
     ],
@@ -198,7 +205,8 @@ async def test_search_matches_on_vocabulary_not_everything():
         unrelated = set(await search(client, "banana smoothie recipe"))
         combined = set(
             await search(
-                client, "background ingestion pipeline status progress sessions datasets feedback"
+                client,
+                "background ingestion pipeline status progress sessions datasets feedback team",
             )
         )
 

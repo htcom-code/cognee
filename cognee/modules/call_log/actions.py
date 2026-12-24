@@ -1,0 +1,85 @@
+"""The requests the call log records: what a person does, not what a page reads.
+
+A request is known by its route alone, never by what the client says about itself, so a
+client cannot keep an action out of the log.
+"""
+
+import re
+from uuid import UUID
+
+SHARE_ACTIONS = frozenset({"share_dataset", "unshare_dataset"})
+# The team of these is the one in the path, which need not be the one the caller works in.
+MEMBER_ACTIONS = frozenset({"add_team_member", "remove_team_member"})
+
+ACTIONS: dict[tuple[str, str], str] = {
+    ("POST", "/search"): "search",
+    ("POST", "/recall"): "recall",
+    ("POST", "/responses"): "responses",
+    ("DELETE", "/search/history"): "delete_search_history",
+    ("POST", "/add"): "add",
+    ("POST", "/remember"): "remember",
+    ("POST", "/remember/entry"): "remember_session_entry",
+    ("POST", "/cognify"): "cognify",
+    ("POST", "/memify"): "memify",
+    ("POST", "/improve"): "improve",
+    ("PATCH", "/update"): "update",
+    ("POST", "/forget"): "forget",
+    ("DELETE", "/delete"): "delete_data",
+    ("DELETE", "/sessions/{session_id}"): "delete_session",
+    ("POST", "/datasets"): "create_dataset",
+    ("DELETE", "/datasets"): "delete_all_datasets",
+    ("DELETE", "/datasets/{dataset_id}"): "delete_dataset",
+    ("DELETE", "/datasets/{dataset_id}/data/{data_id}"): "delete_data",
+    ("POST", "/permissions/datasets/{principal_id}"): "share_dataset",
+    ("DELETE", "/permissions/datasets/{principal_id}"): "unshare_dataset",
+    ("POST", "/permissions/tenants"): "create_team",
+    ("POST", "/permissions/tenants/select"): "select_team",
+    ("POST", "/permissions/tenants/{tenant_id}/users"): "add_team_member",
+    ("POST", "/permissions/users/{user_id}/tenants"): "add_team_member",
+    ("DELETE", "/permissions/tenants/{tenant_id}/users/{user_id}"): "remove_team_member",
+    ("POST", "/permissions/capabilities/{principal_id}"): "grant_capability",
+    ("DELETE", "/permissions/capabilities/{principal_id}"): "revoke_capability",
+    ("POST", "/permissions/roles"): "create_role",
+    ("DELETE", "/permissions/roles/{role_id}"): "delete_role",
+    ("POST", "/permissions/users/{user_id}/roles"): "add_role_member",
+    ("DELETE", "/permissions/users/{user_id}/roles"): "remove_role_member",
+    ("POST", "/skills"): "add_skill",
+    ("DELETE", "/skills/{skill_id}"): "delete_skill",
+    ("POST", "/ontologies"): "add_ontology",
+    ("DELETE", "/ontologies/{ontology_key}"): "delete_ontology",
+    ("POST", "/auth/api-keys"): "create_api_key",
+    ("DELETE", "/auth/api-keys/{api_key_id}"): "delete_api_key",
+    ("POST", "/settings"): "change_settings",
+    ("PATCH", "/users/me"): "change_account",
+    ("PATCH", "/users/{id}"): "change_account",
+    ("DELETE", "/users/{id}"): "delete_account",
+    ("POST", "/agents/create"): "create_agent",
+    ("DELETE", "/agents/{agent_id}"): "delete_agent",
+    ("PUT", "/datasets/{dataset_id}/schema"): "change_dataset_schema",
+    ("PATCH", "/datasets/{dataset_id}/schema"): "change_dataset_schema",
+    ("POST", "/datasets/{dataset_id}/sparql"): "query_dataset",
+    ("POST", "/conflicts/{conflict_id}/resolve"): "resolve_conflict",
+    ("POST", "/integrations/{provider}/authorize"): "connect_integration",
+    ("DELETE", "/integrations/{provider}/connection"): "disconnect_integration",
+    ("POST", "/integrations/{provider}/sync"): "sync_integration",
+    ("POST", "/sync"): "sync",
+}
+
+_ROUTES = [
+    (method, re.compile("/api/v1" + re.sub(r"{(\w+)}", r"(?P<\1>[^/]+)", path) + "/?"), action)
+    for (method, path), action in ACTIONS.items()
+]
+
+
+def find_action(method: str, path: str) -> tuple[str, dict[str, UUID]] | None:
+    """The action of a request and the ids in its path, or None when it is not recorded."""
+    for route_method, pattern, action in _ROUTES:
+        if route_method == method and (match := pattern.fullmatch(path)):
+            ids = {}
+            for name, value in match.groupdict().items():
+                try:
+                    ids[name] = UUID(value)
+                except ValueError:
+                    continue
+            return action, ids
+    return None

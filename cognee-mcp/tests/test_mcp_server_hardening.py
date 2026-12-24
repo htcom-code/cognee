@@ -116,6 +116,15 @@ IMPROVE_TOOLS = {"improve"}
 # The session loop the Claude Code plugin runs, and the reads around it.
 SESSION_TOOLS = {"create_session", "remember_turn", "add_feedback", "list_sessions", "get_session"}
 DATASET_TOOLS = {"list_datasets", "create_dataset"}
+TEAM_TOOLS = {
+    "list_teams",
+    "select_team",
+    "share_dataset",
+    "unshare_dataset",
+    "list_team_members",
+    "add_team_member",
+    "remove_team_member",
+}
 EXPECTED_TOOLS = (
     MEMORY_API_TOOLS
     | CODE_SEARCH_TOOLS
@@ -123,6 +132,7 @@ EXPECTED_TOOLS = (
     | IMPROVE_TOOLS
     | SESSION_TOOLS
     | DATASET_TOOLS
+    | TEAM_TOOLS
 )
 
 

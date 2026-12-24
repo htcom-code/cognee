@@ -1624,6 +1624,31 @@ def test_api_mode_sign_in_goes_through_the_api_and_calls_it_as_the_user(api_sign
     assert (caller.token, caller.subject) == ("alice-login-token", ALICE)
 
 
+@pytest.mark.parametrize(
+    "path,resource",
+    [("/", "https://example.com/brain/mcp"), ("/mcp", "https://example.com/brain/mcp/mcp")],
+)
+def test_api_mode_announces_its_address_without_a_trailing_slash(
+    api_sign_in, monkeypatch, path, resource
+):
+    """MCP clients compare the address they were given with the announced one as a prefix, so
+    one that ends in a slash refuses everybody who left it out."""
+    from src import server
+
+    monkeypatch.setenv("MCP_BASE_URL", "https://example.com/brain/mcp")
+    monkeypatch.setattr(server.mcp, "auth", api_sign_in())
+    monkeypatch.setenv("MCP_ALLOWED_HOSTS", "example.com")
+    app = server._build_http_app("http", "127.0.0.1", path)
+    with TestClient(app, base_url="https://example.com") as http:
+        refused = http.post(path, json={})
+        assert refused.status_code == 401
+        metadata = re.search(r'resource_metadata="([^"]+)"', refused.headers["www-authenticate"])
+        address = metadata.group(1)
+        assert http.get(address).json()["resource"] == resource
+        # A client that was given the slash asks for the metadata with it.
+        assert http.get(f"{address}/").json()["resource"] == resource
+
+
 def test_api_mode_sign_in_needs_both_settings_and_the_login_token_scheme(api_sign_in, monkeypatch):
     from src import server
 

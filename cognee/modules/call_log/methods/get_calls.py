@@ -1,0 +1,136 @@
+from datetime import datetime, timedelta, timezone
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import and_, func, or_, select
+
+from cognee.infrastructure.databases.relational import get_relational_engine
+from cognee.modules.data.models import Dataset
+from cognee.modules.users.exceptions import PermissionDeniedError
+from cognee.modules.users.methods.get_visible_user_ids import get_visible_user_ids
+from cognee.modules.users.models import ACL, Permission, Role, Tenant, User, UserRole, UserTenant
+from cognee.modules.users.permissions.methods import has_user_management_permission
+
+from ..config import get_call_log_config
+from ..models import CallLog
+
+
+async def _manages_team(user: User) -> bool:
+    if user.tenant_id is None:
+        return False
+    try:
+        return await has_user_management_permission(user.id, user.tenant_id, log_level="DEBUG")
+    except PermissionDeniedError:
+        return False
+
+
+async def _dataset_names(
+    session, reader_ids: list[UUID], dataset_ids: set[UUID]
+) -> tuple[dict[UUID, str], set[UUID]]:
+    """The names the reader may see, and the ids of all these datasets that still exist.
+
+    Unlike a search, not only of the team the reader works in: their own calls in another of
+    their teams name its datasets too.
+    """
+    existing = set(
+        (await session.scalars(select(Dataset.id).where(Dataset.id.in_(dataset_ids)))).all()
+    )
+    team_ids = select(UserTenant.tenant_id).where(UserTenant.user_id.in_(reader_ids))
+    role_ids = (
+        select(UserRole.role_id)
+        .join(Role, Role.id == UserRole.role_id)
+        .where(UserRole.user_id.in_(reader_ids), Role.tenant_id.in_(team_ids))
+    )
+    readable = await session.execute(
+        select(Dataset.id, Dataset.name)
+        .join(ACL, ACL.dataset_id == Dataset.id)
+        .join(Permission, Permission.id == ACL.permission_id)
+        .where(
+            Dataset.id.in_(dataset_ids),
+            Permission.name == "read",
+            or_(
+                ACL.principal_id.in_(reader_ids),
+                ACL.principal_id.in_(team_ids),
+                ACL.principal_id.in_(role_ids),
+            ),
+        )
+    )
+    return {row.id: row.name for row in readable}, existing
+
+
+async def get_calls(
+    user: User,
+    *,
+    since: datetime | None = None,
+    source: str | None = None,
+    success: bool | None = None,
+    user_id: UUID | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """The calls ``user`` may see, newest first.
+
+    Everybody sees their own, in every team and in none. Who manages the members of the team
+    they work in also sees the calls made in that team, and in no other.
+    """
+    own_ids = await get_visible_user_ids(user.id)
+    sees_team = await _manages_team(user)
+    visible = CallLog.user_id.in_(own_ids)
+    if sees_team:
+        visible = or_(visible, CallLog.tenant_id == user.tenant_id)
+
+    conditions = [visible]
+    # The purge runs with the next call; what is due is gone for the reader now.
+    if (days := get_call_log_config().call_log_retention_days) is not None:
+        conditions.append(CallLog.created_at >= datetime.now(timezone.utc) - timedelta(days=days))
+    if since is not None:
+        conditions.append(CallLog.created_at >= since)
+    if source is not None:
+        conditions.append(CallLog.source == source)
+    if success is not None:
+        conditions.append(CallLog.success.is_(success))
+    if user_id is not None:
+        conditions.append(CallLog.user_id == user_id)
+    where = and_(*conditions)
+
+    async with get_relational_engine().get_async_session() as session:
+        total = await session.scalar(select(func.count()).select_from(CallLog).where(where))
+        rows = (
+            await session.execute(
+                select(CallLog, User.email, Tenant.name.label("team"))
+                .outerjoin(User, User.id == CallLog.user_id)
+                .outerjoin(Tenant, Tenant.id == CallLog.tenant_id)
+                .where(where)
+                .order_by(CallLog.created_at.desc(), CallLog.id.desc())
+                .limit(limit)
+                .offset(offset)
+            )
+        ).all()
+        used = {UUID(value) for call, _, _ in rows for value in call.dataset_ids}
+        names, existing = await _dataset_names(session, own_ids, used) if used else ({}, set())
+
+    def describe(dataset_id: UUID) -> dict[str, str | None]:
+        if dataset_id in names:
+            return {"state": "readable", "name": names[dataset_id]}
+        return {"state": "private" if dataset_id in existing else "deleted", "name": None}
+
+    return {
+        "sees_team": sees_team,
+        "total": total,
+        "calls": [
+            {
+                "id": str(call.id),
+                "created_at": call.created_at,
+                "user_email": email,
+                "team": team,
+                "source": call.source,
+                "action": call.action,
+                "tool": call.tool,
+                "datasets": [describe(UUID(value)) for value in call.dataset_ids],
+                "target": call.target,
+                "success": call.success,
+                "duration_ms": call.duration_ms,
+            }
+            for call, email, team in rows
+        ],
+    }

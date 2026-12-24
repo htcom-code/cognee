@@ -6,6 +6,7 @@ import NavbarFooter from "./NavbarFooter";
 import NavbarNavItem from "./NavbarNavItem";
 import NavbarSectionLabel from "./NavbarSectionLabel";
 import { useTenant } from "@/modules/tenant/TenantContext";
+import isCloudEnvironment from "@/utils/isCloudEnvironment";
 import type { NavItem } from "./NavbarNavItem";
 
 // Sidebar widths (px). The rail shows icons only; collapsing only applies on
@@ -81,6 +82,14 @@ function SkillsIcon({ active }: { active: boolean }) {
   );
 }
 
+function ActivityIcon({ active }: { active: boolean }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={active ? "#BC9BFF" : "rgba(255,255,255,0.5)"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="12" cy="12" r="9" /><polyline points="12 7 12 12 15 14" />
+    </svg>
+  );
+}
+
 function KeyIcon({ active }: { active: boolean }) {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={active ? "#BC9BFF" : "rgba(255,255,255,0.5)"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -98,6 +107,7 @@ const POD_DEPENDENT_LINKS = new Set([
   "/search",
   "/skills",
   "/knowledge-graph",
+  "/activity",
 ]);
 
 interface NavSection {
@@ -123,6 +133,8 @@ const NAV_SECTIONS: NavSection[] = [
       },
       { text: "Graph", link: "/knowledge-graph", icon: GraphIcon },
       { text: "Search", link: "/search", icon: SearchIcon },
+      // The log of a self-hosted server. Cloud shows its activity elsewhere.
+      ...(isCloudEnvironment() ? [] : [{ text: "Activity", link: "/activity", icon: ActivityIcon }]),
     ],
   },
   {

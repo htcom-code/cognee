@@ -48,8 +48,10 @@ except ImportError:
     from retrieval_utils import get_chunk_neighbors_from_graph, get_document_from_graph
 
 try:
+    from .call_log import label_request, note_logged
     from .caller import CLOUD_CALLER, caller_user_kwargs, get_caller_token, get_caller_user
 except ImportError:
+    from call_log import label_request, note_logged
     from caller import CLOUD_CALLER, caller_user_kwargs, get_caller_token, get_caller_user
 
 logger = get_logger()
@@ -328,7 +330,10 @@ class CogneeClient:
                 timeout=300.0,  # 5 minute timeout for long operations
                 follow_redirects=True,
                 cookies=_NoCookies(),
-                event_hooks={"request": [self._drop_credentials_off_origin]},
+                event_hooks={
+                    "request": [self._drop_credentials_off_origin, label_request],
+                    "response": [note_logged],
+                },
             )
         else:
             logger.info("Cognee client initialized in direct mode")
@@ -843,6 +848,102 @@ class CogneeClient:
                     for d in datasets
                 ]
 
+    async def report_tool_call(
+        self, *, tool: str, success: bool, duration_ms: int, dataset_ids: list[str]
+    ) -> None:
+        """Put a tool call in the API's call log. Best effort: the call itself is over."""
+        try:
+            response = await self._service_request(
+                "POST",
+                "/api/v1/activity/calls",
+                json_body={
+                    "tool": tool,
+                    "success": success,
+                    "duration_ms": duration_ms,
+                    "dataset_ids": dataset_ids,
+                },
+            )
+            response.raise_for_status()
+        except Exception as error:  # noqa: BLE001
+            logger.debug("Tool call not reported to the call log: %s", type(error).__name__)
+
+    # -- Teams --------------------------------------------------------------
+    #
+    # Everything but list_teams and select_team is about the team the caller works in, as
+    # it is in the UI: a dataset belongs to one team and only that team can see it. The API
+    # decides what the caller may do.
+
+    async def _team_request(self, method: str, path: str, action: str, **kwargs: Any) -> Any:
+        response = await self._service_request(method, path, **kwargs)
+        if response is None:
+            raise ValueError("Teams need a Cognee API server; this MCP server runs without one.")
+        _raise_for_status(response, action)
+        return response.json()
+
+    async def list_teams(self) -> tuple[list[dict[str, Any]], str | None]:
+        """The caller's teams (``id``, ``name``), and the id of the one they work in, if any."""
+        teams = await self._team_request(
+            "GET", "/api/v1/permissions/tenants/me", "Listing your teams"
+        )
+        me = await self._team_request("GET", "/api/v1/users/me", "Reading your account")
+        return teams, me.get("tenant_id")
+
+    async def current_team(self) -> dict[str, Any]:
+        """The team the caller works in. Raises ``ValueError`` when there is none."""
+        teams, current_id = await self.list_teams()
+        for team in teams:
+            if team["id"] == current_id:
+                return team
+        raise ValueError(
+            "You are not working in a team. Choose one with list_teams and select_team first."
+        )
+
+    async def select_team(self, team_id: str | None) -> None:
+        await self._team_request(
+            "POST",
+            "/api/v1/permissions/tenants/select",
+            "Changing the team",
+            json_body={"tenant_id": team_id},
+        )
+
+    async def grant_dataset(self, principal_id: str, dataset_id: UUID, permission: str) -> None:
+        await self._team_request(
+            "POST",
+            f"/api/v1/permissions/datasets/{principal_id}",
+            "Sharing the dataset",
+            json_body=[str(dataset_id)],
+            params=[("permission_name", permission)],
+        )
+
+    async def revoke_dataset(self, principal_id: str, dataset_id: UUID, permission: str) -> None:
+        await self._team_request(
+            "DELETE",
+            f"/api/v1/permissions/datasets/{principal_id}",
+            "Ending the share",
+            json_body=[str(dataset_id)],
+            params=[("permission_name", permission)],
+        )
+
+    async def list_team_members(self, team_id: str) -> list[dict[str, Any]]:
+        return await self._team_request(
+            "GET", f"/api/v1/permissions/tenants/{team_id}/users", "Listing the members"
+        )
+
+    async def add_team_member(self, team_id: str, email: str) -> None:
+        await self._team_request(
+            "POST",
+            f"/api/v1/permissions/tenants/{team_id}/users",
+            "Adding the member",
+            json_body={"email": email},
+        )
+
+    async def remove_team_member(self, team_id: str, user_id: str) -> None:
+        await self._team_request(
+            "DELETE",
+            f"/api/v1/permissions/tenants/{team_id}/users/{user_id}",
+            "Removing the member",
+        )
+
     async def create_dataset(self, name: str) -> UUID:
         """Create an empty dataset for this caller and return its UUID."""
         response = await self._service_request("POST", "/api/v1/datasets", json_body={"name": name})
@@ -1351,7 +1452,7 @@ class CogneeClient:
         method: str,
         path: str,
         *,
-        json_body: dict[str, Any] | None = None,
+        json_body: dict[str, Any] | list[Any] | None = None,
         params: list[tuple[str, Any]] | None = None,
         timeout: float = READ_TIMEOUT_SECONDS,
     ) -> httpx.Response | None:

@@ -1,0 +1,260 @@
+"""The team tools, and what the API's call log gets of a tool call.
+
+The MCP server only passes on what the caller asks for: the API decides. So these tests watch
+the requests, with an API that answers like the real one.
+"""
+
+import json
+from uuid import UUID
+
+import httpx
+import pytest
+import pytest_asyncio
+from fastmcp import Client
+from fastmcp.exceptions import ToolError
+from src import server
+from src.cognee_client import CogneeClient
+
+from cognee.infrastructure.background_tasks import wait_for_background_tasks
+
+TEAM = "aaaaaaaa-1111-4111-8111-111111111111"
+OTHER_TEAM = "bbbbbbbb-2222-4222-8222-222222222222"
+NOTES = "cccccccc-3333-4333-8333-333333333333"
+MEMBER = "dddddddd-4444-4444-8444-444444444444"
+
+pytestmark = pytest.mark.asyncio
+
+
+class Api:
+    def __init__(self):
+        self.requests: list[httpx.Request] = []
+        self.team: str | None = TEAM
+        self.refuse: str | None = None
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        path = request.url.path.removeprefix("/api/v1")
+        if path == "/activity/calls":
+            return httpx.Response(204)
+        if self.refuse and request.method != "GET":
+            return httpx.Response(403, json={"detail": self.refuse})
+        if request.method != "GET":
+            return httpx.Response(
+                200, json={"status": "completed"}, headers={"X-Cognee-Call-Logged": "1"}
+            )
+        answers = {
+            "/permissions/tenants/me": [
+                {"id": TEAM, "name": "Docs"},
+                {"id": OTHER_TEAM, "name": "Ops"},
+            ],
+            "/users/me": {"id": MEMBER, "tenant_id": self.team},
+            "/datasets": [{"id": NOTES, "name": "notes", "ownerId": MEMBER}],
+            f"/permissions/tenants/{TEAM}/users": [
+                {"id": "1", "email": "owner@example.com", "is_owner": True, "roles": []},
+                {"id": "2", "email": "admin@example.com", "capabilities": ["manage_users"]},
+                {"id": MEMBER, "email": "Member@example.com", "is_owner": False},
+            ],
+        }
+        return httpx.Response(200, json=answers[path]) if path in answers else httpx.Response(404)
+
+    def changes(self) -> list[tuple]:
+        return [
+            (r.method, r.url.path, dict(r.url.params), json.loads(r.content or b"null"))
+            for r in self.requests
+            if r.method != "GET" and r.url.path != "/api/v1/activity/calls"
+        ]
+
+    def reported(self) -> list[dict]:
+        return [
+            json.loads(r.content) for r in self.requests if r.url.path == "/api/v1/activity/calls"
+        ]
+
+
+@pytest_asyncio.fixture
+async def api(monkeypatch):
+    answers = Api()
+    client = CogneeClient(api_url="http://cognee.test")
+    # The client's own hooks stay: they label the requests.
+    client.client._transport = httpx.MockTransport(answers)
+    client.client._mounts = {}
+    monkeypatch.setattr(server, "cognee_client", client)
+    try:
+        yield answers
+    finally:
+        await client.close()
+
+
+async def call(tool: str, /, **arguments) -> str:
+    async with Client(server.mcp) as client:
+        result = await client.call_tool(tool, arguments)
+    await wait_for_background_tasks(5)
+    return result.content[0].text
+
+
+async def test_list_teams_shows_the_current_one(api):
+    text = await call("list_teams")
+    assert f"- Docs (id {TEAM}), you work in this one" in text
+    assert f"- Ops (id {OTHER_TEAM})\n" in text
+    api.team = None
+    assert "- Personal (no team), you work here" in await call("list_teams")
+
+
+async def test_select_team(api):
+    assert "'Ops'" in await call("select_team", team_id=OTHER_TEAM)
+    assert "Personal" in await call("select_team", team_id="personal")
+    path = "/api/v1/permissions/tenants/select"
+    assert api.changes() == [
+        ("POST", path, {}, {"tenant_id": OTHER_TEAM}),
+        ("POST", path, {}, {"tenant_id": None}),
+    ]
+    assert (await call("select_team", team_id="Ops")).startswith("Error:")
+    assert len(api.changes()) == 2
+
+
+@pytest.mark.parametrize("access,granted", [("read", ["read"]), ("edit", ["read", "write"])])
+async def test_share_dataset(api, access, granted):
+    text = await call("share_dataset", dataset_id=NOTES, access=access)
+    assert "'notes'" in text and "team 'Docs'" in text
+    assert ("add data" in text) == (access == "edit")
+    assert api.changes() == [
+        (
+            "POST",
+            f"/api/v1/permissions/datasets/{TEAM}",
+            {"permission_name": permission},
+            [NOTES],
+        )
+        for permission in granted
+    ]
+
+
+async def test_unshare_takes_everything_the_team_has(api):
+    text = await call("unshare_dataset", dataset_id=NOTES)
+    assert "no longer shared with team 'Docs'" in text
+    assert {(m, p, q["permission_name"]) for m, p, q, _ in api.changes()} == {
+        ("DELETE", f"/api/v1/permissions/datasets/{TEAM}", permission)
+        for permission in ("read", "write", "delete", "share")
+    }
+
+
+async def test_members(api):
+    listed = await call("list_team_members")
+    assert listed.splitlines() == [
+        "Members of team 'Docs':",
+        "- owner@example.com: owner",
+        "- admin@example.com: admin",
+        "- Member@example.com: member",
+    ]
+    assert "new@example.com was added to team 'Docs'" in await call(
+        "add_team_member", email=" new@example.com "
+    )
+    assert "was removed from team 'Docs'" in await call(
+        "remove_team_member", email="member@example.com"
+    )
+    users = f"/api/v1/permissions/tenants/{TEAM}/users"
+    assert api.changes() == [
+        ("POST", users, {}, {"email": "new@example.com"}),
+        ("DELETE", f"{users}/{MEMBER}", {}, None),
+    ]
+
+
+@pytest.mark.parametrize(
+    "tool,arguments",
+    [
+        ("share_dataset", {"dataset_id": NOTES, "access": "read"}),
+        ("unshare_dataset", {"dataset_id": NOTES}),
+        ("list_team_members", {}),
+        ("add_team_member", {"email": "new@example.com"}),
+        ("remove_team_member", {"email": "member@example.com"}),
+    ],
+)
+async def test_without_a_team_nothing_is_changed(api, tool, arguments):
+    api.team = None
+    text = await call(tool, **arguments)
+    assert text.startswith("Error:") and "select_team" in text
+    assert api.changes() == []
+
+
+async def test_unclear_targets_are_refused(api):
+    unknown = str(UUID(int=7))
+    assert "no dataset" in await call("share_dataset", dataset_id=unknown, access="read")
+    assert "UUID" in await call("unshare_dataset", dataset_id="notes")
+    assert "not a member" in await call("remove_team_member", email="who@example.com")
+    assert api.changes() == []
+
+
+async def test_a_refusal_of_the_api_reaches_the_user(api):
+    api.refuse = "Only the owner may do this"
+    text = await call("add_team_member", email="new@example.com")
+    assert text.startswith("Error:") and "Only the owner may do this" in text
+
+
+async def test_changing_tools_say_so():
+    server.apply_tool_mode("all")
+    tools = {tool.name: tool.annotations for tool in await server.mcp.list_tools()}
+    for name in ("list_teams", "list_team_members"):
+        assert tools[name].read_only_hint is True
+    for name in ("select_team", "share_dataset", "add_team_member"):
+        assert (tools[name].read_only_hint, tools[name].destructive_hint) == (False, False)
+    for name in ("unshare_dataset", "remove_team_member"):
+        assert (tools[name].read_only_hint, tools[name].destructive_hint) == (False, True)
+
+
+# -- The call log -----------------------------------------------------------
+
+
+async def test_a_read_is_reported_once(api):
+    await call("list_datasets")
+    [row] = api.reported()
+    assert row.pop("duration_ms") >= 0
+    assert row == {"tool": "list_datasets", "success": True, "dataset_ids": []}
+
+
+async def test_a_recorded_request_is_not_reported_again(api):
+    await call("share_dataset", dataset_id=NOTES, access="edit")
+    assert api.reported() == []
+    grants = [r for r in api.requests if r.method == "POST"]
+    assert {r.headers["X-Cognee-Tool"] for r in grants} == {"share_dataset"}
+    assert len({r.headers["X-Cognee-Call-Id"] for r in grants}) == 1
+    assert all(r.headers["X-Cognee-Client"] == "mcp" for r in api.requests)
+
+
+async def test_background_ingestion_is_left_to_its_own_request(api):
+    await call("remember", data="note", dataset_id=NOTES, background=True)
+    for task in list(server._background_tasks):
+        await task
+    assert api.reported() == []
+    assert api.requests[-1].headers["X-Cognee-Tool"] == "remember"
+
+
+async def test_a_call_that_never_reached_the_api_is_a_failure(api):
+    await call("remember")
+    with pytest.raises(ToolError):
+        await call("share_dataset", dataset_id=NOTES, access="everything")
+    await wait_for_background_tasks(5)
+    assert [(row["tool"], row["success"], row["dataset_ids"]) for row in api.reported()] == [
+        ("remember", False, []),
+        ("share_dataset", False, [NOTES]),
+    ]
+
+
+async def test_through_the_proxy_there_is_one_row(api):
+    server.apply_tool_mode("default")
+    try:
+        await call("call_tool", name="list_teams", arguments={})
+        await call("search_tools", query="share a private thing")
+        with pytest.raises(ToolError):
+            await call("call_tool", name="my_secret_question", arguments={})
+    finally:
+        server.apply_tool_mode("all")
+    assert [row["tool"] for row in api.reported()] == ["list_teams", "search_tools"]
+    assert "private" not in repr(api.reported())
+
+
+async def test_a_log_that_does_not_answer_changes_nothing(api, monkeypatch):
+    def handle(request):
+        if request.url.path == "/api/v1/activity/calls":
+            raise httpx.ConnectError("down")
+        return api(request)
+
+    server.cognee_client.client._transport = httpx.MockTransport(handle)
+    assert "notes" in await call("list_datasets")

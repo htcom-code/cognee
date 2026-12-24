@@ -30,7 +30,8 @@ Measured conclusion (fastmcp 3.4.5, 500 mock tools, 10 paraphrase queries):
 * Recall, not ranking, is the metric to optimise: the agent receives every
   returned schema and selects for itself, so a tool absent from the window is
   unrecoverable while its rank inside the window costs almost nothing. Hence
-  ``server.TOOL_SEARCH_MAX_RESULTS = 10``, sitting at the knee of the sweep.
+  ``server.TOOL_SEARCH_MAX_RESULTS = 15``: past the knee of the sweep, and more than
+  the tools that are not advertised today.
 * Both rankers are purely lexical and plateau near 80%. The residual misses are
   vocabulary failures no ranker fixes — "wipe out" vs "permanently remove", and
   plural/singular mismatches, since BM25's tokenizer does **no stemming** and it

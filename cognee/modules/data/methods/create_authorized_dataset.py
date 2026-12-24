@@ -2,6 +2,7 @@ import logging
 
 from cognee.infrastructure.databases.exceptions import EntityNotFoundError
 from cognee.infrastructure.databases.relational import get_relational_engine
+from cognee.modules.call_log.current_call import note_call
 from cognee.modules.data.models import Dataset
 from cognee.modules.users.methods import get_user
 from cognee.modules.users.models import User
@@ -32,6 +33,7 @@ async def create_authorized_dataset(dataset_name: str, user: User) -> Dataset:
 
     async with db_engine.get_async_session() as session:
         new_dataset = await create_dataset(dataset_name, user, session)
+    note_call(dataset_ids=[new_dataset.id])
 
     for permission in _DATASET_PERMISSIONS:
         await give_permission_on_dataset(user, new_dataset.id, permission)
