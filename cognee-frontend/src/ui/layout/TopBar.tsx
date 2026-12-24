@@ -1,13 +1,12 @@
 "use client";
 
 import { withBasePath } from "@/utils/withBasePath";
-import { useEffect, useState, useCallback } from "react";
+import { useCallback } from "react";
 import { usePathname } from "next/navigation";
 import { useCurrentUser } from "@/modules/users/useCurrentUser";
 import { useUser } from "@/modules/users/UserContext";
 import { displayName } from "@/modules/users/profileName";
-import getLocalUser from "@/modules/users/getLocalUser";
-import CogneeUser from "@/modules/users/CogneeUser";
+import { useLocalUser } from "@/modules/users/useLocalUser";
 import isCloudEnvironment from "@/utils/isCloudEnvironment";
 
 import Image from "next/image";
@@ -16,6 +15,7 @@ import HelpMenu from "./HelpMenu";
 import ProfileMenu from "./ProfileMenu";
 import { useFilter } from "./FilterContext";
 import { useTenant } from "@/modules/tenant/TenantContext";
+import { NO_TEAM_ID } from "@/modules/tenant/types";
 import isTenantSuspended from "@/modules/tenant/isTenantSuspended";
 import WorkspaceBadge from "./WorkspaceBadge";
 import type { WorkspaceBadgeState } from "./WorkspaceBadge";
@@ -81,18 +81,13 @@ function PlusIcon() {
 }
 
 export default function TopBar() {
-  const [localUser, setLocalUser] = useState<CogneeUser>();
   const cloud = isCloudEnvironment();
   const { data: cloudUser } = useCurrentUser(cloud);
-  const user = cloud ? cloudUser : localUser;
+  const { data: localUser } = useLocalUser();
   const { userMe } = useUser();
   const pathname = usePathname();
   const { workspace, workspaces, setWorkspace } = useFilter();
   const { requestCreateWorkspace, availableTenants, wakeState, tenant } = useTenant();
-
-  useEffect(() => {
-    if (!cloud) getLocalUser().then((u) => { if (u) setLocalUser(u); });
-  }, [cloud]);
 
   // Derive page label
   const basePath = "/" + (pathname.split("/").filter(Boolean)[0] || "");
@@ -223,8 +218,8 @@ export default function TopBar() {
           // The name the person set on their profile, else the sign-in provider's.
           // Without this the header kept showing the old one after a rename, while
           // everyone else in the workspace already saw the new one.
-          userName={cloud ? displayName(userMe?.profile ?? null, user?.name) : user?.name || ""}
-          userEmail={user?.email || ""}
+          userName={cloud ? displayName(userMe?.profile ?? null, cloudUser?.name) : localUser?.email ?? ""}
+          userEmail={cloud ? cloudUser?.email || "" : tenant && tenant.tenant_id !== NO_TEAM_ID ? tenant.tenant_name : ""}
           logoutHref={withBasePath(cloud ? "/api/signout" : "/local-signout")}
         />
       </div>

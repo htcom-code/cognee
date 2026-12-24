@@ -22,11 +22,11 @@ jest.mock("@/modules/tenant/TenantContext", () => ({
     requestCreateWorkspace: jest.fn(),
     availableTenants: [],
     wakeState: "idle",
-    tenant: null,
+    tenant: { tenant_id: "team-1", tenant_name: "Example" },
   }),
 }));
 jest.mock("@/modules/tenant/isTenantSuspended", () => ({ __esModule: true, default: () => false }));
-jest.mock("@/modules/users/getLocalUser", () => ({ __esModule: true, default: async () => null }));
+jest.mock("@/modules/users/useLocalUser", () => ({ useLocalUser: () => ({ data: { email: "grace@example.com" } }) }));
 
 let mockCloud = true;
 jest.mock("@/utils/isCloudEnvironment", () => ({ __esModule: true, default: () => mockCloud }));
@@ -95,14 +95,14 @@ describe("TopBar profile menu name", () => {
     expect(shownName()).toBe("");
   });
 
-  it("leaves the local, signed-out-of-the-cloud user alone", () => {
+  it("shows the address and the team of a self-hosted account", () => {
     mockCloud = false;
     mockProfile = { firstName: "Ada", lastName: "Lovelace" };
 
     render(<TopBar />);
 
-    // The profile is a cloud account fact; in local mode the name is the local
-    // user's, which getLocalUser supplies.
-    expect(shownName()).not.toBe("Ada Lovelace");
+    // The profile is a cloud account fact; a self-hosted server knows the address only.
+    expect(shownName()).toBe("grace@example.com");
+    expect(mockProfileMenu.mock.calls.at(-1)?.[0].userEmail).toBe("Example");
   });
 });
