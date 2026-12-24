@@ -66,6 +66,7 @@ from cognee.modules.users.exceptions.exceptions import UserNotFoundError
 from cognee.modules.users.methods import get_default_user
 from cognee.shared.logging_utils import get_logger
 from cognee.shared.session_id import normalize_session_id
+from cognee.shared.unicode_text import compose_text
 from cognee.shared.utils import telemetry_on_error
 
 logger = get_logger("recall")
@@ -836,6 +837,7 @@ async def recall(
     """
     # Before any lane or the remote branch: a blank session id is no session.
     session_id = normalize_session_id(session_id)
+    query_text = compose_text(query_text)
     # 3: the warning skips this frame and @telemetry_on_error's wrapper.
     query_type = resolve_deprecated_search_type(query_type, stacklevel=3)
     # Before the remote branch, so a call is refused the same way locally and under
