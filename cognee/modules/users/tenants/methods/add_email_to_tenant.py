@@ -18,8 +18,9 @@ from .login_team import get_login_team_id
 async def add_email_to_tenant(email: str, tenant_id: UUID, requester_id: UUID) -> None:
     """Add the person with this address to the tenant, before or after their first login.
 
-    Only an address that may log in with a provider is accepted. It is added whether or not
-    it has an account yet, so the answer does not tell which addresses have one.
+    Only an address that may log in with a provider is accepted, which is any address when
+    membership of a GitHub organization decides. It is added whether or not it has an
+    account yet, so the answer does not tell which addresses have one.
 
     Someone who already has an account keeps the team they are working in and switches when
     they want to. A new account has nothing to switch away from. It joins the login team as
@@ -34,7 +35,7 @@ async def add_email_to_tenant(email: str, tenant_id: UUID, requester_id: UUID) -
 
     email = email.lower()
     config = get_provider_login_config()
-    if config is None or not config.allows(email):
+    if config is None or not config.may_allow(email):
         raise CogneeValidationError(
             message="This address is not allowed to log in to this server.",
             name="EmailNotAllowedError",

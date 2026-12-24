@@ -5,8 +5,8 @@ The routes are in ``cognee/api/v1/users/routers/get_auth_router.py``; this modul
 the settings and everything said to the providers.
 
 Both providers have accounts for anyone, so signing in there proves an email address and
-not that its owner belongs here. ``LOGIN_ALLOWED_EMAILS`` decides that, and login is not
-available without it.
+not that its owner belongs here. ``LOGIN_ALLOWED_EMAILS`` decides that, or for GitHub
+membership of ``LOGIN_GITHUB_ORGANIZATION``, and login is not available without either.
 """
 
 import asyncio
@@ -14,6 +14,7 @@ import base64
 import hashlib
 import hmac
 import os
+import re
 import secrets
 from dataclasses import dataclass, field
 from typing import Any
@@ -63,6 +64,7 @@ GITHUB = LoginProvider(
     scope="user:email",
 )
 _PROVIDERS = (GOOGLE, GITHUB)
+_GITHUB_MEMBERSHIP_URL = "https://api.github.com/user/memberships/orgs/{}"
 
 
 @dataclass(frozen=True)
@@ -84,6 +86,8 @@ class ProviderLoginConfig:
     # The team every account made by this login joins, and who owns it. Both or neither.
     team_name: str | None = None
     team_owner: str | None = None
+    # When set, its members may log in with GitHub, whatever their address.
+    github_organization: str | None = None
 
     def allows(self, email: str) -> bool:
         address = email.lower()
@@ -91,6 +95,13 @@ class ProviderLoginConfig:
             address in self.allowed_emails
             or f"@{address.rpartition('@')[2]}" in self.allowed_emails
         )
+
+    def may_allow(self, email: str) -> bool:
+        """Whether some login could admit this address.
+
+        An organization's member may have any address, and only their own login tells it.
+        """
+        return self.github_organization is not None or self.allows(email)
 
 
 @dataclass(frozen=True)
@@ -135,11 +146,24 @@ def get_provider_login_config() -> ProviderLoginConfig | None:
     if not clients and not missing:
         return None
 
+    organization = _setting("LOGIN_GITHUB_ORGANIZATION") if GITHUB.key in clients else ""
+    if organization and not re.fullmatch(r"[A-Za-z0-9-]+", organization):
+        raise ValueError(
+            "LOGIN_GITHUB_ORGANIZATION takes the name in the organization's address "
+            f"(github.com/NAME), got {organization!r}"
+        )
+
     shared = {
         name: _setting(name)
         for name in ("LOGIN_REDIRECT_URI", "LOGIN_UI_URL", "LOGIN_ALLOWED_EMAILS")
     }
-    missing += [name for name, value in shared.items() if not value]
+    # The list has nobody to decide about when GitHub is the only provider.
+    list_is_optional = bool(organization) and GOOGLE.key not in clients
+    missing += [
+        name
+        for name, value in shared.items()
+        if not value and not (name == "LOGIN_ALLOWED_EMAILS" and list_is_optional)
+    ]
     if missing:
         raise ValueError(f"Provider login is partly configured. Also set: {', '.join(missing)}")
 
@@ -154,8 +178,9 @@ def get_provider_login_config() -> ProviderLoginConfig | None:
         allowed_emails=_parse_allowed_emails(shared["LOGIN_ALLOWED_EMAILS"]),
         team_name=team_name or None,
         team_owner=team_owner or None,
+        github_organization=organization or None,
     )
-    if team_owner and not config.allows(team_owner):
+    if team_owner and not config.may_allow(team_owner):
         raise ValueError("LOGIN_TEAM_OWNER must be an address LOGIN_ALLOWED_EMAILS lets in")
     return config
 
@@ -208,11 +233,15 @@ def get_authorization_url(
 ) -> str:
     """The provider's page the browser is sent to."""
     digest = hashlib.sha256(transaction.code_verifier.encode()).digest()
+    scope = client.provider.scope
+    if client.provider is GITHUB and config.github_organization:
+        # For an OAuth App. A GitHub App ignores scopes and needs the permission instead.
+        scope += " read:org"
     query = {
         "response_type": "code",
         "client_id": client.client_id,
         "redirect_uri": config.redirect_uri,
-        "scope": client.provider.scope,
+        "scope": scope,
         "state": transaction.state,
         "code_challenge": base64.urlsafe_b64encode(digest).rstrip(b"=").decode(),
         "code_challenge_method": "S256",
@@ -223,11 +252,18 @@ def get_authorization_url(
 
 
 async def _request_json(
-    session: aiohttp.ClientSession, method: str, url: str, **kwargs: Any
+    session: aiohttp.ClientSession,
+    method: str,
+    url: str,
+    not_found: str = "provider_error",
+    **kwargs: Any,
 ) -> Any:
+    """Return the answer. ``not_found`` is the error code of a 404."""
     # A redirect must never replay the client secret or a token to another host.
     try:
         async with session.request(method, url, allow_redirects=False, **kwargs) as response:
+            if response.status == 404:
+                raise ProviderLoginError(not_found)
             if response.status != 200:
                 raise ProviderLoginError("provider_error")
             return await response.json()
@@ -271,17 +307,27 @@ async def fetch_allowed_email(
         # GitHub answers a refused code with status 200 and an error.
         if not tokens.get("access_token"):
             raise ProviderLoginError("provider_error")
-        body = await _request_json(
-            session,
-            "GET",
-            client.provider.emails_url,
-            headers={"Authorization": f"Bearer {tokens['access_token']}"},
-        )
+        headers = {"Authorization": f"Bearer {tokens['access_token']}"}
+        by_membership = client.provider is GITHUB and config.github_organization is not None
+        if by_membership:
+            membership = await _request_json(
+                session,
+                "GET",
+                _GITHUB_MEMBERSHIP_URL.format(config.github_organization),
+                not_found="not_a_member",
+                headers=headers,
+            )
+            # An invitation that was not accepted yet is answered as well, as pending.
+            if membership["state"] != "active":
+                raise ProviderLoginError("not_a_member")
+        body = await _request_json(session, "GET", client.provider.emails_url, headers=headers)
 
     emails = _verified_emails(client.provider, body)
     if not emails:
         raise ProviderLoginError("email_not_verified")
     allowed = next((email for email in emails if config.allows(email)), None)
+    if allowed is None and by_membership:
+        return emails[0]
     if allowed is None:
         raise ProviderLoginError("email_not_allowed")
     return allowed

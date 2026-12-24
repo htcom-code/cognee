@@ -16,6 +16,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   account_exists: "An account with a password already uses your email. Sign in with the password, or ask your administrator.",
   account_inactive: "Your account is inactive. Ask your administrator.",
   email_not_allowed: "Your email is not on the list of people who may sign in. Ask your administrator.",
+  not_a_member: "Your GitHub account is not a member of the organization that may sign in. Accept the invitation if you have one, or ask your administrator.",
   email_not_verified: "Please verify your email with the provider before signing in.",
 };
 
