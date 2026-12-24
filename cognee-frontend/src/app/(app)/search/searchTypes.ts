@@ -1,3 +1,4 @@
+import type { Translator } from "@/i18n/types";
 import type { ConversationSearchType } from "@/modules/searchHistory/conversations";
 
 /**
@@ -27,36 +28,33 @@ export interface SearchTypeOption {
 // Keyed rather than listed so a third type cannot be added without its
 // option: the record is exhaustive over SearchTypeId at compile time, which a
 // find() over a list with a fallback never was.
-const OPTIONS: Record<SearchTypeId, SearchTypeOption> = {
-  text: {
+const OPTIONS: Record<SearchTypeId, (t: Translator<"search">) => SearchTypeOption> = {
+  text: (t) => ({
     id: "text",
-    label: "Text",
-    hint: "Ask a question about documents and the knowledge graph.",
-    placeholder: "Ask a question about your data...",
-    suggestions: [
-      "What are the main entities?",
-      "Summarize the uploaded documents",
-      "What relationships exist in the data?",
-    ],
-  },
-  code: {
+    label: t("text.label"),
+    hint: t("text.hint"),
+    placeholder: t("text.placeholder"),
+    suggestions: [t("text.entities"), t("text.summary"), t("text.relationships")],
+  }),
+  code: (t) => ({
     id: "code",
-    label: "Code",
-    hint: "Look up a function, class or file by name in a connected repository.",
-    placeholder: "Search a function, class or file name...",
+    label: t("code.label"),
+    hint: t("code.hint"),
+    placeholder: t("code.placeholder"),
+    // Commands that codeIntent.ts reads in English, so they are not translated.
     suggestions: ["Show the architecture", "List the API routes", "List the modules"],
-  },
+  }),
 };
 
 /** In the order the control shows them. */
-export const SEARCH_TYPES: readonly SearchTypeOption[] = [OPTIONS.text, OPTIONS.code];
+export function searchTypeOptions(t: Translator<"search">): SearchTypeOption[] {
+  return [OPTIONS.text(t), OPTIONS.code(t)];
+}
 
 export const DEFAULT_SEARCH_TYPE: SearchTypeId = "text";
 
-export const GITHUB_HINT = "For GitHub repositories, use Code — it looks up functions, classes and files by name.";
-
-export function searchTypeOption(id: SearchTypeId): SearchTypeOption {
-  return OPTIONS[id];
+export function searchTypeOption(id: SearchTypeId, t: Translator<"search">): SearchTypeOption {
+  return OPTIONS[id](t);
 }
 
 /**

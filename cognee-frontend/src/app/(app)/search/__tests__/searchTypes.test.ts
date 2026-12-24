@@ -1,4 +1,7 @@
-import { DEFAULT_SEARCH_TYPE, isRepositoryDataset, isSearchTypeId, SEARCH_TYPES, searchTypeOption } from "../searchTypes";
+import { englishTranslator } from "@/i18n/testing";
+import { DEFAULT_SEARCH_TYPE, isRepositoryDataset, isSearchTypeId, searchTypeOption, searchTypeOptions } from "../searchTypes";
+
+const t = englishTranslator("search");
 
 describe("searchTypes", () => {
   it("starts on Text, which is what every search was before the selector existed", () => {
@@ -6,20 +9,20 @@ describe("searchTypes", () => {
   });
 
   it("offers exactly the two types the page renders", () => {
-    expect(SEARCH_TYPES.map((t) => t.id)).toEqual(["text", "code"]);
-    expect(SEARCH_TYPES.map((t) => t.label)).toEqual(["Text", "Code"]);
+    expect(searchTypeOptions(t).map((type) => type.id)).toEqual(["text", "code"]);
+    expect(searchTypeOptions(t).map((type) => type.label)).toEqual(["Text", "Code"]);
   });
 
   // Code is a name lookup, not a question, and the box is the same box — the
   // placeholder is the only thing that says so before the first search.
   it("tells the two apart by what to type", () => {
-    expect(searchTypeOption("text").placeholder).toMatch(/question/i);
-    expect(searchTypeOption("code").placeholder).toMatch(/function, class or file name/i);
+    expect(searchTypeOption("text", t).placeholder).toMatch(/question/i);
+    expect(searchTypeOption("code", t).placeholder).toMatch(/function, class or file name/i);
   });
 
   it("gives each type starting points of its own", () => {
-    expect(searchTypeOption("code").suggestions).toContain("Show the architecture");
-    expect(searchTypeOption("text").suggestions).not.toContain("Show the architecture");
+    expect(searchTypeOption("code", t).suggestions).toContain("Show the architecture");
+    expect(searchTypeOption("text", t).suggestions).not.toContain("Show the architecture");
   });
 
   it.each(["text", "code"])("recognises %s as a stored id", (id) => {

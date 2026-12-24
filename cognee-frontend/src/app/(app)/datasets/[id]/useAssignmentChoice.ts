@@ -1,11 +1,12 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useRef, useState } from "react";
-import { saveAssignment } from "./saveAssignment";
+import { saveAssignment, type AssignmentLabel } from "./saveAssignment";
 
 interface AssignmentChoiceOptions {
   /** What is being chosen, as the toasts name it: "Prompt", "Ontology", ... */
-  label: string;
+  label: AssignmentLabel;
   datasetId: string;
   datasetName: string;
   /** The choice as a toast shows it. */
@@ -53,7 +54,8 @@ interface PendingSave {
  * save, or `setConfirmed`) it knows better than the read, which may have been
  * taken before that.
  */
-export function useAssignmentChoice({ label, datasetId, datasetName, describe = (choice) => choice ?? "Automatic", save, onChanged }: AssignmentChoiceOptions): AssignmentChoice {
+export function useAssignmentChoice({ label, datasetId, datasetName, describe, save, onChanged }: AssignmentChoiceOptions): AssignmentChoice {
+  const t = useTranslations("dataset");
   const [selected, setSelected] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const stored = useRef<string | null>(null);
@@ -84,7 +86,7 @@ export function useAssignmentChoice({ label, datasetId, datasetName, describe = 
     const alreadySaving = newest.current !== null && newest.current.choice === choice;
     if (alreadyStored || alreadySaving) return;
 
-    const shownAs = describe(choice);
+    const shownAs = describe ? describe(choice) : choice ?? t("choices.automatic");
     const thisSave: PendingSave = { choice };
     const startedIn = generation.current;
     picked.current = true;
@@ -95,6 +97,7 @@ export function useAssignmentChoice({ label, datasetId, datasetName, describe = 
     const isNewest = () => newest.current === thisSave;
     const supersededByStoredValue = () => generation.current !== startedIn;
     void saveAssignment({
+      t,
       label,
       choice: shownAs,
       datasetId,

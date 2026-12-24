@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import { useNavbar } from "../NavbarContext";
 import NavbarFooter from "./NavbarFooter";
@@ -7,7 +8,7 @@ import NavbarNavItem from "./NavbarNavItem";
 import NavbarSectionLabel from "./NavbarSectionLabel";
 import { useTenant } from "@/modules/tenant/TenantContext";
 import isCloudEnvironment from "@/utils/isCloudEnvironment";
-import type { NavItem } from "./NavbarNavItem";
+import type { NavItem, NavText } from "./NavbarNavItem";
 
 // Sidebar widths (px). The rail shows icons only; collapsing only applies on
 // desktop, matching the Tailwind `sm` breakpoint (640px) used below.
@@ -111,42 +112,43 @@ const POD_DEPENDENT_LINKS = new Set([
 ]);
 
 interface NavSection {
-  label: string;
+  label: NavText;
   items: NavItem[];
 }
 
 const NAV_SECTIONS: NavSection[] = [
   {
-    label: "General",
+    label: "general",
     items: [
-      { text: "Overview", link: "/dashboard", icon: HouseIcon },
+      { text: "overview", link: "/dashboard", icon: HouseIcon },
       {
-        text: "Datasets",
+        text: "datasets",
         link: "/datasets",
         icon: DatabaseIcon,
         // Both live inside datasets: skills are scoped to one, and sessions
         // become dataset data. The submenu only unfolds inside the subtree.
         children: [
-          { text: "Sessions", link: "/sessions", icon: SessionsIcon },
-          { text: "Skills", link: "/skills", icon: SkillsIcon },
+          { text: "sessions", link: "/sessions", icon: SessionsIcon },
+          { text: "skills", link: "/skills", icon: SkillsIcon },
         ],
       },
-      { text: "Graph", link: "/knowledge-graph", icon: GraphIcon },
-      { text: "Search", link: "/search", icon: SearchIcon },
+      { text: "graph", link: "/knowledge-graph", icon: GraphIcon },
+      { text: "search", link: "/search", icon: SearchIcon },
       // The log of a self-hosted server. Cloud shows its activity elsewhere.
-      ...(isCloudEnvironment() ? [] : [{ text: "Activity", link: "/activity", icon: ActivityIcon }]),
+      ...(isCloudEnvironment() ? [] : [{ text: "activity", link: "/activity", icon: ActivityIcon } as const]),
     ],
   },
   {
-    label: "Connect",
+    label: "connect",
     items: [
-      { text: "Integrations", link: "/integrations", icon: IntegrationsIcon },
-      { text: "API Keys", link: "/api-keys", icon: KeyIcon },
+      { text: "integrations", link: "/integrations", icon: IntegrationsIcon },
+      { text: "apiKeys", link: "/api-keys", icon: KeyIcon },
     ],
   },
 ];
 
 export default function CustomAppShellNavbar() {
+  const t = useTranslations("navigation");
   const pathname = usePathname();
   const { isOpen, close, collapsed, toggleCollapsed } = useNavbar();
   const { tenantReady } = useTenant();
@@ -181,8 +183,8 @@ export default function CustomAppShellNavbar() {
             edge that fades in on hover (Notion-style). No dedicated header row. */}
         <button
           onClick={toggleCollapsed}
-          aria-label={railed ? "Expand sidebar" : "Collapse sidebar"}
-          title={railed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={t(railed ? "expand" : "collapse")}
+          title={t(railed ? "expand" : "collapse")}
           className="cursor-pointer hidden sm:flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
           style={{ position: "absolute", top: 8, right: 6, width: 18, height: 44, borderRadius: 6, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.08)", zIndex: 10 }}
           onMouseEnter={e => ((e.currentTarget as HTMLElement).style.background = "rgba(255,255,255,0.12)")}
@@ -198,7 +200,7 @@ export default function CustomAppShellNavbar() {
         <div className="flex sm:hidden items-center justify-end flex-shrink-0 px-3" style={{ height: 40 }}>
           <button
             onClick={close}
-            aria-label="Close navigation"
+            aria-label={t("close")}
             className="cursor-pointer"
             style={{ background: "none", border: "none", fontSize: 20, color: "rgba(255,255,255,0.6)", padding: 4 }}
           >
@@ -210,7 +212,7 @@ export default function CustomAppShellNavbar() {
         <nav className="flex-1 overflow-y-auto px-3 py-2">
           {NAV_SECTIONS.map((section) => (
             <div key={section.label} className="mb-4">
-              <NavbarSectionLabel label={section.label} railed={railed} />
+              <NavbarSectionLabel label={t(section.label)} railed={railed} />
               {section.items.map((item) => (
                 <NavbarNavItem
                   key={item.link}

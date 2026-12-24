@@ -1,9 +1,9 @@
-export function formatDate(dateStr?: string, withTime = false): string {
+export function formatDate(dateStr?: string, withTime = false, locale = "en-US"): string {
   if (!dateStr) return "—";
   const d = new Date(dateStr);
-  const date = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const date = d.toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric" });
   if (!withTime) return date;
-  const time = d.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: false });
+  const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: false });
   return `${date}, ${time}`;
 }
 

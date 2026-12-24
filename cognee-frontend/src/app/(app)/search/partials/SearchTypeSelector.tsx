@@ -1,7 +1,8 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useRef } from "react";
-import { SEARCH_TYPES, type SearchTypeId } from "@/app/(app)/search/searchTypes";
+import { searchTypeOptions, type SearchTypeId } from "@/app/(app)/search/searchTypes";
 
 interface SearchTypeSelectorProps {
   value: SearchTypeId;
@@ -59,27 +60,29 @@ const ARROW_STEP: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowL
  * tab order, and the arrow keys move between them.
  */
 export default function SearchTypeSelector({ value, onChange }: SearchTypeSelectorProps): React.ReactElement {
+  const t = useTranslations("search");
+  const searchTypes = searchTypeOptions(t);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>): void => {
     const step = ARROW_STEP[event.key];
     if (step === undefined) return;
     event.preventDefault();
-    const current = SEARCH_TYPES.findIndex((type) => type.id === value);
-    const next = (current + step + SEARCH_TYPES.length) % SEARCH_TYPES.length;
-    onChange(SEARCH_TYPES[next].id);
+    const current = searchTypes.findIndex((type) => type.id === value);
+    const next = (current + step + searchTypes.length) % searchTypes.length;
+    onChange(searchTypes[next].id);
     optionRefs.current[next]?.focus();
   };
 
   return (
     <div
       role="radiogroup"
-      aria-label="Search type"
+      aria-label={t("type")}
       data-testid="search-type-selector"
       onKeyDown={handleKeyDown}
       style={{ display: "flex", alignItems: "center", gap: 6 }}
     >
-      {SEARCH_TYPES.map((type, index) => {
+      {searchTypes.map((type, index) => {
         const isSelected = type.id === value;
         return (
           <button

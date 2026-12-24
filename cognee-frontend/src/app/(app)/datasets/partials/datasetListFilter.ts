@@ -2,16 +2,8 @@ import type { DisplayStatus } from "@/app/(app)/datasets/brainsTypes";
 
 export type StatusFilter = "all" | "ready" | "processing" | "attention";
 
-export const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
-  { value: "all", label: "All" },
-  { value: "ready", label: "Ready" },
-  { value: "processing", label: "Processing" },
-  { value: "attention", label: "Attention" },
-];
+export const STATUS_FILTERS: readonly StatusFilter[] = ["all", "ready", "processing", "attention"];
 
-// One bucket per status, not status arrays per bucket: a Record keyed by the
-// full DisplayStatus union means adding a status without placing it here is a
-// compile error, instead of it silently matching no chip.
 const STATUS_BUCKET: Record<Exclude<DisplayStatus, "loading">, Exclude<StatusFilter, "all">> = {
   completed: "ready",
   // An empty dataset has nothing left to process and nothing wrong with it,

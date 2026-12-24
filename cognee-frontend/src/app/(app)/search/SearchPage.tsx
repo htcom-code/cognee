@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useCogniInstance, useTenant } from "@/modules/tenant/TenantProvider";
 import { useFilter } from "@/ui/layout/FilterContext";
@@ -32,6 +33,7 @@ import CodeSearchHint from "./partials/CodeSearchHint";
 import HistorySkeleton from "./partials/HistorySkeleton";
 import MarkdownContent from "./partials/MarkdownContent";
 import SearchTypeSelector from "./partials/SearchTypeSelector";
+import type en from "@/i18n/messages/en.json";
 
 // Conversations ARE backend sessions: the conversation id doubles as the
 // session_id sent with every recall, so the backend records each Q&A and the
@@ -48,23 +50,24 @@ const PRESUMED_HISTORY_ROWS = 3;
 const MAX_SKELETON_ROWS = 6;
 
 // What a pending answer says about itself, per stage the pod streams.
-const STAGE_LABELS: Record<string, string> = {
-  retrieving: "Searching your data…",
-  generating: "Writing…",
-};
+type AnswerStage = keyof typeof en["search"]["stages"];
+
+function isAnswerStage(stage: string | undefined): stage is AnswerStage {
+  return stage === "retrieving" || stage === "generating";
+}
 
 // ── Date grouping ──
 
-function dateLabel(dateStr: string): string {
+function dateLabel(dateStr: string): keyof typeof en["search"]["dates"] {
   const d = new Date(dateStr);
   const now = new Date();
   const diffMs = now.getTime() - d.getTime();
   const diffDays = Math.floor(diffMs / 86400000);
-  if (diffDays === 0) return "Today";
-  if (diffDays === 1) return "Yesterday";
-  if (diffDays < 7) return "This week";
-  if (diffDays < 30) return "This month";
-  return "Older";
+  if (diffDays === 0) return "today";
+  if (diffDays === 1) return "yesterday";
+  if (diffDays < 7) return "week";
+  if (diffDays < 30) return "month";
+  return "older";
 }
 
 // ── Icons ──
@@ -82,6 +85,7 @@ function SendIcon({ active }: { active: boolean }) {
 // ── Main ──
 
 export default function SearchPage() {
+  const t = useTranslations("search");
   const { cogniInstance, isInitializing } = useCogniInstance();
   const { hasAccess, tenantReady } = useTenant();
   const { selectedDataset, datasets } = useFilter();
@@ -379,7 +383,7 @@ export default function SearchPage() {
           conversations: dropMessage(state.conversations, convoId, loadingMsg.id),
         }));
       } else {
-        const content = err instanceof Error ? err.message : "Search failed";
+        const content = err instanceof Error ? err.message : t("failed");
         patchAnswer((m) => ({ ...m, content, loading: false, stage: undefined, error: true }));
       }
     } finally {
@@ -395,12 +399,12 @@ export default function SearchPage() {
     }
   };
 
-  const { suggestions, placeholder } = searchTypeOption(searchType);
+  const { suggestions, placeholder } = searchTypeOption(searchType, t);
 
   const isEmpty = messages.length === 0;
 
   // Group conversations by date
-  const grouped: { label: string; items: Conversation[] }[] = [];
+  const grouped: { label: ReturnType<typeof dateLabel>; items: Conversation[] }[] = [];
   const labelOrder: string[] = [];
   for (const c of allConversations) {
     const lbl = dateLabel(c.updatedAt);
@@ -415,8 +419,8 @@ export default function SearchPage() {
       {/* Header */}
       <div style={{ padding: "24px 32px 16px", display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexShrink: 0 }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <h1 style={{ fontSize: 20, fontWeight: 300, color: "#EDECEA", margin: 0, fontFamily: '"TWKLausanne", sans-serif' }}>Search</h1>
-          <p style={{ fontSize: 14, color: "rgba(237,236,234,0.55)", margin: 0 }}>Ask questions about your knowledge graph and agent memory.</p>
+          <h1 style={{ fontSize: 20, fontWeight: 300, color: "#EDECEA", margin: 0, fontFamily: '"TWKLausanne", sans-serif' }}>{t("title")}</h1>
+          <p style={{ fontSize: 14, color: "rgba(237,236,234,0.55)", margin: 0 }}>{t("subtitle")}</p>
         </div>
       </div>
 
@@ -428,12 +432,12 @@ export default function SearchPage() {
         <div style={{ width: 260, borderRight: "1px solid rgba(255,255,255,0.08)", display: "flex", flexDirection: "column", flexShrink: 0 }}>
           {/* Sidebar header */}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "14px 16px", borderBottom: "1px solid rgba(255,255,255,0.08)" }}>
-            <span style={{ fontSize: 13, fontWeight: 700, color: "#EDECEA" }}>History</span>
+            <span style={{ fontSize: 13, fontWeight: 700, color: "#EDECEA" }}>{t("history")}</span>
             <div style={{ display: "flex", gap: 4 }}>
-              <button onClick={newConversation} className="cursor-pointer rounded p-1" style={{ background: "none", border: "none", color: "#BC9BFF", display: "flex" }} title="New conversation">
+              <button onClick={newConversation} className="cursor-pointer rounded p-1" style={{ background: "none", border: "none", color: "#BC9BFF", display: "flex" }} title={t("newConversation")}>
                 <PlusIcon />
               </button>
-              <button onClick={() => setSidebarOpen(false)} className="cursor-pointer rounded p-1" style={{ background: "none", border: "none", color: "rgba(237,236,234,0.5)", display: "flex" }} title="Close sidebar">
+              <button onClick={() => setSidebarOpen(false)} className="cursor-pointer rounded p-1" style={{ background: "none", border: "none", color: "rgba(237,236,234,0.5)", display: "flex" }} title={t("closeSidebar")}>
                 <SidebarIcon />
               </button>
             </div>
@@ -444,13 +448,13 @@ export default function SearchPage() {
             {allConversations.length === 0 && pendingHistory === 0 && (
               <div style={{ padding: "24px 12px", textAlign: "center" }}>
                 <span style={{ fontSize: 12, color: "rgba(237,236,234,0.35)" }}>
-                  {historyFailed ? "Couldn't load past conversations" : "No conversations yet"}
+                  {historyFailed ? t("historyFailed") : t("noConversations")}
                 </span>
               </div>
             )}
             {grouped.map((group) => (
               <div key={group.label}>
-                <span style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(237,236,234,0.35)", padding: "10px 8px 4px", textTransform: "uppercase", letterSpacing: "0.04em" }}>{group.label}</span>
+                <span style={{ display: "block", fontSize: 11, fontWeight: 500, color: "rgba(237,236,234,0.35)", padding: "10px 8px 4px", textTransform: "uppercase", letterSpacing: "0.04em" }}>{t(`dates.${group.label}`)}</span>
                 {group.items.map((c) => (
                   <div
                     key={c.id}
@@ -497,7 +501,7 @@ export default function SearchPage() {
         {/* Sidebar toggle when collapsed */}
         {!sidebarOpen && (
           <div style={{ padding: "10px 12px 0" }}>
-            <button onClick={() => setSidebarOpen(true)} className="cursor-pointer rounded p-1.5" style={{ background: "none", border: "none", color: "rgba(237,236,234,0.5)", display: "flex" }} title="Open history">
+            <button onClick={() => setSidebarOpen(true)} className="cursor-pointer rounded p-1.5" style={{ background: "none", border: "none", color: "rgba(237,236,234,0.5)", display: "flex" }} title={t("openHistory")}>
               <SidebarIcon />
             </button>
           </div>
@@ -507,7 +511,7 @@ export default function SearchPage() {
         <div style={{ flex: 1, overflowY: "auto", padding: "24px 32px" }}>
           {isEmpty && (
             <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", gap: 16 }}>
-              <h2 style={{ fontSize: 20, fontWeight: 300, color: "#EDECEA", margin: 0, fontFamily: '"TWKLausanne", sans-serif', textAlign: "center" }}>What are you looking for today?</h2>
+              <h2 style={{ fontSize: 20, fontWeight: 300, color: "#EDECEA", margin: 0, fontFamily: '"TWKLausanne", sans-serif', textAlign: "center" }}>{t("heading")}</h2>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center", marginTop: 8 }}>
                 {suggestions.map((s) => (
                   <button
@@ -561,8 +565,8 @@ export default function SearchPage() {
                         <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#6510F4", animation: "pulse 1.2s ease-in-out infinite" }} />
                         <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#6510F4", animation: "pulse 1.2s ease-in-out infinite 0.2s" }} />
                         <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#6510F4", animation: "pulse 1.2s ease-in-out infinite 0.4s" }} />
-                        {msg.stage && STAGE_LABELS[msg.stage] && (
-                          <span style={{ fontSize: 12, color: "rgba(237,236,234,0.5)", marginLeft: 4 }}>{STAGE_LABELS[msg.stage]}</span>
+                        {isAnswerStage(msg.stage) && (
+                          <span style={{ fontSize: 12, color: "rgba(237,236,234,0.5)", marginLeft: 4 }}>{t(`stages.${msg.stage}`)}</span>
                         )}
                       </div>
                     )}

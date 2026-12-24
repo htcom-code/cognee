@@ -1,6 +1,6 @@
 "use client";
 
-import { GITHUB_HINT } from "@/app/(app)/search/searchTypes";
+import { useTranslations } from "next-intl";
 
 function InfoIcon() {
   return (
@@ -35,7 +35,7 @@ export default function CodeSearchHint(): React.ReactElement {
       }}
     >
       <InfoIcon />
-      <span>{GITHUB_HINT}</span>
+      <span>{useTranslations("search")("githubHint")}</span>
     </div>
   );
 }

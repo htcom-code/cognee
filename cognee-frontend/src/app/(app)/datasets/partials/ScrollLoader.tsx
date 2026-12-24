@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { type ReactElement, type RefObject, useEffect, useRef } from "react";
 import { fmtCount } from "@/utils/formatCount";
 
@@ -30,7 +31,7 @@ export default function ScrollLoader({
   autoLoad = true,
   onLoadMore,
   rootRef,
-  noun = "documents",
+  noun: nounKey = "documents",
   compact,
 }: {
   loaded: number;
@@ -42,9 +43,11 @@ export default function ScrollLoader({
   autoLoad?: boolean;
   onLoadMore: () => void;
   rootRef?: RefObject<HTMLElement | null>;
-  noun?: string;
+  noun?: "documents" | "files";
   compact?: boolean;
 }): ReactElement | null {
+  const t = useTranslations("datasets.list");
+  const noun = t(nounKey);
   const sentinel = useRef<HTMLDivElement | null>(null);
 
   const atCap = loaded >= maxLoaded;
@@ -104,20 +107,22 @@ export default function ScrollLoader({
       }}
     >
       {busy && hasMore ? (
-        <span>Loading more…</span>
+        <span>{t("loadingMore")}</span>
       ) : (
         <span>
-          {fmtCount(loaded)}{total === null ? " loaded" : ` of ${fmtCount(Math.max(total, loaded))}`} {noun}
+          {total === null
+            ? t("loaded", { loaded: fmtCount(loaded), noun })
+            : t("loadedOf", { loaded: fmtCount(loaded), total: fmtCount(Math.max(total, loaded)), noun })}
         </span>
       )}
 
       {atCap && more && (total === null || loaded < total) && (
         <span style={{ color: "rgba(237,236,234,0.3)", textAlign: "center" }}>
-          This view is limited to {fmtCount(maxLoaded)} {noun}.
+          {t("limited", { max: fmtCount(maxLoaded), noun })}
         </span>
       )}
 
-      {error && <span role="alert">Couldn’t load more {noun}. Try again.</span>}
+      {error && <span role="alert">{t("failed", { noun })}</span>}
 
       {/* Scrolling is the normal path; the button is the fallback for anyone
           whose browser has no IntersectionObserver, and for keyboard users. */}
@@ -136,7 +141,7 @@ export default function ScrollLoader({
             cursor: "pointer",
           }}
         >
-          {error ? "Retry loading more" : "Load more"}
+          {error ? t("retry") : t("more")}
         </button>
       )}
     </div>

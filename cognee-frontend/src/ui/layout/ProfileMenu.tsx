@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback } from "react";
 import Link from "next/link";
 import useBoolean from "@/utils/useBoolean";
@@ -32,6 +33,7 @@ interface ProfileMenuProps {
 }
 
 export default function ProfileMenu({ userName, userEmail, profileHref = "/settings", logoutHref = "/api/signout" }: ProfileMenuProps) {
+  const t = useTranslations("header");
   const { value: isOpen, toggle, setFalse: close } = useBoolean(false);
   const closeCallback = useCallback(() => close(), [close]);
   const containerRef = useOutsideClick<HTMLDivElement>(closeCallback, isOpen);
@@ -42,7 +44,7 @@ export default function ProfileMenu({ userName, userEmail, profileHref = "/setti
     <div ref={containerRef} className="relative">
       <button
         onClick={toggle}
-        aria-label="Account menu"
+        aria-label={t("accountMenu")}
         aria-expanded={isOpen}
         className="flex items-center justify-center rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BC9BFF]"
         style={{ width: 28, height: 28, background: "#6C47FF", border: "none" }}
@@ -91,7 +93,7 @@ export default function ProfileMenu({ userName, userEmail, profileHref = "/setti
             style={{ fontSize: 13, color: "#EDECEA", textDecoration: "none" }}
           >
             <PersonIcon />
-            Profile
+            {t("profile")}
           </Link>
 
           <div style={{ height: 1, background: "rgba(255,255,255,0.08)", margin: "2px -6px" }} />
@@ -103,7 +105,7 @@ export default function ProfileMenu({ userName, userEmail, profileHref = "/setti
             style={{ fontSize: 13, color: "#FF8A80", textDecoration: "none" }}
           >
             <LogoutIcon />
-            Log out
+            {t("logOut")}
           </a>
         </div>
       )}

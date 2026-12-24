@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ReactElement } from "react";
 import { BORDER_SOFT, TEXT, TEXT_MUTED, inputStyle } from "@/ui/elements/panelTokens";
 import { STATUS_FILTERS, type StatusFilter } from "@/app/(app)/datasets/partials/datasetListFilter";
@@ -13,23 +14,24 @@ interface DatasetListFiltersProps {
 
 /** Search and status chips above the dataset list. */
 export default function DatasetListFilters({ search, status, onSearch, onStatus }: DatasetListFiltersProps): ReactElement {
+  const t = useTranslations("datasets");
   return (
     <div style={{ padding: "10px 12px", borderBottom: `1px solid ${BORDER_SOFT}`, display: "flex", flexDirection: "column", gap: 8, flexShrink: 0 }}>
       <input
-        aria-label="Search datasets"
-        placeholder="Search datasets"
+        aria-label={t("searchDatasets")}
+        placeholder={t("searchDatasets")}
         value={search}
         onChange={(event) => onSearch(event.target.value)}
         style={{ ...inputStyle, height: 32, fontSize: 13 }}
       />
-      <div role="group" aria-label="Filter by status" className="flex" style={{ gap: 4 }}>
+      <div role="group" aria-label={t("filterByStatus")} className="flex" style={{ gap: 4 }}>
         {STATUS_FILTERS.map((filter) => {
-          const active = filter.value === status;
+          const active = filter === status;
           return (
             <button
-              key={filter.value}
+              key={filter}
               aria-pressed={active}
-              onClick={() => onStatus(filter.value)}
+              onClick={() => onStatus(filter)}
               style={{
                 fontSize: 11,
                 padding: "3px 8px",
@@ -40,7 +42,7 @@ export default function DatasetListFilters({ search, status, onSearch, onStatus 
                 color: active ? TEXT : TEXT_MUTED,
               }}
             >
-              {filter.label}
+              {t(`filters.${filter}`)}
             </button>
           );
         })}

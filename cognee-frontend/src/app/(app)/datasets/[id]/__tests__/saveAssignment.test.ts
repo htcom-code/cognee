@@ -3,9 +3,10 @@ const mockCaptureException = jest.fn();
 jest.mock("@mantine/notifications", () => ({ notifications: { show: (...args: unknown[]) => mockShow(...args) } }));
 jest.mock("@/utils/monitoring", () => ({ captureException: (...args: unknown[]) => mockCaptureException(...args) }));
 
+import { englishTranslator } from "@/i18n/testing";
 import { saveAssignment } from "../saveAssignment";
 
-const base = { label: "Prompt", choice: "Legal", datasetId: "ds-1", datasetName: "Contracts" };
+const base = { t: englishTranslator("dataset"), label: "Prompt" as const, choice: "Legal", datasetId: "ds-1", datasetName: "Contracts" };
 
 beforeEach(() => jest.clearAllMocks());
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { withBasePath } from "@/utils/withBasePath";
 import { useState } from "react";
 import { Flex, Text, Title, TextInput, PasswordInput, Button } from "@mantine/core";
@@ -16,6 +17,7 @@ const INPUT_CLASSNAMES = {
 };
 
 export default function LocalSignInForm() {
+  const t = useTranslations("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -46,11 +48,11 @@ export default function LocalSignInForm() {
         });
         const detail = data?.detail;
         if (detail === "LOGIN_BAD_CREDENTIALS") {
-          setError("Invalid email or password.");
+          setError(t("badCredentials"));
         } else if (detail === "LOGIN_USER_NOT_VERIFIED") {
-          setError("Please verify your email before signing in.");
+          setError(t("notVerified"));
         } else {
-          setError(typeof detail === "string" ? detail : "Login failed. Please try again.");
+          setError(typeof detail === "string" ? detail : t("failed"));
         }
         return;
       }
@@ -59,11 +61,9 @@ export default function LocalSignInForm() {
       window.location.href = mcpLogin ? `${localApiUrl}/api/v1/auth/mcp-login?${mcpLogin}` : withBasePath("/");
     } catch (err) {
       if (err instanceof TypeError) {
-        setError(
-          "Cannot connect to the server at " + localApiUrl + ". Is it running?"
-        );
+        setError(t("unreachable", { url: localApiUrl }));
       } else {
-        setError("Something went wrong. Please try again.");
+        setError(t("unexpected"));
       }
     } finally {
       setIsLoading(false);
@@ -78,10 +78,10 @@ export default function LocalSignInForm() {
           className="!text-[2.5rem] !font-light !leading-[1.1] !tracking-[-0.04em] !text-[#EDECEA]"
           style={{ fontFamily: '"TWKLausanne", sans-serif' }}
         >
-          Welcome back
+          {t("title")}
         </Title>
         <Text size="sm" className="!text-[#EDECEA]/85 !font-light !text-center">
-          Sign in to Cognee
+          {t("subtitle")}
         </Text>
       </Flex>
 
@@ -99,7 +99,7 @@ export default function LocalSignInForm() {
 
       <form onSubmit={handleSubmit} className="w-full flex flex-col gap-[0.75rem]">
         <TextInput
-          label="Email"
+          label={t("email")}
           type="email"
           value={email}
           onChange={(e) => setEmail(e.currentTarget.value)}
@@ -109,7 +109,7 @@ export default function LocalSignInForm() {
         />
 
         <PasswordInput
-          label="Password"
+          label={t("password")}
           value={password}
           onChange={(e) => setPassword(e.currentTarget.value)}
           required
@@ -125,7 +125,7 @@ export default function LocalSignInForm() {
           className="!w-full !rounded-full !bg-[#BC9BFF] !text-[#1e1e1c] hover:!bg-[#A87CFF] !transition-colors !border-none"
           mt="xs"
         >
-          <Text size="sm" fw={500}>Sign in</Text>
+          <Text size="sm" fw={500}>{t("signIn")}</Text>
         </Button>
       </form>
 

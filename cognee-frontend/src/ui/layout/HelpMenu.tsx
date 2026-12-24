@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -74,11 +75,12 @@ function ExtractionIcon() {
 }
 
 const MENU_ITEMS = [
-  { label: "Docs", href: "https://docs.cognee.ai", external: true, icon: <DocsIcon /> },
-  { label: "Discord community", href: "https://discord.gg/m63hxKsp4p", external: true, icon: <DiscordIcon /> },
-];
+  { label: "docs", href: "https://docs.cognee.ai", external: true, icon: <DocsIcon /> },
+  { label: "discord", href: "https://discord.gg/m63hxKsp4p", external: true, icon: <DiscordIcon /> },
+] as const;
 
 export default function HelpMenu() {
+  const t = useTranslations("header");
   const router = useRouter();
   const { value: isOpen, toggle, setFalse: close } = useBoolean(false);
   const closeCallback = useCallback(() => close(), [close]);
@@ -155,7 +157,7 @@ export default function HelpMenu() {
             onMouseLeave={e => (e.currentTarget.style.background = "none")}
           >
             <ExtractionIcon />
-            Extraction Settings
+            {t("extractionSettings")}
           </button>
 
           {/* Separator */}
@@ -174,7 +176,7 @@ export default function HelpMenu() {
               onMouseLeave={e => ((e.currentTarget as HTMLElement).style.background = "transparent")}
             >
               {item.icon}
-              {item.label}
+              {t(item.label)}
             </Link>
           ))}
 
@@ -188,7 +190,7 @@ export default function HelpMenu() {
           >
             <div className="flex items-center gap-[10px]">
               <KeyboardIcon />
-              Keyboard shortcuts
+              {t("shortcuts")}
             </div>
             <kbd
               className="flex items-center justify-center rounded-none"
@@ -211,7 +213,7 @@ export default function HelpMenu() {
             style={{ fontSize: 13, color: "rgba(237,236,234,0.8)" }}
           >
             <StatusIcon />
-            System status
+            {t("systemStatus")}
             <span
               className="ml-auto rounded-full"
               style={{ width: 10, height: 10, background: "#22C55E", flexShrink: 0 }}
@@ -226,7 +228,7 @@ export default function HelpMenu() {
             className="flex items-center justify-between gap-[10px]"
             style={{ padding: "8px 12px 4px", fontSize: 11, fontWeight: 500, color: "rgba(237,236,234,0.35)", textTransform: "uppercase", letterSpacing: "0.05em" }}
           >
-            <span>{"What's new"}</span>
+            <span>{t("whatsNew")}</span>
             {latestRelease && (
               <span style={{ textTransform: "none", letterSpacing: 0 }}>
                 {displayVersion(latestRelease.version) ?? latestRelease.version} · {formatReleaseDate(latestRelease.releasedAt)}
@@ -249,7 +251,7 @@ export default function HelpMenu() {
             ))
           ) : releaseLog?.available ? (
             <div className="px-3 py-[6px] cursor-default" style={{ fontSize: 13, color: "rgba(237,236,234,0.5)" }}>
-              No release notes yet
+              {t("noReleaseNotes")}
             </div>
           ) : null}
           <Link
@@ -258,7 +260,7 @@ export default function HelpMenu() {
             className="block rounded-none px-3 py-[8px]"
             style={{ fontSize: 12, color: "rgba(188,155,255,0.85)", textDecoration: "none" }}
           >
-            All release notes →
+            {t("allReleaseNotes")}
           </Link>
 
           {runningVersion && (
