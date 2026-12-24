@@ -26,6 +26,7 @@ from cognee.modules.users.authentication.refresh_token import (
 from cognee.modules.users.methods import get_authenticated_user
 from cognee.modules.users.methods.get_or_create_provider_user import get_or_create_provider_user
 from cognee.modules.users.models import User
+from cognee.modules.users.tenants.methods.login_team import get_login_team_id
 from cognee.shared.logging_utils import get_logger
 
 logger = get_logger()
@@ -232,9 +233,8 @@ def get_auth_router():
             transaction = decode_transaction(request.cookies.get(_transaction_cookie_name()), state)
             if error or not code:
                 raise ProviderLoginError("provider_refused")
-            user = await get_or_create_provider_user(
-                await fetch_allowed_email(config, code, transaction)
-            )
+            email = await fetch_allowed_email(config, code, transaction)
+            user = await get_or_create_provider_user(email, await get_login_team_id(config))
         except ProviderLoginError as login_error:
             logger.warning("Provider login failed: %s", login_error.code)
             query = urlencode({"login_error": login_error.code})

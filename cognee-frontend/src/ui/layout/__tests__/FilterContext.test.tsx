@@ -130,6 +130,16 @@ describe("FilterContext", () => {
 });
 
 describe("FilterContext agents roster", () => {
+  it("shows the team of a self-hosted account, which has no tenant list", () => {
+    mockUseTenant.mockReturnValue({ ...READY_TENANT, tenant: { tenant_id: "t-9", tenant_name: "Example" }, availableTenants: [] });
+    const { result, rerender } = renderHook(() => useFilter(), { wrapper: Wrapper });
+    expect(result.current.workspace.name).toBe("Example");
+
+    mockUseTenant.mockReturnValue({ ...READY_TENANT, tenant: { tenant_id: "local", tenant_name: "local" }, availableTenants: [] });
+    rerender();
+    expect(result.current.workspace.name).toBe("Personal workspace");
+  });
+
   it("fetches the roster once the tenant is ready", async () => {
     // Was dead state — useState<Agent[]>([]) with the setter discarded — so
     // every consumer read an empty roster forever.

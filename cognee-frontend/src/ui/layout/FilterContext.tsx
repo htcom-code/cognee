@@ -3,6 +3,7 @@
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef, useSyncExternalStore, ReactNode } from "react";
 import { useQuery, useQueryClient, type UseQueryOptions } from "@tanstack/react-query";
 import { useCogniInstance, useTenant } from "@/modules/tenant/TenantProvider";
+import { NO_TEAM_ID } from "@/modules/tenant/types";
 import getDatasets from "@/modules/datasets/getDatasets";
 import getAgents, { type Agent } from "@/modules/agents/getAgents";
 import { backgroundQueryRetry, backgroundQueryRetryDelay } from "@/modules/query/backgroundQueryRetry";
@@ -104,6 +105,10 @@ function colorForTenant(id: string): string {
   let hash = 0;
   for (let i = 0; i < id.length; i++) hash = ((hash << 5) - hash + id.charCodeAt(i)) | 0;
   return TENANT_COLORS[Math.abs(hash) % TENANT_COLORS.length];
+}
+
+function toWorkspace(id: string, name: string): Workspace {
+  return { id, name, initial: name.charAt(0).toUpperCase(), color: colorForTenant(id), type: "organization" };
 }
 
 const PERSISTED_TENANT_KEY = "cognee_selected_tenant";
@@ -246,13 +251,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
   // Build workspaces from available tenants
   const tenantWorkspaces = useMemo<Workspace[]>(() => {
     if (availableTenants.length === 0) return DEFAULT_WORKSPACES;
-    return availableTenants.map((t) => ({
-      id: t.id,
-      name: t.name,
-      initial: t.name.charAt(0).toUpperCase(),
-      color: colorForTenant(t.id),
-      type: "organization" as const,
-    }));
+    return availableTenants.map((t) => toWorkspace(t.id, t.name));
   }, [availableTenants]);
 
   // Persisted workspace selection. A plain effect flashes the hardcoded
@@ -271,7 +270,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
     const separatorIndex = persistedKey.indexOf(PERSISTED_FIELD_SEPARATOR);
     const id = persistedKey.slice(0, separatorIndex);
     const name = persistedKey.slice(separatorIndex + PERSISTED_FIELD_SEPARATOR.length);
-    return { id, name, initial: name.charAt(0).toUpperCase(), color: colorForTenant(id), type: "organization" as const };
+    return toWorkspace(id, name);
   }, [persistedKey]);
 
   // The workspace shown in the topbar — derived, not its own state. It used
@@ -280,7 +279,13 @@ export function FilterProvider({ children }: { children: ReactNode }) {
   // -> the effect fires -> the mirror updates) for the same flash this exists
   // to avoid.
   const workspace = useMemo(() => {
-    if (tenant) return tenantWorkspaces.find((ws) => ws.id === tenant.tenant_id) ?? tenantWorkspaces[0];
+    if (tenant) {
+      const listed = tenantWorkspaces.find((ws) => ws.id === tenant.tenant_id);
+      if (listed) return listed;
+      // A self-hosted server has no tenant list, only the team the account works in.
+      if (availableTenants.length === 0 && tenant.tenant_id !== NO_TEAM_ID) return toWorkspace(tenant.tenant_id, tenant.tenant_name);
+      return tenantWorkspaces[0];
+    }
     // tenant not resolved yet — prefer the persisted selection over the
     // hardcoded personal default so a user on another workspace never sees
     // "Personal workspace" flash first. Once this account's list is in, a

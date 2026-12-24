@@ -3,6 +3,9 @@ export interface Tenant {
   tenant_name: string;
 }
 
+/** The tenant id of an account that works in no team: the self-hosted server has none to give. */
+export const NO_TEAM_ID = "local";
+
 // Per-tenant lifecycle status as reported by the control plane on the tenant
 // LIST endpoint (GET /tenants/me/with-status) — distinct from
 // TenantProvisioningStatus, which is the richer k8s view returned by

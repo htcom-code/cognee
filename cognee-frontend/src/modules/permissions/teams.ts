@@ -1,0 +1,71 @@
+import { asRecords, asString } from "@/modules/permissions/parseResponse";
+import { MANAGE_USERS } from "@/modules/permissions/workspaceCapabilities";
+import type { CogneeInstance } from "@/modules/instances/types";
+
+// Teams are cognee tenants. Every change here is checked by the server.
+
+export interface Team {
+  id: string;
+  name: string;
+}
+
+export interface TeamMember {
+  id: string;
+  email: string;
+  isOwner: boolean;
+  isAdmin: boolean;
+}
+
+/** The teams the signed-in user belongs to. */
+export async function getMyTeams(instance: CogneeInstance): Promise<Team[]> {
+  const response = await instance.fetch("/v1/permissions/tenants/me");
+  return asRecords(await response.json()).flatMap((team) => {
+    const id = asString(team.id);
+    const name = asString(team.name);
+    return id && name ? [{ id, name }] : [];
+  });
+}
+
+/** Create a team the signed-in user owns, and start working in it. */
+export async function createTeam(name: string, instance: CogneeInstance): Promise<void> {
+  const params = new URLSearchParams({ tenant_name: name });
+  await instance.fetch(`/v1/permissions/tenants?${params.toString()}`, { method: "POST" });
+}
+
+/** Choose the team to work in, or null for the user's own space. */
+export async function selectTeam(teamId: string | null, instance: CogneeInstance): Promise<void> {
+  await instance.fetch("/v1/permissions/tenants/select", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tenantId: teamId }),
+  });
+}
+
+/** The people in a team, without their agents. Needs manage_users. */
+export async function getTeamMembers(teamId: string, instance: CogneeInstance): Promise<TeamMember[]> {
+  const response = await instance.fetch(`/v1/permissions/tenants/${teamId}/users`);
+  return asRecords(await response.json()).flatMap((member) => {
+    const id = asString(member.id);
+    const email = asString(member.email);
+    if (!id || !email || asString(member.parent_user_id)) return [];
+    return [{
+      id,
+      email,
+      isOwner: member.is_owner === true,
+      isAdmin: Array.isArray(member.capabilities) && member.capabilities.includes(MANAGE_USERS),
+    }];
+  });
+}
+
+/** Add a person by address, before or after their first login. Needs manage_users. */
+export async function addTeamMember(teamId: string, email: string, instance: CogneeInstance): Promise<void> {
+  await instance.fetch(`/v1/permissions/tenants/${teamId}/users`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function removeTeamMember(teamId: string, userId: string, instance: CogneeInstance): Promise<void> {
+  await instance.fetch(`/v1/permissions/tenants/${teamId}/users/${userId}`, { method: "DELETE" });
+}

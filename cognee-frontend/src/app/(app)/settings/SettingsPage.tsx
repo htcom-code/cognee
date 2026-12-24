@@ -2,6 +2,7 @@
 
 import ProfileWidget from "./elements/ProfileWidget";
 import SecurityWidget from "./elements/SecurityWidget";
+import TeamWidget from "./elements/TeamWidget";
 import { TrackPageView } from "@/modules/analytics";
 import isCloudEnvironment from "@/utils/isCloudEnvironment";
 import styles from "./SettingsPage.module.css";
@@ -26,6 +27,7 @@ export default function SettingsPage() {
           </section>
         )}
         <SecurityWidget />
+        {!isCloudEnvironment() && <TeamWidget />}
       </div>
     </div>
   );

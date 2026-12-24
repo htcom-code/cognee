@@ -37,6 +37,19 @@ describe("LocalProvider login renewal", () => {
     expect(requested()).toEqual(["/users/me", "/auth/refresh", "/users/me"]);
   });
 
+  it("sets up the workspace with the team the account works in", async () => {
+    fetchMock.mockResponses(
+      JSON.stringify({ id: "u-1", tenant_id: "t-1" }),
+      JSON.stringify([{ id: "t-0", name: "Other" }, { id: "t-1", name: "Example" }]),
+    );
+
+    render(<LocalProvider><Probe /></LocalProvider>);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("tenant-id")).toHaveTextContent("t-1");
+    });
+  });
+
   it("shows a backend error during the renewal instead of sending the user to sign in", async () => {
     fetchMock.mockResponses(["", { status: 401 }], [JSON.stringify({ detail: "Database is busy" }), { status: 503 }]);
 
