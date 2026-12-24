@@ -6,6 +6,7 @@ from urllib.parse import unquote, urlparse
 
 from cognee.infrastructure.files.utils.get_file_content_hash import get_file_content_hash
 from cognee.shared.logging_utils import get_logger
+from cognee.shared.unicode_text import compose_text
 
 from .guess_file_type import guess_file_type
 
@@ -28,6 +29,7 @@ def _derive_basename(file_path: str) -> str | None:
       and "\\" as separators on every host OS (so it is OS-agnostic),
     * strips a single trailing extension, preserving the prior ``Path(...).stem``
       semantics (the extension is stored separately in ``FileMetadata["extension"]``).
+    * composes the characters (``compose_text``): macOS returns them decomposed.
     """
     candidate = file_path
     if candidate.startswith("file://"):
@@ -37,7 +39,7 @@ def _derive_basename(file_path: str) -> str | None:
     # OS, so basename + stem resolution is OS-independent (a plain ``Path`` /
     # ``PurePosixPath`` would not split "\\"). Percent-decoding above is URL work
     # that pathlib cannot do.
-    return PureWindowsPath(candidate).stem or None
+    return compose_text(PureWindowsPath(candidate).stem) or None
 
 
 class FileMetadata(TypedDict):

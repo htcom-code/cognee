@@ -107,5 +107,9 @@ class CodeLoader(LoaderInterface):
         storage = get_file_storage(data_root_directory)
 
         return await store_derived_text(
-            storage, storage_file_name, content, system_metadata={"source": "code"}
+            storage,
+            storage_file_name,
+            content,
+            verbatim=True,
+            system_metadata={"source": "code"},
         )

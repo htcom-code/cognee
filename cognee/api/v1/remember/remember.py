@@ -61,6 +61,7 @@ from cognee.shared.distillation import DistillationMode, validate_distillation_m
 from cognee.shared.logging_utils import get_logger
 from cognee.shared.pipeline_names import ADD_PIPELINE_NAME, COGNIFY_PIPELINE_NAME
 from cognee.shared.session_id import normalize_session_id
+from cognee.shared.unicode_text import compose_text
 from cognee.tasks.code_graph.config import (
     CodeGraphConfig,
     add_codegraph_options,
@@ -705,7 +706,7 @@ async def _add_to_session(
     if not user_id:
         return
 
-    text = _data_to_text(data)
+    text = compose_text(_data_to_text(data))
     stripped = text.strip()
     if not stripped:
         return

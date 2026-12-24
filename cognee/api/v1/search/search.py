@@ -38,6 +38,7 @@ from cognee.modules.users.methods import get_default_user
 from cognee.modules.users.models import User
 from cognee.shared.logging_utils import get_logger
 from cognee.shared.session_id import normalize_session_id
+from cognee.shared.unicode_text import compose_text
 
 logger = get_logger()
 
@@ -349,6 +350,7 @@ async def search(
     """
     # Before anything reads it: a blank session id is no session.
     session_id = normalize_session_id(session_id)
+    query_text = compose_text(query_text)
     query_type = resolve_deprecated_search_type(query_type)
     if neighborhood_depth is not None and (
         not isinstance(neighborhood_depth, int) or neighborhood_depth < 1

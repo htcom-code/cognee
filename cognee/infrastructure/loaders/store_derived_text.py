@@ -8,6 +8,7 @@ from cognee.infrastructure.files.utils.get_file_metadata import (
     _derive_basename,
     get_file_metadata,
 )
+from cognee.shared.unicode_text import compose_text
 
 from .LoaderInterface import LoaderResult
 
@@ -38,7 +39,7 @@ async def describe_derived_text(content: str, file_path: str) -> FileMetadata:
 
 
 async def store_derived_text(
-    storage, storage_file_name: str, content: str, **kwargs
+    storage, storage_file_name: str, content: str, verbatim: bool = False, **kwargs
 ) -> LoaderResult:
     """Store a loader's extracted text and return it already described.
 
@@ -47,7 +48,12 @@ async def store_derived_text(
     over S3 that is a HEAD plus a full GET of content still in memory here.
     ``kwargs`` are forwarded to ``LoaderResult`` for loaders that also own the
     record's identity or route stamp.
+
+    The text is stored composed (``compose_text``). ``verbatim`` keeps it as extracted,
+    for source code, where the code points of a string literal are part of the program.
     """
+    if not verbatim:
+        content = compose_text(content)
     removals_before_store = removals_so_far()
     file_path = await storage.store(storage_file_name, content)
     # Claimed until the caller's row points at it (see ``stored_file_claims``).

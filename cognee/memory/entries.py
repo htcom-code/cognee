@@ -25,6 +25,7 @@ from cognee.exceptions import CogneeValidationError
 from cognee.shared.distillation import DistillationMode
 from cognee.shared.event_time import normalize_event_time
 from cognee.shared.logging_utils import get_logger
+from cognee.shared.unicode_text import compose_text
 
 logger = get_logger("memory.entries")
 
@@ -97,6 +98,11 @@ class QAEntry(SessionNodeSetEntry):
             "pairs traces to."
         ),
     )
+
+    @field_validator("question", "answer", "context")
+    @classmethod
+    def _compose_text(cls, value: str) -> str:
+        return compose_text(value)
 
     @field_validator("time", "prompt_time")
     @classmethod
