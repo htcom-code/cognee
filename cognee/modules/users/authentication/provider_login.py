@@ -100,6 +100,8 @@ class LoginTransaction:
     provider: str
     state: str
     code_verifier: str
+    # The query of the MCP login (mcp_login.py) this login is a step of.
+    mcp_login: str | None = None
 
 
 def _setting(name: str) -> str:
@@ -158,11 +160,12 @@ def get_provider_login_config() -> ProviderLoginConfig | None:
     return config
 
 
-def new_transaction(client: LoginClient) -> LoginTransaction:
+def new_transaction(client: LoginClient, mcp_login: str | None = None) -> LoginTransaction:
     return LoginTransaction(
         provider=client.provider.key,
         state=secrets.token_urlsafe(32),
         code_verifier=secrets.token_urlsafe(64),
+        mcp_login=mcp_login,
     )
 
 
@@ -174,6 +177,7 @@ def encode_transaction(transaction: LoginTransaction) -> str:
             "provider": transaction.provider,
             "state": transaction.state,
             "code_verifier": transaction.code_verifier,
+            "mcp_login": transaction.mcp_login,
         },
         get_auth_secret("FASTAPI_USERS_JWT_SECRET"),
         algorithm="HS256",
@@ -194,7 +198,9 @@ def decode_transaction(cookie: str | None, state: str | None) -> LoginTransactio
 
     if not hmac.compare_digest(data["state"].encode(), (state or "").encode()):
         raise ProviderLoginError("login_expired")
-    return LoginTransaction(data["provider"], data["state"], data["code_verifier"])
+    return LoginTransaction(
+        data["provider"], data["state"], data["code_verifier"], data.get("mcp_login")
+    )
 
 
 def get_authorization_url(

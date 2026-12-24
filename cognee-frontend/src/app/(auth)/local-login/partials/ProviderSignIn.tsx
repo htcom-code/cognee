@@ -5,6 +5,7 @@ import { Button, Text } from "@mantine/core";
 
 import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
 import { GithubIcon, GoogleIcon } from "@/ui/icons";
+import { getMcpLogin } from "./mcpLogin";
 
 // The reasons the backend puts in ?login_error= (ProviderLoginError codes) that the
 // user can act on. Any other code gets the general message with the code in it.
@@ -54,12 +55,14 @@ export default function ProviderSignIn({ onError }: { onError: (message: string)
 
   return providers.map(({ key, name }) => {
     const Icon = ICONS[key];
+    const mcpLogin = getMcpLogin();
+    const query = new URLSearchParams({ provider: key, ...(mcpLogin && { mcp_login: mcpLogin }) });
     return (
       <Button
         key={key}
         component="a"
         leftSection={Icon && <Icon width={18} height={18} />}
-        href={`${getLocalApiUrl()}/api/v1/auth/provider-login?provider=${key}`}
+        href={`${getLocalApiUrl()}/api/v1/auth/provider-login?${query}`}
         h="3rem"
         className="!w-full !rounded-full !bg-transparent !text-[#EDECEA] hover:!bg-white/[0.06] !transition-colors !border !border-white/25"
       >

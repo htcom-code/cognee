@@ -23,6 +23,18 @@ describe("provider sign-in", () => {
     expect(fetchMock.mock.calls[0][0]).toBe("https://ui.example.test:8000/api/v1/auth/providers");
   });
 
+  it("carries the MCP login that sent the browser here", async () => {
+    const mcpLogin = "client_id=cognee-mcp&state=a%26b";
+    window.history.replaceState(null, "", `/local-login?${new URLSearchParams({ mcp_login: mcpLogin })}`);
+    fetchMock.mockResponseOnce(JSON.stringify([{ key: "google", name: "Google" }]));
+
+    renderForm();
+
+    const google = await screen.findByRole("link", { name: "Sign in with Google" });
+    const query = new URL(google.getAttribute("href")!).searchParams;
+    expect(Object.fromEntries(query)).toEqual({ provider: "google", mcp_login: mcpLogin });
+  });
+
   it.each([
     ["has no provider", () => fetchMock.mockResponseOnce("[]")],
     ["is older and has no such route", () => fetchMock.mockResponseOnce("{}", { status: 404 })],

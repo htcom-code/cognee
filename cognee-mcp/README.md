@@ -516,8 +516,36 @@ The cognee API reads API keys only from the `X-Api-Key` header, so for clients t
 API key start the server with `--api-auth-scheme x-api-key`. Without it the credential goes
 as `Authorization: Bearer`, which the API accepts only for a login token (valid for
 `JWT_LIFETIME_SECONDS`, one hour by default, and not renewed by the MCP server). `API_TOKEN`
-is used over stdio only. API and Cloud modes take a credential in the header; they have no
-sign-in page.
+is used over stdio only. Cloud mode takes a credential in the header; it has no sign-in page.
+API mode has one when it is set up as follows.
+
+<a id="browser-sign-in-in-api-mode"></a>
+**Browser sign-in in API mode.** The MCP client opens the browser and the user logs in on
+the cognee API's own login page: with a password, or with Google or GitHub where the API
+offers them. Tool calls then run as that user. It needs an API that has
+`MCP_LOGIN_CLIENT_SECRET` (see `docs/runtime-configuration.md`) and three settings here:
+
+```bash
+MCP_BASE_URL=https://cognee.example.com/mcp-server     # this server's public address
+MCP_LOGIN_URL=https://cognee.example.com/api/v1/auth/mcp-login   # the API, as a browser reaches it
+MCP_LOGIN_CLIENT_SECRET=...                            # the secret set at the API
+```
+
+- At the API, `MCP_LOGIN_REDIRECT_URI` is `MCP_BASE_URL` followed by `/auth/callback`.
+- Sign-ins are kept, encrypted, in the directory `FASTMCP_HOME`. Put it on a volume, or
+  everybody has to sign in again after the container is replaced.
+- The server then takes sign-ins only. An API key as the bearer token is refused, and it
+  does not start with `--api-auth-scheme x-api-key`.
+- `MCP_ALLOWED_REDIRECT_URIS` applies as in direct mode.
+
+Behind a path prefix, clients look for the sign-in at the root of the host. With the server
+started with `--path /` and published at `/mcp-server`, a proxy has to pass on:
+
+| Public path | Path at the MCP server |
+| --- | --- |
+| `/mcp-server`, `/mcp-server/...` | `/`, `/...` |
+| `/.well-known/oauth-protected-resource/mcp-server/` | the same |
+| `/.well-known/oauth-authorization-server/mcp-server` | `/.well-known/oauth-authorization-server` |
 
 **In API mode the API decides who a caller is.** On every request the server asks the API's
 `GET /api/v1/users/me` with the caller's credential, a route both the cognee API and a
