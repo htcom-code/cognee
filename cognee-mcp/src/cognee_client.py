@@ -820,7 +820,7 @@ class CogneeClient:
             # Canonical collection route has a trailing slash; calling it
             # directly avoids a 307 redirect (and the http:// downgrade that
             # used to black-hole this call — see CLO-320).
-            endpoint = f"{self.api_url}/api/v1/datasets/"
+            endpoint = f"{self.api_url}/api/v1/datasets"
             response = await self.client.get(
                 endpoint,
                 headers=self._get_headers(),

@@ -67,7 +67,7 @@ For targeted retrieval, add "search_type" to the recall body — one of: HYBRID_
 
 ### List datasets
 \`\`\`
-GET $COGNEE_BASE_URL/api/v1/datasets/?session_id=<session-id>
+GET $COGNEE_BASE_URL/api/v1/datasets?session_id=<session-id>
 Headers: X-Api-Key: $COGNEE_API_KEY
 \`\`\`
 
@@ -139,7 +139,7 @@ For targeted retrieval, add "search_type" to the recall body — one of: HYBRID_
 
 ### List datasets
 \`\`\`bash
-curl -s "$COGNEE_BASE_URL/api/v1/datasets/?session_id=<session-id>" -H "X-Api-Key: $COGNEE_API_KEY"
+curl -s "$COGNEE_BASE_URL/api/v1/datasets?session_id=<session-id>" -H "X-Api-Key: $COGNEE_API_KEY"
 \`\`\`
 
 ## Behavior Guidelines
@@ -241,7 +241,7 @@ Before any other operation in the conversation, ping Cognee Cloud to confirm the
 
 \`\`\`bash
 curl -fsS -o /dev/null -w "%{http_code}" \\
-  "$COGNEE_BASE_URL/api/v1/datasets/" \\
+  "$COGNEE_BASE_URL/api/v1/datasets" \\
   -H "X-Api-Key: $COGNEE_API_KEY"
 \`\`\`
 A \`200\` means the connection works. A \`401\` means the API key is wrong; \`404\`/\`5xx\` means the tenant URL is wrong or the service is down.
@@ -286,7 +286,7 @@ For targeted retrieval, add "search_type" to the recall body — one of: HYBRID_
 
 ### List datasets
 \`\`\`bash
-curl -s "$COGNEE_BASE_URL/api/v1/datasets/?session_id=<session-id>" -H "X-Api-Key: $COGNEE_API_KEY"
+curl -s "$COGNEE_BASE_URL/api/v1/datasets?session_id=<session-id>" -H "X-Api-Key: $COGNEE_API_KEY"
 \`\`\`
 
 ## Behavior
@@ -364,7 +364,7 @@ For targeted retrieval, add "search_type" to the recall body — one of: HYBRID_
 
 ### List datasets
 \`\`\`bash
-curl -s "$COGNEE_BASE_URL/api/v1/datasets/?session_id=<session-id>" -H "X-Api-Key: $COGNEE_API_KEY"
+curl -s "$COGNEE_BASE_URL/api/v1/datasets?session_id=<session-id>" -H "X-Api-Key: $COGNEE_API_KEY"
 \`\`\`
 
 ## Behavior
@@ -435,7 +435,7 @@ For targeted retrieval, add "search_type" to the recall body — one of: HYBRID_
 
 ### List datasets
 \`\`\`bash
-curl -s "$COGNEE_BASE_URL/api/v1/datasets/?session_id=<session-id>" -H "X-Api-Key: $COGNEE_API_KEY"
+curl -s "$COGNEE_BASE_URL/api/v1/datasets?session_id=<session-id>" -H "X-Api-Key: $COGNEE_API_KEY"
 \`\`\`
 
 ## Behavior
