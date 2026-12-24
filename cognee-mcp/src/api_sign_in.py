@@ -32,13 +32,24 @@ def api_sign_in_is_configured() -> bool:
     return all(values)
 
 
+class _ApiSignIn(OAuthProxy):
+    def _get_resource_url(self, path=None):
+        """The address clients connect to, without a trailing slash.
+
+        Served at ``/`` behind a proxy that strips a path prefix, FastMCP announces
+        ``<MCP_BASE_URL>/``. MCP clients accept a server only when the address they were given
+        starts with the announced one, so everybody who left the slash out was refused.
+        """
+        return super()._get_resource_url(None if path == "/" else path)
+
+
 def create_api_sign_in(cognee_client, base_url: str) -> OAuthProxy:
     if cognee_client.api_auth_scheme == "x-api-key":
         raise ValueError(
             "Browser sign-in sends the API login tokens. Remove --api-auth-scheme x-api-key "
             "(COGNEE_API_AUTH_SCHEME), which sends API keys, or unset MCP_LOGIN_URL."
         )
-    return OAuthProxy(
+    return _ApiSignIn(
         # The browser opens the first address, this server the second.
         upstream_authorization_endpoint=os.environ["MCP_LOGIN_URL"].strip(),
         upstream_token_endpoint=f"{cognee_client.api_url}/api/v1/auth/mcp-token",
