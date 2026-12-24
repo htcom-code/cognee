@@ -1,0 +1,269 @@
+"""Browser login with a Google or GitHub account.
+
+The server is a confidential client using the OAuth authorization code flow with PKCE.
+The routes are in ``cognee/api/v1/users/routers/get_auth_router.py``; this module holds
+the settings and everything said to the providers.
+
+Both providers have accounts for anyone, so signing in there proves an email address and
+not that its owner belongs here. ``LOGIN_ALLOWED_EMAILS`` decides that, and login is not
+available without it.
+"""
+
+import asyncio
+import base64
+import hashlib
+import hmac
+import os
+import secrets
+from dataclasses import dataclass, field
+from typing import Any
+from urllib.parse import urlencode
+
+import aiohttp
+import jwt
+
+from .get_auth_secret import get_auth_secret
+
+_TIMEOUT = aiohttp.ClientTimeout(total=30)
+_TRANSACTION_AUDIENCE = "cognee:provider-login"
+
+
+class ProviderLoginError(Exception):
+    """A login that cannot be completed. ``code`` is safe to log and to show."""
+
+    def __init__(self, code: str):
+        self.code = code
+        super().__init__(f"Provider login failed: {code}")
+
+
+@dataclass(frozen=True)
+class LoginProvider:
+    key: str
+    name: str
+    authorization_url: str
+    token_url: str
+    emails_url: str
+    scope: str
+
+
+GOOGLE = LoginProvider(
+    key="google",
+    name="Google",
+    authorization_url="https://accounts.google.com/o/oauth2/v2/auth",
+    token_url="https://oauth2.googleapis.com/token",
+    emails_url="https://openidconnect.googleapis.com/v1/userinfo",
+    scope="openid email",
+)
+GITHUB = LoginProvider(
+    key="github",
+    name="GitHub",
+    authorization_url="https://github.com/login/oauth/authorize",
+    token_url="https://github.com/login/oauth/access_token",
+    emails_url="https://api.github.com/user/emails",
+    scope="user:email",
+)
+_PROVIDERS = (GOOGLE, GITHUB)
+
+
+@dataclass(frozen=True)
+class LoginClient:
+    """This server as registered at one provider."""
+
+    provider: LoginProvider
+    client_id: str
+    client_secret: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class ProviderLoginConfig:
+    clients: dict[str, LoginClient]
+    redirect_uri: str
+    ui_url: str
+    # Lowercase addresses, and domains with their leading "@".
+    allowed_emails: frozenset[str]
+
+    def allows(self, email: str) -> bool:
+        address = email.lower()
+        return (
+            address in self.allowed_emails
+            or f"@{address.rpartition('@')[2]}" in self.allowed_emails
+        )
+
+
+@dataclass(frozen=True)
+class LoginTransaction:
+    """What ties the provider's answer to the browser that started the login."""
+
+    provider: str
+    state: str
+    code_verifier: str
+
+
+def _setting(name: str) -> str:
+    return os.getenv(name, "").strip()
+
+
+def _parse_allowed_emails(value: str) -> frozenset[str]:
+    entries = frozenset(entry.strip().lower() for entry in value.split(",") if entry.strip())
+    for entry in entries:
+        # "example.com" could be meant as a domain, but so could a mistyped address.
+        if entry.count("@") != 1 or entry.endswith("@"):
+            raise ValueError(
+                "LOGIN_ALLOWED_EMAILS takes addresses (name@example.com) and domains "
+                f"(@example.com), got {entry!r}"
+            )
+    return entries
+
+
+def get_provider_login_config() -> ProviderLoginConfig | None:
+    """The settings, or None when no provider is set. A partial configuration raises."""
+    clients = {}
+    missing = []
+    for provider in _PROVIDERS:
+        prefix = f"LOGIN_{provider.key.upper()}_CLIENT"
+        client_id, client_secret = _setting(f"{prefix}_ID"), _setting(f"{prefix}_SECRET")
+        if client_id and client_secret:
+            clients[provider.key] = LoginClient(provider, client_id, client_secret)
+        elif client_id or client_secret:
+            missing.append(f"{prefix}_SECRET" if client_id else f"{prefix}_ID")
+
+    if not clients and not missing:
+        return None
+
+    shared = {
+        name: _setting(name)
+        for name in ("LOGIN_REDIRECT_URI", "LOGIN_UI_URL", "LOGIN_ALLOWED_EMAILS")
+    }
+    missing += [name for name, value in shared.items() if not value]
+    if missing:
+        raise ValueError(f"Provider login is partly configured. Also set: {', '.join(missing)}")
+
+    return ProviderLoginConfig(
+        clients=clients,
+        redirect_uri=shared["LOGIN_REDIRECT_URI"],
+        ui_url=shared["LOGIN_UI_URL"].rstrip("/"),
+        allowed_emails=_parse_allowed_emails(shared["LOGIN_ALLOWED_EMAILS"]),
+    )
+
+
+def new_transaction(client: LoginClient) -> LoginTransaction:
+    return LoginTransaction(
+        provider=client.provider.key,
+        state=secrets.token_urlsafe(32),
+        code_verifier=secrets.token_urlsafe(64),
+    )
+
+
+def encode_transaction(transaction: LoginTransaction) -> str:
+    """Sign the transaction for the browser's cookie, so that no other value is accepted."""
+    return jwt.encode(
+        {
+            "aud": _TRANSACTION_AUDIENCE,
+            "provider": transaction.provider,
+            "state": transaction.state,
+            "code_verifier": transaction.code_verifier,
+        },
+        get_auth_secret("FASTAPI_USERS_JWT_SECRET"),
+        algorithm="HS256",
+    )
+
+
+def decode_transaction(cookie: str | None, state: str | None) -> LoginTransaction:
+    """Return the browser's transaction, checked against the ``state`` the provider sent back."""
+    try:
+        data = jwt.decode(
+            cookie or "",
+            get_auth_secret("FASTAPI_USERS_JWT_SECRET"),
+            algorithms=["HS256"],
+            audience=_TRANSACTION_AUDIENCE,
+        )
+    except jwt.PyJWTError:
+        raise ProviderLoginError("login_expired") from None
+
+    if not hmac.compare_digest(data["state"].encode(), (state or "").encode()):
+        raise ProviderLoginError("login_expired")
+    return LoginTransaction(data["provider"], data["state"], data["code_verifier"])
+
+
+def get_authorization_url(
+    config: ProviderLoginConfig, client: LoginClient, transaction: LoginTransaction
+) -> str:
+    """The provider's page the browser is sent to."""
+    digest = hashlib.sha256(transaction.code_verifier.encode()).digest()
+    query = {
+        "response_type": "code",
+        "client_id": client.client_id,
+        "redirect_uri": config.redirect_uri,
+        "scope": client.provider.scope,
+        "state": transaction.state,
+        "code_challenge": base64.urlsafe_b64encode(digest).rstrip(b"=").decode(),
+        "code_challenge_method": "S256",
+        # Without it a browser signed in to one account never gets to choose another.
+        "prompt": "select_account",
+    }
+    return f"{client.provider.authorization_url}?{urlencode(query)}"
+
+
+async def _request_json(
+    session: aiohttp.ClientSession, method: str, url: str, **kwargs: Any
+) -> Any:
+    # A redirect must never replay the client secret or a token to another host.
+    try:
+        async with session.request(method, url, allow_redirects=False, **kwargs) as response:
+            if response.status != 200:
+                raise ProviderLoginError("provider_error")
+            return await response.json()
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+        raise ProviderLoginError("provider_unavailable") from None
+
+
+def _verified_emails(provider: LoginProvider, body: Any) -> list[str]:
+    """The addresses the provider has verified, the account's primary one first."""
+    # Google describes one address; GitHub lists all of the account's.
+    if provider is GOOGLE:
+        return [body["email"]] if body.get("email") and body.get("email_verified") is True else []
+    emails = [entry for entry in body if entry["verified"] is True]
+    return [entry["email"] for entry in sorted(emails, key=lambda entry: not entry["primary"])]
+
+
+async def fetch_allowed_email(
+    config: ProviderLoginConfig, code: str, transaction: LoginTransaction
+) -> str:
+    """Exchange the authorization code and return the account's address that may log in."""
+    client = config.clients.get(transaction.provider)
+    if client is None:
+        raise ProviderLoginError("login_expired")
+
+    async with aiohttp.ClientSession(
+        timeout=_TIMEOUT, headers={"Accept": "application/json"}
+    ) as session:
+        tokens = await _request_json(
+            session,
+            "POST",
+            client.provider.token_url,
+            data={
+                "grant_type": "authorization_code",
+                "code": code,
+                "redirect_uri": config.redirect_uri,
+                "code_verifier": transaction.code_verifier,
+                "client_id": client.client_id,
+                "client_secret": client.client_secret,
+            },
+        )
+        # GitHub answers a refused code with status 200 and an error.
+        if not tokens.get("access_token"):
+            raise ProviderLoginError("provider_error")
+        body = await _request_json(
+            session,
+            "GET",
+            client.provider.emails_url,
+            headers={"Authorization": f"Bearer {tokens['access_token']}"},
+        )
+
+    emails = _verified_emails(client.provider, body)
+    if not emails:
+        raise ProviderLoginError("email_not_verified")
+    allowed = next((email for email in emails if config.allows(email)), None)
+    if allowed is None:
+        raise ProviderLoginError("email_not_allowed")
+    return allowed

@@ -7,14 +7,14 @@ from fastapi.security import OAuth2PasswordRequestForm
 from cognee.modules.users.authentication.default.default_transport import default_transport
 from cognee.modules.users.authentication.get_client_auth_backend import get_client_auth_backend
 from cognee.modules.users.authentication.methods.authenticate_user import authenticate_user
-from cognee.modules.users.authentication.oidc import (
-    OIDCConfig,
-    OIDCLoginError,
+from cognee.modules.users.authentication.provider_login import (
+    ProviderLoginConfig,
+    ProviderLoginError,
     decode_transaction,
     encode_transaction,
-    fetch_identity,
+    fetch_allowed_email,
     get_authorization_url,
-    get_oidc_config,
+    get_provider_login_config,
     new_transaction,
 )
 from cognee.modules.users.authentication.refresh_token import (
@@ -24,7 +24,7 @@ from cognee.modules.users.authentication.refresh_token import (
     redeem_refresh_token,
 )
 from cognee.modules.users.methods import get_authenticated_user
-from cognee.modules.users.methods.get_or_create_oidc_user import get_or_create_oidc_user
+from cognee.modules.users.methods.get_or_create_provider_user import get_or_create_provider_user
 from cognee.modules.users.models import User
 from cognee.shared.logging_utils import get_logger
 
@@ -99,21 +99,15 @@ async def _write_session(
     return {"access_token": token, "token_type": "bearer"}
 
 
-def _oidc_cookie_name() -> str:
-    return f"{default_transport.cookie_name}_oidc"
+def _transaction_cookie_name() -> str:
+    return f"{default_transport.cookie_name}_provider_login"
 
 
-def _require_oidc_config() -> OIDCConfig:
-    config = get_oidc_config()
+def _require_provider_login_config() -> ProviderLoginConfig:
+    config = get_provider_login_config()
     if config is None:
-        raise HTTPException(status_code=404, detail="OIDC_NOT_CONFIGURED")
+        raise HTTPException(status_code=404, detail="PROVIDER_LOGIN_NOT_CONFIGURED")
     return config
-
-
-def _oidc_error_redirect(config: OIDCConfig, code: str) -> RedirectResponse:
-    logger.warning("OIDC login failed: %s", code)
-    query = urlencode({"oidc_error": code})
-    return RedirectResponse(f"{config.ui_url}/local-login?{query}", status_code=303)
 
 
 def get_auth_router():
@@ -181,73 +175,75 @@ def get_auth_router():
 
         return {}
 
-    # The OIDC routes sit beside login and refresh, not below an /oidc/ path: the refresh
+    # These routes sit beside login and refresh, not below a path of their own: the refresh
     # cookie is limited to the path of the route that sets it (_refresh_cookie_path).
-    @router.get("/oidc-config")
-    async def oidc_config():
-        """Tell the login page whether to offer login through an OpenID Connect provider.
+    @router.get("/providers")
+    async def login_providers():
+        """List the providers the login page offers beside the password form.
 
-        Returns enabled, and provider_name, the name to show, which is null when disabled.
+        Returns the key and the name of each, or an empty list when none is configured.
         """
-        config = get_oidc_config()
-        return {
-            "enabled": config is not None,
-            "provider_name": config.provider_name if config else None,
-        }
+        config = get_provider_login_config()
+        clients = config.clients.values() if config else ()
+        return [{"key": client.provider.key, "name": client.provider.name} for client in clients]
 
-    @router.get("/oidc-login")
-    async def oidc_login(request: Request):
-        """Start a login at the OpenID Connect provider.
+    @router.get("/provider-login")
+    async def provider_login(request: Request, provider: str):
+        """Start a login with a Google or GitHub account.
 
         Redirects the browser to the provider and sets a cookie that ties the provider's
-        answer to this browser. If the provider cannot be used, redirects to the login page
-        with the reason in oidc_error. Returns 404 when OIDC is not configured.
+        answer to this browser. Returns 404 when the provider is not configured.
         """
-        config = _require_oidc_config()
-        transaction = new_transaction()
-        try:
-            url = await get_authorization_url(config, transaction)
-        except OIDCLoginError as error:
-            return _oidc_error_redirect(config, error.code)
+        config = _require_provider_login_config()
+        client = config.clients.get(provider)
+        if client is None:
+            raise HTTPException(status_code=404, detail="PROVIDER_LOGIN_NOT_CONFIGURED")
 
-        response = RedirectResponse(url, status_code=303)
+        transaction = new_transaction(client)
+        response = RedirectResponse(
+            get_authorization_url(config, client, transaction), status_code=303
+        )
         _set_cookie(
             response,
-            _oidc_cookie_name(),
+            _transaction_cookie_name(),
             encode_transaction(transaction),
             None,
             _refresh_cookie_path(request),
         )
         return response
 
-    @router.get("/oidc-callback")
-    async def oidc_callback(
+    @router.get("/provider-callback")
+    async def provider_callback(
         request: Request,
         code: str | None = None,
         state: str | None = None,
         error: str | None = None,
     ):
-        """Finish a login the OpenID Connect provider answered.
+        """Finish a login the provider answered.
 
-        Sets the same cookies as POST /login and redirects to the UI. A user the provider
-        names for the first time gets an account without a password. A login that cannot be
-        completed redirects to the login page with the reason in oidc_error. Returns 404 when
-        OIDC is not configured.
+        Sets the same cookies as POST /login and redirects to the UI. An allowed address
+        that logs in for the first time gets an account without a password. A login that
+        cannot be completed redirects to the login page with the reason in login_error.
+        Returns 404 when no provider is configured.
         """
-        config = _require_oidc_config()
+        config = _require_provider_login_config()
         response: Response
         try:
-            transaction = decode_transaction(request.cookies.get(_oidc_cookie_name()), state)
+            transaction = decode_transaction(request.cookies.get(_transaction_cookie_name()), state)
             if error or not code:
-                raise OIDCLoginError("provider_refused")
-            user = await get_or_create_oidc_user(await fetch_identity(config, code, transaction))
-        except OIDCLoginError as login_error:
-            response = _oidc_error_redirect(config, login_error.code)
+                raise ProviderLoginError("provider_refused")
+            user = await get_or_create_provider_user(
+                await fetch_allowed_email(config, code, transaction)
+            )
+        except ProviderLoginError as login_error:
+            logger.warning("Provider login failed: %s", login_error.code)
+            query = urlencode({"login_error": login_error.code})
+            response = RedirectResponse(f"{config.ui_url}/local-login?{query}", status_code=303)
         else:
             response = RedirectResponse(f"{config.ui_url}/", status_code=303)
             await _write_session(request, response, user, await create_refresh_token(user))
 
-        _delete_cookie(response, _oidc_cookie_name(), _refresh_cookie_path(request))
+        _delete_cookie(response, _transaction_cookie_name(), _refresh_cookie_path(request))
         return response
 
     @router.get("/me")

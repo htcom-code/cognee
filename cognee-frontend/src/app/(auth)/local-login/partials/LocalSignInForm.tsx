@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Flex, Text, Title, TextInput, PasswordInput, Button } from "@mantine/core";
 
 import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
-import OidcSignIn from "./OidcSignIn";
+import ProviderSignIn from "./ProviderSignIn";
 
 const DEFAULT_EMAIL = "default_user@example.com";
 const DEFAULT_PASSWORD = "default_password";
@@ -133,7 +133,7 @@ export default function LocalSignInForm() {
         </Button>
       </form>
 
-      <OidcSignIn onError={setError} />
+      <ProviderSignIn onError={setError} />
     </Flex>
   );
 }
