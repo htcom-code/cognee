@@ -158,6 +158,10 @@ async def lifespan(app: FastAPI):
 
     get_refresh_token_lifetime()
     get_refresh_token_max_lifetime()
+    # Same for LOGIN_*: a partial configuration raises here, naming what is missing.
+    from cognee.modules.users.authentication.provider_login import get_provider_login_config
+
+    get_provider_login_config()
     # Fail the boot, not every later request: a bad IMPROVE_* value (an
     # IMPROVE_STAGES_DISABLED typo, an out-of-range alpha) raises here with the
     # full message instead of surfacing as a generic 409 per improve call.

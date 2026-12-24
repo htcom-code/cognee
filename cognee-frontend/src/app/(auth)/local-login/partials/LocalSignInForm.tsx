@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Flex, Text, Title, TextInput, PasswordInput, Button } from "@mantine/core";
 
 import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
+import ProviderSignIn from "./ProviderSignIn";
 
 const DEFAULT_EMAIL = "default_user@example.com";
 const DEFAULT_PASSWORD = "default_password";
@@ -131,6 +132,8 @@ export default function LocalSignInForm() {
           <Text size="sm" fw={500}>Sign in</Text>
         </Button>
       </form>
+
+      <ProviderSignIn onError={setError} />
     </Flex>
   );
 }
