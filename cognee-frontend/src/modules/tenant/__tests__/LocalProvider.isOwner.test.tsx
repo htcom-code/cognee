@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render as renderBare, screen, waitFor, fireEvent } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { LocalProvider } from "../LocalProvider";
-import { useTenant } from "../TenantContext";
+import { useCogniInstance, useTenant } from "../TenantContext";
 import { useUser } from "@/modules/users/UserContext";
 import loadPage from "@/utils/loadPage";
 import { notifyError } from "@/utils/notifyError";
@@ -32,11 +32,13 @@ const render = (page: ReactElement) => renderBare(<QueryClientProvider client={q
 function Probe() {
   const { isOwner, tenant, switchTenant } = useTenant();
   const { availableTenants } = useUser();
+  const { cogniInstance } = useCogniInstance();
   return (
     <>
       <span data-testid="is-owner">{String(isOwner)}</span>
       <span data-testid="tenant-id">{tenant?.tenant_id ?? "none"}</span>
       {availableTenants.map(({ id }) => <button key={id} onClick={() => switchTenant(id)}>{id}</button>)}
+      <span data-testid="instance-id">{cogniInstance?.instanceId ?? "none"}</span>
       <span data-testid="tenant-count">{availableTenants.length}</span>
       <span data-testid="owned-count">
         {availableTenants.filter((t) => t.isOwner).length}
@@ -105,6 +107,14 @@ describe("LocalProvider ownership", () => {
       expect(screen.getByTestId("tenant-id")).toHaveTextContent("t-1");
     });
     expect(screen.getByTestId("is-owner")).toHaveTextContent(String(owned));
+  });
+
+  it("keeps what the browser remembers apart by team", async () => {
+    fetchMock.mockResponses(JSON.stringify({ id: "u-1", team_id: "t-1" }), JSON.stringify([{ id: "t-1", name: "Example" }]));
+    render(<LocalProvider><Probe /></LocalProvider>);
+    // Nothing is read or stored before the team is known.
+    expect(screen.getByTestId("instance-id")).toHaveTextContent("none");
+    await waitFor(() => expect(screen.getByTestId("instance-id")).toHaveTextContent("t-1"));
   });
 
   describe("choosing the team to work in", () => {
