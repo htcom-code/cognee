@@ -7,6 +7,8 @@ import type { CogneeInstance } from "@/modules/instances/types";
 export interface Team {
   id: string;
   name: string;
+  /** Whether the signed-in user owns the team. An admin of it does not. */
+  isOwner: boolean;
 }
 
 export interface TeamMember {
@@ -22,7 +24,7 @@ export async function getMyTeams(instance: CogneeInstance): Promise<Team[]> {
   return asRecords(await response.json()).flatMap((team) => {
     const id = asString(team.id);
     const name = asString(team.name);
-    return id && name ? [{ id, name }] : [];
+    return id && name ? [{ id, name, isOwner: team.is_owner === true }] : [];
   });
 }
 

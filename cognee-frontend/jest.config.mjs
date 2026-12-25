@@ -1,5 +1,8 @@
 import nextJest from "next/jest.js";
 
+// Tests of formatted times expect one time zone wherever they run. The workers inherit it.
+process.env.TZ = "Europe/Berlin";
+
 // next/jest wires up SWC and the CSS/asset stubs, so tests compile through the
 // same pipeline the app does. It does not carry the tsconfig paths across; see
 // moduleNameMapper below.

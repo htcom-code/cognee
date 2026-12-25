@@ -48,7 +48,11 @@ it("checks auth and publishes the same runtime service URL", async () => {
 
 it("sends the entered login credentials to the runtime backend", async () => {
   // A rejected login avoids jsdom navigation while exercising the request.
-  fetchMock.mockResponseOnce(JSON.stringify({ detail: "LOGIN_BAD_CREDENTIALS" }), { status: 401 });
+  // The form also asks which sign-in providers there are.
+  const isLogin = (url: unknown) => String(url).endsWith("/auth/login");
+  fetchMock.mockResponse(async ({ url }) => isLogin(url)
+    ? { body: JSON.stringify({ detail: "LOGIN_BAD_CREDENTIALS" }), status: 401 }
+    : "[]");
   const { container } = render(<LocalSignInForm />);
   fireEvent.change(screen.getByLabelText("Email"), { target: { value: "typed@example.test" } });
   fireEvent.change(screen.getByLabelText("Password"), { target: { value: "typed&password" } });
@@ -56,8 +60,9 @@ it("sends the entered login credentials to the runtime backend", async () => {
   if (!form) throw new Error("Login form was not rendered");
   fireEvent.submit(form);
   await screen.findByText("Invalid email or password.");
-  expect(fetchMock.mock.calls[0][0]).toBe("https://runtime.example.test/api/v1/auth/login");
-  const body = new URLSearchParams(String(fetchMock.mock.calls[0][1]?.body));
+  const login = fetchMock.mock.calls.find(([url]) => isLogin(url));
+  expect(login?.[0]).toBe("https://runtime.example.test/api/v1/auth/login");
+  const body = new URLSearchParams(String(login?.[1]?.body));
   expect(body.get("username")).toBe("typed@example.test");
   expect(body.get("password")).toBe("typed&password");
 });

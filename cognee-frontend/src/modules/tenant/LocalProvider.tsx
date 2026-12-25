@@ -1,18 +1,21 @@
 "use client";
 
 import { withBasePath } from "@/utils/withBasePath";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { NO_TEAM_ID, Tenant } from "./types";
 import { TenantContext, localInstance } from "./TenantContext";
 import { tokens } from "@/ui/theme/tokens";
 
 import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
 import { getMyTeams } from "@/modules/permissions/teams";
+import { UserContext, useUser } from "@/modules/users/UserContext";
 import refreshLocalSession from "@/modules/users/refreshLocalSession";
 
 export function LocalProvider({ children }: { children: React.ReactNode }) {
   const localApiUrl = getLocalApiUrl();
   const [tenant, setTenant] = useState<Tenant | null>(null);
+  const [isOwner, setIsOwner] = useState(false);
+  const user = useUser();
   const [isInitializing, setIsInitializing] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,6 +57,8 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
         if (cancelled) return;
 
         // Authenticated — set up the local instance, in the team the account works in.
+        // An account in no team works in its own space.
+        setIsOwner(team ? team.isOwner : true);
         setTenant({ tenant_id: team?.id ?? NO_TEAM_ID, tenant_name: team?.name ?? "local" });
       } catch (err) {
         if (cancelled) return;
@@ -78,6 +83,16 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
     };
   }, [localApiUrl]);
+
+  // useTenant() reads the ownership of the current workspace from the user's list, and no
+  // UserProvider fills that list here.
+  const userValue = useMemo(() => ({
+    ...user,
+    availableTenants: tenant
+      ? [{ id: tenant.tenant_id, name: tenant.tenant_name, isOwner, ownerHasSubscription: true }]
+      : [],
+    isLoadingTenants: isInitializing,
+  }), [user, tenant, isOwner, isInitializing]);
 
   if (error && !isInitializing) {
     return (
@@ -107,7 +122,7 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
       nameModalOpen: false,
       releaseLoader: () => {},
     }}>
-      {children}
+      <UserContext.Provider value={userValue}>{children}</UserContext.Provider>
     </TenantContext.Provider>
   );
 }

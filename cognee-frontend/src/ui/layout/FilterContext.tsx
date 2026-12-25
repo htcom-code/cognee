@@ -202,7 +202,9 @@ export function useRefreshDatasetsOnMount(): void {
 
 export function FilterProvider({ children }: { children: ReactNode }) {
   const { cogniInstance, isInitializing } = useCogniInstance();
-  const { tenant, tenantReady, availableTenants, switchTenant } = useTenant();
+  const { tenant, tenantReady, availableTenants: listedTenants, switchTenant } = useTenant();
+  // An account in no team keeps the default workspace name.
+  const availableTenants = useMemo(() => listedTenants.filter((t) => t.id !== NO_TEAM_ID), [listedTenants]);
   const queryClient = useQueryClient();
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
   const [selectedDataset, setSelectedDataset] = useState<Dataset | null>(null);
@@ -282,7 +284,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
     if (tenant) {
       const listed = tenantWorkspaces.find((ws) => ws.id === tenant.tenant_id);
       if (listed) return listed;
-      // A self-hosted server has no tenant list, only the team the account works in.
+      // Without a list, the team the account works in is all there is to show.
       if (availableTenants.length === 0 && tenant.tenant_id !== NO_TEAM_ID) return toWorkspace(tenant.tenant_id, tenant.tenant_name);
       return tenantWorkspaces[0];
     }

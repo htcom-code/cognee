@@ -36,5 +36,9 @@ export function getTenantRow(result: CreditsOverviewResult | null | undefined, t
 }
 
 export function getTenantRemainingUsd(result: CreditsOverviewResult | null | undefined, tenantId: string | null): number | null {
-  return getTenantRow(result, tenantId)?.remainingUsd ?? null;
+  const row = getTenantRow(result, tenantId);
+  if (!row) return null;
+  if (row.remainingUsd !== null) return row.remainingUsd;
+  // The API can leave the remainder out and still send both parts of it.
+  return row.maxBudgetUsd !== null && row.spentUsd !== null ? row.maxBudgetUsd - row.spentUsd : null;
 }

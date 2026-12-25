@@ -72,6 +72,27 @@ describe("LocalProvider ownership", () => {
     expect(screen.getByTestId("tenant-count")).toHaveTextContent("1");
   });
 
+  it.each([true, false])("takes the ownership of a team from the server (%s)", async (owned) => {
+    fetchMock.mockResponses(
+      JSON.stringify({ id: "u-1", tenant_id: "t-1" }),
+      JSON.stringify([
+        { id: "t-0", name: "Other", is_owner: !owned },
+        { id: "t-1", name: "Example", is_owner: owned },
+      ]),
+    );
+
+    render(
+      <LocalProvider>
+        <Probe />
+      </LocalProvider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId("tenant-id")).toHaveTextContent("t-1");
+    });
+    expect(screen.getByTestId("is-owner")).toHaveTextContent(String(owned));
+  });
+
   it("does not claim ownership before the tenant is resolved", () => {
     // Probe never resolves, so tenant stays null. isOwner must stay false
     // rather than defaulting to true, matching the cloud behaviour.

@@ -15,6 +15,20 @@ import fetchMock from "jest-fetch-mock";
 
 fetchMock.enableMocks();
 
+// jsdom leaves these out too; browsers and Node both have them.
+import { TextDecoder, TextEncoder } from "node:util";
+
+Object.assign(globalThis, { TextDecoder, TextEncoder });
+
+// jsdom does no layout, so it has no scrollIntoView. Node-environment suites have no Element.
+if (typeof Element !== "undefined") Element.prototype.scrollIntoView = () => {};
+
+// react-markdown and its dependencies ship ESM only. Tests see the markdown as written.
+jest.mock("react-markdown", () => ({
+  __esModule: true,
+  default: ({ children }: { children?: string }) => children ?? null,
+}));
+
 // Components are rendered here without the provider from the root layout, so
 // useTranslations and useLocale answer in English unless a test wraps what it
 // renders in NextIntlClientProvider.
