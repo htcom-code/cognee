@@ -66,9 +66,15 @@ def get_team_settings_router() -> APIRouter:
         return JSONResponse(status_code=200, content={"message": "Access changed."})
 
     @router.get("/mcp")
-    async def get_mcp_access(user: User = Depends(get_authenticated_user)):
+    async def get_mcp_access(
+        tenant_id: UUID | None = None, user: User = Depends(get_authenticated_user)
+    ):
         """
-        How to reach the MCP server, and what it may do for the caller in their current tenant.
+        How to reach the MCP server, and what it may do for the caller in a tenant.
+
+        ## Request Parameters
+        - **tenant_id** (Optional[UUID], query): A tenant the caller belongs to. Defaults to
+          their current tenant, which is the one an AI tool works in
 
         ## Response
         - **server_url** (Optional[str]): The address to register in an AI tool
@@ -80,10 +86,14 @@ def get_team_settings_router() -> APIRouter:
           or "admin"
         - **scope** (str): What MCP may do for the caller, "off", "read", "write" or "admin"
         - **enabled**, **default_scope**: The tenant's settings, or null outside a tenant
+
+        ## Error Codes
+        - **403 Forbidden**: Caller is not a member of the tenant, or it does not exist
         """
         import os
 
         from cognee.modules.users.authentication.mcp_login import get_mcp_login_config
+        from cognee.modules.users.permissions.methods import require_tenant_membership
         from cognee.modules.users.team_access import (
             get_mcp_level,
             get_own_level,
@@ -91,15 +101,19 @@ def get_team_settings_router() -> APIRouter:
         )
         from cognee.modules.users.team_access.mcp_tools import MCP_TOOLS
 
-        settings = await get_team_mcp_settings(user.tenant_id) if user.tenant_id else None
+        if tenant_id is None:
+            tenant_id = user.tenant_id
+        elif tenant_id != user.tenant_id:
+            await require_tenant_membership(user.id, tenant_id)
+        settings = await get_team_mcp_settings(tenant_id) if tenant_id else None
         return JSONResponse(
             status_code=200,
             content={
                 "server_url": os.getenv("MCP_PUBLIC_URL", "").strip() or None,
                 "browser_sign_in": get_mcp_login_config() is not None,
                 "tools": [{"name": name, "access": access} for name, access in MCP_TOOLS.items()],
-                "access": await get_own_level(user, user.tenant_id),
-                "scope": await get_mcp_level(user, user.tenant_id),
+                "access": await get_own_level(user, tenant_id),
+                "scope": await get_mcp_level(user, tenant_id),
                 "enabled": settings.enabled if settings else None,
                 "default_scope": settings.default_scope if settings else None,
             },

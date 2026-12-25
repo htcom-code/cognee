@@ -38,7 +38,7 @@ async def authorized_revoke_permission_on_datasets(
 
     team_id = shared_team_id(principal)
     if team_id is not None and await may_manage_users(owner_id, team_id):
-        note_call(dataset_ids=dataset_ids)
+        note_call(dataset_ids=dataset_ids, tenant_id=team_id)
     else:
         datasets = await get_specific_user_permission_datasets(owner_id, "share", dataset_ids)
         dataset_ids = [dataset.id for dataset in datasets]

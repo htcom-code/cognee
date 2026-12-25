@@ -6,6 +6,8 @@ import type { ReactElement } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type en from "@/i18n/messages/en.json";
 import { asMcpScope, DEFAULT_MCP_SCOPES, scopeIncludes, setTeamMcp, type McpAccess, type TeamMcp } from "@/modules/permissions/teamSettings";
+import type { Team } from "@/modules/permissions/teams";
+import { TEAMS_KEY } from "@/modules/permissions/useMyTeams";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
 import { InlineCodeBlock } from "@/ui/elements/InlineCodeBlock";
 import { selectStyle } from "@/ui/elements/panelTokens";
@@ -13,16 +15,15 @@ import { notifySuccess } from "@/utils/memberNotifications";
 import { notifyError } from "@/utils/notifyError";
 import styles from "../SettingsPage.module.css";
 import { useMcpAccess } from "./useMcpAccess";
-import { useTeam } from "./useTeam";
-import { TEAMS_KEY } from "./useTeamCapabilities";
+import { useWorkingTeam } from "./useWorkingTeam";
 
 type ToolName = keyof typeof en["settings"]["mcp"]["tools"];
 
-/** How to connect an AI tool, and what it may do for the signed-in user. */
-export default function McpWidget(): ReactElement | null {
+/** How to connect an AI tool, and what it may do for the signed-in user in a team, or with null in their own space. */
+export default function McpWidget({ team }: { team: Team | null }): ReactElement | null {
   const t = useTranslations("settings");
-  const { teamId, can } = useTeam();
-  const { data: mcp, isError } = useMcpAccess();
+  const workingTeam = useWorkingTeam();
+  const { data: mcp, isError } = useMcpAccess(team?.id ?? null);
 
   if (isError) return <section className={styles.card}><p className={styles.subtitle} role="alert">{t("mcp.failed")}</p></section>;
   if (!mcp) return null;
@@ -30,12 +31,13 @@ export default function McpWidget(): ReactElement | null {
   return (
     <>
       <Connect mcp={mcp} />
-      {teamId !== null && mcp.team && can.canManageUsers && <TeamSettings teamId={teamId} team={mcp.team} />}
+      {team?.access === "admin" && mcp.team && <TeamSettings teamId={team.id} team={mcp.team} />}
       <section className={styles.card}>
         <h2>{t("mcp.toolsTitle")}</h2>
         <p className={styles.subtitle}>
           {mcp.team && !mcp.team.enabled ? t("mcp.isOff") : t(`mcp.yourScope.${mcp.scope}`)}
         </p>
+        {team && team.id !== workingTeam?.tenant_id && <p className={styles.subtitle}>{t("mcp.otherTeam")}</p>}
         <div className={`${styles.scroll} ${styles.field}`}>
           <table className={styles.table}>
             <thead>

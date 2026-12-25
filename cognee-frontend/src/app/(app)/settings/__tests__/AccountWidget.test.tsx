@@ -5,9 +5,11 @@ let mockTenant = { tenant_id: "team-1", tenant_name: "Example" };
 let mockTeams: Team[] = [];
 jest.mock("@/modules/tenant/TenantProvider", () => ({ useTenant: () => ({ tenant: mockTenant }) }));
 jest.mock("@/modules/users/useLocalUser", () => ({ useLocalUser: () => ({ data: { email: "grace@example.com" } }) }));
-jest.mock("../elements/useMyTeams", () => ({ useMyTeams: () => ({ data: mockTeams }) }));
+jest.mock("@/modules/permissions/useMyTeams", () => ({ useMyTeams: () => ({ data: mockTeams }) }));
 
 import AccountWidget from "../elements/AccountWidget";
+
+const COUNTS = { memberCount: null, waitingRequests: null };
 
 it.each([
   ["Owner", { isOwner: true, access: "admin" }],
@@ -16,7 +18,7 @@ it.each([
   ["Read only", { isOwner: false, access: "read" }],
 ] as const)("shows the address, the team and what the account may do in it: %s", (level, mine) => {
   mockTenant = { tenant_id: "team-1", tenant_name: "Example" };
-  mockTeams = [{ id: "team-2", name: "Other", isOwner: true, access: "admin" }, { id: "team-1", name: "Example", ...mine }];
+  mockTeams = [{ ...COUNTS, id: "team-2", name: "Other", isOwner: true, access: "admin" }, { ...COUNTS, id: "team-1", name: "Example", ...mine }];
   render(<AccountWidget />);
   expect(screen.getByText("grace@example.com")).toBeInTheDocument();
   expect(screen.getByText(`Example · ${level}`)).toBeInTheDocument();

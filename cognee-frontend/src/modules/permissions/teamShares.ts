@@ -12,11 +12,11 @@ export interface TeamShare {
   permissions: DatasetPermission[];
 }
 
-/** The datasets shared with everybody in the team the signed-in user works in. */
+/** The datasets shared with everybody in a team. */
 export async function getTeamShares(teamId: string, instance: CogneeInstance): Promise<TeamShare[]> {
   const shares = new Map<string, TeamShare>();
   await Promise.all(DATASET_PERMISSIONS.map(async (permission) => {
-    const response = await instance.fetch(`/v1/permissions/principals/${teamId}/datasets?permission_name=${permission}`);
+    const response = await instance.fetch(`/v1/permissions/principals/${teamId}/datasets?permission_name=${permission}&tenant_id=${teamId}`);
     for (const dataset of asRecords(await response.json())) {
       const id = asString(dataset.id);
       if (!id) continue;

@@ -521,3 +521,111 @@ def test_the_members_list_shows_the_limits(client, team):
     assert by_id[str(team.member.id)] == ("read", "off")
     assert by_id[str(team.admin.id)] == ("admin", None)
     assert by_id[str(team.owner.id)] == ("admin", None)
+
+
+SHARES = "/api/v1/permissions/principals/{}/datasets"
+
+
+@pytest.fixture
+def second(client, team):
+    """A team that the member of ``team`` administers, while they work in ``team``."""
+    second = client.portal.call(_make_team)
+    client.portal.call(add_user_to_tenant, team.member.id, second.id, second.owner.id)
+    assert _limit(client, second, second.owner, team.member, access="admin").status_code == 200
+    return second
+
+
+def _works_in(client, person):
+    return client.portal.call(get_user, person.id).tenant_id
+
+
+def test_the_mcp_scope_is_told_for_the_team_that_is_named(client, team, second):
+    url = "/api/v1/permissions/mcp"
+    _limit(client, team, team.owner, team.member, access="read", mcp_scope="off")
+    as_member = _as(client, team.member)
+
+    here = as_member.get(url).json()
+    assert (here["access"], here["scope"]) == ("read", "off")
+    assert as_member.get(url, params={"tenant_id": str(team.id)}).json() == here
+    there = as_member.get(url, params={"tenant_id": str(second.id)}).json()
+    assert (there["access"], there["scope"]) == ("admin", "write")
+
+    # A team one is not in and one that does not exist answer the same.
+    for tenant_id in (second.id, uuid4()):
+        refused = _as(client, team.owner).get(url, params={"tenant_id": str(tenant_id)})
+        assert refused.status_code == 403
+        assert "not a member" in refused.text
+
+
+def test_what_a_team_shares_is_listed_for_the_team_that_is_named(client, team, second):
+    url, named = SHARES.format(second.id), {"tenant_id": str(second.id)}
+    as_member = _as(client, team.member)
+    assert as_member.get(url).status_code == 403
+    assert [d["id"] for d in as_member.get(url, params=named).json()] == [str(second.shared.id)]
+    # The rules hold in the team that is named: no other team's shares.
+    assert as_member.get(SHARES.format(team.id), params=named).status_code == 403
+    assert _as(client, team.owner).get(url, params=named).status_code == 403
+
+    _limit(client, second, second.owner, team.member, mcp_scope="off")
+    assert _as(client, team.member).get(url, params=named, headers=MCP).status_code == 403
+    assert _as(client, team.member).get(url, params=named).status_code == 200
+
+
+def test_read_only_where_one_works_does_not_stop_managing_elsewhere(client, team, second):
+    _limit(client, team, team.owner, team.member, access="read")
+    assert _limit(client, second, team.member, second.member, access="read").status_code == 200
+    share = f"/api/v1/permissions/datasets/{second.id}?permission_name=read"
+    body = [str(second.shared.id)]
+    assert _as(client, team.member).request("DELETE", share, json=body).status_code == 200
+    assert _as(client, second.owner).get(SHARES.format(second.id)).json() == []
+
+    # Where they work they still only read, and so do they with the data of both.
+    here = f"/api/v1/permissions/datasets/{team.id}?permission_name=read"
+    refused = _as(client, team.member).request("DELETE", here, json=[str(team.shared.id)])
+    assert refused.status_code == 403
+    assert client.post("/api/v1/datasets", json={"name": "a"}).status_code == 403
+
+
+@pytest.mark.parametrize("way", ["mcp", "key"])
+def test_read_only_where_one_works_stops_ai_tools_and_keys_everywhere(client, team, second, way):
+    _limit(client, second, second.owner, team.member, mcp_scope="admin")
+    _limit(client, team, team.owner, team.member, access="read")
+    headers = MCP if way == "mcp" else {"X-Api-Key": "whichever"}
+    refused = _as(client, team.member).patch(
+        f"/api/v1/permissions/tenants/{second.id}/users/{second.member.id}/access",
+        json={"access": "read"},
+        headers=headers,
+    )
+    assert refused.status_code == 403
+    assert "only read" in refused.text or "read only" in refused.text
+
+
+def test_a_team_can_be_created_without_working_in_it(client, team, second):
+    _limit(client, team, team.owner, team.member, access="read")
+
+    def create(**params):
+        name = f"new {uuid4()}"
+        answer = _as(client, team.member).post(
+            "/api/v1/permissions/tenants", params={"tenant_name": name, **params}
+        )
+        assert answer.status_code == 200, answer.text
+        return answer.json()["tenant_id"]
+
+    create(select=False)
+    assert _works_in(client, team.member) == team.id
+    created = create()
+    assert str(_works_in(client, team.member)) == created
+
+
+def test_the_list_of_teams_counts_only_for_who_manages(client, team, second):
+    client.portal.call(_person, team.member.id)
+    agent = client.portal.call(_person, team.member.id)
+    client.portal.call(add_user_to_tenant, agent.id, second.id, second.owner.id)
+
+    def counts(**kwargs):
+        teams = _as(client, team.member).get("/api/v1/permissions/tenants/me", **kwargs).json()
+        return {t["id"]: (t["member_count"], t["waiting_requests"]) for t in teams}
+
+    # Its owner, admin and member, and the person who asks. Their agent does not count.
+    assert counts() == {str(team.id): (None, None), str(second.id): (4, 0)}
+    assert set(counts(headers=MCP).values()) == {(None, None)}

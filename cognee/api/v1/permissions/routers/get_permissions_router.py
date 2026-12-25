@@ -160,6 +160,10 @@ def get_permissions_router() -> APIRouter:
             examples=["read"],
             description="Permission to read back. One of 'read', 'write', 'delete', 'share'.",
         ),
+        tenant_id: UUID | None = Query(
+            default=None,
+            description="A tenant the caller belongs to. Defaults to their current tenant.",
+        ),
         user: User = Depends(get_authenticated_user),
     ):
         """
@@ -168,21 +172,23 @@ def get_permissions_router() -> APIRouter:
         A principal is a user, a role or a tenant. What the caller may ask about
         depends on which: themselves or any user if they can manage users; a role
         of this tenant they belong to, or any of its roles if they can manage
-        users; and only the tenant they are currently in. Results are always
-        narrowed to the caller's current tenant.
+        users; and only the tenant that is asked about. Results are always
+        narrowed to that tenant: the caller's current one, or `tenant_id`.
 
         ## Path Parameters
         - **principal_id** (UUID): The principal UUID — a user, role or tenant.
 
         ## Request Parameters
         - **permission_name** (str): Permission to list. Defaults to "read".
+        - **tenant_id** (Optional[UUID]): A tenant the caller belongs to. Defaults to their
+          current tenant.
 
         ## Response
         Returns a JSON list of dataset objects the principal has that permission on.
 
         ## Error Codes
-        - **403 Forbidden**: Caller may not ask about this principal
-        - **404 Not Found**: Principal does not exist in the caller's tenant
+        - **403 Forbidden**: Caller may not ask about this principal, or is not in the tenant
+        - **404 Not Found**: Principal does not exist in the tenant
         """
         send_telemetry(
             "Permissions API Endpoint Invoked",
@@ -196,7 +202,7 @@ def get_permissions_router() -> APIRouter:
         )
 
         datasets = await method_authorized_get_principal_datasets(
-            principal_id, permission_name, user.id
+            principal_id, permission_name, user.id, tenant_id
         )
 
         return JSONResponse(
@@ -467,7 +473,9 @@ def get_permissions_router() -> APIRouter:
         return JSONResponse(status_code=200, content={"message": "User removed from tenant"})
 
     @permissions_router.post("/tenants")
-    async def create_tenant(tenant_name: str, user: User = Depends(get_authenticated_user)):
+    async def create_tenant(
+        tenant_name: str, select: bool = True, user: User = Depends(get_authenticated_user)
+    ):
         """
         Create a new tenant.
 
@@ -480,6 +488,8 @@ def get_permissions_router() -> APIRouter:
 
         ## Request Parameters
         - **tenant_name** (str): The name of the tenant to create
+        - **select** (bool): Whether the caller works in the new tenant from now on. Defaults to
+          true; with false their current tenant stays
 
         ## Response
         Returns a success message indicating the tenant was created.
@@ -502,7 +512,7 @@ def get_permissions_router() -> APIRouter:
         from cognee.modules.users.tenants.methods import authorized_create_tenant
 
         note_call(target=tenant_name)
-        tenant_id = await authorized_create_tenant(tenant_name, user)
+        tenant_id = await authorized_create_tenant(tenant_name, user, select)
 
         return JSONResponse(
             status_code=200, content={"message": "Tenant created.", "tenant_id": str(tenant_id)}
@@ -734,8 +744,10 @@ def get_permissions_router() -> APIRouter:
         /permissions/tenants/... endpoints.
 
         ## Response
-        Returns a JSON list of tenants: [{"id", "name", "is_owner", "access"}]. `access` is
-        what the user may do there: "read", "write" or "admin".
+        Returns a JSON list of tenants: [{"id", "name", "is_owner", "access",
+        "member_count", "waiting_requests"}]. `access` is what the user may do there: "read",
+        "write" or "admin". `member_count` (without agents) and `waiting_requests` to join are
+        null unless the caller may manage the tenant.
         """
         tenants_list = await method_get_user_tenants(user=user)
         return JSONResponse(status_code=200, content=tenants_list)

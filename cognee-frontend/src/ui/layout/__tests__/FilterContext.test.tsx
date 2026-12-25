@@ -141,6 +141,25 @@ describe("FilterContext", () => {
   });
 });
 
+describe("the teams of a self-hosted account", () => {
+  const TEAMS = [
+    { id: "t-1", name: "Docs", isOwner: true, ownerHasSubscription: true },
+    { id: "t-2", name: "Ops", isOwner: false, ownerHasSubscription: true },
+    { id: "local", name: "local", isOwner: true, ownerHasSubscription: true },
+  ];
+
+  it("are all listed with the own space, and choosing one switches to it", () => {
+    const switchTenant = jest.fn();
+    mockUseTenant.mockReturnValue({ ...READY_TENANT, tenant: { tenant_id: "t-2", tenant_name: "Ops" }, availableTenants: TEAMS, switchTenant });
+    const { result } = renderHook(() => useFilter(), { wrapper: Wrapper });
+
+    expect(result.current.workspace?.name).toBe("Ops");
+    expect(result.current.workspaces.map(({ id, type }) => [id, type])).toEqual([["t-1", "organization"], ["t-2", "organization"], ["local", "personal"]]);
+    result.current.setWorkspace(result.current.workspaces[0]);
+    expect(switchTenant).toHaveBeenCalledWith("t-1", "Docs");
+  });
+});
+
 describe("FilterContext agents roster", () => {
   it("shows the team of a self-hosted account, which has no tenant list", () => {
     mockUseTenant.mockReturnValue({ ...READY_TENANT, tenant: { tenant_id: "t-9", tenant_name: "Example" }, availableTenants: [] });

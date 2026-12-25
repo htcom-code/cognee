@@ -71,9 +71,9 @@ function send(method: string, body: unknown): RequestInit {
   return { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
-/** How to reach the MCP server, and what it may do for the signed-in user. */
-export async function getMcpAccess(instance: CogneeInstance): Promise<McpAccess> {
-  const body = asRecord(await (await instance.fetch("/v1/permissions/mcp")).json());
+/** How to reach the MCP server, and what it may do for the signed-in user in a team, or with null where they work. */
+export async function getMcpAccess(teamId: string | null, instance: CogneeInstance): Promise<McpAccess> {
+  const body = asRecord(await (await instance.fetch(`/v1/permissions/mcp${teamId === null ? "" : `?tenant_id=${teamId}`}`)).json());
   const defaultScope = asMcpScope(body.default_scope);
   return {
     serverUrl: asString(body.server_url),

@@ -1,6 +1,12 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render as renderBare, screen, waitFor } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { LocalProvider } from "../LocalProvider";
 import { useTenant } from "../TenantContext";
+
+// As in QueryProvider: the list read at the start is not asked for again at once.
+const queries = () => new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
+const render = (page: ReactElement) => renderBare(<QueryClientProvider client={queries()}>{page}</QueryClientProvider>);
 
 // The backend's access token lasts an hour, so a tab opened later than that
 // starts with a 401 from the auth probe. The refresh cookie renews the login;
@@ -29,6 +35,7 @@ describe("LocalProvider login renewal", () => {
       ["", { status: 401 }],
       ["", { status: 200 }],
       [JSON.stringify({ id: "local" }), { status: 200 }],
+      ["[]", { status: 200 }],
     );
 
     render(<LocalProvider><Probe /></LocalProvider>);
@@ -36,7 +43,7 @@ describe("LocalProvider login renewal", () => {
     await waitFor(() => {
       expect(screen.getByTestId("tenant-id")).toHaveTextContent("local");
     });
-    expect(requested()).toEqual(["/account", "/auth/refresh", "/account"]);
+    expect(requested()).toEqual(["/account", "/auth/refresh", "/account", "/permissions/tenants/me"]);
   });
 
   it("sets up the workspace with the team the account works in", async () => {

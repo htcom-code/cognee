@@ -4,52 +4,42 @@ import { useTranslations } from "next-intl";
 import { useState, type FormEvent, type ReactElement } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { asMcpScope, DEFAULT_MCP_SCOPES, MCP_SCOPES, setMemberAccess, type MemberAccess } from "@/modules/permissions/teamSettings";
-import { addTeamMember, getTeamMembers, removeTeamMember, type TeamMember } from "@/modules/permissions/teams";
-import { ACCOUNT_KEY, useAccount } from "@/modules/accounts/useAccount";
-import { useCogniInstance, useTenant } from "@/modules/tenant/TenantProvider";
+import { addTeamMember, getTeamMembers, removeTeamMember, type Team, type TeamMember } from "@/modules/permissions/teams";
+import { TEAMS_KEY } from "@/modules/permissions/useMyTeams";
+import { ACCOUNT_KEY } from "@/modules/accounts/useAccount";
+import { useCogniInstance } from "@/modules/tenant/TenantProvider";
 import ModalShell from "@/ui/elements/ModalShell";
 import { modalHintStyle, modalTitleStyle } from "@/ui/elements/modalStyles";
 import { ghostButtonStyle, inputStyle, primaryButtonStyle, selectStyle } from "@/ui/elements/panelTokens";
 import { notifySuccess } from "@/utils/memberNotifications";
 import { notifyError } from "@/utils/notifyError";
 import styles from "../SettingsPage.module.css";
-import HistoryCard from "./HistoryCard";
-import JoinRequests from "./JoinRequests";
-import ManagersOnly from "./ManagersOnly";
 import TeamAgents from "./TeamAgents";
 import { useMcpAccess } from "./useMcpAccess";
-import { TEAMS_KEY } from "./useTeamCapabilities";
 
-/** The people of the team and what each may do in it, and who asks to join. */
-export default function MembersWidget(): ReactElement {
-  const approvalRequired = useAccount().data?.approvalRequired === true;
+/** The people of a team and what each may do in it, and the agents that work there. For its owner and admins. */
+export default function MembersWidget({ team }: { team: Team }): ReactElement {
   return (
-    <ManagersOnly>
-      {(teamId) => (
-        <>
-          <Members teamId={teamId} />
-          <TeamAgents teamId={teamId} />
-          {approvalRequired && <JoinRequests teamId={teamId} />}
-          {approvalRequired && <HistoryCard teamId={teamId} />}
-        </>
-      )}
-    </ManagersOnly>
+    <>
+      <Members team={team} />
+      <TeamAgents teamId={team.id} />
+    </>
   );
 }
 
-function Members({ teamId }: { teamId: string }): ReactElement {
+function Members({ team }: { team: Team }): ReactElement {
+  // Only the owner decides about admins, and about themselves.
+  const { id: teamId, isOwner: iOwnIt } = team;
   const t = useTranslations("settings");
   const tErr = useTranslations("errors");
   const { localInstance } = useCogniInstance();
-  // Only the owner decides about admins, and about themselves.
-  const { isOwner: iOwnIt } = useTenant();
   const queryClient = useQueryClient();
   const [newMember, setNewMember] = useState("");
   const [removing, setRemoving] = useState<TeamMember | null>(null);
 
   const membersKey = [...TEAMS_KEY, teamId, "members"];
   const members = useQuery({ queryKey: membersKey, queryFn: () => getTeamMembers(teamId, localInstance), retry: false });
-  const { data: mcp } = useMcpAccess();
+  const { data: mcp } = useMcpAccess(teamId);
   const changeMembers = useMutation({
     mutationFn: ({ change }: { change: () => Promise<void>; done: string }) => change(),
     onSuccess: (_, { done }) => notifySuccess(t("members.updated"), done),

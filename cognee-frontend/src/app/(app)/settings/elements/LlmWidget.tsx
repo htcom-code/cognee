@@ -4,13 +4,12 @@ import { useTranslations } from "next-intl";
 import type { ReactElement } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getTeamLlm, setTeamLlm, type LlmModel, type TeamLlmChoice } from "@/modules/permissions/teamSettings";
+import { TEAMS_KEY } from "@/modules/permissions/useMyTeams";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
 import { selectStyle } from "@/ui/elements/panelTokens";
 import { notifySuccess } from "@/utils/memberNotifications";
 import { notifyError } from "@/utils/notifyError";
 import styles from "../SettingsPage.module.css";
-import ManagersOnly from "./ManagersOnly";
-import { TEAMS_KEY } from "./useTeamCapabilities";
 
 const USES = ["analysis", "answers"] as const;
 
@@ -18,12 +17,8 @@ function nameOf({ provider, model }: LlmModel): string {
   return `${provider} · ${model}`;
 }
 
-/** The models that read the team's documents and answer its questions. */
-export default function LlmWidget(): ReactElement {
-  return <ManagersOnly>{(teamId) => <Models teamId={teamId} />}</ManagersOnly>;
-}
-
-function Models({ teamId }: { teamId: string }): ReactElement | null {
+/** The models that read the team's documents and answer its questions. For its owner and admins. */
+export default function LlmWidget({ teamId }: { teamId: string }): ReactElement | null {
   const t = useTranslations("settings.llm");
   const tErr = useTranslations("errors");
   const { localInstance } = useCogniInstance();

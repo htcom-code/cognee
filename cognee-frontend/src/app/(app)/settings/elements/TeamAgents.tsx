@@ -4,9 +4,9 @@ import { useTranslations } from "next-intl";
 import type { ReactElement } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { getTeamAgents } from "@/modules/permissions/teams";
+import { TEAMS_KEY } from "@/modules/permissions/useMyTeams";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
 import styles from "../SettingsPage.module.css";
-import { TEAMS_KEY } from "./useTeamCapabilities";
 
 /** The agent accounts that work in the team, each with the person it acts for. */
 export default function TeamAgents({ teamId }: { teamId: string }): ReactElement | null {

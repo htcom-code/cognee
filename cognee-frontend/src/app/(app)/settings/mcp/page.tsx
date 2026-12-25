@@ -1,10 +1,9 @@
 export const dynamic = "force-dynamic";
 
-import McpWidget from "../elements/McpWidget";
 import selfHostedOnly from "../elements/selfHostedOnly";
-import SettingsSection from "../elements/SettingsSection";
+import WorkingTeamRedirect from "../elements/WorkingTeamRedirect";
 
 export default function Page() {
   selfHostedOnly();
-  return <SettingsSection section="mcp"><McpWidget /></SettingsSection>;
+  return <WorkingTeamRedirect tab="mcp" />;
 }

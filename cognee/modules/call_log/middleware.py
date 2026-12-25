@@ -83,7 +83,7 @@ class CallLogMiddleware:
                 success = ended is not None and status < 400
                 tenant_id: UUID | None = user.tenant_id
                 # A refused change of another team's members stays out of that team's log.
-                if action in MEMBER_ACTIONS and success:
+                if action in MEMBER_ACTIONS | SHARE_ACTIONS and success:
                     tenant_id = ids.get("tenant_id") or call.tenant_id or tenant_id
                 tool = request.headers.get(TOOL_HEADER, "")
                 start_detached_background_task(

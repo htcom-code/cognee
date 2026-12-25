@@ -43,7 +43,8 @@ function Dropdown({ trigger, children, width = 280 }: { trigger: React.ReactNode
 
   return (
     <div ref={ref} style={{ position: "relative" }}>
-      <div onClick={toggle} className="cursor-pointer flex items-center">{trigger}</div>
+      <button type="button" onClick={toggle} aria-expanded={isOpen} className="cursor-pointer flex items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#BC9BFF]"
+        style={{ background: "none", border: "none", padding: 0, fontFamily: "inherit" }}>{trigger}</button>
       {isOpen && (
         <div onClick={close} style={{ position: "absolute", top: 32, left: 0, width, background: "#1a1a1a", borderRadius: 10, boxShadow: "0px 8px 30px rgba(0,0,0,0.5), 0px 0px 0px 1px rgba(255,255,255,0.08)", padding: 6, zIndex: 50, maxHeight: "min(480px, calc(100vh - 120px))", overflowY: "auto" }}>
           {children}
@@ -70,7 +71,7 @@ const ROUTE_LABELS: Record<string, keyof typeof en["header"]["pages"]> = {
   "/business": "mindmap",
   "/integrations": "integrations",
   "/api-keys": "apiKeys",
-  "/settings": "settings",
+  "/settings": "settings", "/settings/teams": "teams", "/settings/accounts": "accounts",
   "/onboarding": "onboarding", "/members": "members",
   "/memory-gap-analysis": "memoryCoverage",
   "/analytics": "analytics",
@@ -89,6 +90,7 @@ function PlusIcon() {
 
 export default function TopBar() {
   const t = useTranslations("header");
+  const tTeam = useTranslations("settings.team");
   const cloud = isCloudEnvironment();
   const { data: cloudUser } = useCurrentUser(cloud);
   const { data: localUser } = useLocalUser();
@@ -100,7 +102,8 @@ export default function TopBar() {
 
   // Derive page label
   const basePath = "/" + (pathname.split("/").filter(Boolean)[0] || "");
-  const pageName = ROUTE_LABELS[basePath] ? t(`pages.${ROUTE_LABELS[basePath]}`) : basePath.slice(1).charAt(0).toUpperCase() + basePath.slice(2).replace(/-/g, " ");
+  const pageLabel = ROUTE_LABELS[pathname.split("/").slice(0, 3).join("/")] ?? ROUTE_LABELS[basePath];
+  const pageName = pageLabel ? t(`pages.${pageLabel}`) : basePath.slice(1).charAt(0).toUpperCase() + basePath.slice(2).replace(/-/g, " ");
 
   // Check if we're on a dataset detail page
   const isDatasetDetail = /^\/datasets\/.+$/.test(pathname);
@@ -141,8 +144,9 @@ export default function TopBar() {
           trigger={
             workspace ? (
               <div className="flex items-center" style={{ gap: 6 }}>
+                {!cloud && workspace.type === "organization" && <span style={{ fontSize: 12, color: "rgba(237,236,234,0.55)", flexShrink: 0 }}>{tTeam("workingIn")}</span>}
                 <WorkspaceBadge initial={workspace.initial} color={workspace.color} size={20} state={triggerBadgeState} />
-                <span style={{ fontSize: 14, fontWeight: 500, color: "#EDECEA", flexShrink: 0 }}>{workspace.id === "personal" ? t("personalWorkspace") : workspace.name}</span>
+                <span style={{ fontSize: 14, fontWeight: 500, color: "#EDECEA", flexShrink: 0 }}>{workspace.type === "personal" ? t("personalWorkspace") : workspace.name}</span>
                 <Chevron />
               </div>
             ) : (
@@ -154,6 +158,12 @@ export default function TopBar() {
           }
           width={220}
         >
+          {!cloud && (
+            <div style={{ padding: "6px 10px 8px" }}>
+              <div style={{ fontSize: 12, fontWeight: 500, color: "rgba(237,236,234,0.7)" }}>{t("changeTeam")}</div>
+              <div style={{ fontSize: 11, lineHeight: 1.5, color: "rgba(237,236,234,0.55)" }}>{tTeam("workingInNote")}</div>
+            </div>
+          )}
           {workspaces.map((ws) => {
             const tenantInfo = availableTenants.find((t) => t.id === ws.id);
             const blocked = tenantInfo ? !tenantInfo.ownerHasSubscription : false;
@@ -177,7 +187,7 @@ export default function TopBar() {
             // no-op anyway.
             const wakeFailed = !blocked && tenant?.tenant_id === ws.id && wakeState === "failed";
             return (
-              <div key={ws.id} onClick={() => !blocked && setWorkspace(ws)} className={blocked ? "" : "cursor-pointer"} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 6, background: workspace?.id === ws.id ? "rgba(188,155,255,0.20)" : "transparent", opacity: blocked ? 0.5 : 1, cursor: blocked ? "default" : "pointer" }}>
+              <button type="button" key={ws.id} onClick={() => setWorkspace(ws)} disabled={blocked} aria-current={workspace?.id === ws.id || undefined} className="w-full text-left focus-visible:outline-2 focus-visible:outline-[#BC9BFF]" style={{ border: "none", fontFamily: "inherit", display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 6, background: workspace?.id === ws.id ? "rgba(188,155,255,0.20)" : "transparent", opacity: blocked ? 0.5 : 1, cursor: blocked ? "default" : "pointer" }}>
                 <WorkspaceBadge
                   initial={ws.initial}
                   color={ws.color}
@@ -185,7 +195,7 @@ export default function TopBar() {
                   state={blocked ? "blocked" : isWaking ? "waking" : (asleep || wakeFailed) ? "asleep" : "active"}
                 />
                 <div style={{ display: "flex", flexDirection: "column" }}>
-                  <span style={{ fontSize: 13, fontWeight: workspace?.id === ws.id ? 500 : 400, color: blocked ? "#71717A" : workspace?.id === ws.id ? "rgba(188,155,255,0.60)" : "#EDECEA" }}>{ws.id === "personal" ? t("personalWorkspace") : ws.name}</span>
+                  <span style={{ fontSize: 13, fontWeight: workspace?.id === ws.id ? 500 : 400, color: blocked ? "#71717A" : workspace?.id === ws.id ? "rgba(188,155,255,0.60)" : "#EDECEA" }}>{ws.type === "personal" ? t("personalWorkspace") : ws.name}</span>
                   {blocked && <span style={{ fontSize: 10, color: "rgba(237,236,234,0.55)" }}>No active subscription</span>}
                   {(asleep || isWaking || wakeFailed) && (
                     <span style={{ fontSize: 10, color: "rgba(237,236,234,0.55)" }}>
@@ -194,7 +204,7 @@ export default function TopBar() {
                   )}
                 </div>
                 {workspace?.id === ws.id && !blocked && <Check />}
-              </div>
+              </button>
             );
           })}
           {cloud && (
