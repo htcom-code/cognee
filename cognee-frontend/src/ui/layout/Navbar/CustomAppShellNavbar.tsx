@@ -212,7 +212,7 @@ export default function CustomAppShellNavbar() {
         {/* Nav sections */}
         <nav className="flex-1 overflow-y-auto px-3 py-2">
           {NAV_SECTIONS.map((section) => (
-            <div key={section.label} className="mb-4">
+            <div key={section.label} className="mb-4 flex flex-col gap-1">
               <NavbarSectionLabel label={t(section.label)} railed={railed} />
               {section.items.map((item) => (
                 <NavbarNavItem
@@ -226,7 +226,7 @@ export default function CustomAppShellNavbar() {
             </div>
           ))}
           {!isCloudEnvironment() && (
-            <div className="mb-4">
+            <div className="mb-4 flex flex-col gap-1">
               <NavbarSectionLabel label={t("manage")} railed={railed} />
               <SettingsNavItem pathname={pathname} railed={railed} />
             </div>
