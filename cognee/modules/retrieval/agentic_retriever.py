@@ -35,6 +35,7 @@ from cognee.modules.tools.registry import list_tools_for_dataset
 from cognee.modules.tools.resolve_skills import resolve_skills
 from cognee.modules.users.models import User
 from cognee.shared.logging_utils import get_logger
+from cognee.shared.unicode_text import compose_text
 
 logger = get_logger("AgenticRetriever")
 MAX_TOOL_OUTPUT_CHARS = 8_000
@@ -250,7 +251,7 @@ class AgenticRetriever(GraphCompletionRetriever):
         opened_skills: set[str] = set()
         opened_token = opened_skills_var.set(opened_skills)
         tool_trace: list[SkillRunToolCall] = []
-        token = active_skills_var.set({s.name: s for s in skills})
+        token = active_skills_var.set({compose_text(s.name): s for s in skills})
         try:
             try:
                 final = await self._run_tool_loop(

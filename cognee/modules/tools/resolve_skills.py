@@ -7,6 +7,7 @@ from uuid import UUID
 
 from cognee.modules.engine.models import Skill
 from cognee.shared.logging_utils import get_logger
+from cognee.shared.unicode_text import compose_text
 
 logger = get_logger("cognee.tools.resolve_skills")
 
@@ -62,10 +63,11 @@ async def find_skill_by_id(skill_id: str, *, dataset_id: UUID) -> Skill | None:
 
 
 async def find_skill_by_name(name: str, *, dataset_id: UUID) -> Skill | None:
+    name = compose_text(name)
     raw_nodes = await _load_skill_nodes(name=name)
     for raw in raw_nodes:
         skill = _coerce_skill(raw)
-        if skill is None or skill.name != name:
+        if skill is None or compose_text(skill.name) != name:
             continue
         if _skill_in_dataset_scope(skill, dataset_id):
             return skill

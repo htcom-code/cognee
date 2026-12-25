@@ -50,15 +50,16 @@ export default async function rememberSkill(
   return body as RememberSkillResponse;
 }
 
-/** Slugify a skill name into a safe directory name used as the skill's identity. */
+/**
+ * Slugify a skill name into a safe directory name used as the skill's identity.
+ *
+ * Letters and digits of every script are kept: two names that differ must not share a slug,
+ * as the second skill would replace the first. Empty when the name has neither.
+ */
 export function slugifySkillName(name: string): string {
-  return (
-    name
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "") || "skill"
-  );
+  // A combining mark counts only after a letter or digit: emoji carry invisible ones.
+  const words = name.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu);
+  return (words ?? []).join("-");
 }
 
 /**

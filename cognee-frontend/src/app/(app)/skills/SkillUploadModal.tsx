@@ -5,7 +5,9 @@ import { useRef, useState } from "react";
 import Modal from "@/ui/elements/Modal/Modal";
 import type { CogneeInstance } from "@/modules/instances/types";
 import rememberSkill, { slugifySkillName } from "@/modules/skills/rememberSkill";
+import findSameNameSkills, { type SameNameSkill } from "@/modules/skills/findSameNameSkills";
 import { errorText } from "@/i18n/errorText";
+import SameNameConfirm from "./SameNameConfirm";
 
 interface DatasetOption {
   id: string;
@@ -37,6 +39,8 @@ export default function SkillUploadModal({ isOpen, onClose, datasets, instance, 
   const [submitting, setSubmitting] = useState(false);
   const [results, setResults] = useState<PerDatasetResult[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Set while the dialog asks whether to go on over skills of the same name.
+  const [sameName, setSameName] = useState<SameNameSkill[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const slug = slugifySkillName(skillName);
@@ -48,6 +52,7 @@ export default function SkillUploadModal({ isOpen, onClose, datasets, instance, 
     setSelected(new Set());
     setResults(null);
     setError(null);
+    setSameName([]);
     setSubmitting(false);
   }
 
@@ -66,19 +71,36 @@ export default function SkillUploadModal({ isOpen, onClose, datasets, instance, 
     });
   }
 
-  async function handleSubmit() {
+  async function handleSubmit(confirmed: boolean) {
     if (!instance) return;
     if (!skillName.trim()) { setError(t("nameRequired")); return; }
+    if (!slug) { setError(t("nameNeedsLetter")); return; }
     if (!file && !body.trim()) { setError(t("contentRequired")); return; }
     if (selected.size === 0) { setError(t("datasetRequired")); return; }
 
+    const targets = datasets.filter((d) => selected.has(d.id));
     setSubmitting(true);
     setError(null);
     setResults(null);
+    setSameName([]);
+
+    if (!confirmed) {
+      try {
+        const found = await findSameNameSkills(instance, targets, slug);
+        if (found.length > 0) {
+          setSameName(found);
+          setSubmitting(false);
+          return;
+        }
+      } catch {
+        setError(t("sameNameCheckFailed"));
+        setSubmitting(false);
+        return;
+      }
+    }
 
     // Content source: the uploaded file's bytes, or the pasted markdown body.
     const content: Blob = file ?? new Blob([body], { type: "text/markdown" });
-    const targets = datasets.filter((d) => selected.has(d.id));
     // One remember call per dataset — the backend attaches a skill to a single
     // dataset per call. allSettled so one failure doesn't drop the others.
     const settled = await Promise.allSettled(
@@ -100,6 +122,7 @@ export default function SkillUploadModal({ isOpen, onClose, datasets, instance, 
     }
   }
 
+  const locked = submitting || sameName.length > 0;
   const canSubmit = !submitting && !!skillName.trim() && (!!file || !!body.trim()) && selected.size > 0 && !!instance;
 
   return (
@@ -134,12 +157,12 @@ export default function SkillUploadModal({ isOpen, onClose, datasets, instance, 
               value={skillName}
               onChange={(e) => { setSkillName(e.target.value); setError(null); }}
               placeholder={t("namePlaceholder")}
-              disabled={submitting}
+              disabled={locked}
               style={{ height: 38, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 8, padding: "0 12px", fontSize: 13, color: TEXT, fontFamily: "inherit", outline: "none" }}
               onFocus={(e) => { e.target.style.borderColor = PRIMARY; }}
               onBlur={(e) => { e.target.style.borderColor = "rgba(255,255,255,0.14)"; }}
             />
-            {skillName.trim() && (
+            {slug && (
               <span style={{ fontSize: 11, color: "rgba(237,236,234,0.4)" }}>
                 {t("ingestedAs")} <code style={{ color: ACCENT, fontFamily: "monospace" }}>{slug}/SKILL.md</code>
               </span>
@@ -158,12 +181,12 @@ export default function SkillUploadModal({ isOpen, onClose, datasets, instance, 
             />
             <button
               onClick={() => fileInputRef.current?.click()}
-              disabled={submitting}
+              disabled={locked}
               style={{
                 display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
                 border: `1px dashed ${file ? ACCENT : "rgba(255,255,255,0.25)"}`,
                 background: file ? "rgba(188,155,255,0.08)" : "rgba(255,255,255,0.03)",
-                borderRadius: 10, padding: "16px 12px", cursor: submitting ? "not-allowed" : "pointer",
+                borderRadius: 10, padding: "16px 12px", cursor: locked ? "not-allowed" : "pointer",
                 color: file ? ACCENT : "rgba(237,236,234,0.6)", fontSize: 13, fontFamily: "inherit",
               }}
             >
@@ -173,7 +196,7 @@ export default function SkillUploadModal({ isOpen, onClose, datasets, instance, 
               {file ? file.name : t("uploadFile")}
             </button>
             {file && (
-              <button onClick={() => { setFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; }} disabled={submitting}
+              <button onClick={() => { setFile(null); if (fileInputRef.current) fileInputRef.current.value = ""; }} disabled={locked}
                 style={{ alignSelf: "flex-start", background: "none", border: "none", color: "rgba(237,236,234,0.45)", fontSize: 11, cursor: "pointer", padding: 0, textDecoration: "underline" }}>
                 {t("removeFile")}
               </button>
@@ -187,7 +210,7 @@ export default function SkillUploadModal({ isOpen, onClose, datasets, instance, 
                   value={body}
                   onChange={(e) => { setBody(e.target.value); setError(null); }}
                   placeholder={"---\ndescription: ...\nallowed-tools: [Bash, Read]\n---\n\n# Steps\n1. ..."}
-                  disabled={submitting}
+                  disabled={locked}
                   rows={6}
                   style={{ resize: "vertical", background: "rgba(0,0,0,0.35)", border: "1px solid rgba(255,255,255,0.14)", borderRadius: 8, padding: "10px 12px", fontSize: 12, lineHeight: 1.5, color: TEXT, fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", outline: "none" }}
                   onFocus={(e) => { e.target.style.borderColor = PRIMARY; }}
@@ -216,7 +239,7 @@ export default function SkillUploadModal({ isOpen, onClose, datasets, instance, 
                         background: checked ? "rgba(188,155,255,0.12)" : "transparent",
                       }}
                     >
-                      <input type="checkbox" checked={checked} onChange={() => toggleDataset(d.id)} disabled={submitting}
+                      <input type="checkbox" checked={checked} onChange={() => toggleDataset(d.id)} disabled={locked}
                         style={{ accentColor: PRIMARY, width: 15, height: 15, cursor: "pointer" }} />
                       <span style={{ fontSize: 13, color: TEXT, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</span>
                     </label>
@@ -247,21 +270,25 @@ export default function SkillUploadModal({ isOpen, onClose, datasets, instance, 
         </div>
 
         {/* Footer */}
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, padding: "14px 20px", borderTop: "1px solid rgba(255,255,255,0.1)" }}>
-          <button onClick={handleClose} disabled={submitting}
-            style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.2)", borderRadius: 8, padding: "8px 16px", fontSize: 13, color: "rgba(237,236,234,0.8)", cursor: submitting ? "not-allowed" : "pointer", fontFamily: "inherit" }}>
-            {t("cancel")}
-          </button>
-          <button onClick={handleSubmit} disabled={!canSubmit}
-            style={{
-              display: "flex", alignItems: "center", gap: 8, borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, fontFamily: "inherit", border: "none",
-              background: canSubmit ? PRIMARY : "rgba(255,255,255,0.08)",
-              color: canSubmit ? "#fff" : "rgba(237,236,234,0.4)", cursor: canSubmit ? "pointer" : "not-allowed",
-            }}>
-            {submitting && <span style={{ width: 12, height: 12, borderRadius: "50%", border: "2px solid rgba(255,255,255,0.35)", borderTopColor: "#fff", animation: "spin 0.7s linear infinite" }} />}
-            {submitting ? t("ingesting") : selected.size > 1 ? t("addToCount", { count: selected.size }) : t("add")}
-          </button>
-        </div>
+        {sameName.length > 0 ? (
+          <SameNameConfirm name={slug} skills={sameName} onCancel={() => setSameName([])} onConfirm={() => handleSubmit(true)} />
+        ) : (
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, padding: "14px 20px", borderTop: "1px solid rgba(255,255,255,0.1)" }}>
+            <button onClick={handleClose} disabled={submitting}
+              style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.2)", borderRadius: 8, padding: "8px 16px", fontSize: 13, color: "rgba(237,236,234,0.8)", cursor: submitting ? "not-allowed" : "pointer", fontFamily: "inherit" }}>
+              {t("cancel")}
+            </button>
+            <button onClick={() => handleSubmit(false)} disabled={!canSubmit}
+              style={{
+                display: "flex", alignItems: "center", gap: 8, borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, fontFamily: "inherit", border: "none",
+                background: canSubmit ? PRIMARY : "rgba(255,255,255,0.08)",
+                color: canSubmit ? "#fff" : "rgba(237,236,234,0.4)", cursor: canSubmit ? "pointer" : "not-allowed",
+              }}>
+              {submitting && <span style={{ width: 12, height: 12, borderRadius: "50%", border: "2px solid rgba(255,255,255,0.35)", borderTopColor: "#fff", animation: "spin 0.7s linear infinite" }} />}
+              {submitting ? t("ingesting") : selected.size > 1 ? t("addToCount", { count: selected.size }) : t("add")}
+            </button>
+          </div>
+        )}
       </div>
     </Modal>
   );

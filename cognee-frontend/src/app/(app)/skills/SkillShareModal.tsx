@@ -7,7 +7,9 @@ import type { CogneeInstance } from "@/modules/instances/types";
 import type { Skill } from "@/modules/skills/types";
 import getSkill from "@/modules/skills/getSkill";
 import rememberSkill, { skillToMarkdown, slugifySkillName } from "@/modules/skills/rememberSkill";
+import findSameNameSkills, { type SameNameSkill } from "@/modules/skills/findSameNameSkills";
 import { errorText } from "@/i18n/errorText";
+import SameNameConfirm from "./SameNameConfirm";
 
 interface DatasetOption {
   id: string;
@@ -40,6 +42,8 @@ export default function SkillShareModal({ isOpen, onClose, skill, sourceDatasetI
   const [submitting, setSubmitting] = useState(false);
   const [results, setResults] = useState<PerDatasetResult[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Set while the dialog asks whether to go on over skills of the same name.
+  const [sameName, setSameName] = useState<SameNameSkill[]>([]);
 
   // Fetch the full skill (incl. procedure) when the modal opens.
   useEffect(() => {
@@ -48,6 +52,7 @@ export default function SkillShareModal({ isOpen, onClose, skill, sourceDatasetI
     setSelected(new Set());
     setResults(null);
     setError(null);
+    setSameName([]);
     setLoadingDetail(true);
     getSkill(instance, sourceDatasetId, skill.id)
       .then(setFull)
@@ -56,6 +61,8 @@ export default function SkillShareModal({ isOpen, onClose, skill, sourceDatasetI
   }, [isOpen, skill, instance, sourceDatasetId, t]);
 
   if (!skill) return null;
+
+  const slug = slugifySkillName(skill.name);
 
   // Datasets the skill is NOT already scoped to (can't re-add where it exists).
   const alreadyIn = new Set(skill.datasetScope);
@@ -76,17 +83,33 @@ export default function SkillShareModal({ isOpen, onClose, skill, sourceDatasetI
     });
   }
 
-  async function handleSubmit() {
+  async function handleSubmit(confirmed: boolean) {
     if (!instance || !full || !skill) return;
     if (selected.size === 0) { setError(t("selectDataset")); return; }
+    if (!slug) { setError(t("nameNeedsLetter")); return; }
 
+    const chosen = targets.filter((d) => selected.has(d.id));
     setSubmitting(true);
     setError(null);
     setResults(null);
+    setSameName([]);
 
-    const slug = slugifySkillName(skill.name);
+    if (!confirmed) {
+      try {
+        const found = await findSameNameSkills(instance, chosen, slug);
+        if (found.length > 0) {
+          setSameName(found);
+          setSubmitting(false);
+          return;
+        }
+      } catch {
+        setError(t("sameNameCheckFailed"));
+        setSubmitting(false);
+        return;
+      }
+    }
+
     const content = new Blob([skillToMarkdown(full)], { type: "text/markdown" });
-    const chosen = targets.filter((d) => selected.has(d.id));
     const settled = await Promise.allSettled(
       chosen.map((d) => rememberSkill(d.id, slug, content, instance)),
     );
@@ -103,6 +126,7 @@ export default function SkillShareModal({ isOpen, onClose, skill, sourceDatasetI
     if (perDataset.every((r) => r.ok)) setTimeout(() => handleClose(), 900);
   }
 
+  const locked = submitting || sameName.length > 0;
   const canSubmit = !submitting && !loadingDetail && !!full && selected.size > 0 && !!instance;
 
   return (
@@ -135,7 +159,7 @@ export default function SkillShareModal({ isOpen, onClose, skill, sourceDatasetI
                 return (
                   <label key={d.id}
                     style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", cursor: "pointer", borderBottom: i < targets.length - 1 ? "1px solid rgba(255,255,255,0.06)" : "none", background: checked ? "rgba(188,155,255,0.12)" : "transparent" }}>
-                    <input type="checkbox" checked={checked} onChange={() => toggle(d.id)} disabled={submitting}
+                    <input type="checkbox" checked={checked} onChange={() => toggle(d.id)} disabled={locked}
                       style={{ accentColor: PRIMARY, width: 15, height: 15, cursor: "pointer" }} />
                     <span style={{ fontSize: 13, color: TEXT, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</span>
                   </label>
@@ -162,17 +186,21 @@ export default function SkillShareModal({ isOpen, onClose, skill, sourceDatasetI
         </div>
 
         {/* Footer */}
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, padding: "14px 20px", borderTop: "1px solid rgba(255,255,255,0.1)" }}>
-          <button onClick={handleClose} disabled={submitting}
-            style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.2)", borderRadius: 8, padding: "8px 16px", fontSize: 13, color: "rgba(237,236,234,0.8)", cursor: submitting ? "not-allowed" : "pointer", fontFamily: "inherit" }}>
-            {t("cancel")}
-          </button>
-          <button onClick={handleSubmit} disabled={!canSubmit}
-            style={{ display: "flex", alignItems: "center", gap: 8, borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, fontFamily: "inherit", border: "none", background: canSubmit ? PRIMARY : "rgba(255,255,255,0.08)", color: canSubmit ? "#fff" : "rgba(237,236,234,0.4)", cursor: canSubmit ? "pointer" : "not-allowed" }}>
-            {submitting && <span style={{ width: 12, height: 12, borderRadius: "50%", border: "2px solid rgba(255,255,255,0.35)", borderTopColor: "#fff", animation: "spin 0.7s linear infinite" }} />}
-            {submitting ? t("adding") : selected.size > 1 ? t("addToCount", { count: selected.size }) : t("addToDataset")}
-          </button>
-        </div>
+        {sameName.length > 0 ? (
+          <SameNameConfirm name={slug} skills={sameName} onCancel={() => setSameName([])} onConfirm={() => handleSubmit(true)} />
+        ) : (
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 10, padding: "14px 20px", borderTop: "1px solid rgba(255,255,255,0.1)" }}>
+            <button onClick={handleClose} disabled={submitting}
+              style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.2)", borderRadius: 8, padding: "8px 16px", fontSize: 13, color: "rgba(237,236,234,0.8)", cursor: submitting ? "not-allowed" : "pointer", fontFamily: "inherit" }}>
+              {t("cancel")}
+            </button>
+            <button onClick={() => handleSubmit(false)} disabled={!canSubmit}
+              style={{ display: "flex", alignItems: "center", gap: 8, borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, fontFamily: "inherit", border: "none", background: canSubmit ? PRIMARY : "rgba(255,255,255,0.08)", color: canSubmit ? "#fff" : "rgba(237,236,234,0.4)", cursor: canSubmit ? "pointer" : "not-allowed" }}>
+              {submitting && <span style={{ width: 12, height: 12, borderRadius: "50%", border: "2px solid rgba(255,255,255,0.35)", borderTopColor: "#fff", animation: "spin 0.7s linear infinite" }} />}
+              {submitting ? t("adding") : selected.size > 1 ? t("addToCount", { count: selected.size }) : t("addToDataset")}
+            </button>
+          </div>
+        )}
       </div>
     </Modal>
   );
