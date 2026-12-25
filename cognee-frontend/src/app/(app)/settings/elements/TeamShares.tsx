@@ -5,12 +5,12 @@ import type { ReactElement } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getTeamMembers } from "@/modules/permissions/teams";
 import { getTeamShares, setShare, type TeamShare } from "@/modules/permissions/teamShares";
+import { TEAMS_KEY } from "@/modules/permissions/useMyTeams";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
 import { ghostButtonStyle } from "@/ui/elements/panelTokens";
 import { notifySuccess } from "@/utils/memberNotifications";
 import { notifyError } from "@/utils/notifyError";
 import styles from "../SettingsPage.module.css";
-import { TEAMS_KEY } from "./useTeamCapabilities";
 
 /** What is shared with everybody in the team, whoever shared it, for the owner and admins to end. */
 export default function TeamShares({ teamId }: { teamId: string }): ReactElement {

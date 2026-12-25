@@ -13,17 +13,14 @@
     "integrations": "Integrations",
     "apiKeys": "API Keys",
     "settings": "Settings",
-    "teamSettings": "Team",
-    "memberSettings": "Members",
-    "llmSettings": "LLM",
-    "mcpSettings": "MCP",
     "locked": "Available once your workspace is ready",
     "lockedItem": "{item} — available once your workspace is ready",
     "expand": "Expand sidebar",
     "collapse": "Collapse sidebar",
     "close": "Close navigation",
     "open": "Open navigation",
-    "accountSettings": "Accounts"
+    "accountSettings": "Accounts",
+    "teams": "Teams"
   },
   "header": {
     "pages": {
@@ -43,7 +40,9 @@
       "skills": "Skills",
       "releases": "Releases",
       "connections": "Connections",
-      "graphModels": "Graph models"
+      "graphModels": "Graph models",
+      "teams": "Teams",
+      "accounts": "Accounts"
     },
     "documents": "Documents",
     "accountMenu": "Account menu",
@@ -64,7 +63,8 @@
       "waking": "{initial} workspace, waking up",
       "blocked": "{initial} workspace, no active subscription"
     },
-    "loadingWorkspace": "Loading workspace"
+    "loadingWorkspace": "Loading workspace",
+    "changeTeam": "Change the team you work in"
   },
   "login": {
     "title": "Welcome back",
@@ -114,7 +114,7 @@
       "logOut": "Log out"
     },
     "team": {
-      "title": "Team",
+      "title": "Teams",
       "subtitle": "People in a team can share datasets with each other. A dataset stays private until its owner shares it.",
       "workingIn": "Working in",
       "workingInNote": "Pages, searches and AI tools work in this team.",
@@ -125,7 +125,13 @@
       "createTeam": "Create team",
       "teamUnchanged": "Team not changed",
       "whoCreates": "The owner and admins of a team, and the administrator of this server, can create teams.",
-      "chooseTeam": "Choose a team"
+      "chooseTeam": "Choose a team",
+      "mine": "My teams",
+      "mineNote": "Open a team to see and manage it. The team you work in does not change; you change it in the menu at the top of the page.",
+      "none": "You are in no team.",
+      "yourLevel": "Your access",
+      "waiting": "{count} waiting",
+      "notCreated": "Team not created"
     },
     "shares": {
       "title": "Shared with the whole team",
@@ -161,8 +167,6 @@
       "close": "Close"
     },
     "members": {
-      "title": "Members",
-      "subtitle": "The people in the team you work in, and what each may do.",
       "person": "Person",
       "access": "Access",
       "mcp": "AI tools (MCP)",
@@ -197,8 +201,6 @@
       "system": "system account"
     },
     "llm": {
-      "title": "LLM",
-      "subtitle": "The language models this team uses.",
       "models": "Models",
       "modelsNote": "Choose from the models the operator of this server offers. A dataset is always read with the choice of its own team.",
       "noChoices": "The operator of this server offers no other models, so the team uses the server's.",
@@ -228,8 +230,6 @@
       }
     },
     "mcp": {
-      "title": "MCP",
-      "subtitle": "Connect an AI tool to your memory, and see what it may do.",
       "connect": "Connect an AI tool",
       "noAddress": "The operator of this server has not set the address of the MCP server. Ask them for it.",
       "signInNote": "Register the address in the tool. It opens this site in the browser for you to sign in.",
@@ -237,7 +237,7 @@
       "address": "Address",
       "claudeCode": "Claude Code",
       "teamTitle": "For the whole team",
-      "teamNote": "These hold for every member of the team you work in.",
+      "teamNote": "These hold for every member of this team.",
       "enabled": "Allow AI tools in this team",
       "enabledNote": "When off, no AI tool reads or changes anything in the team through MCP.",
       "defaultScope": "Default for members",
@@ -299,7 +299,8 @@
         "read": "Read",
         "write": "Write",
         "admin": "Admin"
-      }
+      },
+      "otherTeam": "AI tools always work in the team you work in. To use them in this one, change to it in the menu at the top of the page."
     },
     "decision": {
       "reason": "Reason (optional, the person sees it)",
@@ -492,6 +493,20 @@
       "name": "Name, for example System",
       "createOne": "Create",
       "created": "{name} was created. It needs a key to connect."
+    },
+    "teamPage": {
+      "tabs": {
+        "members": "Members",
+        "requests": "Requests",
+        "shares": "Shared",
+        "llm": "LLM",
+        "mcp": "MCP",
+        "history": "History"
+      },
+      "yourLevel": "Your access: {level}",
+      "isWorkingTeam": "You work in this team.",
+      "isOtherTeam": "You work in {team}. Looking at this team or managing it does not change that.",
+      "notYours": "You are not in this team, or it does not exist."
     }
   },
   "share": {

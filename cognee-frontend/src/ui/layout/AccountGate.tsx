@@ -4,15 +4,16 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState, type FormEvent, type ReactElement } from "react";
 import { useMutation } from "@tanstack/react-query";
 import AccountsWidget from "@/app/(app)/settings/elements/AccountsWidget";
+import CreateTeam from "@/app/(app)/settings/elements/CreateTeam";
 import LanguageWidget from "@/app/(app)/settings/elements/LanguageWidget";
 import MyTeamRequests from "@/app/(app)/settings/elements/MyTeamRequests";
-import TeamWidget from "@/app/(app)/settings/elements/TeamWidget";
-import { useMyTeams } from "@/app/(app)/settings/elements/useMyTeams";
 import styles from "@/app/(app)/settings/SettingsPage.module.css";
 import { askForApproval, type Account } from "@/modules/accounts/accounts";
 import { useAccount } from "@/modules/accounts/useAccount";
+import { selectTeam } from "@/modules/permissions/teams";
+import { useMyTeams } from "@/modules/permissions/useMyTeams";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
-import { inputStyle, primaryButtonStyle } from "@/ui/elements/panelTokens";
+import { inputStyle, primaryButtonStyle, selectStyle } from "@/ui/elements/panelTokens";
 import { notifyError } from "@/utils/notifyError";
 import reloadPage from "@/utils/reloadPage";
 import { withBasePath } from "@/utils/withBasePath";
@@ -50,10 +51,35 @@ export default function AccountGate({ account: initial }: { account: Account }):
   );
 }
 
-/** The teams to choose from, for somebody who left the one they worked in or creates the first. */
+/** The teams to choose from, for somebody who left the one they worked in or creates the first. There is no header yet. */
 function OwnTeams({ isAdministrator }: { isAdministrator: boolean }): ReactElement | null {
+  const t = useTranslations("settings.team");
+  const tErr = useTranslations("errors");
+  const { localInstance } = useCogniInstance();
   const { data: teams } = useMyTeams();
-  return isAdministrator || (teams && teams.length > 0) ? <TeamWidget /> : null;
+  const choose = useMutation({
+    mutationFn: (teamId: string) => selectTeam(teamId, localInstance),
+    onSuccess: reloadPage,
+    onError: (error) => notifyError(t("teamUnchanged"), error, tErr),
+  });
+  if (!isAdministrator && !teams?.length) return null;
+  return (
+    <section className={styles.card}>
+      <h2>{t("mine")}</h2>
+      {teams && teams.length > 0 && (
+        <>
+          <p className={styles.subtitle}>{t("workingInNote")}</p>
+          <div className={styles.field}>
+            <select aria-label={t("workingIn")} style={selectStyle} value="" disabled={choose.isPending} onChange={(event) => choose.mutate(event.target.value)}>
+              <option value="" disabled>{t("chooseTeam")}</option>
+              {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
+            </select>
+          </div>
+        </>
+      )}
+      <CreateTeam select onCreated={reloadPage} />
+    </section>
+  );
 }
 
 function AskAgain(): ReactElement {

@@ -3,26 +3,42 @@
 import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { withBasePath } from "@/utils/withBasePath";
-import { useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { NO_TEAM_ID, Tenant } from "./types";
 import { TenantContext, localInstance } from "./TenantContext";
 import { tokens } from "@/ui/theme/tokens";
 
 import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
 import { isShutOut, toAccount, type Account } from "@/modules/accounts/accounts";
-import { getMyTeams } from "@/modules/permissions/teams";
+import { selectTeam } from "@/modules/permissions/teams";
+import { myTeamsQuery } from "@/modules/permissions/useMyTeams";
 import { UserContext, useUser } from "@/modules/users/UserContext";
 import refreshLocalSession from "@/modules/users/refreshLocalSession";
 import { errorText } from "@/i18n/errorText";
+import loadPage from "@/utils/loadPage";
+import { notifyError } from "@/utils/notifyError";
 
 // Loaded when somebody needs it, which on most servers is nobody.
 const AccountGate = dynamic(() => import("@/ui/layout/AccountGate"));
 
+const OWN_SPACE = { id: NO_TEAM_ID, name: "local", isOwner: true, ownerHasSubscription: true };
+
+/** Where to start over in another team: a page about one thing, like a dataset, shows the old team's. */
+function pageInAnotherTeam(pathname: string): string {
+  return pathname.startsWith("/settings/") ? pathname : `/${pathname.split("/")[1]}`;
+}
+
 export function LocalProvider({ children }: { children: React.ReactNode }) {
   const tErr = useTranslations("errors");
+  const tTeam = useTranslations("settings.team");
+  const pathname = usePathname();
+  const queryClient = useQueryClient();
   const localApiUrl = getLocalApiUrl();
   const [tenant, setTenant] = useState<Tenant | null>(null);
-  const [isOwner, setIsOwner] = useState(false);
+  // A server that approves accounts has no space outside of teams.
+  const [hasOwnSpace, setHasOwnSpace] = useState(false);
   const [shutOut, setShutOut] = useState<Account | null>(null);
   const user = useUser();
   const [isInitializing, setIsInitializing] = useState(true);
@@ -64,14 +80,12 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
           if (!cancelled) setShutOut(me);
           return;
         }
-        const team = me.teamId
-          ? (await getMyTeams(localInstance)).find(({ id }) => id === me.teamId)
-          : undefined;
+        const team = (await queryClient.fetchQuery(myTeamsQuery)).find(({ id }) => id === me.teamId);
         if (cancelled) return;
 
         // Authenticated — set up the local instance, in the team the account works in.
         // An account in no team works in its own space.
-        setIsOwner(team ? team.isOwner : true);
+        setHasOwnSpace(!me.approvalRequired);
         setTenant({ tenant_id: team?.id ?? NO_TEAM_ID, tenant_name: team?.name ?? "local" });
       } catch (err) {
         if (cancelled) return;
@@ -95,17 +109,28 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [localApiUrl]);
+  }, [localApiUrl, queryClient]);
+
+  const { data: teams } = useQuery({ ...myTeamsQuery, enabled: tenant !== null });
 
   // useTenant() reads the ownership of the current workspace from the user's list, and no
   // UserProvider fills that list here.
   const userValue = useMemo(() => ({
     ...user,
-    availableTenants: tenant
-      ? [{ id: tenant.tenant_id, name: tenant.tenant_name, isOwner, ownerHasSubscription: true }]
-      : [],
+    availableTenants: tenant ? [
+      ...(teams ?? []).map(({ id, name, isOwner }) => ({ id, name, isOwner, ownerHasSubscription: true })),
+      ...(hasOwnSpace || tenant.tenant_id === NO_TEAM_ID ? [OWN_SPACE] : []),
+    ] : [],
     isLoadingTenants: isInitializing,
-  }), [user, tenant, isOwner, isInitializing]);
+  }), [user, tenant, teams, hasOwnSpace, isInitializing]);
+
+  // Everything on screen belongs to the team one works in, so another one starts over.
+  const switchTenant = useCallback((teamId: string) => {
+    selectTeam(teamId === NO_TEAM_ID ? null : teamId, localInstance).then(
+      () => loadPage(pageInAnotherTeam(pathname)),
+      (refusal) => notifyError(tTeam("teamUnchanged"), refusal, tErr),
+    );
+  }, [pathname, tErr, tTeam]);
 
   if (error && !isInitializing) {
     return (
@@ -128,7 +153,7 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
       wakeStartedAt: null,
       error,
       statusMessage: null,
-      switchTenant: () => {},
+      switchTenant,
       planType: null,
       hasAccess: true,
       requestCreateWorkspace: () => {},

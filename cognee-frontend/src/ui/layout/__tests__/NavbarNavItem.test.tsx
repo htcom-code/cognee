@@ -4,7 +4,7 @@ import NavbarNavItem, { type NavItem } from "../Navbar/NavbarNavItem";
 const icon = ({ active }: { active: boolean }) => <i data-testid={active ? "accent-icon" : "plain-icon"} />;
 const SETTINGS: NavItem = {
   text: "settings", link: "/settings", icon,
-  children: [{ text: "teamSettings", link: "/settings/team", icon }, { text: "mcpSettings", link: "/settings/mcp", icon }],
+  children: [{ text: "teams", link: "/settings/team", icon }, { text: "accountSettings", link: "/settings/mcp", icon }],
 };
 // Its sub pages do not live below its own address.
 const DATASETS: NavItem = { text: "datasets", link: "/datasets", icon, children: [{ text: "sessions", link: "/sessions", icon }] };
@@ -30,7 +30,7 @@ it("colours the parent of the open page without filling it", () => {
   open(SETTINGS, "/settings/mcp");
   expect(link("Settings")).toHaveStyle({ color: "#BC9BFF" });
   expect(link("Settings").querySelector("[data-testid=accent-icon]")).toBeInTheDocument();
-  expect(link("Team")).not.toHaveStyle({ color: "#BC9BFF" });
+  expect(link("Teams")).not.toHaveStyle({ color: "#BC9BFF" });
 });
 
 it("fills one item in the narrow menu too", () => {
@@ -40,7 +40,7 @@ it("fills one item in the narrow menu too", () => {
 
 it("keeps the sub menu apart, and the focus ring inside each item", () => {
   open(SETTINGS, "/settings/team");
-  expect(link("Team").parentElement).toHaveClass("gap-1");
+  expect(link("Teams").parentElement).toHaveClass("gap-1");
   for (const item of screen.getAllByRole("link")) {
     expect(item).toHaveClass("focus-visible:outline-2", "focus-visible:-outline-offset-2");
   }

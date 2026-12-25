@@ -17,7 +17,6 @@ export interface Account {
   teamId: string | null;
   isAdministrator: boolean;
   waitingAccounts: number;
-  waitingTeamRequests: number;
 }
 
 /** Somebody's account, as a server administrator sees it. */
@@ -77,7 +76,6 @@ export function toAccount(body: JsonRecord): Account {
     teamId: asString(body.team_id),
     isAdministrator: body.is_administrator === true,
     waitingAccounts: Number(body.waiting_accounts ?? 0),
-    waitingTeamRequests: Number(body.waiting_team_requests ?? 0),
   };
 }
 

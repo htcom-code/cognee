@@ -2,12 +2,11 @@
 
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { getMcpAccess, type McpAccess } from "@/modules/permissions/teamSettings";
+import { TEAMS_KEY } from "@/modules/permissions/useMyTeams";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
-import { TEAMS_KEY } from "./useTeamCapabilities";
 
-export const MCP_KEY = [...TEAMS_KEY, "mcp"] as const;
-
-export function useMcpAccess(): UseQueryResult<McpAccess> {
+/** What MCP may do for the signed-in user in a team, or with null in their own space. */
+export function useMcpAccess(teamId: string | null): UseQueryResult<McpAccess> {
   const { localInstance } = useCogniInstance();
-  return useQuery({ queryKey: MCP_KEY, queryFn: () => getMcpAccess(localInstance), retry: false });
+  return useQuery({ queryKey: [...TEAMS_KEY, teamId, "mcp"], queryFn: () => getMcpAccess(teamId, localInstance), retry: false });
 }

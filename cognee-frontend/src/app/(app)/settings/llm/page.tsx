@@ -1,10 +1,9 @@
 export const dynamic = "force-dynamic";
 
-import LlmWidget from "../elements/LlmWidget";
 import selfHostedOnly from "../elements/selfHostedOnly";
-import SettingsSection from "../elements/SettingsSection";
+import WorkingTeamRedirect from "../elements/WorkingTeamRedirect";
 
 export default function Page() {
   selfHostedOnly();
-  return <SettingsSection section="llm"><LlmWidget /></SettingsSection>;
+  return <WorkingTeamRedirect tab="llm" />;
 }

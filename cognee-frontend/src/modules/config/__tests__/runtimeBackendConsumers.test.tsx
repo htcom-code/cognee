@@ -1,4 +1,5 @@
 /** @jest-environment-options {"url": "https://ui.example.test/dashboard"} */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useContext, type ComponentProps, type ReactNode } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LocalProvider } from "@/modules/tenant/LocalProvider";
@@ -17,6 +18,9 @@ jest.mock("@mantine/core", () => ({
     <label>{label}<input type="password" value={value} onChange={onChange} /></label>,
   Button: ({ children, type }: ComponentProps<"button">) => <button type={type}>{children}</button>,
 }));
+
+// Shows its messages with @mantine/notifications, which needs the real @mantine/core.
+jest.mock("@/utils/notifyError", () => ({ notifyError: jest.fn() }));
 
 const originalUrl = process.env.NEXT_PUBLIC_LOCAL_API_URL;
 beforeEach(() => {
@@ -39,7 +43,7 @@ function ServiceUrl() {
 
 it("checks auth and publishes the same runtime service URL", async () => {
   fetchMock.mockResponseOnce("{}");
-  render(<LocalProvider><ServiceUrl /></LocalProvider>);
+  render(<QueryClientProvider client={new QueryClient()}><LocalProvider><ServiceUrl /></LocalProvider></QueryClientProvider>);
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
     "https://runtime.example.test/api/v1/account", { credentials: "include" },
   ));

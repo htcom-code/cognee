@@ -108,6 +108,8 @@ function colorForTenant(id: string): string {
 }
 
 function toWorkspace(id: string, name: string): Workspace {
+  // The space of a self-hosted account outside of teams has no name of its own.
+  if (id === NO_TEAM_ID) return { ...DEFAULT_WORKSPACES[0], id };
   return { id, name, initial: name.charAt(0).toUpperCase(), color: colorForTenant(id), type: "organization" };
 }
 
@@ -202,9 +204,7 @@ export function useRefreshDatasetsOnMount(): void {
 
 export function FilterProvider({ children }: { children: ReactNode }) {
   const { cogniInstance, isInitializing } = useCogniInstance();
-  const { tenant, tenantReady, availableTenants: listedTenants, switchTenant } = useTenant();
-  // An account in no team keeps the default workspace name.
-  const availableTenants = useMemo(() => listedTenants.filter((t) => t.id !== NO_TEAM_ID), [listedTenants]);
+  const { tenant, tenantReady, availableTenants, switchTenant } = useTenant();
   const queryClient = useQueryClient();
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
   const [selectedDataset, setSelectedDataset] = useState<Dataset | null>(null);

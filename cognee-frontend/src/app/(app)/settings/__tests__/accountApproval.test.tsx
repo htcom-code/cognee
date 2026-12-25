@@ -4,19 +4,20 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { ReactElement } from "react";
 import { toAccount } from "@/modules/accounts/accounts";
 import AccountGate from "@/ui/layout/AccountGate";
-import SettingsNavItem from "@/ui/layout/Navbar/SettingsNavItem";
 import reloadPage from "@/utils/reloadPage";
 import { notifyError } from "@/utils/notifyError";
 import AccountsWidget from "../elements/AccountsWidget";
 import MembersWidget from "../elements/MembersWidget";
-import TeamWidget from "../elements/TeamWidget";
+import HistoryCard from "../elements/HistoryCard";
+import JoinRequests from "../elements/JoinRequests";
+import type { Team } from "@/modules/permissions/teams";
 
 const mockFetch = jest.fn();
 let mockTeam: string | null = "t-1";
 jest.mock("@/modules/tenant/TenantContext", () => ({ localInstance: { fetch: (...args: unknown[]) => mockFetch(...args) } }));
 jest.mock("@/modules/tenant/TenantProvider", () => ({
   useCogniInstance: () => ({ localInstance: { fetch: mockFetch } }),
-  useTenant: () => ({ tenant: { tenant_id: mockTeam ?? "local", tenant_name: "Docs" }, isOwner: true }),
+  useTenant: () => ({ tenant: { tenant_id: mockTeam ?? "local", tenant_name: "Docs" } }),
 }));
 jest.mock("@/modules/users/useLocalUser", () => ({ useLocalUser: () => ({ data: { email: "me@example.com", is_superuser: false } }) }));
 jest.mock("@/utils/isCloudEnvironment", () => ({ __esModule: true, default: () => false }));
@@ -28,7 +29,7 @@ const ACCOUNT = {
   id: "me", email: "me@example.com", status: "approved", reason: null as string | null, approval_required: true, team_id: "t-1" as string | null,
   is_administrator: false, waiting_accounts: null as number | null, waiting_team_requests: null as number | null,
 };
-const OWNER = ["manage_users", "grant_capabilities", "revoke_capabilities"];
+const TEAM: Team = { id: "t-1", name: "Docs", isOwner: true, access: "admin", memberCount: 1, waitingRequests: 1 };
 const PEOPLE = [
   { id: "p-1", email: "admin@example.com", status: "approved", is_administrator: true, since: null, reason: null, requested_teams: [] },
   { id: "p-2", email: "new@example.com", status: "waiting", is_administrator: false, since: "2026-12-25T00:00:00Z", reason: "Hello", requested_teams: ["Docs", "Ops"] },
@@ -43,9 +44,9 @@ const SYSTEM = {
 const REQUEST = { id: "r-1", email: "asks@example.com", state: "waiting", created_at: "2026-12-25T00:00:00Z", message: "Let me in", reason: null };
 const EVENT = { id: 1, created_at: "2026-12-25T00:00:00Z", action: "team_accepted", user_email: "in@example.com", actor_email: "owner@example.com", team: "Docs", access: "read", reason: "Welcome", via: "mcp" };
 
-interface Server { account?: Partial<typeof ACCOUNT>; people?: object[]; accepts?: boolean; requests?: object[]; mine?: object[]; joinable?: object[]; capabilities?: string[]; teams?: object[]; failing?: boolean; system?: object[]; mcpReady?: boolean; agents?: object[]; members?: object[] }
+interface Server { account?: Partial<typeof ACCOUNT>; people?: object[]; accepts?: boolean; requests?: object[]; mine?: object[]; joinable?: object[]; teams?: object[]; failing?: boolean; system?: object[]; mcpReady?: boolean; agents?: object[]; members?: object[] }
 
-function open(page: ReactElement, { account = {}, people = PEOPLE, accepts = true, requests = [REQUEST], mine = [], joinable = [], capabilities = OWNER, teams = [], failing, system = [SYSTEM], mcpReady = true, agents = [], members = [] }: Server = {}): void {
+function open(page: ReactElement, { account = {}, people = PEOPLE, accepts = true, requests = [REQUEST], mine = [], joinable = [], teams = [], failing, system = [SYSTEM], mcpReady = true, agents = [], members = [] }: Server = {}): void {
   mockFetch.mockImplementation(async (url: string, options: RequestInit = {}) => {
     if (failing && options.method) throw new Error("Refused by the server");
     const path = url.split("?")[0];
@@ -60,7 +61,6 @@ function open(page: ReactElement, { account = {}, people = PEOPLE, accepts = tru
       : path === "/v1/account/teams" ? joinable
       : path === "/v1/account/team-requests" ? mine
       : path.endsWith("/requests") ? { accepts, requests }
-      : path.endsWith("/capabilities/me") ? { capabilities }
       : path.endsWith("/tenants/me") ? teams : [];
     return { json: async () => body };
   });
@@ -242,7 +242,7 @@ describe("system accounts", () => {
 
   it("is marked among the members, and never an admin", async () => {
     const members = [{ id: "s-1", email: "system-1@cognee.system", name: "Jira", kind: "system", is_owner: false, access: "read", mcp_scope: null }];
-    open(<MembersWidget />, { members, agents: [{ id: "a-1", name: "helper", created_by: "member@example.com" }] });
+    open(<MembersWidget team={TEAM} />, { members, agents: [{ id: "a-1", name: "helper", created_by: "member@example.com" }] });
     expect((await screen.findByText("Jira")).textContent).toBe("Jira · system account");
     const access = screen.getByRole("combobox", { name: "Access of Jira" });
     expect(within(access).queryByRole("option", { name: "Admin" })).not.toBeInTheDocument();
@@ -252,9 +252,9 @@ describe("system accounts", () => {
   });
 });
 
-describe("members", () => {
+describe("requests and history", () => {
   it("accepts a request to read only", async () => {
-    open(<MembersWidget />);
+    open(<JoinRequests teamId="t-1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Accept asks@example.com" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByRole("combobox", { name: "Access" }), { target: { value: "read" } });
@@ -264,7 +264,7 @@ describe("members", () => {
   });
 
   it("points to the setting while nobody can ask", async () => {
-    open(<MembersWidget />, { accepts: false, requests: [] });
+    open(<JoinRequests teamId="t-1" />, { accepts: false, requests: [] });
     expect(await screen.findByText(/Nobody can ask to join now/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("checkbox", { name: "People can ask to join this team" }));
 
@@ -272,31 +272,33 @@ describe("members", () => {
   });
 
   it("shows the history of the team", async () => {
-    open(<MembersWidget />);
+    open(<HistoryCard teamId="t-1" />);
     const row = (await screen.findByText("Request accepted (Read only)")).closest("tr") as HTMLElement;
     expect(within(row).getByText("in@example.com")).toBeInTheDocument();
     expect(within(row).getByText("owner@example.com (MCP)")).toBeInTheDocument();
     expect(mockFetch.mock.calls.map(([url]) => url)).toContain("/v1/permissions/tenants/t-1/history?limit=20&offset=0");
   });
+});
 
-  it("has none of it on a server without approval", async () => {
-    open(<MembersWidget />, { account: { approval_required: false } });
-    await screen.findByRole("button", { name: "Add member" });
-    await waitFor(() => expect(mockFetch.mock.calls.map(([url]) => url)).toContain("/v1/account"));
-    expect(screen.queryByText("Requests to join")).not.toBeInTheDocument();
-    expect(screen.queryByText("History")).not.toBeInTheDocument();
+describe("somebody in no team who has or may create one", () => {
+  const nowhere = { team_id: null };
+
+  it("chooses the team to work in", async () => {
+    mockTeam = null;
+    open(gate(nowhere), { account: nowhere, teams: [{ id: "t-1", name: "Docs", is_owner: false, access: "write" }] });
+    fireEvent.change(await screen.findByRole("combobox", { name: "Working in" }), { target: { value: "t-1" } });
+
+    await waitFor(() => expect(reloadPage).toHaveBeenCalled());
+    expect(changes()).toEqual([["POST", "/v1/permissions/tenants/select", { tenantId: "t-1" }]]);
   });
-});
 
-it("counts in the menu what waits for a decision", async () => {
-  open(<SettingsNavItem pathname="/settings/team" railed={false} />, { account: { is_administrator: true, waiting_accounts: 2, waiting_team_requests: 1 } });
-  await screen.findByRole("link", { name: "Accounts (2)" });
-  expect(await screen.findByRole("link", { name: "Members (1)" })).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Settings (3)" })).toBeInTheDocument();
-});
+  it("works in the team they create", async () => {
+    mockTeam = null;
+    open(gate(nowhere), { account: nowhere, teams: [{ id: "t-1", name: "Docs", is_owner: true, access: "admin" }] });
+    fireEvent.change(await screen.findByLabelText("Name of the new team"), { target: { value: "Ops" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create team" }));
 
-it("offers no space outside of teams", async () => {
-  open(<TeamWidget />, { teams: [{ id: "t-1", name: "Docs", is_owner: true, access: "admin" }] });
-  await screen.findByRole("option", { name: "Docs" });
-  await waitFor(() => expect(screen.queryByRole("option", { name: "Personal (no team)" })).not.toBeInTheDocument());
+    await waitFor(() => expect(reloadPage).toHaveBeenCalled());
+    expect(changes()).toEqual([["POST", "/v1/permissions/tenants?tenant_name=Ops&select=true", undefined]]);
+  });
 });

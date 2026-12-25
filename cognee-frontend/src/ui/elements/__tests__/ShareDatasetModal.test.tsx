@@ -23,7 +23,7 @@ function open({ manages = true, shared = [], failing = false, system = [] }: { s
     if (options.method && failing) throw new Error("Your access is read only.");
     const body = url.endsWith("/system-accounts") ? system
       : url.endsWith("/capabilities/me") ? { capabilities: manages ? ["manage_users"] : [] }
-      : shared.includes(url.split("=")[1]) ? [{ id: "ds-1", name: "notes", ownerId: "u-1" }] : [];
+      : shared.includes(new URL(url, "http://x").searchParams.get("permission_name") ?? "") ? [{ id: "ds-1", name: "notes", ownerId: "u-1" }] : [];
     return { json: async () => body };
   });
   render(

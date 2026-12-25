@@ -10,6 +10,9 @@ export interface Team {
   /** Whether the signed-in user owns the team. An admin of it does not. */
   isOwner: boolean;
   access: MemberAccess;
+  /** Without agents. Null, like the next one, for somebody who does not manage the team. */
+  memberCount: number | null;
+  waitingRequests: number | null;
 }
 
 export interface TeamMember {
@@ -33,14 +36,22 @@ export async function getMyTeams(instance: CogneeInstance): Promise<Team[]> {
   return asRecords(await response.json()).flatMap((team) => {
     const id = asString(team.id);
     const name = asString(team.name);
-    return id && name ? [{ id, name, isOwner: team.is_owner === true, access: asMemberAccess(team.access) ?? "read" }] : [];
+    return id && name ? [{
+      id,
+      name,
+      isOwner: team.is_owner === true,
+      access: asMemberAccess(team.access) ?? "read",
+      memberCount: typeof team.member_count === "number" ? team.member_count : null,
+      waitingRequests: typeof team.waiting_requests === "number" ? team.waiting_requests : null,
+    }] : [];
   });
 }
 
-/** Create a team the signed-in user owns, and start working in it. */
-export async function createTeam(name: string, instance: CogneeInstance): Promise<void> {
-  const params = new URLSearchParams({ tenant_name: name });
-  await instance.fetch(`/v1/permissions/tenants?${params.toString()}`, { method: "POST" });
+/** Create a team the signed-in user owns, and with `select` start working in it. Returns its id. */
+export async function createTeam(name: string, select: boolean, instance: CogneeInstance): Promise<string> {
+  const params = new URLSearchParams({ tenant_name: name, select: String(select) });
+  const response = await instance.fetch(`/v1/permissions/tenants?${params.toString()}`, { method: "POST" });
+  return (await response.json()).tenant_id;
 }
 
 /** Choose the team to work in, or null for the user's own space. */

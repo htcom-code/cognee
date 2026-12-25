@@ -2,18 +2,16 @@
 
 import { useTranslations } from "next-intl";
 import type { ReactElement } from "react";
-import { useTenant } from "@/modules/tenant/TenantProvider";
-import { NO_TEAM_ID } from "@/modules/tenant/types";
+import { useMyTeams } from "@/modules/permissions/useMyTeams";
 import { useLocalUser } from "@/modules/users/useLocalUser";
 import styles from "../SettingsPage.module.css";
-import { useMyTeams } from "./useMyTeams";
+import { useWorkingTeam } from "./useWorkingTeam";
 
 /** Who is signed in to a self-hosted server, and what they may do in the team they work in. */
 export default function AccountWidget(): ReactElement {
   const t = useTranslations("settings");
   const { data: user } = useLocalUser();
-  const { tenant } = useTenant();
-  const team = tenant && tenant.tenant_id !== NO_TEAM_ID ? tenant : null;
+  const team = useWorkingTeam();
   const { data: teams } = useMyTeams();
   const mine = teams?.find(({ id }) => id === team?.tenant_id);
 
@@ -26,7 +24,7 @@ export default function AccountWidget(): ReactElement {
         <p className={styles.subtitle}>{user?.email}</p>
       </div>
       <div className={styles.section}>
-        <h3 className={styles.label}>{t("account.team")}</h3>
+        <h3 className={styles.label}>{t("team.workingIn")}</h3>
         <p className={styles.subtitle}>
           {team ? team.tenant_name : t("noTeam")}
           {mine && ` · ${mine.isOwner ? t("owner") : t(`levels.${mine.access}`)}`}

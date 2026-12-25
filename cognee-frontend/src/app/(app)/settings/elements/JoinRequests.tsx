@@ -5,13 +5,13 @@ import { useState, type ReactElement } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ACCOUNT_KEY } from "@/modules/accounts/useAccount";
 import { acceptRequest, getTeamRequests, rejectRequest, setTeamAccepts, type TeamRequest } from "@/modules/accounts/accounts";
+import { TEAMS_KEY } from "@/modules/permissions/useMyTeams";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
 import { ghostButtonStyle, primaryButtonStyle, selectStyle } from "@/ui/elements/panelTokens";
 import { notifySuccess } from "@/utils/memberNotifications";
 import { notifyError } from "@/utils/notifyError";
 import styles from "../SettingsPage.module.css";
 import DecisionDialog from "./DecisionDialog";
-import { TEAMS_KEY } from "./useTeamCapabilities";
 
 /** Who asks to join the team, and whether people can. For its owner and admins. */
 export default function JoinRequests({ teamId }: { teamId: string }): ReactElement | null {
