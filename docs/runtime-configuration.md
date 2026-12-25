@@ -161,6 +161,12 @@ EMBEDDING_MODEL="nomic-embed-text:latest"
 EMBEDDING_ENDPOINT="http://localhost:11434/api/embed"
 HUGGINGFACE_TOKENIZER="nomic-ai/nomic-embed-text-v1.5"
 ```
+`EMBEDDING_ARGS` adds fields to every embed request, as `LLM_ARGS` does to chat calls; only the
+`ollama` embedding provider reads it, and the server does not start with it on another one. A
+server that keeps a chat model and an embedding model on one GPU sets
+`EMBEDDING_ARGS='{"keep_alive": -1, "options": {"num_gpu": 99}}'` beside `"keep_alive": -1` in
+`LLM_ARGS`: without it Ollama unloads the idle embedding model, and loads it mostly onto the CPU
+when the chat model is already there.
 
 #### Custom / OpenRouter / vLLM
 ```bash

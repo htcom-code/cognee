@@ -1,7 +1,7 @@
 from functools import lru_cache
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import AliasChoices, Field
+from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from cognee.exceptions import CogneeConfigurationError
@@ -219,6 +219,10 @@ class EmbeddingConfig(BaseSettings):
     # fastembed and ollama, which have no wire format; the first reply shows whether the
     # route honours it. "float" opts out everywhere. See embeddings/encoding.py.
     embedding_encoding_format: Literal["base64", "float"] | None = None
+    # Extra fields of every embed request, as LLM_ARGS are for chat calls: for Ollama
+    # e.g. {"keep_alive": -1, "options": {"num_gpu": 99}}. Read by the ollama provider
+    # only; with another provider the engine is not created (get_embedding_engine.py).
+    embedding_args: dict[str, Any] | None = None
     # Rate-limiting for embedding requests. Lives here (not in LLMConfig) so the
     # knobs sit with the embedding settings they govern.
     embedding_rate_limit_enabled: bool = DEFAULT_EMBEDDING_RATE_LIMIT_ENABLED
@@ -227,6 +231,17 @@ class EmbeddingConfig(BaseSettings):
     # Max tokens per interval (0 = disabled); not read yet.
     embedding_rate_limit_tokens: int = DEFAULT_EMBEDDING_RATE_LIMIT_TOKENS
     model_config = SettingsConfigDict(extra="allow", populate_by_name=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def blank_embedding_args_is_unset(cls, values: Any) -> Any:
+        """A blank ``EMBEDDING_ARGS`` means none given, as a blank ``LLM_ARGS`` does."""
+        if isinstance(values, dict):
+            for key in ("embedding_args", "EMBEDDING_ARGS"):
+                value = values.get(key)
+                if isinstance(value, str) and not value.strip():
+                    values[key] = None
+        return values
 
     def model_post_init(self, context, /) -> None:
         # The embedding worker reports its own vector size; left unset, the engine
@@ -271,6 +286,7 @@ class EmbeddingConfig(BaseSettings):
             "embedding_max_completion_tokens": self.embedding_max_completion_tokens,
             "huggingface_tokenizer": self.huggingface_tokenizer,
             "embedding_input_type": self.embedding_input_type,
+            "embedding_args": self.embedding_args,
             "embedding_encoding_format": self.embedding_encoding_format,
             "embedding_batch_size": self.embedding_batch_size,
             "embedding_max_concurrent_requests": self.embedding_max_concurrent_requests,
