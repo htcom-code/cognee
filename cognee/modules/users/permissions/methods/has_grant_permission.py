@@ -4,10 +4,6 @@ from cognee.modules.users.exceptions import CapabilityDeniedError
 from cognee.modules.users.permissions.methods.get_effective_capabilities import (
     get_effective_capabilities,
 )
-from cognee.modules.users.permissions.methods.get_user_role_names_in_tenant import (
-    get_user_role_names_in_tenant,
-)
-from cognee.modules.users.permissions.permission_types import LEGACY_ALL_CAPABILITY_ROLE_NAMES
 
 
 async def has_grant_permission(
@@ -35,17 +31,16 @@ async def has_grant_permission(
         True if the requester holds the capability in the tenant.
 
     Raises:
-        CapabilityDeniedError: If the requester does not hold it.
+        CapabilityDeniedError: If the requester does not hold it, is an agent, or
+            asks through MCP without the admin scope (McpAdminScopeError).
         TenantNotFoundError: If the tenant does not exist.
     """
-    capabilities = await get_effective_capabilities(requester_id, tenant_id)
-    if grant_type in capabilities:
-        return True
+    if grant_type not in await get_effective_capabilities(requester_id, tenant_id):
+        raise CapabilityDeniedError(grant_type, log_level=log_level)
 
-    # Deprecated path: tenants upgrading from the role-name check would otherwise
-    # lock their "admin" role out until it is granted the capability.
-    role_names = await get_user_role_names_in_tenant(requester_id, tenant_id)
-    if LEGACY_ALL_CAPABILITY_ROLE_NAMES & set(role_names):
-        return True
+    # Holding the capability is not all: an agent never manages, and an AI tool connected
+    # through MCP only with the admin scope.
+    from cognee.modules.users.team_access.levels import require_managing_request
 
-    raise CapabilityDeniedError(grant_type, log_level=log_level)
+    await require_managing_request(requester_id, tenant_id, log_level=log_level)
+    return True

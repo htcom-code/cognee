@@ -10,8 +10,8 @@ from cognee.modules.users.models import User
 
 
 class MemberAccessDTO(InDTO):
-    access: Literal["read", "write"] = "write"
-    mcp_scope: Literal["off", "read", "write"] | None = None
+    access: Literal["read", "write", "admin"] = "write"
+    mcp_scope: Literal["off", "read", "write", "admin"] | None = None
 
 
 class TeamMcpDTO(InDTO):
@@ -43,16 +43,21 @@ def get_team_settings_router() -> APIRouter:
         work too.
 
         ## Request Parameters
-        - **access** (str): "read" or "write". With "read" the member cannot add, change,
-          delete or share anything in the tenant, their own datasets included, nor create a
-          dataset. The owner and admins always read and write.
-        - **mcp_scope** (Optional[str]): "off", "read" or "write": the same limit for the AI
-          tools the member connects through MCP. null is the tenant's default.
+        - **access** (str): "read", "write" or "admin", each including the one before. With
+          "read" the member cannot add, change, delete or share anything in the tenant, their
+          own datasets included, nor create a dataset. "admin" is managing the tenant: its
+          members, what they may do, what is shared with all of them, its settings, and
+          creating a tenant. It is the `manage_users` capability, granted and revoked here.
+          The owner always manages.
+        - **mcp_scope** (Optional[str]): "off", "read", "write" or "admin": the same limit
+          for the AI tools the member connects through MCP. null is the tenant's default,
+          which is never "admin". "admin" is for the owner and admins only.
 
         ## Error Codes
-        - **400 Bad Request**: "access" was sent for the owner or an admin, or the user is an agent
-        - **403 Forbidden**: Caller cannot manage users in the tenant, or is an admin and the
-          user is the owner or an admin
+        - **400 Bad Request**: "access" was sent for the owner; the user is an admin through a
+          role; "admin" was sent as scope for a user who does not manage; or the user is an agent
+        - **403 Forbidden**: Caller cannot manage users in the tenant, or is not its owner and
+          the user is the owner or an admin, or is to become one
         - **404 Not Found**: The user is not in the tenant
         """
         from cognee.modules.users.team_access import set_member_access
@@ -70,9 +75,10 @@ def get_team_settings_router() -> APIRouter:
           (`MCP_PUBLIC_URL`), or null when the operator did not set it
         - **browser_sign_in** (bool): Whether the AI tool opens the browser to sign in. Without
           it the tool sends an API key
-        - **tools**: each `{"name", "access"}`, where "access" is "read" or "write"
-        - **access** (str): What the caller may do in the tenant without MCP, "read" or "write"
-        - **scope** (str): What MCP may do for the caller, "off", "read" or "write"
+        - **tools**: each `{"name", "access"}`, where "access" is "read", "write" or "admin"
+        - **access** (str): What the caller may do in the tenant without MCP, "read", "write"
+          or "admin"
+        - **scope** (str): What MCP may do for the caller, "off", "read", "write" or "admin"
         - **enabled**, **default_scope**: The tenant's settings, or null outside a tenant
         """
         import os

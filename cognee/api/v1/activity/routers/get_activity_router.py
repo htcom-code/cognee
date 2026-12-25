@@ -439,7 +439,7 @@ def get_activity_router() -> APIRouter:
         """Return users in the caller's tenant as [{"id", "email", "roles"}].
 
         Requires user-management permission in that tenant (tenant owner or an
-        admin role); a denial propagates as 403. A caller outside any tenant
+        admin); a denial propagates as 403. A caller outside any tenant
         (single-user/local mode) has no tenant to list and gets [].
         """
         from cognee.modules.users.tenants.methods import get_users_in_tenant

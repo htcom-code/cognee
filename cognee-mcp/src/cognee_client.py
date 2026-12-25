@@ -868,11 +868,11 @@ class CogneeClient:
             logger.debug("Tool call not reported to the call log: %s", type(error).__name__)
 
     async def get_mcp_scope(self) -> str:
-        """What MCP may do for the caller in their team: ``off``, ``read`` or ``write``."""
+        """What MCP may do for the caller in their team: ``off``, ``read``, ``write`` or ``admin``."""
         response = await self._service_request("GET", "/api/v1/permissions/mcp")
         # Cognee Cloud, and a cognee from before these limits: nothing to hold the caller to.
         if response.status_code == 404:
-            return "write"
+            return "admin"
         _raise_for_status(response, "Reading what MCP may do")
         return response.json()["scope"]
 

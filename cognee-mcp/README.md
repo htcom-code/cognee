@@ -853,16 +853,16 @@ These need a Cognee API server. They act as the signed-in user, and the API deci
 
 - **list_teams** lists the user's teams and shows the one they work in.
 - **select_team** changes the team they work in, or leaves teams with `personal`. The web UI follows.
-- **share_dataset** shares a dataset with every member of the team. `access="read"` lets them search and read it, `"edit"` also lets them add data. Sharing with `"read"` takes `"edit"` away again.
+- **share_dataset** shares a dataset with every member of the team (admin scope). `access="read"` lets them search and read it, `"edit"` also lets them add data. Sharing with `"read"` takes `"edit"` away again.
 - **unshare_dataset** takes the team's access away. No data is deleted.
-- **list_team_members** lists the members with their roles (owner and admins only).
-- **add_team_member** and **remove_team_member** change the members by e-mail address (owner and admins only).
+- **list_team_members** lists the members with their roles (admin scope).
+- **add_team_member** and **remove_team_member** change the members by e-mail address (admin scope).
 
 Creating a team and making somebody an admin stay in the web UI.
 
 ### What MCP may do
 
-In API mode, the owner and admins of a team decide in the web UI (Settings, MCP and Members) what MCP may do there: nothing, read, or read and write. The API holds every request of this server to it, and it never gives more than the user has without MCP. A tool that is left out answers with the reason. `list_teams` and `select_team` always work. An API key used directly against the API is not an MCP connection, so this does not limit it; a member's access to the team does.
+In API mode, the owner and admins of a team decide in the web UI (Settings, MCP and Members) what MCP may do there: nothing, read, or read and write. Managing the team through MCP takes the `admin` scope, which the owner gives in Members to themselves or to an admin; nobody has it before that, the owner included. The API holds every request of this server to it, and it never gives more than the user has without MCP. A tool that is left out answers with the reason. `list_teams` and `select_team` always work. An API key used directly against the API is not an MCP connection, so this does not limit it; a member's access to the team does.
 
 A server without `API_URL` works on its own databases and has no such limits.
 

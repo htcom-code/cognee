@@ -2249,7 +2249,7 @@ async def list_team_members() -> list:
         lines = [f"Members of team '{team['name']}':"]
         for member in members:
             roles = ["owner"] if member.get("is_owner") else []
-            if "manage_users" in (member.get("capabilities") or []):
+            if member.get("access") == "admin" and not member.get("is_owner"):
                 roles.append("admin")
             if member.get("parent_user_id"):
                 roles.append("agent")

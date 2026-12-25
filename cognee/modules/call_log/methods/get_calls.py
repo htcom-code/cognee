@@ -6,22 +6,16 @@ from sqlalchemy import and_, func, or_, select
 
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.data.models import Dataset
-from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.methods.get_visible_user_ids import get_visible_user_ids
 from cognee.modules.users.models import ACL, Permission, Role, Tenant, User, UserRole, UserTenant
-from cognee.modules.users.permissions.methods import has_user_management_permission
+from cognee.modules.users.permissions.methods import may_manage_users
 
 from ..config import get_call_log_config
 from ..models import CallLog
 
 
 async def _manages_team(user: User) -> bool:
-    if user.tenant_id is None:
-        return False
-    try:
-        return await has_user_management_permission(user.id, user.tenant_id, log_level="DEBUG")
-    except PermissionDeniedError:
-        return False
+    return user.tenant_id is not None and await may_manage_users(user.id, user.tenant_id)
 
 
 async def _dataset_names(

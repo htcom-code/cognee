@@ -259,47 +259,69 @@ async def test_a_manager_cannot_hand_out_a_role_carrying_grant_capabilities(targ
 
 
 @pytest.mark.asyncio
-async def test_a_manager_cannot_create_an_admin_role_and_join_it():
-    """The deprecated fallback treats any role named "admin" as holding every
-    capability, so a manager who could create one and join it would own the
-    tenant in two calls."""
-    from cognee.modules.users.exceptions import PermissionDeniedError
-    from cognee.modules.users.models import UserRole
+async def test_a_role_named_admin_gives_nothing_by_its_name():
+    """The name used to carry every capability; now a role has what was granted to it."""
+    from cognee.modules.users.permissions.methods import get_effective_capabilities
     from cognee.modules.users.roles.methods import add_user_to_role, create_role
 
     seed = await _seed()
     admin_role_id = await create_role(role_name="admin", owner_id=seed["manager"])
+    await add_user_to_role(user_id=seed["member"], role_id=admin_role_id, owner_id=seed["manager"])
 
-    with pytest.raises(PermissionDeniedError):
-        await add_user_to_role(
-            user_id=seed["manager"], role_id=admin_role_id, owner_id=seed["manager"]
-        )
-
-    assert await _count(UserRole, role_id=admin_role_id) == 0
+    assert await get_effective_capabilities(seed["member"], seed["tenant_id"]) == set()
 
 
 @pytest.mark.asyncio
-async def test_holding_what_the_role_carries_is_enough():
-    """The rule caps what can be handed out; it does not reserve roles for the owner."""
+async def test_a_manager_cannot_make_or_unmake_managers_through_a_role():
+    """A role that carries capabilities is given on the terms of a direct grant and taken on
+    those of a direct revoke. Holding what it carries is not enough."""
     from cognee.modules.users.capabilities.methods import grant_capability
+    from cognee.modules.users.exceptions import PermissionDeniedError
     from cognee.modules.users.models import UserRole
     from cognee.modules.users.permissions.permission_types import (
         GRANT_CAPABILITIES,
         MANAGE_USERS,
+        REVOKE_CAPABILITIES,
     )
-    from cognee.modules.users.roles.methods import add_user_to_role
+    from cognee.modules.users.roles.methods import (
+        add_user_to_role,
+        delete_role,
+        remove_user_from_role,
+    )
 
     seed = await _seed()
-    managers_role = await _add_role(seed["tenant_id"], f"managers-{uuid4()}", [MANAGE_USERS])
-    granters_role = await _add_role(seed["tenant_id"], f"granters-{uuid4()}", [GRANT_CAPABILITIES])
+    role_id = await _add_role(seed["tenant_id"], f"managers-{uuid4()}", [MANAGE_USERS])
+    membership = {"user_id": seed["member"], "role_id": role_id}
 
-    # MANAGE_USERS is already the manager's, so passing it on is fine.
-    await add_user_to_role(user_id=seed["member"], role_id=managers_role, owner_id=seed["manager"])
-
+    with pytest.raises(PermissionDeniedError):
+        await add_user_to_role(**membership, owner_id=seed["manager"])
     await grant_capability(seed["manager"], seed["tenant_id"], GRANT_CAPABILITIES)
-    await add_user_to_role(user_id=seed["member"], role_id=granters_role, owner_id=seed["manager"])
+    await add_user_to_role(**membership, owner_id=seed["manager"])
 
-    assert await _count(UserRole, user_id=seed["member"]) == 2
+    with pytest.raises(PermissionDeniedError):
+        await remove_user_from_role(**membership, owner_id=seed["manager"])
+    with pytest.raises(PermissionDeniedError):
+        await delete_role(role_id=role_id, owner_id=seed["manager"])
+    assert await _count(UserRole, **membership) == 1
+
+    await grant_capability(seed["manager"], seed["tenant_id"], REVOKE_CAPABILITIES)
+    await remove_user_from_role(**membership, owner_id=seed["manager"])
+    assert await _count(UserRole, **membership) == 0
+
+
+@pytest.mark.asyncio
+async def test_only_who_may_revoke_capabilities_removes_a_manager():
+    from cognee.modules.users.capabilities.methods import grant_capability
+    from cognee.modules.users.exceptions import PermissionDeniedError
+    from cognee.modules.users.permissions.permission_types import MANAGE_USERS
+    from cognee.modules.users.tenants.methods import remove_user_from_tenant
+
+    seed = await _seed()
+    await grant_capability(seed["member"], seed["tenant_id"], MANAGE_USERS)
+
+    with pytest.raises(PermissionDeniedError):
+        await remove_user_from_tenant(seed["member"], seed["tenant_id"], seed["manager"])
+    await remove_user_from_tenant(seed["member"], seed["tenant_id"], seed["owner"])
 
 
 @pytest.mark.asyncio
@@ -319,21 +341,6 @@ async def test_a_capability_granted_to_the_tenant_counts_as_held():
 
 
 @pytest.mark.asyncio
-async def test_the_owner_and_an_existing_admin_can_still_fill_the_admin_role():
-    """Both pass every capability check, so the rule never stops them."""
-    from cognee.modules.users.models import UserRole
-    from cognee.modules.users.roles.methods import add_user_to_role
-
-    seed = await _seed()
-    admin_role_id = await _add_role(seed["tenant_id"], "admin")
-
-    await add_user_to_role(user_id=seed["manager"], role_id=admin_role_id, owner_id=seed["owner"])
-    await add_user_to_role(user_id=seed["member"], role_id=admin_role_id, owner_id=seed["manager"])
-
-    assert await _count(UserRole, role_id=admin_role_id) == 2
-
-
-@pytest.mark.asyncio
 async def test_a_role_deleted_during_assignment_leaves_no_membership(monkeypatch):
     """add_user_to_role checks permission between two sessions. A role deleted
     in that window used to get a membership row anyway on SQLite, which does
@@ -350,8 +357,8 @@ async def test_a_role_deleted_during_assignment_leaves_no_membership(monkeypatch
     real_check = add_user_to_role_module.require_role_capabilities
     seed = await _seed()
 
-    async def check_then_delete_the_role(requester_id, role_id, tenant_id, role_name):
-        await real_check(requester_id, role_id, tenant_id, role_name)
+    async def check_then_delete_the_role(requester_id, role_id, tenant_id):
+        await real_check(requester_id, role_id, tenant_id)
         await delete_role(role_id=role_id, owner_id=seed["owner"])
 
     monkeypatch.setattr(
@@ -386,8 +393,8 @@ async def test_a_user_who_leaves_during_assignment_gets_no_membership(monkeypatc
     real_check = add_user_to_role_module.require_role_capabilities
     seed = await _seed()
 
-    async def check_then_the_user_leaves(requester_id, role_id, tenant_id, role_name):
-        await real_check(requester_id, role_id, tenant_id, role_name)
+    async def check_then_the_user_leaves(requester_id, role_id, tenant_id):
+        await real_check(requester_id, role_id, tenant_id)
         if leaves_by == "account deletion":
             await delete_user(f"{seed['member']}@example.com")
         else:

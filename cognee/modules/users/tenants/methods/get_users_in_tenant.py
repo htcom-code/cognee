@@ -9,6 +9,8 @@ from cognee.modules.users.permissions.methods.get_tenant import get_tenant
 from cognee.modules.users.permissions.methods.has_user_management_permission import (
     has_user_management_permission,
 )
+from cognee.modules.users.permissions.permission_types import MANAGE_USERS
+from cognee.modules.users.team_access.levels import stored_mcp_scope
 
 
 async def get_users_in_tenant(tenant_id: UUID, user: User):
@@ -21,7 +23,7 @@ async def get_users_in_tenant(tenant_id: UUID, user: User):
     db_engine = get_relational_engine()
     async with db_engine.get_async_session() as session:
         query = (
-            select(User, UserTenant.access, UserTenant.mcp_scope)
+            select(User, UserTenant.access, UserTenant.mcp_scope, UserTenant.mcp_admin)
             .join(UserTenant, User.id == UserTenant.user_id)
             .where(UserTenant.tenant_id == tenant_id)
             .options(selectinload(User.roles.and_(Role.tenant_id == tenant_id)))
@@ -41,7 +43,14 @@ async def get_users_in_tenant(tenant_id: UUID, user: User):
 
         # Format response
         user_data = []
-        for u, access, mcp_scope in users:
+        for u, access, mcp_scope, mcp_admin in users:
+            # The rule of get_effective_capabilities, for all members at once.
+            manages = u.id == tenant.owner_id or any(
+                MANAGE_USERS in capabilities.get(principal_id, [])
+                for principal_id in (tenant_id, u.id, *(role.id for role in u.roles))
+            )
+            level = "admin" if manages and u.parent_user_id is None else access or "write"
+            scope = stored_mcp_scope(mcp_scope, mcp_admin)
             user_data.append(
                 {
                     "id": str(u.id),
@@ -50,10 +59,11 @@ async def get_users_in_tenant(tenant_id: UUID, user: User):
                     "is_owner": u.id == tenant.owner_id,
                     # Granted to the person, not through a role or the tenant.
                     "capabilities": capabilities.get(u.id, []),
-                    # The limits set for the person (team_access). The owner and admins read
-                    # and write whatever "access" says; no "mcp_scope" is the team's default.
-                    "access": access or "write",
-                    "mcp_scope": mcp_scope,
+                    # The person's level, and the scope set for their AI tools (team_access);
+                    # no "mcp_scope" is the team's default. The admin scope of somebody who
+                    # no longer manages does nothing more than "write".
+                    "access": level,
+                    "mcp_scope": "write" if scope == "admin" and level != "admin" else scope,
                     "parent_user_id": str(u.parent_user_id) if u.parent_user_id else None,
                 }
             )

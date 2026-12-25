@@ -3,13 +3,25 @@ import type { CogneeInstance } from "@/modules/instances/types";
 
 // What an owner or admin sets for a team. Every limit is enforced by the server.
 
-export type MemberAccess = "read" | "write";
+// Each level includes the ones before it. "admin" is managing the team.
+export const MEMBER_LEVELS = ["read", "write", "admin"] as const;
+export type MemberAccess = (typeof MEMBER_LEVELS)[number];
 
-export const MCP_SCOPES = ["off", "read", "write"] as const;
+export const MCP_SCOPES = ["off", ...MEMBER_LEVELS] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
+/** What a team can set for everybody. The admin scope is given to one person at a time. */
+export const DEFAULT_MCP_SCOPES = ["off", "read", "write"] as const;
 
 export function asMcpScope(value: unknown): McpScope | null {
   return MCP_SCOPES.find((scope) => scope === value) ?? null;
+}
+
+export function asMemberAccess(value: unknown): MemberAccess | null {
+  return MEMBER_LEVELS.find((level) => level === value) ?? null;
+}
+
+export function scopeIncludes(scope: McpScope, needed: MemberAccess): boolean {
+  return MCP_SCOPES.indexOf(scope) >= MCP_SCOPES.indexOf(needed);
 }
 
 export interface McpAccess {
@@ -68,9 +80,9 @@ export async function getMcpAccess(instance: CogneeInstance): Promise<McpAccess>
     browserSignIn: body.browser_sign_in === true,
     tools: asRecords(body.tools).flatMap((tool) => {
       const name = asString(tool.name);
-      return name ? [{ name, access: tool.access === "read" ? "read" as const : "write" as const }] : [];
+      return name ? [{ name, access: asMemberAccess(tool.access) ?? "admin" }] : [];
     }),
-    access: body.access === "read" ? "read" : "write",
+    access: asMemberAccess(body.access) ?? "read",
     scope: asMcpScope(body.scope) ?? "off",
     team: defaultScope && { enabled: body.enabled === true, defaultScope },
   };

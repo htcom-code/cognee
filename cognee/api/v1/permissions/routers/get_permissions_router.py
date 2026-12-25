@@ -60,14 +60,15 @@ def get_permissions_router() -> APIRouter:
         user: User = Depends(get_authenticated_user),
     ):
         """
-        Grant permission on datasets to a principal (user or role).
+        Grant permission on datasets to a principal (user, role or tenant).
 
         This endpoint allows granting specific permissions on one or more datasets
-        to a principal (which can be a user or role). The authenticated user must
-        have appropriate permissions to grant access to the specified datasets.
+        to a principal. The authenticated user must have the share permission on the
+        specified datasets. To share with a role or a whole tenant they must also manage
+        that tenant (its owner or an admin).
 
         ## Path Parameters
-        - **principal_id** (UUID): The UUID of the principal (user or role) to grant permission to
+        - **principal_id** (UUID): The UUID of the principal (user, role or tenant) to grant permission to
 
         ## Request Parameters
         - **permission_name** (str, query): Permission to grant. One of "read", "write", "delete", "share".
@@ -113,7 +114,10 @@ def get_permissions_router() -> APIRouter:
         user: User = Depends(get_authenticated_user),
     ):
         """
-        Revoke permission on datasets from a principal (user or role).
+        Revoke permission on datasets from a principal (user, role or tenant).
+
+        The caller needs the share permission on the datasets. Whoever manages a tenant
+        can also take back what was shared with it or its roles by somebody else.
 
         ## Path Parameters
         - **principal_id** (UUID): The UUID of the principal to revoke permission from
@@ -423,8 +427,9 @@ def get_permissions_router() -> APIRouter:
         Remove a user from a tenant.
 
         The tenant owner or any user with ``has_user_management_permission`` in the
-        tenant (e.g. users in the Admin role) can remove users from the tenant. The
-        tenant owner cannot be removed from their own tenant. This removes the user
+        tenant (an admin) can remove users from the tenant; to remove an admin takes the
+        right to revoke capabilities, which only the owner has by default. The tenant
+        owner cannot be removed from their own tenant. This removes the user
         from all roles in the tenant and revokes their permissions on datasets
         belonging to the tenant. Data owned by the removed user (e.g. datasets they
         created) remains in the tenant.
@@ -439,7 +444,8 @@ def get_permissions_router() -> APIRouter:
         ## Error Codes
         - **400 Bad Request**: Attempt to remove the tenant owner from their own tenant
         - **403 Forbidden**: Requester is not the tenant owner and does not have
-          ``has_user_management_permission`` (e.g. Admin role) in the tenant
+          ``has_user_management_permission`` in the tenant, or the user is an admin and
+          the requester may not revoke capabilities
         - **404 Not Found**: Tenant not found, user not found, or user not in tenant
         - **500 Internal Server Error**: Error removing user from tenant
         """
@@ -469,6 +475,9 @@ def get_permissions_router() -> APIRouter:
         to organize users and resources in multi-tenant environments, providing
         isolation and access control between different groups or organizations.
 
+        Only the server's superuser and whoever manages a tenant already (its owner
+        or an admin) may create one. The caller owns the new tenant.
+
         ## Request Parameters
         - **tenant_name** (str): The name of the tenant to create
 
@@ -477,6 +486,7 @@ def get_permissions_router() -> APIRouter:
 
         ## Error Codes
         - **400 Bad Request**: Invalid tenant name or tenant already exists
+        - **403 Forbidden**: Caller is neither the superuser nor a manager of a tenant
         - **500 Internal Server Error**: Error creating the tenant
         """
         send_telemetry(
@@ -489,10 +499,10 @@ def get_permissions_router() -> APIRouter:
             },
         )
 
-        from cognee.modules.users.tenants.methods import create_tenant as create_tenant_method
+        from cognee.modules.users.tenants.methods import authorized_create_tenant
 
         note_call(target=tenant_name)
-        tenant_id = await create_tenant_method(tenant_name=tenant_name, user_id=user.id)
+        tenant_id = await authorized_create_tenant(tenant_name, user)
 
         return JSONResponse(
             status_code=200, content={"message": "Tenant created.", "tenant_id": str(tenant_id)}
@@ -542,8 +552,8 @@ def get_permissions_router() -> APIRouter:
         """
         List roles in a tenant.
 
-        Callers who are the tenant owner or have user-management permission (e.g.
-        Admin role) see every role in the tenant. Other callers see only the roles
+        Callers who are the tenant owner or have user-management permission (an
+        admin) see every role in the tenant. Other callers see only the roles
         they are a member of.
 
         ## Path Parameters
@@ -617,16 +627,18 @@ def get_permissions_router() -> APIRouter:
         List all users in a tenant, with their roles and personal capabilities.
 
         The authenticated user must be the tenant owner or have user-management
-        permission (e.g. Admin role) in the tenant.
+        permission (an admin) in the tenant.
 
         ## Path Parameters
         - **tenant_id** (UUID): The UUID of the tenant (find yours via GET /api/v1/permissions/tenants/me)
 
         ## Response
         Returns a JSON list of users: [{"id", "email", "roles": [{"id", "name"}],
-        "is_owner", "capabilities", "parent_user_id"}]. `capabilities` are those granted to
-        the person, without what a role or the tenant grants. `parent_user_id` is set for
-        an agent.
+        "is_owner", "capabilities", "access", "mcp_scope", "parent_user_id"}]. `capabilities`
+        are those granted to the person, without what a role or the tenant grants. `access`
+        is what the person may do: "read", "write" or "admin", however they came to manage
+        the tenant. `mcp_scope` is the scope set for their AI tools, or null for the tenant's
+        default. `parent_user_id` is set for an agent.
 
         ## Error Codes
         - **403 Forbidden**: Caller lacks user-management permission in the tenant
@@ -685,7 +697,8 @@ def get_permissions_router() -> APIRouter:
         /permissions/tenants/... endpoints.
 
         ## Response
-        Returns a JSON list of tenants: [{"id", "name", "is_owner"}].
+        Returns a JSON list of tenants: [{"id", "name", "is_owner", "access"}]. `access` is
+        what the user may do there: "read", "write" or "admin".
         """
         tenants_list = await method_get_user_tenants(user=user)
         return JSONResponse(status_code=200, content=tenants_list)

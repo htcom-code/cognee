@@ -6,6 +6,8 @@ import isCloudEnvironment from "@/utils/isCloudEnvironment";
 
 export interface LocalUser {
   email: string;
+  /** The administrator of the whole server. */
+  is_superuser: boolean;
 }
 
 /** The account signed in to a self-hosted server, which knows people by their address only. */

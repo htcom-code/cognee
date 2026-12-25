@@ -2,6 +2,10 @@
 
 It fails closed: a request that is not a GET counts as a write unless it is listed here, so a
 new route is refused to someone who may only read until somebody decides otherwise.
+
+Managing a team, the level above writing, is not decided here but where every managing action
+asks for its capability (``has_grant_permission``): there the team is the one the action is
+about, which need not be the one the person works in.
 """
 
 import re
@@ -11,7 +15,7 @@ from fastapi import Request
 from cognee.modules.call_log.actions import route_pattern
 from cognee.modules.users.models import User
 
-from .levels import AccessLimitedError, get_access_level, via_mcp
+from .levels import AccessLimitedError, get_content_level, via_mcp
 
 # What the MCP server needs while MCP is off, to say so and to change to another team.
 _ALWAYS = {
@@ -45,7 +49,6 @@ _READ_ROUTES = _ALWAYS | {
     ("POST", "/agents/register"),
     ("POST", "/agents/unregister"),
     ("DELETE", "/agents/{agent_id}"),
-    ("POST", "/permissions/tenants"),
     # The server's own settings, for its superuser.
     ("POST", "/settings"),
 }
@@ -75,7 +78,9 @@ async def check_request_access(request: Request, user: User) -> None:
         return
     if _is_listed(request, _ALWAYS_PATTERNS):
         return
-    level = await get_access_level(user, user.tenant_id)
-    if level == "write" or (level == "read" and (reads or _is_listed(request, _READ_PATTERNS))):
+    level = await get_content_level(user, user.tenant_id)
+    if level == "write":
+        return
+    if level == "read" and (reads or _is_listed(request, _READ_PATTERNS)):
         return
     raise AccessLimitedError(level)

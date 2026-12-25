@@ -181,9 +181,27 @@ isolation; `REQUIRE_AUTHENTICATION=false` with access control on is ignored
   `has_grant_permission(requester, tenant, capability)`;
   `has_user_management_permission` is that check for `manage_users`. Creating
   roles, assigning them and adding users to a tenant need `manage_users`, not
-  ownership. Assigning a role has one more rule (`require_role_capabilities`):
-  the requester must hold every capability the role carries, and a role named
-  `admin` counts as carrying all of them.
+  ownership. So does sharing a dataset with a role or a whole tenant, on top of
+  `share` on the dataset. A role that carries capabilities makes managers, so
+  assigning it also needs `grant_capabilities` and every capability it carries
+  (`require_role_capabilities`); taking it away, deleting it, or removing a
+  person who manages from the tenant needs `revoke_capabilities`. A role's name
+  gives nothing.
+- **Levels: read, write, admin** (`cognee/modules/users/team_access/`). "admin"
+  is not stored: it is owning the tenant or holding `manage_users`. Below it,
+  `user_tenants.access` limits a member to reading. The owner sets the level
+  with `PATCH /permissions/tenants/{id}/users/{user_id}/access`; an admin sets
+  only read and write of plain members.
+- **MCP has a level of its own**, and the smaller of the two counts. Managing
+  through MCP needs the "admin" scope in the tenant it is about, which the owner
+  gives per person to themselves and the admins; `has_grant_permission` checks it.
+- **Agents never manage**, whoever created them and whatever they were granted.
+- **Creating a tenant** is for the superuser and whoever manages one already
+  (`authorized_create_tenant`). `create_tenant` itself does not check, for
+  startup code and scripts.
+- **A new route or MCP tool** has to be classified in
+  `cognee/tests/unit/modules/users/test_managing_routes.py`, or in the MCP
+  server's `src/access.py` and `team_access/mcp_tools.py`.
 - **Grant/revoke endpoints** ride the permissions router
   (`POST`/`DELETE /permissions/capabilities/{principal_id}`) and are gated by
   capabilities of their own: granting needs `grant_capabilities`, revoking
@@ -198,10 +216,6 @@ isolation; `REQUIRE_AUTHENTICATION=false` with access control on is ignored
   like a refusal (403), so the endpoints do not reveal which ids exist.
   Removing a user from a tenant drops their personal capabilities there, and
   deleting a role drops the role's.
-- **Deprecated fallback: the `admin` role name.** Members of a role named
-  `admin` (`LEGACY_ALL_CAPABILITY_ROLE_NAMES`) pass every capability check
-  until the role is granted the capabilities it needs; the fallback sits in
-  `has_grant_permission`, so it also passes the grant and revoke checks.
 
 ## How it works
 

@@ -8,23 +8,36 @@ import asyncio
 import json
 import pathlib
 import re
+from functools import partial
 from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 import cognee
+from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.data.methods import create_authorized_dataset
 from cognee.modules.users.capabilities.methods import authorized_grant_capability
 from cognee.modules.users.methods import create_user, get_user
+from cognee.modules.users.models import UserTenant
 from cognee.modules.users.permissions.methods import (
     authorized_give_permission_on_datasets,
     get_all_user_permission_datasets,
+    get_effective_capabilities,
+    get_principal,
+    give_permission_on_dataset,
 )
-from cognee.modules.users.team_access import AccessLimitedError, get_access_level
+from cognee.modules.users.roles.methods import add_user_to_role, create_role
+from cognee.modules.users.team_access import AccessLimitedError, get_own_level
 from cognee.modules.users.team_access.check_request import _READ_ROUTES
-from cognee.modules.users.tenants.methods import add_user_to_tenant, create_tenant, select_tenant
+from cognee.modules.users.tenants.methods import (
+    add_user_to_tenant,
+    create_tenant,
+    remove_user_from_tenant,
+    select_tenant,
+)
 
 _SYSTEM_ROOT = str(
     pathlib.Path(__file__).resolve().parents[3] / ".cognee_system" / "test_team_access"
@@ -142,7 +155,7 @@ def test_read_only_covers_the_agents_of_the_member(client, team):
     _limit(client, team, team.owner, team.member, access="read")
 
     for user in (agent, agents_agent):
-        assert client.portal.call(get_access_level, user, team.id) == "read"
+        assert client.portal.call(get_own_level, user, team.id) == "read"
 
 
 def test_read_only_ends_at_the_team(client, team):
@@ -248,13 +261,15 @@ def test_who_may_limit_whom(client, team):
         assert _limit(client, team, team.member, person, access="write").status_code == 403
     # Neither does somebody else's owner.
     assert _limit(client, team, other.owner, team.member, access="read").status_code == 403
-    # An admin limits plain members only.
+    # An admin limits plain members only, and makes no other admin.
     for person in (team.admin, team.owner):
         assert _limit(client, team, team.admin, person, mcp_scope="read").status_code == 403
-    # The owner sets anybody's scope, but the owner and admins always read and write.
+    assert _limit(client, team, team.admin, team.member, access="admin").status_code == 403
+    # The owner sets anybody's scope, but always manages.
     for person in (team.admin, team.owner):
         assert _limit(client, team, team.owner, person, mcp_scope="read").status_code == 200
-        assert _limit(client, team, team.owner, person, access="read").status_code == 400
+    for access in ("read", "write", "admin"):
+        assert _limit(client, team, team.owner, team.owner, access=access).status_code == 400
     assert _limit(client, team, team.owner, outsider, access="read").status_code == 404
     assert _limit(client, team, team.owner, team.member, access="off").status_code == 400
 
@@ -264,7 +279,199 @@ def test_a_limit_does_not_hold_while_somebody_is_an_admin(client, team):
     client.portal.call(
         authorized_grant_capability, team.member.id, ["manage_users"], team.owner.id, team.id
     )
-    assert client.portal.call(get_access_level, team.member, team.id) == "write"
+    assert client.portal.call(get_own_level, team.member, team.id) == "admin"
+
+
+def _capabilities(client, team, person):
+    return client.portal.call(get_effective_capabilities, person.id, team.id)
+
+
+def test_the_owner_makes_an_admin_and_takes_it_back(client, team):
+    _limit(client, team, team.owner, team.member, access="read")
+    assert _limit(client, team, team.owner, team.member, access="admin").status_code == 200
+    assert _capabilities(client, team, team.member) == {"manage_users"}
+    assert client.portal.call(get_own_level, team.member, team.id) == "admin"
+
+    # Whatever else they were given to manage with goes too.
+    client.portal.call(
+        authorized_grant_capability,
+        team.member.id,
+        ["grant_capabilities", "revoke_capabilities"],
+        team.owner.id,
+        team.id,
+    )
+    assert _limit(client, team, team.owner, team.member, access="read").status_code == 200
+    assert _capabilities(client, team, team.member) == set()
+    assert client.portal.call(get_own_level, team.member, team.id) == "read"
+
+
+def test_an_admin_through_a_role_is_shown_as_one_and_keeps_it_while_in_the_role(client, team):
+    role_id = client.portal.call(create_role, f"leads {uuid4()}", team.owner.id)
+    client.portal.call(authorized_grant_capability, role_id, ["manage_users"], team.owner.id)
+    client.portal.call(add_user_to_role, team.member.id, role_id, team.owner.id)
+
+    assert _member(client, team, team.member)["access"] == "admin"
+    refused = _limit(client, team, team.owner, team.member, access="write")
+    assert refused.status_code == 400
+    assert "through a role" in refused.text
+
+
+def _member(client, team, person):
+    members = _as(client, team.owner).get(f"/api/v1/permissions/tenants/{team.id}/users").json()
+    return next(member for member in members if member["id"] == str(person.id))
+
+
+def test_the_admin_scope_is_for_managers_and_set_by_the_owner(client, team):
+    members = f"/api/v1/permissions/tenants/{team.id}/users"
+    # Nobody has it until the owner gives it, the owner included.
+    for person in (team.admin, team.owner):
+        assert _as(client, person).get("/api/v1/permissions/mcp").json()["scope"] == "write"
+        refused = client.get(members, headers=MCP)
+        assert refused.status_code == 403
+        assert "admin scope" in refused.text
+        assert client.get(members).status_code == 200
+
+    assert _limit(client, team, team.owner, team.member, mcp_scope="admin").status_code == 400
+    assert _limit(client, team, team.admin, team.admin, mcp_scope="admin").status_code == 403
+    for person in (team.admin, team.owner):
+        assert _limit(client, team, team.owner, person, mcp_scope="admin").status_code == 200
+        assert _as(client, person).get("/api/v1/permissions/mcp").json()["scope"] == "admin"
+        assert client.get(members, headers=MCP).status_code == 200
+    # The default of the team is never "admin".
+    refused = client.put(
+        f"/api/v1/permissions/tenants/{team.id}/mcp",
+        json={"enabled": True, "defaultScope": "admin"},
+    )
+    assert refused.status_code == 400
+
+
+def test_the_admin_scope_holds_in_its_team_only(client, team):
+    _limit(client, team, team.owner, team.owner, mcp_scope="admin")
+    other_id = client.portal.call(create_tenant, f"second {uuid4()}", team.owner.id, False)
+    as_owner = _as(client, team.owner)
+    assert as_owner.get(f"/api/v1/permissions/tenants/{team.id}/users", headers=MCP).is_success
+    refused = as_owner.get(f"/api/v1/permissions/tenants/{other_id}/users", headers=MCP)
+    assert refused.status_code == 403
+
+
+def test_the_admin_scope_ends_with_being_an_admin(client, team):
+    _limit(client, team, team.owner, team.admin, mcp_scope="admin")
+    _limit(client, team, team.owner, team.admin, access="write")
+    assert _member(client, team, team.admin)["mcp_scope"] == "write"
+    # Being made an admin again does not bring it back.
+    _limit(client, team, team.owner, team.admin, access="admin")
+    assert _member(client, team, team.admin)["mcp_scope"] == "write"
+
+
+def test_the_previous_release_reads_the_admin_scope_as_write(client, team):
+    _limit(client, team, team.owner, team.admin, mcp_scope="admin")
+
+    async def _stored():
+        async with get_relational_engine().get_async_session() as session:
+            return await session.scalar(
+                select(UserTenant.mcp_scope).where(
+                    UserTenant.user_id == team.admin.id, UserTenant.tenant_id == team.id
+                )
+            )
+
+    assert client.portal.call(_stored) == "write"
+
+
+@pytest.mark.parametrize("creator", ["owner", "admin"])
+def test_an_agent_never_manages(client, team, creator):
+    """Not through its creator, nor with a capability of its own."""
+    agent = client.portal.call(_person, getattr(team, creator).id)
+    client.portal.call(add_user_to_tenant, agent.id, team.id, team.owner.id)
+    client.portal.call(select_tenant, agent.id, team.id)
+    client.portal.call(
+        authorized_grant_capability, agent.id, ["manage_users"], team.owner.id, team.id
+    )
+    agent = client.portal.call(get_user, agent.id)
+
+    assert client.portal.call(get_own_level, agent, team.id) == "write"
+    as_agent = _as(client, agent)
+    assert as_agent.get(f"/api/v1/permissions/tenants/{team.id}/users").status_code == 403
+    assert _create_team(as_agent).status_code == 403
+
+
+def _create_team(client, **kwargs):
+    params = {"tenant_name": f"new {uuid4()}"}
+    return client.post("/api/v1/permissions/tenants", params=params, **kwargs)
+
+
+def test_who_may_create_a_team(client, team):
+    for person in (team.owner, team.admin):
+        assert _create_team(_as(client, person)).status_code == 200
+    in_no_team = client.portal.call(_person)
+    for person in (team.member, in_no_team):
+        assert _create_team(_as(client, person)).status_code == 403
+
+    client.portal.call(remove_user_from_tenant, team.member.id, team.id, team.owner.id)
+    removed = client.portal.call(get_user, team.member.id)
+    assert _create_team(_as(client, removed)).status_code == 403
+
+
+def test_the_superuser_creates_the_first_team_but_not_through_mcp(client):
+    superuser = client.portal.call(
+        partial(create_user, f"{uuid4()}@example.com", "secret", is_superuser=True)
+    )
+    as_superuser = _as(client, superuser)
+    assert _create_team(as_superuser, headers=MCP).status_code == 403
+    assert _create_team(as_superuser).status_code == 200
+
+
+def _team_share(client, method, principal_id, dataset, permission="read"):
+    return client.request(
+        method,
+        f"/api/v1/permissions/datasets/{principal_id}",
+        params={"permission_name": permission},
+        json=[str(dataset.id)],
+    )
+
+
+def test_a_member_shares_with_a_person_but_not_with_the_team_or_a_role(client, team):
+    role_id = client.portal.call(create_role, f"group {uuid4()}", team.owner.id)
+    as_member = _as(client, team.member)
+    assert _team_share(as_member, "POST", team.admin.id, team.own).status_code == 200
+    for principal_id in (team.id, role_id):
+        assert _team_share(as_member, "POST", principal_id, team.own).status_code == 403
+    assert "own" not in _names(client, team.owner, "read")
+
+
+def _share_with_everyone(client, team, dataset):
+    """A share from before sharing with a whole team took managing it."""
+
+    async def _share():
+        await give_permission_on_dataset(await get_principal(team.id), dataset.id, "read")
+
+    client.portal.call(_share)
+
+
+def test_an_earlier_team_share_stays_and_its_owner_or_a_manager_ends_it(client, team):
+    for person in (team.member, team.admin, team.owner):
+        _share_with_everyone(client, team, team.own)
+        assert "own" in _names(client, team.owner, "read")
+        listed = _as(client, person).get(f"/api/v1/permissions/principals/{team.id}/datasets")
+        assert str(team.own.id) in [dataset["id"] for dataset in listed.json()]
+        assert _team_share(client, "DELETE", team.id, team.own).status_code == 200
+        assert "own" not in _names(client, team.owner, "read")
+
+
+def test_who_may_not_end_a_team_share(client, team):
+    other = client.portal.call(_make_team)
+    # Not a member whose dataset it is not, nor the owner of another team.
+    for person in (team.member, other.owner):
+        assert _team_share(_as(client, person), "DELETE", team.id, team.shared).status_code == 403
+    # Nor does managing the team reach what somebody shared with one person.
+    client.portal.call(
+        authorized_give_permission_on_datasets,
+        team.admin.id,
+        [team.own.id],
+        "read",
+        team.member.id,
+    )
+    refused = _team_share(_as(client, team.owner), "DELETE", team.admin.id, team.own)
+    assert refused.status_code == 403
 
 
 def test_only_managers_reach_the_team_settings(client, team):
@@ -284,4 +491,5 @@ def test_the_members_list_shows_the_limits(client, team):
     members = _as(client, team.owner).get(f"/api/v1/permissions/tenants/{team.id}/users").json()
     by_id = {member["id"]: (member["access"], member["mcp_scope"]) for member in members}
     assert by_id[str(team.member.id)] == ("read", "off")
-    assert by_id[str(team.admin.id)] == ("write", None)
+    assert by_id[str(team.admin.id)] == ("admin", None)
+    assert by_id[str(team.owner.id)] == ("admin", None)

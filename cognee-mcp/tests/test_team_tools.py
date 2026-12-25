@@ -51,9 +51,9 @@ class Api:
             "/users/me": {"id": MEMBER, "tenant_id": self.team},
             "/datasets": [{"id": NOTES, "name": "notes", "ownerId": MEMBER}],
             f"/permissions/tenants/{TEAM}/users": [
-                {"id": "1", "email": "owner@example.com", "is_owner": True, "roles": []},
-                {"id": "2", "email": "admin@example.com", "capabilities": ["manage_users"]},
-                {"id": MEMBER, "email": "Member@example.com", "is_owner": False},
+                {"id": "1", "email": "owner@example.com", "is_owner": True, "access": "admin"},
+                {"id": "2", "email": "admin@example.com", "is_owner": False, "access": "admin"},
+                {"id": MEMBER, "email": "Member@example.com", "is_owner": False, "access": "write"},
             ],
         }
         if self.scope is not None:
@@ -66,6 +66,9 @@ class Api:
             for r in self.requests
             if r.method != "GET" and r.url.path != "/api/v1/activity/calls"
         ]
+
+    def requests_to(self, path_end: str) -> list[httpx.Request]:
+        return [r for r in self.requests if r.url.path.endswith(path_end)]
 
     def reported(self) -> list[dict]:
         return [
@@ -269,8 +272,27 @@ async def test_a_read_scope_refuses_the_tools_that_write(api):
         with pytest.raises(ToolError, match="may only read"):
             await call(tool)
     assert api.changes() == []
+    assert api.requests_to("/users") == []
     assert "notes" in await call("list_datasets")
     assert "'Ops'" in await call("select_team", team_id=OTHER_TEAM)
+
+
+async def test_a_write_scope_refuses_the_tools_that_manage_the_team(api):
+    from src.access import ADMIN_TOOLS
+
+    api.scope = "write"
+    for tool in sorted(ADMIN_TOOLS):
+        with pytest.raises(ToolError, match="no admin scope"):
+            await call(tool)
+    assert api.changes() == []
+    assert api.requests_to("/users") == []
+    assert "notes" in await call("list_datasets")
+
+
+async def test_the_admin_scope_lets_the_managing_tools_through(api):
+    api.scope = "admin"
+    assert await call("list_team_members")
+    assert api.requests_to("/users")
 
 
 async def test_the_proxy_tool_is_no_way_around_the_scope(api):
@@ -293,7 +315,7 @@ async def test_mcp_switched_off_leaves_the_team_choice(api):
 
 
 async def test_every_request_is_marked_as_coming_from_mcp(api):
-    api.scope = "write"
+    api.scope = "admin"
     await call("list_datasets")
     await call("share_dataset", dataset_id=NOTES, access="edit")
     assert api.requests
@@ -301,10 +323,14 @@ async def test_every_request_is_marked_as_coming_from_mcp(api):
 
 
 async def test_the_web_ui_shows_the_tools_of_this_server():
-    from src.access import READ_TOOLS
+    from src.access import ADMIN_TOOLS, READ_TOOLS
 
     from cognee.modules.users.team_access.mcp_tools import MCP_TOOLS
 
-    assert MCP_TOOLS == {
-        name: "read" if name in READ_TOOLS else "write" for name in server.registry.tags
-    }
+    def level(name: str) -> str:
+        if name in ADMIN_TOOLS:
+            return "admin"
+        return "read" if name in READ_TOOLS else "write"
+
+    assert not ADMIN_TOOLS & READ_TOOLS
+    assert MCP_TOOLS == {name: level(name) for name in server.registry.tags}

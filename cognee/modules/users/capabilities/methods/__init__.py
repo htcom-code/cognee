@@ -4,7 +4,7 @@ from .grant_capability import grant_capability
 from .revoke_capability import revoke_capability
 from .get_role_capabilities import get_role_capabilities
 from .get_unheld_capabilities import get_unheld_capabilities
-from .require_role_capabilities import require_role_capabilities
+from .require_role_capabilities import require_role_capabilities, require_role_revocation
 from .authorized_grant_capability import authorized_grant_capability
 from .authorized_revoke_capability import authorized_revoke_capability
 from .authorized_get_effective_capabilities import authorized_get_effective_capabilities

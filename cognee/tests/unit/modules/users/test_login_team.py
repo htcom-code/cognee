@@ -123,10 +123,10 @@ def test_a_persons_team_list_says_who_owns_it(client):
     member = _address()
     client.portal.call(_first_login, member)
 
-    for email, owns in ((OWNER, True), (member, False)):
+    for email, owns, access in ((OWNER, True, "admin"), (member, False, "write")):
         _act_as(client, email)
         assert client.get("/permissions/tenants/me").json() == [
-            {"id": str(team_id), "name": "Example", "is_owner": owns}
+            {"id": str(team_id), "name": "Example", "is_owner": owns, "access": access}
         ]
 
 

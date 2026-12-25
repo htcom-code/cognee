@@ -2,8 +2,12 @@
 
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader } from "@mantine/core";
 import { useCogniInstance, useTenant } from "@/modules/tenant/TenantProvider";
+import { getMyCapabilities } from "@/modules/permissions/workspaceAdmins";
+import { toWorkspaceCapabilities } from "@/modules/permissions/workspaceCapabilities";
+import { getTeamShares, setTeamShare } from "@/modules/permissions/teamShares";
 import { NO_TEAM_ID } from "@/modules/tenant/types";
 import { useFilter } from "@/ui/layout/FilterContext";
 import { agentDisplayName } from "@/modules/agents/getAgents";
@@ -11,7 +15,6 @@ import { trackEvent } from "@/modules/analytics";
 import { notifyError } from "@/utils/notifyError";
 
 type SharePermission = "read" | "write";
-const BEYOND_READ = ["share", "delete", "write"] as const;
 
 interface ShareDatasetModalProps {
   datasetId: string;
@@ -24,9 +27,9 @@ interface ShareDatasetModalProps {
 /**
  * Modal for sharing a dataset: with the whole workspace (grant to the
  * tenant principal — covers all current and future members) or read-only with
- * individual agents and users. Shared between the Datasets list and the dataset
- * detail page. Sharing is optimistic — the backend has no "list existing
- * shares" endpoint yet, so the shared set is tracked only for this session.
+ * individual agents and users. Sharing with everyone is for those who manage the
+ * workspace; ending it is also for the dataset's owner. What is shared with
+ * individuals is tracked only for this session.
  */
 export default function ShareDatasetModal({ datasetId, datasetName, onClose, pageName = "Brains" }: ShareDatasetModalProps) {
   const t = useTranslations("share");
@@ -42,22 +45,26 @@ export default function ShareDatasetModal({ datasetId, datasetName, onClose, pag
   // AND future workspace member — nothing runs at member-join time.
   const workspacePrincipalId = tenant && tenant.tenant_id !== NO_TEAM_ID ? tenant.tenant_id : null;
 
-  function changePermission(method: "POST" | "DELETE", principalId: string, permission: string) {
-    return cogniInstance?.fetch(`/v1/permissions/datasets/${principalId}?permission_name=${permission}`, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify([datasetId]),
-    });
-  }
+  const queryClient = useQueryClient();
+  const workspaceKey = ["dataset-share", workspacePrincipalId];
+  const { data: workspace } = useQuery({
+    queryKey: workspaceKey,
+    queryFn: async () => {
+      const [capabilities, shares] = await Promise.all([
+        getMyCapabilities(workspacePrincipalId!, cogniInstance!),
+        getTeamShares(workspacePrincipalId!, cogniInstance!),
+      ]);
+      return { canShare: toWorkspaceCapabilities(capabilities).canManageUsers, shares };
+    },
+    enabled: Boolean(cogniInstance && workspacePrincipalId),
+    retry: false,
+  });
+  const workspaceShare = workspace?.shares.find(({ id }) => id === datasetId);
 
-  async function handleShare(principalId: string, permissions: SharePermission[] = ["read"], revoked: readonly string[] = []) {
-    if (!cogniInstance) return;
+  async function change(principalId: string, action: () => Promise<unknown>) {
     setSharing(principalId);
     try {
-      for (const permission of revoked) await changePermission("DELETE", principalId, permission);
-      for (const permission of permissions) await changePermission("POST", principalId, permission);
-      trackEvent({ pageName, eventName: "dataset_shared", additionalProperties: { dataset_id: datasetId, agent_id: principalId, permission: permissions.join("+") } });
-      setSharedWith((prev) => new Set([...prev, principalId]));
+      await action();
     } catch (err) {
       console.error("Share failed:", err);
       notifyError(t("failed"), err, tErr);
@@ -66,13 +73,33 @@ export default function ShareDatasetModal({ datasetId, datasetName, onClose, pag
     }
   }
 
-  function handleShareWithWorkspace() {
-    if (!workspacePrincipalId) return;
-    // "Can edit" grants read alongside write — the ACL stores them as separate
-    // permissions, and write alone would let members cognify but not list/query.
-    // "Can view" takes back what an earlier share gave beyond reading.
-    if (workspacePermission === "write") handleShare(workspacePrincipalId, ["read", "write"]);
-    else handleShare(workspacePrincipalId, ["read"], BEYOND_READ);
+  function trackShare(principalId: string, permissions: string) {
+    trackEvent({ pageName, eventName: "dataset_shared", additionalProperties: { dataset_id: datasetId, agent_id: principalId, permission: permissions } });
+  }
+
+  function handleShare(principalId: string) {
+    if (!cogniInstance) return;
+    void change(principalId, async () => {
+      await cogniInstance.fetch(`/v1/permissions/datasets/${principalId}?permission_name=read`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify([datasetId]),
+      });
+      trackShare(principalId, "read");
+      setSharedWith((prev) => new Set([...prev, principalId]));
+    });
+  }
+
+  function handleWorkspace(permissions: SharePermission[]) {
+    if (!cogniInstance || !workspacePrincipalId) return;
+    void change(workspacePrincipalId, async () => {
+      try {
+        await setTeamShare(workspacePrincipalId, datasetId, permissions, cogniInstance);
+        if (permissions.length > 0) trackShare(workspacePrincipalId, permissions.join("+"));
+      } finally {
+        await queryClient.invalidateQueries({ queryKey: workspaceKey });
+      }
+    });
   }
 
   return (
@@ -91,14 +118,23 @@ export default function ShareDatasetModal({ datasetId, datasetName, onClose, pag
             </div>
             <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
               <span style={{ fontSize: 14, fontWeight: 500, color: "#EDECEA" }}>{t("everyone")}</span>
-              <span style={{ fontSize: 12, color: "rgba(237,236,234,0.4)" }}>{t("everyoneNote")}</span>
-            </div>
-            {sharedWith.has(workspacePrincipalId) ? (
-              <span style={{ fontSize: 12, color: "#22C55E", fontWeight: 500, display: "flex", alignItems: "center", gap: 4 }}>
-                <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3.5 8.5L6.5 11.5L12.5 4.5" stroke="#22C55E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                {t("shared")}
+              <span style={{ fontSize: 12, color: "rgba(237,236,234,0.4)" }}>
+                {workspaceShare
+                  ? t("everyoneHas", { level: t(workspaceShare.permissions.includes("write") ? "canEdit" : "canView") })
+                  : t(workspace?.canShare === false ? "managersShare" : "everyoneNote")}
               </span>
-            ) : (
+            </div>
+            {workspaceShare && (
+              <button
+                onClick={() => handleWorkspace([])}
+                disabled={sharing === workspacePrincipalId}
+                className="cursor-pointer"
+                style={{ background: "none", color: "#EDECEA", border: "1px solid rgba(255,255,255,0.18)", borderRadius: 6, padding: "5px 10px", fontSize: 12, whiteSpace: "nowrap" }}
+              >
+                {t("stopSharing")}
+              </button>
+            )}
+            {workspace?.canShare && (
               <>
                 <select
                   value={workspacePermission}
@@ -110,7 +146,10 @@ export default function ShareDatasetModal({ datasetId, datasetName, onClose, pag
                   <option value="read">{t("canView")}</option>
                 </select>
                 <button
-                  onClick={handleShareWithWorkspace}
+                  onClick={() => handleWorkspace(
+                    // Both, since write alone would let members cognify but not list or query.
+                    workspacePermission === "write" ? ["read", "write"] : ["read"],
+                  )}
                   disabled={sharing === workspacePrincipalId}
                   className="cursor-pointer hover:bg-[#5A0ED6]"
                   style={{ display: "flex", alignItems: "center", gap: 6, background: "#6510F4", color: "#fff", border: "none", borderRadius: 6, padding: "5px 14px", fontSize: 12, fontWeight: 500 }}

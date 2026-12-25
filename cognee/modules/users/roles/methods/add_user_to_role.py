@@ -71,12 +71,11 @@ async def add_user_to_role(user_id: UUID, role_id: UUID, owner_id: UUID):
             )
 
         tenant_id = role.tenant_id
-        role_name = role.name
 
     # Both checks open their own session(s); run them OUTSIDE the session above
     # so we never hold two pooled connections at once (#4197 class).
     await has_user_management_permission(requester_id=owner_id, tenant_id=tenant_id)
-    await require_role_capabilities(owner_id, role_id, tenant_id, role_name)
+    await require_role_capabilities(owner_id, role_id, tenant_id)
 
     # INSERT ... SELECT, so the membership is written only if, when the row goes
     # in, the role still exists and the user is still a member of its tenant.
