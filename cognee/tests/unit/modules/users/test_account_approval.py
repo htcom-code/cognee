@@ -87,13 +87,17 @@ def _isolated_db():
     _use_database("test_account_approval")
 
 
-@pytest.fixture(autouse=True)
-def _settings(monkeypatch):
-    for name, value in SETTINGS.items():
+def _switch_on(monkeypatch, settings: dict[str, str]) -> None:
+    for name, value in settings.items():
         monkeypatch.setenv(name, value)
-    # Whatever the environment was when an earlier test imported it.
+    # Whatever an earlier test left it at.
     module = importlib.import_module("cognee.modules.users.methods.get_authenticated_user")
     monkeypatch.setattr(module, "REQUIRE_AUTHENTICATION", True)
+
+
+@pytest.fixture(autouse=True)
+def _settings(monkeypatch):
+    _switch_on(monkeypatch, SETTINGS)
 
 
 @pytest.fixture

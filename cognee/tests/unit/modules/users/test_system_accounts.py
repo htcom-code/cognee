@@ -42,6 +42,7 @@ from cognee.tests.unit.modules.users.test_account_approval import (
     _as,
     _events,
     _let_through,
+    _switch_on,
     _use_database,
     _with_key,
     _world,
@@ -58,8 +59,7 @@ def _isolated_db():
 
 @pytest.fixture(autouse=True)
 def _settings(monkeypatch):
-    for name, value in {**SETTINGS, "MCP_SERVER_SECRET": FROM_MCP[SECRET_HEADER]}.items():
-        monkeypatch.setenv(name, value)
+    _switch_on(monkeypatch, {**SETTINGS, "MCP_SERVER_SECRET": FROM_MCP[SECRET_HEADER]})
 
 
 @pytest.fixture
