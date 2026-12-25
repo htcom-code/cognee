@@ -47,6 +47,7 @@ from cognee.infrastructure.files.utils.open_data_file import open_data_file
 from cognee.infrastructure.llm.exceptions import (
     ContentPolicyFilterError,
     LLMEmptyResponseError,
+    LLMOutputTruncatedError,
     raise_if_budget_exhausted,
 )
 from cognee.infrastructure.llm.retry_config import llm_retry_condition, llm_retry_stop_condition
@@ -123,6 +124,31 @@ def _reply_content(response: litellm.ModelResponse, model: str) -> str:
             getattr(usage, "completion_tokens_details", None), "reasoning_tokens", None
         ),
     )
+
+
+def _validated_reply(
+    response: litellm.ModelResponse,
+    model: str,
+    response_model: type[BaseModel],
+    raw_content: str,
+) -> BaseModel:
+    """Validate ``raw_content`` against ``response_model``.
+
+    Raises:
+        LLMOutputTruncatedError: The content is invalid because the answer ended
+            for length. litellm reports that as ``length`` for every provider.
+    """
+    try:
+        return _attach_raw_response(response_model.model_validate_json(raw_content), response)
+    except (ValidationError, json.JSONDecodeError) as error:
+        if getattr(response.choices[0], "finish_reason", None) != "length":
+            raise
+        usage = getattr(response, "usage", None)
+        raise LLMOutputTruncatedError(
+            model=model,
+            prompt_tokens=getattr(usage, "prompt_tokens", None),
+            completion_tokens=getattr(usage, "completion_tokens", None),
+        ) from error
 
 
 def _attach_raw_response(instance: BaseModel, response) -> BaseModel:
@@ -331,8 +357,7 @@ class NativeLiteLLMAdapter:
                 **merged_kwargs,
             )
             response = cast(litellm.ModelResponse, response)
-        raw_content = _reply_content(response, model)
-        return _attach_raw_response(response_model.model_validate_json(raw_content), response)
+        return _validated_reply(response, model, response_model, _reply_content(response, model))
 
     async def _acreate_json_fallback(
         self,
@@ -349,7 +374,8 @@ class NativeLiteLLMAdapter:
         """Ask for a JSON object with the schema injected into the prompt.
 
         On an empty or invalid reply we retry up to ``_MAX_VALIDATION_RETRIES``
-        times, feeding the problem back so the model can self-correct.
+        times, feeding the problem back so the model can self-correct. An answer cut
+        off for length is not retried: ``LLMOutputTruncatedError`` leaves at once.
         """
         schema_json = json.dumps(response_model.model_json_schema(), indent=2)
         augmented_system_prompt = (
@@ -392,9 +418,7 @@ class NativeLiteLLMAdapter:
 
             try:
                 raw_content = _strip_json_fence(_reply_content(response, model))
-                return _attach_raw_response(
-                    response_model.model_validate_json(raw_content), response
-                )
+                return _validated_reply(response, model, response_model, raw_content)
             except (LLMEmptyResponseError, ValidationError, json.JSONDecodeError) as exc:
                 last_error = exc
                 logger.warning(

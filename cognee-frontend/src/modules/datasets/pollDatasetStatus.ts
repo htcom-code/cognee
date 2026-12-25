@@ -23,8 +23,14 @@ export class DatasetProcessingError extends Error {
   // null when the pod could not classify it or predates CLO-306.
   readonly reason: string | null;
 
-  constructor(datasetId: string, status: DatasetProcessingStatus, reason: string | null = null) {
-    super(`Dataset ${datasetId} processing ended with status: ${status}`);
+  // `cause` is the server's own account of the failure; it is the message when there is one.
+  constructor(
+    datasetId: string,
+    status: DatasetProcessingStatus,
+    reason: string | null = null,
+    cause: string | null = null,
+  ) {
+    super(cause ?? `Dataset ${datasetId} processing ended with status: ${status}`);
     this.name = "DatasetProcessingError";
     this.reason = reason;
   }
@@ -38,6 +44,17 @@ export class InsufficientCreditsProcessingError extends DatasetProcessingError {
   constructor(datasetId: string, status: DatasetProcessingStatus) {
     super(datasetId, status, INSUFFICIENT_CREDITS_REASON);
     this.name = "InsufficientCreditsProcessingError";
+  }
+}
+
+/** Why the dataset's last build failed, as the server recorded it; null when it cannot be read. */
+export async function readFailureCause(datasetId: string, instance: CogneeInstance): Promise<string | null> {
+  try {
+    const response = await instance.fetch(`/v1/datasets/status/memory?dataset=${datasetId}`);
+    if (!response.ok) return null;
+    return (await response.json())[datasetId]?.error_message ?? null;
+  } catch {
+    return null;
   }
 }
 
@@ -118,7 +135,12 @@ export default function pollDatasetStatus(
                 const err =
                   detail?.reason === INSUFFICIENT_CREDITS_REASON
                     ? new InsufficientCreditsProcessingError(datasetId, status)
-                    : new DatasetProcessingError(datasetId, status, detail?.reason ?? null);
+                    : new DatasetProcessingError(
+                        datasetId,
+                        status,
+                        detail?.reason ?? null,
+                        await readFailureCause(datasetId, instance),
+                      );
                 captureException(err, { datasetId, status });
                 reject(err);
                 return;

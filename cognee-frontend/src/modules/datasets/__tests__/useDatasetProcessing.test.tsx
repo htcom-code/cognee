@@ -43,3 +43,19 @@ test("keeps the last counts but flags them stale if refresh fails", async () => 
   await waitFor(() => expect(result.current.isError).toBe(true));
   expect(result.current.data?.completed).toBe(2);
 });
+
+test("asks for the reason of a failed build only while the dataset shows as failed", async () => {
+  const { useDatasetFailureCause } = jest.requireActual("../useDatasetProcessing");
+  mockFetch.mockResolvedValue(response({ drive: { state: "extraction_failed", error_message: "The model ran out of room." } }));
+
+  const { result, rerender } = renderHook(({ failed }) => useDatasetFailureCause("drive", failed), { initialProps: { failed: false }, wrapper: wrapper() });
+  expect(result.current).toBeNull();
+  expect(mockFetch).not.toHaveBeenCalled();
+
+  rerender({ failed: true });
+  await waitFor(() => expect(result.current).toBe("The model ran out of room."));
+  expect(mockFetch).toHaveBeenCalledWith("/v1/datasets/status/memory?dataset=drive");
+
+  rerender({ failed: false });
+  expect(result.current).toBeNull();
+});

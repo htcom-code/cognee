@@ -2,6 +2,7 @@
 
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useCogniInstance, useTenant } from "@/modules/tenant/TenantProvider";
+import { readFailureCause } from "./pollDatasetStatus";
 
 const PROCESSING_POLL_MS = 5000;
 const PROCESSING_TIMEOUT_MS = 25_000;
@@ -31,4 +32,18 @@ export function useDatasetProcessing(datasetId: string | null): UseQueryResult<D
     retry: false,
     staleTime: 0,
   });
+}
+
+/** Why the dataset's last build failed, as the server recorded it. Asked only while it shows as failed. */
+export function useDatasetFailureCause(datasetId: string | null, failed: boolean): string | null {
+  const { cogniInstance, isInitializing } = useCogniInstance();
+  const { tenant, tenantReady } = useTenant();
+  const { data } = useQuery({
+    queryKey: ["dataset-failure-cause", tenant?.tenant_id ?? null, datasetId],
+    queryFn: () => readFailureCause(datasetId!, cogniInstance!),
+    enabled: failed && !!datasetId && !!cogniInstance && !isInitializing && tenantReady,
+    retry: false,
+    staleTime: 0,
+  });
+  return failed ? (data ?? null) : null;
 }

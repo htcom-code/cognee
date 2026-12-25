@@ -34,6 +34,7 @@ function brainsData(overrides: Partial<UseBrainsDataResult> = {}): UseBrainsData
     docsError: false,
     processingCounts: undefined,
     processingCountsError: false,
+    failureCause: null,
     refreshProcessingCounts: jest.fn(),
     hasMoreDocs: false,
     loadMoreDocs: jest.fn(),

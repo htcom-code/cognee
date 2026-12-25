@@ -17,7 +17,7 @@ jest.mock("@/modules/datasets/getDatasets", () => ({ __esModule: true, default: 
 jest.mock("@/modules/datasets/deleteDatasetData", () => ({ __esModule: true, default: jest.fn() }));
 jest.mock("@/modules/datasets/useDatasetStatuses", () => ({ useDatasetStatuses: () => ({ statusDetails: mockStatuses }) }));
 let mockProcessing: { data: unknown; isError: boolean; refetch: jest.Mock } = { data: undefined, isError: false, refetch: jest.fn() };
-jest.mock("@/modules/datasets/useDatasetProcessing", () => ({ useDatasetProcessing: () => mockProcessing }));
+jest.mock("@/modules/datasets/useDatasetProcessing", () => ({ useDatasetProcessing: () => mockProcessing, useDatasetFailureCause: () => null }));
 jest.mock("@/modules/configuration/userConfiguration", () => ({ loadGraphModelsConfig: async () => ({}) }));
 jest.mock("@/modules/ingestion/useBrainUpload", () => ({ useBrainUpload: () => ({}) }));
 jest.mock("@/modules/billing/useLowBalanceUploadWarning", () => ({ useLowBalanceUploadWarning: () => ({}) }));

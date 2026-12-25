@@ -74,6 +74,8 @@ export const KNOWN_ERRORS: readonly [RegExp, ErrorKey, ...string[]][] = [
   [/^The owner and admins of a team always read and write\.$/, "managersWrite"],
   [/^An agent has the access of the person who created it\.$/, "agentAccess"],
   [/^User not found in this tenant\.$/, "memberNotFound"],
+  // Not anchored: a failed build's stored reason starts with the error's name and ends with its causes.
+  [/The answer of model (.+?) did not fit while extracting the graph of document '(.*?)'\./, "answerTooLong", "model", "document"],
   [/^This server does not offer the model '(.+)'\.$/, "modelNotOffered", "model"],
   [/^The model '(.+)' this team chose is no longer available on this server\. Nothing was sent to another model\. The team's owner or an admin can choose again in Settings > LLM\.$/, "modelRemoved", "model"],
 ];

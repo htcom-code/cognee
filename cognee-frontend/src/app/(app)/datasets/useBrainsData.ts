@@ -12,7 +12,7 @@ import getDatasets from "@/modules/datasets/getDatasets";
 import getDatasetDataCount from "@/modules/datasets/getDatasetDataCount";
 import { MAX_RENDERED_ROWS } from "@/modules/datasets/maxRenderedRows";
 import useDatasetDataPages from "@/modules/datasets/useDatasetDataPages";
-import { useDatasetProcessing } from "@/modules/datasets/useDatasetProcessing";
+import { useDatasetFailureCause, useDatasetProcessing } from "@/modules/datasets/useDatasetProcessing";
 import createDataset from "@/modules/datasets/createDataset";
 import deleteDataset from "@/modules/datasets/deleteDataset";
 import deleteDatasetData from "@/modules/datasets/deleteDatasetData";
@@ -533,6 +533,7 @@ export function useBrainsData(): UseBrainsDataResult {
   }
 
   const selectedDataset = datasets.find((d) => d.id === selectedId) ?? null;
+  const failureCause = useDatasetFailureCause(selectedId, selectedDataset?.status === "failed");
 
   const datasetsWithProcessing = useMemo(
     () => datasets.map((d) => d.id === selectedId && processingCounts.data ? { ...d, processingCounts: processingCounts.data } : d),
@@ -546,6 +547,7 @@ export function useBrainsData(): UseBrainsDataResult {
   return {
     processingCounts: processingCounts.data,
     processingCountsError: processingCounts.isError,
+    failureCause,
     refreshProcessingCounts: () => { void processingCounts.refetch(); },
     isLoading: loading || isInitializing,
     datasets: datasetsWithProcessing,
