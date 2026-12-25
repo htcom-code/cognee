@@ -9,11 +9,13 @@ about, which need not be the one the person works in.
 """
 
 import re
+from uuid import UUID
 
 from fastapi import Request
 
 from cognee.modules.call_log.actions import route_pattern
 from cognee.modules.users.models import User
+from cognee.modules.users.permissions.methods.get_managed_tenant_ids import get_managed_tenant_ids
 
 from .levels import AccessLimitedError, get_content_level, via_mcp
 
@@ -73,9 +75,37 @@ _READ_PATTERNS = [
 ]
 
 
+def _path(request: Request) -> str:
+    return request.scope["path"].removeprefix(request.scope.get("root_path", ""))
+
+
 def _is_listed(request: Request, patterns: list[tuple[str, re.Pattern[str]]]) -> bool:
-    path = request.scope["path"].removeprefix(request.scope.get("root_path", ""))
+    path = _path(request)
     return any(method == request.method and pattern.fullmatch(path) for method, pattern in patterns)
+
+
+# Managing a team, or ending what is shared with all of it, names the team in the path.
+_NAMED_TEAM = re.compile(
+    r"/api/v1/permissions/(?:tenants|(datasets))/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})(?:/.*)?",
+    re.IGNORECASE,
+)
+
+
+async def _manages_another_team(request: Request, user: User) -> bool:
+    """Whether somebody signed in manages a team that is not the one they work in.
+
+    Their limit where they work says nothing about it. An AI tool (MCP) and an API key stay
+    with the team that is worked in.
+    """
+    if via_mcp.get() or "X-Api-Key" in request.headers:
+        return False
+    path = _path(request)
+    if request.method == "POST" and path.rstrip("/") == "/api/v1/permissions/tenants":
+        return user.is_superuser or bool(await get_managed_tenant_ids(user.id))
+    named = _NAMED_TEAM.fullmatch(path)
+    if named is None or (named[1] and request.method != "DELETE"):
+        return False
+    return UUID(named[2]) in await get_managed_tenant_ids(user.id)
 
 
 async def check_request_access(request: Request, user: User) -> None:
@@ -93,5 +123,7 @@ async def check_request_access(request: Request, user: User) -> None:
     if level == "write":
         return
     if level == "read" and (reads or _is_listed(request, _READ_PATTERNS)):
+        return
+    if await _manages_another_team(request, user):
         return
     raise AccessLimitedError(level)

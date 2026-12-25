@@ -7,6 +7,7 @@ client cannot keep an action out of the log.
 import re
 from uuid import UUID
 
+# The team of these is the one that managing it ended a share for, if any.
 SHARE_ACTIONS = frozenset({"share_dataset", "unshare_dataset"})
 # The team of these is the one in the path, which need not be the one the caller works in.
 MEMBER_ACTIONS = frozenset(

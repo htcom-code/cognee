@@ -77,7 +77,10 @@ MANAGING = {
     },
     f"POST {P}/tenants/{{tenant_id}}/requests/{{request_id}}/reject": lambda t, who: {"json": {}},
     # Everybody asks about themselves; only a manager about somebody else.
-    f"GET {P}/principals/{{principal_id}}/datasets": lambda t, who: {"principal_id": t.other},
+    f"GET {P}/principals/{{principal_id}}/datasets": lambda t, who: {
+        "principal_id": t.other,
+        "params": {"tenant_id": str(t.id)},
+    },
     # One's own dataset with everybody; with a role, and with a person: test_team_access.py.
     f"POST {P}/datasets/{{principal_id}}": lambda t, who: {
         "principal_id": t.id,
@@ -98,6 +101,8 @@ OWNER_ONLY = {
     f"POST {P}/capabilities/{{principal_id}}",
     f"DELETE {P}/capabilities/{{principal_id}}",
 }
+# These name no team: they are about the one the caller works in, or a new one.
+NAMES_NO_TEAM = {f"POST {P}/tenants", f"POST {P}/roles"}
 
 # These do not manage a team: they read or change content, or are about the caller's own
 # account, or the whole server's (its superuser asks for that itself, and its administrators
@@ -473,3 +478,25 @@ def test_the_admin_level_opens_them(client, who, way):
         if _status(send, prepared, route, who) != 403:
             allowed.add(route)
     assert allowed == MANAGING.keys() - (set() if who == "owner" else OWNER_ONLY)
+
+
+@pytest.mark.parametrize("way", ["web", "key", "mcp"])
+@pytest.mark.parametrize("who", ["admin", "owner"])
+@pytest.mark.parametrize("in_other", ["outsider", "member"])
+def test_managing_one_team_opens_no_other(client, monkeypatch, in_other, who, way):
+    """Whoever manages a team and works in it, as a stranger to the other or a member of it."""
+    monkeypatch.setattr(hashing, "HASH_API_KEY", True)
+    own, other = client.portal.call(_prepare), client.portal.call(_prepare)
+    person = getattr(own, who)
+    if in_other == "member":
+        client.portal.call(add_user_to_tenant, person.id, other.id, other.owner.id)
+    if way == "key":
+        send = _with_key(client, _create(client, person)["key"])
+    else:
+        assert _limit(client, own.team, own.owner, person, mcp_scope="admin").status_code == 200
+        send = _signed_in(client, person, MCP if way == "mcp" else None)
+
+    statuses = {
+        route: _status(send, other, route, who) for route in MANAGING.keys() - NAMES_NO_TEAM
+    }
+    assert {route: status for route, status in statuses.items() if status != 403} == {}

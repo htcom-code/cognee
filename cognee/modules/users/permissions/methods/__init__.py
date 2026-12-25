@@ -13,6 +13,7 @@ from .authorized_revoke_permission_on_datasets import authorized_revoke_permissi
 from .has_grant_permission import has_grant_permission
 from .has_user_management_permission import has_user_management_permission, may_manage_users
 from .get_effective_capabilities import get_effective_capabilities
+from .get_managed_tenant_ids import get_managed_tenant_ids
 from .require_tenant_membership import require_tenant_membership
 from .get_readable_datasets import get_readable_datasets
 from .get_permitted_dataset_ids import get_permitted_dataset_ids
