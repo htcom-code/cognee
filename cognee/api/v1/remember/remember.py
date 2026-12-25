@@ -4,7 +4,7 @@ import os
 import time
 import warnings
 from contextlib import nullcontext
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePath, PureWindowsPath
 from typing import TYPE_CHECKING, Any, Literal, Union
 from uuid import UUID
 
@@ -2043,6 +2043,16 @@ def _skill_materialize_root(dataset_id: UUID) -> Path:
     return _Path(tempfile.gettempdir()) / f"cognee-skills-{key}"
 
 
+def _skill_destination(materialize_root: Path, rel: PurePath) -> Path:
+    """Resolve where ``rel`` lands under the materialization root; it must stay inside."""
+    # Resolve only the parent so a symlink at the dataset folder is checked too.
+    base = materialize_root.parent.resolve() / materialize_root.name
+    dest = base.joinpath(*rel.parts).resolve()
+    if base not in dest.parents:
+        raise ValueError("Invalid skill filename")
+    return dest
+
+
 def _materialize_inline_skill(skills_text, skill_name, materialize_root):
     """Write inline SKILL.md markdown into a deterministic ``<slug>/SKILL.md`` folder.
 
@@ -2054,10 +2064,12 @@ def _materialize_inline_skill(skills_text, skill_name, materialize_root):
     """
     from pathlib import Path as _Path
 
-    slug = _Path((skill_name or "skill").strip() or "skill").name
-    skill_dir = _Path(materialize_root) / slug
-    skill_dir.mkdir(parents=True, exist_ok=True)
-    (skill_dir / "SKILL.md").write_text(
+    slug = _Path(compose_text((skill_name or "skill").strip()) or "skill").name
+    if not slug:
+        raise ValueError("Invalid skill filename")
+    dest = _skill_destination(materialize_root, _Path(slug, "SKILL.md"))
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(
         skills_text if isinstance(skills_text, str) else str(skills_text),
         encoding="utf-8",
     )
@@ -2351,8 +2363,6 @@ async def _remember_inner(
             materialize_root = root
 
             if normalized_uploads:
-                # Resolve only the parent so a symlink at the dataset folder is checked too.
-                base = root.parent.resolve() / root.name
                 # A rejected batch must not leave files for the next upload to ingest.
                 destinations = []
                 for upload in normalized_uploads:
@@ -2362,13 +2372,10 @@ async def _remember_inner(
                         or "SKILL.md"
                     )
                     # Recognize both separators and Windows drive prefixes on every host.
-                    rel = PureWindowsPath(rel_name)
+                    rel = PureWindowsPath(compose_text(rel_name))
                     if rel.anchor or not rel.parts or ".." in rel.parts or ":" in str(rel):
                         raise ValueError("Invalid skill filename")
-                    dest = base.joinpath(*rel.parts).resolve()
-                    if base not in dest.parents:
-                        raise ValueError("Invalid skill filename")
-                    destinations.append((upload, dest))
+                    destinations.append((upload, _skill_destination(root, rel)))
 
                 for upload, dest in destinations:
                     dest.parent.mkdir(parents=True, exist_ok=True)

@@ -19,6 +19,7 @@ from cognee.modules.tools.path_safety import (
     trusted_rglob,
 )
 from cognee.shared.logging_utils import get_logger
+from cognee.shared.unicode_text import compose_text
 
 logger = get_logger(__name__)
 
@@ -116,7 +117,7 @@ def _extract_list(frontmatter: dict[str, Any], aliases: tuple[str, ...]) -> list
 
 
 def _skill_slug(skill_file: Path) -> str:
-    return skill_file.parent.name
+    return compose_text(skill_file.parent.name)
 
 
 def _build_search_text(name: str, description: str, procedure: str) -> str:

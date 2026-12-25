@@ -12,6 +12,7 @@ from cognee.modules.engine.models import Tool
 from cognee.modules.tools.context import active_skills_var, opened_skills_var
 from cognee.modules.tools.errors import ToolInvocationError
 from cognee.modules.tools.registry import register_builtin_tool
+from cognee.shared.unicode_text import compose_text
 
 MAX_SKILL_BODY_CHARS = 12_000
 
@@ -38,7 +39,7 @@ async def handler(args: dict[str, Any], **_) -> str:
         raise ToolInvocationError("load_skill requires a 'name' argument")
 
     skills = active_skills_var.get({})
-    skill = skills.get(name)
+    skill = skills.get(compose_text(str(name)))
     if skill is None:
         available = ", ".join(sorted(skills)) or "(none in scope)"
         raise ToolInvocationError(

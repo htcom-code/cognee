@@ -116,6 +116,9 @@ export default function SkillsPage() {
         }),
       );
       setSkillsByDataset(Object.fromEntries(entries));
+      // A replaced skill keeps its id, so a body fetched earlier may be the old one.
+      setDetails({});
+      setExpandedId(null);
     } catch {
       setError(t("loadFailed"));
     } finally {
@@ -162,11 +165,11 @@ export default function SkillsPage() {
 
   // Client-side search across name, maintainer, description and tags.
   const filteredSkills = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim().normalize("NFC").toLowerCase();
     if (!q) return skills;
     return skills.filter(
       (s) =>
-        s.name.toLowerCase().includes(q) ||
+        s.name.normalize("NFC").toLowerCase().includes(q) ||
         (s.maintainer || "").toLowerCase().includes(q) ||
         (s.description || "").toLowerCase().includes(q) ||
         s.tags.some((t) => t.toLowerCase().includes(q)),

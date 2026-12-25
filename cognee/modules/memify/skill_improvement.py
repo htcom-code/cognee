@@ -15,6 +15,7 @@ from cognee.modules.improve.constants import SKILLS_NODE_SET
 from cognee.modules.pipelines.models import PipelineContext
 from cognee.modules.tools.resolve_skills import find_skill_by_id, find_skill_by_name
 from cognee.shared.logging_utils import get_logger
+from cognee.shared.unicode_text import compose_text
 from cognee.tasks.storage.add_data_points import add_data_points
 
 logger = get_logger("cognee.skill_improvement")
@@ -195,7 +196,7 @@ async def _apply_proposal(
     proposal = await _find_proposal(proposal_id=proposal_id, dataset_id=dataset_id)
     if proposal is None:
         raise ValueError(f"Proposal {proposal_id!r} was not found in dataset {dataset.name!r}.")
-    if proposal.skill_name != skill_name:
+    if compose_text(proposal.skill_name) != compose_text(skill_name):
         raise ValueError("Proposal does not target the requested skill.")
 
     skill = await find_skill_by_id(proposal.skill_id, dataset_id=dataset_id)

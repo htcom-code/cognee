@@ -11,7 +11,9 @@ from cognee.modules.engine.models import NodeSet, Skill
 from cognee.modules.engine.utils.generate_node_id import generate_node_id
 from cognee.modules.pipelines.models import PipelineContext
 from cognee.modules.tools.path_safety import trusted_is_dir, trusted_is_file, trusted_rglob
+from cognee.modules.tools.resolve_skills import _coerce_skill, _load_skill_nodes
 from cognee.shared.logging_utils import get_logger
+from cognee.shared.unicode_text import compose_text
 from cognee.tasks.storage.add_data_points import add_data_points
 
 logger = get_logger("cognee.tools.ingest_skills")
@@ -94,11 +96,35 @@ def _skill_source_data_id(dataset_id: UUID, source: Path) -> UUID:
     return uuid5(NAMESPACE_URL, f"cognee:skills:{dataset_id}:{_normalize_skill_path(source)}")
 
 
+def _skill_identity(skill: Skill) -> str:
+    return compose_text(f"{skill.source_dir}:{skill.name}")
+
+
 def _scoped_skill_id(dataset_id: UUID, skill: Skill) -> UUID:
-    return uuid5(
-        NAMESPACE_URL,
-        f"cognee:skill:{dataset_id}:{skill.source_dir}:{skill.name}",
-    )
+    return uuid5(NAMESPACE_URL, f"cognee:skill:{dataset_id}:{_skill_identity(skill)}")
+
+
+async def _assign_scoped_ids(dataset_id: UUID, skills: list[Skill]) -> None:
+    """Give each skill its id in the dataset, keeping the id it is already stored under.
+
+    A skill stored before names were composed has an id made from the decomposed spelling.
+    Ingesting it again must update that node, not add a second one.
+    """
+    for skill in skills:
+        skill.id = _scoped_skill_id(dataset_id, skill)
+    # ASCII has one spelling only, so there is nothing to look up.
+    if all(_skill_identity(skill).isascii() for skill in skills):
+        return
+
+    stored_ids: dict[str, set[UUID]] = {}
+    for raw in await _load_skill_nodes():
+        stored = _coerce_skill(raw)
+        if stored is not None and str(dataset_id) in (stored.dataset_scope or []):
+            stored_ids.setdefault(_skill_identity(stored), set()).add(stored.id)
+    for skill in skills:
+        ids = stored_ids.get(_skill_identity(skill))
+        if ids and skill.id not in ids:
+            skill.id = min(ids)
 
 
 def _make_storage_context(user, dataset, source: Path) -> PipelineContext | None:
@@ -148,8 +174,8 @@ async def add_skills(
     dataset_id = dataset.id
     node_set_point = NodeSet(name=node_set)
     scoped: list[Skill] = []
+    await _assign_scoped_ids(dataset_id, parsed)
     for skill in parsed:
-        skill.id = _scoped_skill_id(dataset_id, skill)
         skill.dataset_scope = [str(dataset_id)]
         skill.belongs_to_set = [node_set_point]
         if not skill.skill_text:
