@@ -12,13 +12,34 @@ from cognee.infrastructure.llm.config import (
     get_server_llm_config,
     resolve_structured_output_framework,
 )
-from cognee.infrastructure.llm.exceptions import raise_if_budget_exhausted
+from cognee.infrastructure.llm.exceptions import (
+    ResponsesRequestRefusedError,
+    SpeechRecognitionNotConfiguredError,
+    raise_if_budget_exhausted,
+)
 from cognee.infrastructure.llm.retry_config import raise_if_quota_error
 from cognee.infrastructure.llm.types import TranscriptionReturnType
 from cognee.modules.observability.llm_calls import capture_enabled, capture_llm_call
 from cognee.shared.logging_utils import get_logger
 
 T = TypeVar("T", bound="BaseModel | str")
+
+
+async def _transcript_or_not_configured(
+    transcript: Coroutine[Any, Any, TranscriptionReturnType | None],
+) -> TranscriptionReturnType | None:
+    """Await ``transcript``; a provider's "not found" becomes an error that says what is missing."""
+    import openai
+
+    try:
+        return await transcript
+    except openai.NotFoundError as error:
+        # litellm raises the openai SDK's errors for every provider. Not found is the
+        # answer of a provider without that model, or without speech recognition at all.
+        config = get_server_llm_config()
+        raise SpeechRecognitionNotConfiguredError(
+            config.transcription_model, config.llm_provider
+        ) from error
 
 
 def _inject_agent_memory(text_input: str) -> str:
@@ -385,7 +406,45 @@ class LLMGateway:
             holds the transcript and ``payload`` the provider response.
         """
         llm_client = LLMGateway._transcription_client()
-        return llm_client.create_transcript(input=input, **kwargs)
+        return _transcript_or_not_configured(llm_client.create_transcript(input=input, **kwargs))
+
+    @staticmethod
+    async def create_response(input: str, **kwargs: Any) -> dict[str, Any]:
+        """Answer a Responses API request with the server's own model.
+
+        Like audio and pictures, the request follows the server's ``LLM_*`` settings
+        whatever a team chose, and is a plain litellm call on every framework.
+
+        Args:
+            input: The text of the request.
+            **kwargs: The request's own arguments: ``tools``, ``tool_choice``,
+                ``temperature``.
+
+        Returns:
+            The response as a dict, with the model's items under ``output``.
+
+        Raises:
+            ResponsesRequestRefusedError: The model or its provider did not serve the
+                request, for example a model that cannot call tools.
+        """
+        import openai
+
+        from cognee.context_global_variables import llm_config as llm_config_ctx
+        from cognee.infrastructure.llm.structured_output_framework.litellm_native.get_native_client import (
+            get_native_client,
+        )
+
+        server_config = get_server_llm_config()
+        token = llm_config_ctx.set(server_config)
+        try:
+            llm_client = get_native_client()
+        finally:
+            llm_config_ctx.reset(token)
+        try:
+            return await llm_client.acreate_response(input, **kwargs)
+        except openai.APIError as error:
+            # litellm raises the openai SDK's errors for every provider.
+            raise ResponsesRequestRefusedError(server_config.llm_model, str(error)) from error
 
     @staticmethod
     def transcribe_image(

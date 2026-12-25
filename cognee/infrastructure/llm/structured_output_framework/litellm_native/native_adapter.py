@@ -692,6 +692,10 @@ class NativeLiteLLMAdapter:
             raise ValueError(
                 f"Could not determine MIME type for image file: {input}. Is the extension correct?"
             )
+        # The chat model keeps its LLM_ARGS when it describes a picture: without them a local
+        # server loads it again under other settings (Ollama: context size, keep-alive). A
+        # model set apart for pictures does not get the arguments of another model.
+        model_args = self.llm_args if self.image_transcribe_model == self.model else {}
         response = await litellm.acompletion(
             model=self.image_transcribe_model,
             messages=[
@@ -709,11 +713,34 @@ class NativeLiteLLMAdapter:
             api_key=self.api_key,
             api_base=self.endpoint,
             api_version=self.api_version,
-            max_completion_tokens=max_completion_tokens or 300,
-            max_retries=self.MAX_RETRIES,
-            # drop_params ignores reasoning_effort on models that don't support it.
-            reasoning_effort=reasoning_effort,
-            drop_params=True,
+            **{
+                **model_args,
+                "max_completion_tokens": max_completion_tokens or 300,
+                "max_retries": self.MAX_RETRIES,
+                # drop_params ignores reasoning_effort on models that don't support it.
+                "reasoning_effort": reasoning_effort,
+                "drop_params": True,
+            },
             **self._primary_auth_kwargs(),
         )
         return cast(litellm.ModelResponse, response)
+
+    async def acreate_response(self, input: str, **kwargs: Any) -> dict[str, Any]:
+        """Answer a Responses API request with the configured model.
+
+        ``litellm.aresponses`` serves it from any provider (it turns the request into a
+        chat completion where the provider has no Responses API of its own), so the
+        request goes where every other call of this model goes, with its ``LLM_ARGS``.
+        ``kwargs`` are the request's own arguments (``tools``, ``tool_choice``,
+        ``temperature``) and win over ``LLM_ARGS``.
+        """
+        response = await litellm.aresponses(
+            model=self.model,
+            input=input,
+            api_key=self.api_key,
+            api_base=self.endpoint,
+            api_version=self.api_version,
+            **{**self.llm_args, **kwargs},
+            **self._primary_auth_kwargs(),
+        )
+        return response.model_dump()

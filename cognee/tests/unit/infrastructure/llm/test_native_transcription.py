@@ -184,6 +184,84 @@ async def test_transcribe_image_rejects_non_image_mime(tmp_path):
     fake.assert_not_called()
 
 
+# ---- the model's own arguments ----
+
+LOCAL_ARGS = {"num_ctx": 16384, "think": False, "temperature": 0, "keep_alive": "30m"}
+
+
+def _completion(content="ok"):
+    message = SimpleNamespace(content=content)
+    return SimpleNamespace(choices=[SimpleNamespace(message=message, finish_reason="stop")])
+
+
+@pytest.mark.asyncio
+async def test_picture_call_sends_the_same_model_arguments_as_a_text_call():
+    """Without them a local server loads the model again under other settings."""
+    adapter = _adapter(llm_args=LOCAL_ARGS)
+    fake = AsyncMock(return_value=_completion())
+
+    with patch("litellm.acompletion", fake):
+        await adapter.acreate_structured_output("question", "system", str)
+        await adapter.transcribe_image(str(IMAGE), reasoning_effort="low")
+
+    text_call, picture_call = (call.kwargs for call in fake.call_args_list)
+    assert {key: picture_call[key] for key in LOCAL_ARGS} == LOCAL_ARGS
+    assert {key: text_call[key] for key in LOCAL_ARGS} == LOCAL_ARGS
+    # What the picture needs comes on top.
+    assert picture_call["max_completion_tokens"] == 300
+    assert picture_call["reasoning_effort"] == "low"
+
+
+@pytest.mark.asyncio
+async def test_picture_settings_win_over_the_models_arguments():
+    adapter = _adapter(llm_args={"max_completion_tokens": 16384, "num_ctx": 16384})
+    fake = AsyncMock(return_value=_completion())
+
+    with patch("litellm.acompletion", fake):
+        await adapter.transcribe_image(str(IMAGE), max_completion_tokens=777)
+
+    assert fake.call_args.kwargs["max_completion_tokens"] == 777
+    assert fake.call_args.kwargs["num_ctx"] == 16384
+
+
+@pytest.mark.asyncio
+async def test_a_model_set_apart_for_pictures_does_not_get_the_chat_models_arguments():
+    adapter = _adapter(llm_args=LOCAL_ARGS, image_transcribe_model="ollama_chat/llava")
+    fake = AsyncMock(return_value=_completion())
+
+    with patch("litellm.acompletion", fake):
+        await adapter.transcribe_image(str(IMAGE))
+
+    assert not set(LOCAL_ARGS) & set(fake.call_args.kwargs)
+
+
+# ---- acreate_response ----
+
+
+@pytest.mark.asyncio
+async def test_response_goes_to_the_configured_model_with_its_arguments():
+    adapter = _adapter(
+        model="ollama_chat/qwen", endpoint="http://ollama:11434", llm_args=LOCAL_ARGS
+    )
+    fake = AsyncMock(return_value=SimpleNamespace(model_dump=lambda: {"output": []}))
+    tools = [{"type": "function", "name": "search"}]
+
+    with patch("litellm.aresponses", fake):
+        result = await adapter.acreate_response("hello", tools=tools, temperature=0.5)
+
+    kwargs = fake.call_args.kwargs
+    assert result == {"output": []}
+    assert (kwargs["model"], kwargs["api_base"], kwargs["api_key"]) == (
+        "ollama_chat/qwen",
+        "http://ollama:11434",
+        "test-key",
+    )
+    assert (kwargs["input"], kwargs["tools"]) == ("hello", tools)
+    assert (kwargs["num_ctx"], kwargs["think"], kwargs["keep_alive"]) == (16384, False, "30m")
+    # The request's own temperature replaces the server's.
+    assert kwargs["temperature"] == 0.5
+
+
 # ---- factory wiring ----
 
 
@@ -318,3 +396,114 @@ async def test_gateway_keeps_legacy_client_for_the_instructor_framework():
 
     assert result == "legacy"
     native.assert_not_called()
+
+
+# ---- what the gateway makes of a provider's refusal ----
+
+
+def _not_found():
+    import httpx
+    import litellm
+
+    return litellm.exceptions.NotFoundError(
+        message="OpenAIException - Error code: 404",
+        model="whisper-1",
+        llm_provider="openai",
+        response=httpx.Response(404, request=httpx.Request("POST", "http://ollama:11434")),
+    )
+
+
+@pytest.mark.asyncio
+async def test_transcript_from_a_provider_without_the_model_says_speech_is_not_configured():
+    from cognee.infrastructure.llm.exceptions import SpeechRecognitionNotConfiguredError
+
+    gateway, native_factory, _ = _gateway_and_factories()
+    client = MagicMock()
+    client.create_transcript = AsyncMock(side_effect=_not_found())
+    config = SimpleNamespace(
+        structured_output_framework="litellm_native",
+        transcription_model="whisper-1",
+        llm_provider="ollama",
+        team_id=None,
+    )
+
+    with (
+        patch.object(gateway, "get_llm_config", return_value=config),
+        patch.object(gateway, "get_server_llm_config", return_value=config),
+        patch.object(native_factory, "get_native_client", return_value=client),
+        pytest.raises(SpeechRecognitionNotConfiguredError) as raised,
+    ):
+        await gateway.LLMGateway.create_transcript("/tmp/audio.mp3")
+
+    assert raised.value.status_code == 422
+    assert raised.value.message == (
+        "Speech recognition is not configured on this server: the LLM provider 'ollama' has "
+        "no transcription model 'whisper-1'. Audio and video files cannot be added until it is."
+    )
+    assert "TRANSCRIPTION_MODEL" in raised.value.remediation
+
+
+@pytest.mark.asyncio
+async def test_other_transcript_errors_are_not_renamed():
+    gateway, native_factory, _ = _gateway_and_factories()
+    client = MagicMock()
+    client.create_transcript = AsyncMock(side_effect=ValueError("Transcription failed."))
+    config = SimpleNamespace(structured_output_framework="litellm_native")
+
+    with (
+        patch.object(gateway, "get_llm_config", return_value=config),
+        patch.object(gateway, "get_server_llm_config", return_value=config),
+        patch.object(native_factory, "get_native_client", return_value=client),
+        pytest.raises(ValueError, match="Transcription failed"),
+    ):
+        await gateway.LLMGateway.create_transcript("/tmp/audio.mp3")
+
+
+@pytest.mark.asyncio
+async def test_gateway_response_uses_the_servers_model_whatever_a_team_chose():
+    from cognee.context_global_variables import llm_config as llm_config_ctx
+
+    gateway, native_factory, _ = _gateway_and_factories()
+    server = SimpleNamespace(llm_model="ollama_chat/qwen", team_id=None)
+    seen = []
+
+    def native_client():
+        seen.append(llm_config_ctx.get())
+        client = MagicMock()
+        client.acreate_response = AsyncMock(return_value={"output": []})
+        return client
+
+    token = llm_config_ctx.set(SimpleNamespace(llm_model="a-team-choice", team_id="team"))
+    try:
+        with (
+            patch.object(gateway, "get_server_llm_config", return_value=server),
+            patch.object(native_factory, "get_native_client", native_client),
+        ):
+            result = await gateway.LLMGateway.create_response("hello", tools=[])
+        assert llm_config_ctx.get().llm_model == "a-team-choice"
+    finally:
+        llm_config_ctx.reset(token)
+
+    assert result == {"output": []}
+    assert seen == [server]
+
+
+@pytest.mark.asyncio
+async def test_gateway_response_names_the_model_that_refused():
+    from cognee.infrastructure.llm.exceptions import ResponsesRequestRefusedError
+
+    gateway, native_factory, _ = _gateway_and_factories()
+    client = MagicMock()
+    client.acreate_response = AsyncMock(side_effect=_not_found())
+    server = SimpleNamespace(llm_model="ollama_chat/qwen", team_id=None)
+
+    with (
+        patch.object(gateway, "get_server_llm_config", return_value=server),
+        patch.object(native_factory, "get_native_client", return_value=client),
+        pytest.raises(ResponsesRequestRefusedError) as raised,
+    ):
+        await gateway.LLMGateway.create_response("hello")
+
+    assert raised.value.status_code == 502
+    assert "'ollama_chat/qwen'" in raised.value.message
+    assert "404" in raised.value.message

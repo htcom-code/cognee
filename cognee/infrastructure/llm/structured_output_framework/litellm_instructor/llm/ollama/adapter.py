@@ -112,6 +112,16 @@ class OllamaAPIAdapter(LLMInterface):
             mode=instructor.Mode(self.instructor_mode),
         )
 
+    def _model_args(self, call_args: dict[str, Any]) -> dict[str, Any]:
+        """``LLM_ARGS`` under ``call_args``, with the context size Ollama is to load the model with."""
+        merged_kwargs = {**self.llm_args, **call_args}
+
+        if self.ollama_num_ctx is not None:
+            extra_body = merged_kwargs.get("extra_body", {}) or {}
+            if "num_ctx" not in extra_body:
+                merged_kwargs["extra_body"] = {**extra_body, "num_ctx": self.ollama_num_ctx}
+        return merged_kwargs
+
     @observe(as_type="generation")
     @retry(
         stop=llm_retry_stop_condition,
@@ -142,12 +152,7 @@ class OllamaAPIAdapter(LLMInterface):
 
             - BaseModel: A structured output that conforms to the specified response model.
         """
-        merged_kwargs = {**self.llm_args, **kwargs}
-
-        if self.ollama_num_ctx is not None:
-            extra_body = merged_kwargs.get("extra_body", {}) or {}
-            if "num_ctx" not in extra_body:
-                merged_kwargs["extra_body"] = {**extra_body, "num_ctx": self.ollama_num_ctx}
+        merged_kwargs = self._model_args(kwargs)
 
         # A plain string needs no schema — skip instructor and hit the OpenAI-
         # compatible endpoint directly. Instructor's JSON/tool-call schemas cause
@@ -268,6 +273,13 @@ class OllamaAPIAdapter(LLMInterface):
         async with open_data_file(input, mode="rb") as image_file:
             encoded_image = base64.b64encode(image_file.read()).decode("utf-8")
 
+        # The chat model keeps its LLM_ARGS and context size when it describes a picture, or
+        # Ollama loads it again under other settings; a model set apart for pictures does
+        # not get the arguments of another model.
+        call_args = {"max_completion_tokens": max_completion_tokens or 300}
+        model_args = (
+            self._model_args(call_args) if self.image_transcribe_model == self.model else call_args
+        )
         response = await self.client.chat.completions.create(
             model=self.image_transcribe_model,
             messages=[
@@ -282,7 +294,7 @@ class OllamaAPIAdapter(LLMInterface):
                     ],
                 }
             ],
-            max_completion_tokens=max_completion_tokens or 300,
+            **model_args,
         )
 
         # Ensure response is valid before accessing .choices[0].message.content

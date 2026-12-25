@@ -6,7 +6,6 @@ import logging
 import uuid
 from typing import Any
 
-import openai
 from fastapi import APIRouter, Depends
 
 from cognee.api.v1.responses.default_tools import DEFAULT_TOOLS
@@ -19,9 +18,7 @@ from cognee.api.v1.responses.models import (
     ResponseToolCall,
     ToolCallOutput,
 )
-from cognee.infrastructure.llm.config import (
-    get_llm_config,
-)
+from cognee.infrastructure.llm.LLMGateway import LLMGateway
 from cognee.modules.users.methods import get_authenticated_user
 from cognee.modules.users.models import User
 
@@ -37,41 +34,6 @@ def get_responses_router() -> APIRouter:
     router = APIRouter()
     logger = logging.getLogger(__name__)
 
-    def _get_model_client():
-        """
-        Get appropriate client based on model name
-        """
-        llm_config = get_llm_config()
-        return openai.AsyncOpenAI(api_key=llm_config.llm_api_key)
-
-    async def call_openai_api_for_model(
-        input_text: str,
-        model: str,
-        tools: list[dict[str, Any]] | None = DEFAULT_TOOLS,
-        tool_choice: Any = "auto",
-        temperature: float = 1.0,
-    ) -> dict[str, Any]:
-        """
-        Call appropriate model API based on model name
-        """
-
-        # TODO: Support other models (e.g. cognee-v1-openai-gpt-3.5-turbo, etc.)
-        model = "gpt-4o"
-
-        client = _get_model_client()
-
-        logger.debug(f"Using model: {model}")
-
-        response = await client.responses.create(
-            model=model,
-            input=input_text,
-            temperature=temperature,
-            tools=tools,
-            tool_choice=tool_choice,
-        )
-        logger.info(f"Response: {response}")
-        return response.model_dump()
-
     @router.post("/", response_model=ResponseBody)
     async def create_response(
         request: ResponseRequest,
@@ -85,10 +47,12 @@ def get_responses_router() -> APIRouter:
 
         ## Request Parameters
         - **input** (str): The input text to process
-        - **model** (str): The model to use for processing
+        - **model** (str): The name the response carries. The request is answered by the
+          server's own model (`LLM_MODEL` at `LLM_ENDPOINT`), whatever a team chose.
         - **tools** (Optional[List[Dict]]): Available tools for function calling
         - **tool_choice** (Any): Tool selection strategy (default: "auto")
-        - **temperature** (float): Response randomness (default: 1.0)
+        - **temperature** (float): Response randomness. Omitted: the server's own
+          (`LLM_ARGS`, `LLM_TEMPERATURE`).
         - **maxCompletionTokens** (Optional[int]): Upper bound on tokens generated for the
           completion.
         - **user** (Optional[str]): OpenAI-compatible end-user identifier passed in the
@@ -99,6 +63,8 @@ def get_responses_router() -> APIRouter:
 
         ## Error Codes
         - **400 Bad Request**: Invalid request parameters
+        - **502 Bad Gateway**: The server's model did not serve the request, for example
+          a model that cannot call tools (ResponsesRequestRefusedError, naming the model)
         - **500 Internal Server Error**: Error processing request
 
         ## Notes
@@ -107,16 +73,22 @@ def get_responses_router() -> APIRouter:
         - Tool calls run as the authenticated caller, never as another user
         - Uses default tools if none provided
         """
-        # Use default tools if none provided
-        tools = request.tools or DEFAULT_TOOLS
+        # Use default tools if none provided. The Responses API takes a function tool
+        # flat, with its name beside its type.
+        tools = [
+            {"type": tool.type, **tool.function.model_dump(exclude_none=True)}
+            for tool in request.tools or []
+        ] or DEFAULT_TOOLS
 
-        # Call the API
-        response = await call_openai_api_for_model(
-            input_text=request.input,
-            model=request.model,
-            tools=tools,
-            tool_choice=request.tool_choice,
-            temperature=request.temperature,
+        # The server's own model answers, with its LLM_ARGS. Only a temperature the
+        # caller sent replaces the server's.
+        sampling = (
+            {"temperature": request.temperature}
+            if "temperature" in request.model_fields_set and request.temperature is not None
+            else {}
+        )
+        response = await LLMGateway.create_response(
+            request.input, tools=tools, tool_choice=request.tool_choice, **sampling
         )
 
         # Use the response ID from the API or generate a new one
