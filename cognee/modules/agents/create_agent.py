@@ -9,6 +9,7 @@ from cognee.modules.users.api_key.create_api_key import create_api_key
 from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.methods import create_user
 from cognee.modules.users.models.User import User
+from cognee.modules.users.system_accounts.kind import SystemAccountError, is_system
 
 
 async def create_agent(
@@ -29,6 +30,8 @@ async def create_agent(
     # Agents are one level deep: an agent cannot create agents of its own.
     if parent_user.parent_user_id is not None:
         raise PermissionDeniedError("An agent cannot create agents.")
+    if is_system(parent_user):
+        raise SystemAccountError("A system account cannot create agents.")
 
     sanitized_name = name.lower().replace(" ", "-")
     internal_email = (

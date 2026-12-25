@@ -70,7 +70,9 @@ async def list_accounts(requester: User) -> list[dict[str, Any]]:
     async with get_relational_engine().get_async_session() as session:
         people = (
             await session.scalars(
-                select(User).where(User.parent_user_id.is_(None)).order_by(User.email)
+                select(User)
+                .where(User.parent_user_id.is_(None), User.kind.is_(None))
+                .order_by(User.email)
             )
         ).all()
         events = await _latest_events(session, [user.id for user in people])

@@ -18,10 +18,11 @@ jest.mock("@mantine/notifications", () => ({ notifications: { show: (...args: un
 const EDIT = ["read", "write"];
 
 /** Open the modal for someone who manages the team or not, with the permissions the team has already. */
-function open({ manages = true, shared = [], failing = false }: { manages?: boolean; shared?: string[]; failing?: boolean } = {}): void {
+function open({ manages = true, shared = [], failing = false, system = [] }: { system?: object[]; manages?: boolean; shared?: string[]; failing?: boolean } = {}): void {
   mockInstance.fetch.mockImplementation(async (url: string, options: RequestInit = {}) => {
     if (options.method && failing) throw new Error("Your access is read only.");
-    const body = url.endsWith("/capabilities/me") ? { capabilities: manages ? ["manage_users"] : [] }
+    const body = url.endsWith("/system-accounts") ? system
+      : url.endsWith("/capabilities/me") ? { capabilities: manages ? ["manage_users"] : [] }
       : shared.includes(url.split("=")[1]) ? [{ id: "ds-1", name: "notes", ownerId: "u-1" }] : [];
     return { json: async () => body };
   });
@@ -68,6 +69,19 @@ it("lets a member stop sharing with everyone", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Stop sharing" }));
 
   await waitFor(() => expect(changes()).toEqual(["read", "write", "delete", "share"].map((permission) => team("DELETE", permission))));
+});
+
+it("gives a system account what a tool that writes needs, and takes it back", async () => {
+  open({ manages: false, system: [{ id: "s-1", name: "Jira", permissions: ["read"] }] });
+  const level = await screen.findByRole("combobox", { name: "Access of Jira" });
+  expect(level).toHaveValue("read");
+  fireEvent.change(level, { target: { value: "write" } });
+
+  const account = (method: string, permission: string) => [method, `/v1/permissions/datasets/s-1?permission_name=${permission}`];
+  await waitFor(() => expect(changes()).toEqual([account("DELETE", "share"), account("POST", "read"), account("POST", "write"), account("POST", "delete")]));
+  await waitFor(() => expect(level).toBeEnabled());
+  fireEvent.change(level, { target: { value: "none" } });
+  await waitFor(() => expect(changes().slice(4)).toEqual(["read", "write", "delete", "share"].map((permission) => account("DELETE", permission))));
 });
 
 it("offers no team to someone who works in none", () => {

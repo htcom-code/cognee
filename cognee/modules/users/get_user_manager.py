@@ -22,6 +22,8 @@ from .approval.config import account_approval_enabled
 from .authentication.get_auth_secret import get_auth_secret
 from .get_user_db import get_user_db
 from .models import User
+from .system_accounts.kind import is_system
+from .system_accounts.mcp_server import MCP_ONLY, from_mcp_server
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +98,10 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
         logs in with a provider. Somebody could otherwise take the address of a colleague
         who has not logged in yet, whose first login would then open this account.
         """
+        if is_system(user):
+            raise HTTPException(
+                status_code=403, detail="A system account is changed by server administrators."
+            )
         if user.parent_user_id is not None and user_update.email not in (None, user.email):
             raise HTTPException(
                 status_code=403,
@@ -143,6 +149,11 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
             and user.email != (get_base_config().default_user_email or DEFAULT_USER_EMAIL)
             and get_provider_login_config() is not None
         )
+
+    async def validate_password(self, password: str, user) -> None:
+        """No password for a system account, by a reset either: nobody signs in as one."""
+        if getattr(user, "kind", None) is not None:
+            raise exceptions.InvalidPasswordException("A system account has no password.")
 
     async def on_after_login(
         self, user: User, request: Request | None = None, response: Response | None = None
@@ -214,6 +225,13 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
                 return None
 
             user = (await session.execute(select(User).filter_by(id=user_api_key.user_id))).scalar()
+            if user is not None and is_system(user):
+                came_from_mcp = from_mcp_server.get()
+                if came_from_mcp is None:
+                    # Not a request to the API: a sign-in with a key, which there is none of.
+                    return None
+                if not came_from_mcp and not user.api_access:
+                    raise HTTPException(status_code=403, detail=MCP_ONLY)
 
             # Best-effort "last seen" tracking on the key, throttled to one
             # write per API_KEY_LAST_USED_WRITE_INTERVAL. Reuses the already

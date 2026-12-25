@@ -9,6 +9,7 @@ from cognee.infrastructure.databases.exceptions import EntityNotFoundError
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.models import AccessEvent, User
+from cognee.modules.users.system_accounts.kind import account_kind
 from cognee.shared.logging_utils import get_logger
 
 from .config import account_approval_enabled
@@ -26,7 +27,7 @@ def is_administrator(user: User) -> bool:
     A superuser may do more than decide about accounts (server settings, the whole provenance
     ledger). A smaller right would be asked for here.
     """
-    return user.is_superuser and user.is_active and user.parent_user_id is None
+    return user.is_superuser and user.is_active and account_kind(user) == "person"
 
 
 async def require_administrator(user: User) -> None:
@@ -77,6 +78,7 @@ def _are_administrators():
         User.is_superuser.is_(True),
         User.is_active.is_(True),
         User.parent_user_id.is_(None),
+        User.kind.is_(None),
         or_(User.email != default_email, User.hashed_password != NO_PASSWORD_SENTINEL),
     )
 
@@ -128,7 +130,9 @@ async def ensure_administrator(can_log_in: bool) -> None:
         if await session.scalar(select(AccessEvent.id).limit(1)) is None:
             from cognee.modules.users.methods.create_default_user import NO_PASSWORD_SENTINEL
 
-            query = select(User).where(User.is_active.is_(True), User.parent_user_id.is_(None))
+            query = select(User).where(
+                User.is_active.is_(True), User.parent_user_id.is_(None), User.kind.is_(None)
+            )
             if not can_log_in:
                 query = query.where(User.hashed_password != NO_PASSWORD_SENTINEL)
             people = (await session.scalars(query.order_by(User.created_at, User.id))).all()
@@ -157,7 +161,7 @@ async def set_administrator(user_id: UUID, names: bool, requester: User) -> None
     async with get_relational_engine().get_async_session() as session:
         await lock_accounts(session)
         user = await session.get(User, user_id)
-        if user is None or user.parent_user_id is not None or not user.is_active:
+        if user is None or account_kind(user) != "person" or not user.is_active:
             raise EntityNotFoundError(message="There is no approved account with this id.")
         if user.is_superuser == names:
             return

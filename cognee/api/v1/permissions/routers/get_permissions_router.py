@@ -544,6 +544,43 @@ def get_permissions_router() -> APIRouter:
             content={"message": "Tenant selected.", "tenant_id": str(payload.tenant_id)},
         )
 
+    @permissions_router.get("/datasets/{dataset_id}/system-accounts")
+    async def list_system_accounts_for_dataset(
+        dataset_id: UUID, user: User = Depends(get_authenticated_user)
+    ):
+        """
+        List the system accounts a dataset can be shared with, and what they have on it.
+
+        Those of the dataset's tenant. Share with one by its id, as with a person.
+
+        ## Response
+        A list of `{"id", "name", "permissions"}`, where `permissions` are those given to the
+        account itself, without what is shared with the whole tenant.
+
+        ## Error Codes
+        - **403 Forbidden**: Caller has no share permission on the dataset
+        """
+        from cognee.modules.users.system_accounts.methods import list_grants_on_dataset
+
+        return JSONResponse(status_code=200, content=await list_grants_on_dataset(dataset_id, user))
+
+    @permissions_router.get("/tenants/{tenant_id}/agents")
+    async def get_tenant_agents(tenant_id: UUID, user: User = Depends(get_authenticated_user)):
+        """
+        List the agent accounts that work in a tenant, and who created them.
+
+        An agent is no member of its own: it works in the tenant while its creator does.
+
+        ## Response
+        A list of `{"id", "name", "created_by"}`, where `created_by` is a person's address.
+
+        ## Error Codes
+        - **403 Forbidden**: Caller cannot manage users in the tenant
+        """
+        from cognee.modules.users.tenants.methods.get_users_in_tenant import get_agents_in_tenant
+
+        return JSONResponse(status_code=200, content=await get_agents_in_tenant(tenant_id, user))
+
     @permissions_router.get("/tenants/{tenant_id}/roles")
     async def get_tenant_roles(
         tenant_id: UUID,

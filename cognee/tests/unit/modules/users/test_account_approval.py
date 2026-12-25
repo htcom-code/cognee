@@ -7,6 +7,7 @@ Accounts sign in with real credentials here, since that is what is tested.
 """
 
 import asyncio
+import importlib
 import json
 import pathlib
 import re
@@ -86,10 +87,17 @@ def _isolated_db():
     _use_database("test_account_approval")
 
 
+def _switch_on(monkeypatch, settings: dict[str, str]) -> None:
+    for name, value in settings.items():
+        monkeypatch.setenv(name, value)
+    # Whatever an earlier test left it at.
+    module = importlib.import_module("cognee.modules.users.methods.get_authenticated_user")
+    monkeypatch.setattr(module, "REQUIRE_AUTHENTICATION", True)
+
+
 @pytest.fixture(autouse=True)
 def _settings(monkeypatch):
-    for name, value in SETTINGS.items():
-        monkeypatch.setenv(name, value)
+    _switch_on(monkeypatch, SETTINGS)
 
 
 @pytest.fixture
@@ -417,8 +425,6 @@ def test_the_server_does_not_start_when_nobody_could_approve(empty_server, monke
 
 
 def test_it_needs_authentication(monkeypatch):
-    import importlib
-
     module = importlib.import_module("cognee.modules.users.methods.get_authenticated_user")
     monkeypatch.setattr(module, "REQUIRE_AUTHENTICATION", False)
     with pytest.raises(ValueError, match="needs authentication"):
@@ -751,9 +757,13 @@ def test_a_team_reads_its_own_history_only(client, world):
     for person in (world.owner, world.admin):
         history = _as(client, person)("GET", f"{TEAMS}/{world.team_id}/history?limit=200").json()
         actions = {event["action"] for event in history["events"]}
-        assert {"team_requests_opened", "team_requested", "team_accepted", "member_removed"} == (
-            actions
-        )
+        assert actions == {
+            "team_requests_opened",
+            "team_requested",
+            "team_accepted",
+            "member_access_changed",
+            "member_removed",
+        }
         assert history["total"] == len(history["events"])
     everything = _as(client, world.administrator)("GET", f"{ACCOUNTS}/history?limit=200").json()
     assert "account_approved" in {event["action"] for event in everything["events"]}

@@ -85,19 +85,35 @@ _auth_dependency = fastapi_users.current_user(optional=not REQUIRE_AUTHENTICATIO
 _account_dependency = fastapi_users.current_user()
 
 
+def _note_mcp(request: Request) -> None:
+    from cognee.modules.call_log.middleware import CLIENT_HEADER
+    from cognee.modules.users.system_accounts.mcp_server import from_mcp_server
+    from cognee.modules.users.team_access import via_mcp
+
+    via_mcp.set(request.headers.get(CLIENT_HEADER) == "mcp" or from_mcp_server.get() is True)
+
+
+async def get_any_account(request: Request, user: User = Depends(_account_dependency)) -> User:
+    """Whoever sent the credential, agents and system accounts included, to read who they are."""
+    if not user.is_active and user.account_status is None:
+        raise HTTPException(status_code=401)
+    _note_mcp(request)
+    user = await get_user(user.id)
+    request.state.user = user
+    return user
+
+
 async def get_account_holder(request: Request, user: User = Depends(_account_dependency)) -> User:
     """The person signed in, also while their account waits for approval or was rejected.
 
     Only for the routes about one's own account and requests. Everything else depends on
     ``get_authenticated_user``.
     """
-    from cognee.modules.call_log.middleware import CLIENT_HEADER
     from cognee.modules.users.approval.access import may_sign_in
-    from cognee.modules.users.team_access import via_mcp
 
     if not may_sign_in(user) or user.parent_user_id is not None:
         raise HTTPException(status_code=401)
-    via_mcp.set(request.headers.get(CLIENT_HEADER) == "mcp")
+    _note_mcp(request)
     user = await get_user(user.id)
     request.state.user = user
     return user
@@ -107,12 +123,10 @@ async def _apply_team_settings(request: Request, user: User) -> None:
     """Hold the request to the person's limits in their team, and use the team's LLM choice."""
     # Imported here: both reach back to the user methods.
     from cognee.context_global_variables import llm_config
-    from cognee.modules.call_log.middleware import CLIENT_HEADER
     from cognee.modules.settings.team_llm import get_team_llm_config
-    from cognee.modules.users.team_access import via_mcp
     from cognee.modules.users.team_access.check_request import check_request_access
 
-    via_mcp.set(request.headers.get(CLIENT_HEADER) == "mcp")
+    _note_mcp(request)
     await check_request_access(request, user)
     team_config = await get_team_llm_config(user.tenant_id)
     if team_config is not None:

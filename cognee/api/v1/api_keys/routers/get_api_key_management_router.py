@@ -14,6 +14,9 @@ from cognee.modules.users.api_key.get_managed_api_keys import get_managed_api_ke
 from cognee.modules.users.methods import get_authenticated_user
 from cognee.modules.users.models import User
 from cognee.modules.users.models.UserApiKey import UserApiKey
+from cognee.modules.users.system_accounts.kind import is_system
+from cognee.modules.users.system_accounts.methods import issue_own_key, revoke_key_of
+from cognee.modules.users.system_accounts.own_keys import require_own_keys
 from cognee.shared.utils import send_telemetry
 
 
@@ -84,6 +87,9 @@ def get_api_key_management_router():
         who already holds MAX_USER_API_KEYS keys (default 100), or a failed write, gets 400
         with an error.message body.
 
+        A system account needs an administrator's permission to renew its keys, or gets 403.
+        So does a person's AI tool: through MCP only system accounts make keys.
+
         ## Request Parameters
         - **name** (Optional[str]): Human-readable label to store with the generated API
           key.
@@ -96,6 +102,10 @@ def get_api_key_management_router():
             },
         )
 
+        require_own_keys(user)
+        if is_system(user):
+            issued = await issue_own_key(user, payload.name)
+            return {field: issued[field] for field in ("key", "label", "name", "id")}
         try:
             api_key = await create_api_key(user, name=payload.name)
 
@@ -129,6 +139,9 @@ def get_api_key_management_router():
                 "endpoint": "DELETE /v1/auth/api-keys",
             },
         )
+        require_own_keys(user)
+        if is_system(user):
+            return await revoke_key_of(user, api_key_id, user)
         try:
             return await delete_api_key(user, api_key_id)
         except ApiKeyNotFoundError:

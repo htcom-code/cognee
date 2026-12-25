@@ -12,6 +12,7 @@ from cognee.modules.users.methods.get_user import get_user
 from cognee.modules.users.models.User import User
 from cognee.modules.users.models.UserTenant import UserTenant
 from cognee.modules.users.permissions.methods import get_tenant
+from cognee.modules.users.system_accounts.kind import SystemAccountError, is_system
 
 
 async def select_tenant(user_id: UUID, tenant_id: UUID | None) -> User:
@@ -35,6 +36,9 @@ async def select_tenant(user_id: UUID, tenant_id: UUID | None) -> User:
     # deadlocks the pool under concurrency (issue #4197 class).
     user = await get_user(user_id)
     tenant = await get_tenant(tenant_id) if tenant_id is not None else None
+
+    if is_system(user):
+        raise SystemAccountError("A system account stays in the team it was put into.")
 
     async with db_engine.get_async_session() as session:
         if tenant_id is None:

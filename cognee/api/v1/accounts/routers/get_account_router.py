@@ -4,8 +4,9 @@ from fastapi import APIRouter, Depends
 from pydantic import Field
 
 from cognee.api.DTO import InDTO
-from cognee.modules.users.methods.get_authenticated_user import get_account_holder
+from cognee.modules.users.methods.get_authenticated_user import get_account_holder, get_any_account
 from cognee.modules.users.models import User
+from cognee.modules.users.system_accounts.kind import account_kind
 
 
 class AskAgainDTO(InDTO):
@@ -22,7 +23,7 @@ def get_account_router() -> APIRouter:
     router = APIRouter()
 
     @router.get("")
-    async def get_account(user: User = Depends(get_account_holder)):
+    async def get_account(user: User = Depends(get_any_account)):
         """
         Tell the caller what state their account is in.
 
@@ -31,6 +32,7 @@ def get_account_router() -> APIRouter:
 
         ## Response
         - **id**, **email**: The account
+        - **kind** (str): "person", "agent" or "system", and **name** of a system account
         - **status** (str): "approved", "waiting" or "rejected"
         - **reason** (Optional[str]): What the administrator wrote with the last decision
         - **approval_required** (bool): Whether this server approves accounts and takes requests
@@ -42,7 +44,7 @@ def get_account_router() -> APIRouter:
           for its owner and admins
 
         ## Error Codes
-        - **401 Unauthorized**: Not signed in, an agent, or an account that was switched off
+        - **401 Unauthorized**: Not signed in, or an account that was switched off
         """
         from cognee.modules.users.approval.accounts import count_waiting_accounts, get_last_reason
         from cognee.modules.users.approval.administrators import is_administrator
@@ -61,6 +63,8 @@ def get_account_router() -> APIRouter:
         return {
             "id": user.id,
             "email": user.email,
+            "kind": account_kind(user),
+            "name": user.name,
             "status": user.account_status or "approved",
             "reason": await get_last_reason(user) if enabled else None,
             "approval_required": enabled,

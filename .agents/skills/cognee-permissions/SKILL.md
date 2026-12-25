@@ -205,6 +205,12 @@ isolation; `REQUIRE_AUTHENTICATION=false` with access control on is ignored
   and whoever is in no team; only the routes below `/account` accept them, through
   `get_account_holder`. A decision writes its `access_events` row in its own
   transaction (`record_event`), and a trigger keeps the table append-only.
+- **Kinds of account** (`account_kind` in `cognee/modules/users/system_accounts/kind.py`):
+  a person, an agent (`parent_user_id` is set), or a system account
+  (`users.kind = "system"`), a tool a server administrator puts into a team. It
+  has keys and no sign-in. Its key is refused in `UserManager.get_by_token`
+  unless the request carries `MCP_SERVER_SECRET` or the account has `api_access`.
+  Ask `account_kind` where only a person may do something.
 - **A new route or MCP tool** has to be classified in
   `cognee/tests/unit/modules/users/test_managing_routes.py`, or in the MCP
   server's `src/access.py` and `team_access/mcp_tools.py`. A route without a

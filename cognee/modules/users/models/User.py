@@ -2,7 +2,7 @@ from uuid import UUID as uuid_UUID
 
 from fastapi_users import schemas
 from fastapi_users.db import SQLAlchemyBaseUserTableUUID
-from sqlalchemy import Column, ForeignKey, String, Uuid
+from sqlalchemy import Boolean, Column, ForeignKey, String, Uuid
 from sqlalchemy.orm import Mapped, relationship
 
 from .Principal import Principal
@@ -27,6 +27,14 @@ class User(SQLAlchemyBaseUserTableUUID, Principal):
     # NULL is approved. "waiting" and "rejected" accounts are inactive as well, so whatever
     # checks only is_active refuses them. See cognee/modules/users/approval.
     account_status = Column(String(length=16), nullable=True)
+
+    # "system" for a system account, else NULL: a person, or an agent by parent_user_id. The
+    # rest is for system accounts only: the name they are shown by, whether their keys work
+    # without our MCP server, and whether they renew them. See cognee/modules/users/system_accounts.
+    kind = Column(String(length=16), nullable=True)
+    name = Column(String, nullable=True, unique=True, index=True)
+    api_access = Column(Boolean, nullable=True)
+    renews_keys = Column(Boolean, nullable=True)
 
     # Many-to-Many Relationship with Roles
     roles: Mapped[list["Role"]] = relationship(
@@ -64,6 +72,8 @@ class User(SQLAlchemyBaseUserTableUUID, Principal):
 class UserRead(schemas.BaseUser[uuid_UUID]):
     tenant_id: uuid_UUID | None = None
     parent_user_id: uuid_UUID | None = None
+    kind: str | None = None
+    name: str | None = None
 
 
 class UserCreate(schemas.BaseUserCreate):

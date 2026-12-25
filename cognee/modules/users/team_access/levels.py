@@ -8,6 +8,7 @@ from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.exceptions import CapabilityDeniedError, PermissionDeniedError
 from cognee.modules.users.models import User, UserTenant
 from cognee.modules.users.permissions.permission_types import MANAGE_USERS
+from cognee.modules.users.system_accounts.kind import is_system
 
 from .mcp_settings import get_team_mcp_settings
 
@@ -106,7 +107,8 @@ async def _get_level(user: User, tenant_id: UUID | None, mcp: bool) -> AccessLev
     person_id, access, mcp_scope, mcp_admin = await _get_limits(user, tenant_id)
     # A limit set before somebody became an admin does not count while they are one.
     level: AccessLevel = "write"
-    if await is_team_manager(person_id, tenant_id):
+    # Whatever a role or the team grants, a system account does not manage.
+    if not is_system(user) and await is_team_manager(person_id, tenant_id):
         # An agent works with content. It never manages, whoever created it.
         level = "admin" if user.parent_user_id is None else "write"
     elif access == "read":
@@ -126,7 +128,7 @@ async def get_content_level(user: User, tenant_id: UUID | None) -> AccessLevel:
         return "write"
     person_id, access, mcp_scope, mcp_admin = await _get_limits(user, tenant_id)
     level: AccessLevel = "write"
-    if access == "read" and not await is_team_manager(person_id, tenant_id):
+    if access == "read" and (is_system(user) or not await is_team_manager(person_id, tenant_id)):
         level = "read"
     if not via_mcp.get():
         return level
@@ -162,13 +164,15 @@ async def require_managing_request(
     managing goes through (``has_grant_permission``).
 
     Raises:
-        CapabilityDeniedError: The requester is an agent.
+        CapabilityDeniedError: The requester is an agent or a system account.
         McpAdminScopeError: The request comes through MCP without the admin scope.
     """
     async with get_relational_engine().get_async_session() as session:
-        is_agent = (
-            await session.scalar(select(User.parent_user_id).where(User.id == requester_id))
-        ) is not None
+        requester = (
+            await session.execute(
+                select(User.parent_user_id, User.kind).where(User.id == requester_id)
+            )
+        ).first()
         limits = (
             await session.execute(
                 select(UserTenant.mcp_scope, UserTenant.mcp_admin).where(
@@ -176,7 +180,7 @@ async def require_managing_request(
                 )
             )
         ).first()
-    if is_agent:
+    if requester is not None and any(requester):
         raise CapabilityDeniedError(MANAGE_USERS, log_level=log_level)
     if via_mcp.get() and await _get_mcp_scope(tenant_id, *(limits or (None, None))) != "admin":
         raise McpAdminScopeError(log_level=log_level)

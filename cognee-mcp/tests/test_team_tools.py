@@ -20,6 +20,8 @@ from cognee.infrastructure.background_tasks import wait_for_background_tasks
 TEAM = "aaaaaaaa-1111-4111-8111-111111111111"
 OTHER_TEAM = "bbbbbbbb-2222-4222-8222-222222222222"
 REQUEST = "00000000-0000-0000-0000-0000000000f7"
+KEY = "00000000-0000-0000-0000-0000000000e1"
+SECRET_KEY = "abcd1234" + "e" * 56
 NOTES = "cccccccc-3333-4333-8333-333333333333"
 MEMBER = "dddddddd-4444-4444-8444-444444444444"
 
@@ -47,6 +49,8 @@ class Api:
             return httpx.Response(403, json={"detail": text})
         if self.refuse and request.method != "GET":
             return httpx.Response(403, json={"detail": self.refuse})
+        if request.method == "POST" and path.endswith("keys"):
+            return httpx.Response(200, json={"id": KEY, "key": SECRET_KEY, "label": "abcd1234****"})
         if request.method != "GET":
             return httpx.Response(
                 200, json={"status": "completed"}, headers={"X-Cognee-Call-Logged": "1"}
@@ -77,6 +81,19 @@ class Api:
                     }
                 ],
             },
+            "/system-accounts": {
+                "accounts": [
+                    {
+                        "id": "11",
+                        "name": "Jira",
+                        "status": "active",
+                        "team": "Docs",
+                        "access": "read",
+                        "keys": [{"id": KEY, "name": "one", "label": "abcd1234****"}],
+                    }
+                ]
+            },
+            "/auth/api-keys": [{"id": KEY, "name": "one", "label": "abcd1234****"}],
             "/accounts": {
                 "accounts": [
                     {"id": "7", "email": "wait@example.com", "status": "waiting"}
@@ -176,6 +193,61 @@ async def test_account_requests(api):
         ("POST", "/api/v1/accounts/8/approve", {}, {"reason": "Sorry", "seen": "rejected"}),
         ("POST", "/api/v1/accounts/7/reject", {}, {"reason": None}),
     ]
+
+
+async def test_system_accounts(api):
+    listed = await call("list_system_accounts")
+    assert "- Jira: team 'Docs', read, active" in listed and "abcd1234****" in listed
+    assert "in team 'Docs'" in await call("create_system_account", name="Bot", access="read")
+    issued = await call("issue_system_account_key", account="jira", key_name="two")
+    assert SECRET_KEY in issued and "web UI" in issued
+    assert "revoked" in await call("revoke_system_account_key", account="Jira", key_id=KEY)
+    assert "no system account named 'Nobody'" in await call(
+        "issue_system_account_key", account="Nobody"
+    )
+    accounts = "/api/v1/system-accounts"
+    body = {"name": "Bot", "team_id": TEAM, "access": "read"}
+    assert api.changes() == [
+        ("POST", accounts, {}, body),
+        ("POST", f"{accounts}/11/keys", {}, {"name": "two"}),
+        ("DELETE", f"{accounts}/11/keys/{KEY}", {}, None),
+    ]
+
+
+async def test_a_system_account_renews_its_own_key(api):
+    api.scope = "read"
+    assert "abcd1234****" in await call("list_own_keys")
+    assert SECRET_KEY in await call("issue_own_key", key_name="next")
+    assert "revoked" in await call("revoke_own_key", key_id=KEY)
+    api.refuse = "This system account cannot renew its keys."
+    refused = await call("issue_own_key")
+    assert "cannot renew its keys" in refused and SECRET_KEY not in refused
+
+
+async def test_a_key_is_in_no_log_here(api, caplog):
+    caplog.set_level("DEBUG")
+    await call("issue_system_account_key", account="Jira")
+    await call("issue_own_key")
+    assert SECRET_KEY not in caplog.text + repr([record.args for record in caplog.records])
+    assert SECRET_KEY not in json.dumps(api.reported())
+
+
+async def test_the_secret_goes_to_the_api_and_nowhere_else(monkeypatch):
+    monkeypatch.setenv("MCP_SERVER_SECRET", "shared")
+    seen = []
+
+    def _answer(request: httpx.Request) -> httpx.Response:
+        seen.append((request.url.host, request.headers.get("X-Cognee-Mcp-Secret")))
+        if request.url.host == "cognee.test":
+            return httpx.Response(307, headers={"Location": "http://elsewhere.test/"})
+        return httpx.Response(200, json=[])
+
+    client = CogneeClient(api_url="http://cognee.test")
+    client.client._transport = httpx.MockTransport(_answer)
+    client.client._mounts = {}
+    await client.client.get("http://cognee.test/api/v1/datasets")
+    await client.close()
+    assert seen == [("cognee.test", "shared"), ("elsewhere.test", None)]
 
 
 async def test_an_account_that_waits_connects_and_is_told_so(api):

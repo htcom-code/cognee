@@ -35,17 +35,27 @@ const PEOPLE = [
   { id: "p-3", email: "no@example.com", status: "rejected", is_administrator: false, since: null, reason: null, requested_teams: [] },
   { id: "p-4", email: "member@example.com", status: "approved", is_administrator: false, since: null, reason: null, requested_teams: [] },
 ];
+const KEY = "abcd1234" + "e".repeat(56);
+const SYSTEM = {
+  id: "s-1", name: "Jira", status: "active", team_id: "t-1", team: "Docs", access: "read", api_access: false, renews_keys: false,
+  keys: [{ id: "k-1", name: "first", label: "abcd1234****", created_at: null, last_used_at: null }],
+};
 const REQUEST = { id: "r-1", email: "asks@example.com", state: "waiting", created_at: "2026-12-25T00:00:00Z", message: "Let me in", reason: null };
 const EVENT = { id: 1, created_at: "2026-12-25T00:00:00Z", action: "team_accepted", user_email: "in@example.com", actor_email: "owner@example.com", team: "Docs", access: "read", reason: "Welcome", via: "mcp" };
 
-interface Server { account?: Partial<typeof ACCOUNT>; people?: object[]; accepts?: boolean; requests?: object[]; mine?: object[]; joinable?: object[]; capabilities?: string[]; teams?: object[]; failing?: boolean }
+interface Server { account?: Partial<typeof ACCOUNT>; people?: object[]; accepts?: boolean; requests?: object[]; mine?: object[]; joinable?: object[]; capabilities?: string[]; teams?: object[]; failing?: boolean; system?: object[]; mcpReady?: boolean; agents?: object[]; members?: object[] }
 
-function open(page: ReactElement, { account = {}, people = PEOPLE, accepts = true, requests = [REQUEST], mine = [], joinable = [], capabilities = OWNER, teams = [], failing }: Server = {}): void {
+function open(page: ReactElement, { account = {}, people = PEOPLE, accepts = true, requests = [REQUEST], mine = [], joinable = [], capabilities = OWNER, teams = [], failing, system = [SYSTEM], mcpReady = true, agents = [], members = [] }: Server = {}): void {
   mockFetch.mockImplementation(async (url: string, options: RequestInit = {}) => {
     if (failing && options.method) throw new Error("Refused by the server");
     const path = url.split("?")[0];
     const body = path === "/v1/account" ? { ...ACCOUNT, ...account }
       : path === "/v1/accounts" ? { accounts: people, datasets_without_team: 0 }
+      : path === "/v1/system-accounts" ? { accounts: system, mcp_ready: mcpReady }
+      : path === "/v1/system-accounts/teams" ? [{ id: "t-1", name: "Docs" }, { id: "t-2", name: "Ops" }]
+      : path.endsWith("/keys") ? { id: "k-2", key: KEY }
+      : path.endsWith("/agents") ? agents
+      : path.endsWith("/users") ? members
       : path.endsWith("/history") ? { total: 1, events: [EVENT] }
       : path === "/v1/account/teams" ? joinable
       : path === "/v1/account/team-requests" ? mine
@@ -172,6 +182,73 @@ describe("accounts", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Reject new@example.com" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Reject" }));
     await waitFor(() => expect(notifyError).toHaveBeenCalledWith("Accounts not updated", new Error("Refused by the server"), expect.any(Function)));
+  });
+});
+
+describe("system accounts", () => {
+  const ADMINISTRATOR = { account: { is_administrator: true } };
+
+  it("creates one in the chosen team, reading unless said otherwise", async () => {
+    open(<AccountsWidget />, { ...ADMINISTRATOR, system: [] });
+    fireEvent.change(await screen.findByLabelText("Name, for example System"), { target: { value: " System " } });
+    await screen.findByRole("option", { name: "Ops" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Team" }), { target: { value: "t-2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+
+    await waitFor(() => expect(changes()).toEqual([["POST", "/v1/system-accounts", { name: "System", teamId: "t-2", access: "read" }]]));
+  });
+
+  it("shows a new key once, until the dialog is closed", async () => {
+    open(<AccountsWidget />, ADMINISTRATOR);
+    fireEvent.click(await screen.findByRole("button", { name: "Issue a key for Jira" }));
+    const dialog = await screen.findByRole("dialog", { name: "New key for Jira" });
+    expect(within(dialog).getByText(KEY)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "I have copied it" }));
+
+    await waitFor(() => expect(screen.queryByText(KEY)).not.toBeInTheDocument());
+    expect(screen.getByText("abcd1234****")).toBeInTheDocument();
+  });
+
+  it("switches the API on for one account", async () => {
+    open(<AccountsWidget />, ADMINISTRATOR);
+    const account = await screen.findByRole("group", { name: "Jira" });
+    expect(within(account).getByRole("checkbox", { name: "API as well" })).not.toBeChecked();
+    expect(within(account).getByRole("checkbox", { name: "May renew its own keys" })).not.toBeChecked();
+    fireEvent.click(within(account).getByRole("checkbox", { name: "API as well" }));
+
+    await waitFor(() => expect(changes()).toEqual([["PATCH", "/v1/system-accounts/s-1", { apiAccess: true }]]));
+  });
+
+  it.each([
+    ["Block", "Block Jira?", ["POST", "/v1/accounts/s-1/block", {}]],
+    ["Delete", "Delete Jira?", ["DELETE", "/v1/system-accounts/s-1", undefined]],
+    ["Revoke the key first of Jira", "Revoke the key first?", ["DELETE", "/v1/system-accounts/s-1/keys/k-1", undefined]],
+  ])("asks before: %s", async (button, question, expected) => {
+    open(<AccountsWidget />, ADMINISTRATOR);
+    const account = await screen.findByRole("group", { name: "Jira" });
+    fireEvent.click(within(account).getByRole("button", { name: button }));
+    const dialog = await screen.findByRole("dialog", { name: question });
+    expect(changes()).toEqual([]);
+    const buttons = within(dialog).getAllByRole("button");
+    fireEvent.click(buttons[buttons.length - 1]);
+
+    await waitFor(() => expect(changes()).toEqual([expected]));
+  });
+
+  it("says when the server cannot recognise its MCP server", async () => {
+    open(<AccountsWidget />, { ...ADMINISTRATOR, mcpReady: false });
+    expect(await screen.findByText(/MCP_SERVER_SECRET is not set/)).toBeInTheDocument();
+  });
+
+  it("is marked among the members, and never an admin", async () => {
+    const members = [{ id: "s-1", email: "system-1@cognee.system", name: "Jira", kind: "system", is_owner: false, access: "read", mcp_scope: null }];
+    open(<MembersWidget />, { members, agents: [{ id: "a-1", name: "helper", created_by: "member@example.com" }] });
+    expect((await screen.findByText("Jira")).textContent).toBe("Jira · system account");
+    const access = screen.getByRole("combobox", { name: "Access of Jira" });
+    expect(within(access).queryByRole("option", { name: "Admin" })).not.toBeInTheDocument();
+    expect(screen.queryByText("system-1@cognee.system")).not.toBeInTheDocument();
+    const agent = (await screen.findByText("helper")).closest("tr") as HTMLElement;
+    expect(within(agent).getByText("member@example.com")).toBeInTheDocument();
   });
 });
 

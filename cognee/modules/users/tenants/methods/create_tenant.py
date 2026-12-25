@@ -8,6 +8,7 @@ from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.methods import get_user
 from cognee.modules.users.models import Tenant
 from cognee.modules.users.models.UserTenant import UserTenant
+from cognee.modules.users.system_accounts.kind import SystemAccountError, is_system
 
 
 async def create_tenant(
@@ -30,6 +31,9 @@ async def create_tenant(
     # request never holds two pooled connections at once — that overlap
     # deadlocks the pool under concurrency (issue #4197 class).
     user = await get_user(user_id)
+
+    if is_system(user):
+        raise SystemAccountError("A system account cannot create teams.")
 
     async with db_engine.get_async_session() as session:
         try:

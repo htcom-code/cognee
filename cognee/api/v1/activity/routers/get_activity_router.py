@@ -255,6 +255,7 @@ def get_activity_router() -> APIRouter:
         )
         from cognee.modules.session_distillation.first_lessons import FIRST_LESSONS_OPERATION
         from cognee.modules.users.models import User
+        from cognee.modules.users.system_accounts.kind import shown_name_column
 
         if dataset_id is not None:
             # Explicit dataset request stays strict, and needs no empty-result
@@ -286,7 +287,7 @@ def get_activity_router() -> APIRouter:
                     PipelineRun,
                     Dataset.name.label("ds_name"),
                     Dataset.owner_id,
-                    User.email.label("owner_email"),
+                    shown_name_column().label("owner_email"),
                 )
                 .select_from(
                     outerjoin(PipelineRun, Dataset, PipelineRun.dataset_id == Dataset.id).outerjoin(
@@ -465,6 +466,7 @@ def get_activity_router() -> APIRouter:
         from cognee.modules.search.models.Query import Query
         from cognee.modules.users.models import User
         from cognee.modules.users.models.UserApiKey import UserApiKey
+        from cognee.modules.users.system_accounts.kind import shown_name
 
         visible_ids = await get_visible_user_ids(user.id)
 
@@ -528,7 +530,7 @@ def get_activity_router() -> APIRouter:
 
         agents = []
         for u in all_users:
-            email = u.email or ""
+            email = shown_name(u) or ""
             is_agent = email.endswith("@cognee.agent")
             is_default = email == "default_user@example.com"
 

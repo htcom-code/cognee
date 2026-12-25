@@ -1,5 +1,5 @@
 import { DATASET_PERMISSIONS, type DatasetPermission } from "@/modules/permissions/accessLevels";
-import { asRecords, asString } from "@/modules/permissions/parseResponse";
+import { asPermissions, asRecords, asString } from "@/modules/permissions/parseResponse";
 import type { CogneeInstance } from "@/modules/instances/types";
 
 // A dataset shared with a whole team is a grant to the team itself, which reaches every
@@ -28,15 +28,24 @@ export async function getTeamShares(teamId: string, instance: CogneeInstance): P
   return [...shares.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Leave everybody in the team with exactly these permissions on a dataset through the team, or none. */
-export async function setTeamShare(
-  teamId: string,
+/** The system accounts of the dataset's team, with what each was given on it. Needs share on it. */
+export async function getSystemGrants(
+  datasetId: string,
+  instance: CogneeInstance,
+): Promise<{ id: string; name: string; permissions: DatasetPermission[] }[]> {
+  const body: unknown = await (await instance.fetch(`/v1/permissions/datasets/${datasetId}/system-accounts`)).json();
+  return asRecords(body).map((row) => ({ id: asString(row.id) ?? "", name: asString(row.name) ?? "", permissions: asPermissions(row.permissions) }));
+}
+
+/** Leave a team, or a system account, with exactly these permissions given to it on a dataset, or none. */
+export async function setShare(
+  principalId: string,
   datasetId: string,
   permissions: readonly DatasetPermission[],
   instance: CogneeInstance,
 ): Promise<void> {
   const change = (method: "POST" | "DELETE", permission: DatasetPermission) =>
-    instance.fetch(`/v1/permissions/datasets/${teamId}?permission_name=${permission}`, {
+    instance.fetch(`/v1/permissions/datasets/${principalId}?permission_name=${permission}`, {
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify([datasetId]),

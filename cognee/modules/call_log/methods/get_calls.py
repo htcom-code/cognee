@@ -9,6 +9,7 @@ from cognee.modules.data.models import Dataset
 from cognee.modules.users.methods.get_visible_user_ids import get_visible_user_ids
 from cognee.modules.users.models import ACL, Permission, Role, Tenant, User, UserRole, UserTenant
 from cognee.modules.users.permissions.methods import may_manage_users
+from cognee.modules.users.system_accounts.kind import shown_name_column
 
 from ..config import get_call_log_config
 from ..models import CallLog
@@ -91,7 +92,7 @@ async def get_calls(
         total = await session.scalar(select(func.count()).select_from(CallLog).where(where))
         rows = (
             await session.execute(
-                select(CallLog, User.email, Tenant.name.label("team"))
+                select(CallLog, shown_name_column(), Tenant.name.label("team"))
                 .outerjoin(User, User.id == CallLog.user_id)
                 .outerjoin(Tenant, Tenant.id == CallLog.tenant_id)
                 .where(where)

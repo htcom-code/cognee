@@ -118,6 +118,17 @@ class TestConditionalAuthenticationIntegration:
 class TestConditionalAuthenticationEnvironmentVariables:
     """Test environment variable handling."""
 
+    @pytest.fixture(autouse=True)
+    def _restore_the_module(self):
+        """The last import here has authentication off: what runs next must not get it."""
+        import cognee.modules.users.methods as methods_package
+
+        name = "cognee.modules.users.methods.get_authenticated_user"
+        module, function = sys.modules[name], methods_package.get_authenticated_user
+        yield
+        sys.modules[name] = module
+        methods_package.get_authenticated_user = function
+
     def _reimport(self):
         module_name = "cognee.modules.users.methods.get_authenticated_user"
         if module_name in sys.modules:

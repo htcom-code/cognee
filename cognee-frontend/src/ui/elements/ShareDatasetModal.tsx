@@ -7,7 +7,7 @@ import { Loader } from "@mantine/core";
 import { useCogniInstance, useTenant } from "@/modules/tenant/TenantProvider";
 import { getMyCapabilities } from "@/modules/permissions/workspaceAdmins";
 import { toWorkspaceCapabilities } from "@/modules/permissions/workspaceCapabilities";
-import { getTeamShares, setTeamShare } from "@/modules/permissions/teamShares";
+import { getSystemGrants, getTeamShares, setShare } from "@/modules/permissions/teamShares";
 import { NO_TEAM_ID } from "@/modules/tenant/types";
 import { useFilter } from "@/ui/layout/FilterContext";
 import { agentDisplayName } from "@/modules/agents/getAgents";
@@ -15,6 +15,15 @@ import { trackEvent } from "@/modules/analytics";
 import { notifyError } from "@/utils/notifyError";
 
 type SharePermission = "read" | "write";
+
+// Replacing a document takes "delete" as well, which is what a tool that writes does.
+const SYSTEM_LEVELS = { none: [], read: ["read"], write: ["read", "write", "delete"] } as const;
+type SystemLevel = keyof typeof SYSTEM_LEVELS;
+
+function systemLevel(permissions: readonly string[]): SystemLevel {
+  if (permissions.includes("write")) return "write";
+  return permissions.includes("read") ? "read" : "none";
+}
 
 interface ShareDatasetModalProps {
   datasetId: string;
@@ -61,6 +70,26 @@ export default function ShareDatasetModal({ datasetId, datasetName, onClose, pag
   });
   const workspaceShare = workspace?.shares.find(({ id }) => id === datasetId);
 
+  const systemKey = ["dataset-system-accounts", datasetId];
+  const { data: systemAccounts = [] } = useQuery({
+    queryKey: systemKey,
+    // Refused to somebody who may not share the dataset, who has nothing to choose here.
+    queryFn: () => getSystemGrants(datasetId, cogniInstance!),
+    enabled: Boolean(cogniInstance && workspacePrincipalId),
+    retry: false,
+  });
+
+  function handleSystemAccount(accountId: string, level: string) {
+    if (!cogniInstance) return;
+    void change(accountId, async () => {
+      try {
+        await setShare(accountId, datasetId, SYSTEM_LEVELS[level as SystemLevel], cogniInstance);
+      } finally {
+        await queryClient.invalidateQueries({ queryKey: systemKey });
+      }
+    });
+  }
+
   async function change(principalId: string, action: () => Promise<unknown>) {
     setSharing(principalId);
     try {
@@ -94,7 +123,7 @@ export default function ShareDatasetModal({ datasetId, datasetName, onClose, pag
     if (!cogniInstance || !workspacePrincipalId) return;
     void change(workspacePrincipalId, async () => {
       try {
-        await setTeamShare(workspacePrincipalId, datasetId, permissions, cogniInstance);
+        await setShare(workspacePrincipalId, datasetId, permissions, cogniInstance);
         if (permissions.length > 0) trackShare(workspacePrincipalId, permissions.join("+"));
       } finally {
         await queryClient.invalidateQueries({ queryKey: workspaceKey });
@@ -161,6 +190,27 @@ export default function ShareDatasetModal({ datasetId, datasetName, onClose, pag
             )}
           </div>
         )}
+
+        {systemAccounts.map((account) => (
+          <div key={account.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderRadius: 8, border: "1px solid rgba(255,255,255,0.08)" }}>
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 1, minWidth: 0 }}>
+              <span style={{ fontSize: 14, fontWeight: 500, color: "#EDECEA" }}>{account.name}</span>
+              <span style={{ fontSize: 12, color: "rgba(237,236,234,0.58)" }}>{t("systemAccount")}</span>
+            </div>
+            <select
+              aria-label={t("accessOf", { name: account.name })}
+              value={systemLevel(account.permissions)}
+              disabled={sharing === account.id}
+              onChange={(e) => handleSystemAccount(account.id, e.target.value)}
+              className="cursor-pointer"
+              style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: 6, padding: "5px 8px", fontSize: 12, color: "#EDECEA", fontFamily: "inherit" }}
+            >
+              <option value="none">{t("notShared")}</option>
+              <option value="read">{t("canView")}</option>
+              <option value="write">{t("canEditAndDelete")}</option>
+            </select>
+          </div>
+        ))}
 
         {/* An empty roster is only "nobody to share with" once the fetch has
             actually answered. A pod image without the agents route answers

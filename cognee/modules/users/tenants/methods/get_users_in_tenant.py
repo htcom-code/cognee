@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from sqlalchemy import select
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import aliased, selectinload
 
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.models import PrincipalCapability, Role, User, UserTenant
@@ -10,6 +10,7 @@ from cognee.modules.users.permissions.methods.has_user_management_permission imp
     has_user_management_permission,
 )
 from cognee.modules.users.permissions.permission_types import MANAGE_USERS
+from cognee.modules.users.system_accounts.kind import account_kind
 from cognee.modules.users.team_access.levels import stored_mcp_scope
 
 
@@ -49,12 +50,15 @@ async def get_users_in_tenant(tenant_id: UUID, user: User):
                 MANAGE_USERS in capabilities.get(principal_id, [])
                 for principal_id in (tenant_id, u.id, *(role.id for role in u.roles))
             )
-            level = "admin" if manages and u.parent_user_id is None else access or "write"
+            level = "admin" if manages and account_kind(u) == "person" else access or "write"
             scope = stored_mcp_scope(mcp_scope, mcp_admin)
             user_data.append(
                 {
                     "id": str(u.id),
                     "email": u.email,
+                    # "person", "agent" or "system", and the name a system account is shown by.
+                    "kind": account_kind(u),
+                    "name": u.name,
                     "roles": [{"id": str(role.id), "name": role.name} for role in u.roles],
                     "is_owner": u.id == tenant.owner_id,
                     # Granted to the person, not through a role or the tenant.
@@ -71,3 +75,20 @@ async def get_users_in_tenant(tenant_id: UUID, user: User):
             )
 
     return user_data
+
+
+async def get_agents_in_tenant(tenant_id: UUID, user: User) -> list[dict[str, str]]:
+    """The agent accounts that work in the tenant and who created each, for its managers."""
+    await has_user_management_permission(user.id, tenant_id)
+    creator = aliased(User)
+    async with get_relational_engine().get_async_session() as session:
+        rows = await session.execute(
+            select(User.id, User.email, creator.email)
+            .join(creator, creator.id == User.parent_user_id)
+            .where(User.tenant_id == tenant_id)
+            .order_by(creator.email, User.email)
+        )
+        return [
+            {"id": str(id_), "name": email.split("+")[0].split("@")[0], "created_by": created_by}
+            for id_, email, created_by in rows
+        ]

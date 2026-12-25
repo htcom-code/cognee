@@ -55,6 +55,11 @@ _READ_ROUTES = _ALWAYS | {
     ("POST", "/accounts/{user_id}/block"),
     ("PUT", "/accounts/{user_id}/administrator"),
     ("DELETE", "/accounts/{user_id}/administrator"),
+    ("POST", "/system-accounts"),
+    ("PATCH", "/system-accounts/{account_id}"),
+    ("DELETE", "/system-accounts/{account_id}"),
+    ("POST", "/system-accounts/{account_id}/keys"),
+    ("DELETE", "/system-accounts/{account_id}/keys/{key_id}"),
     # The server's own settings, for its superuser.
     ("POST", "/settings"),
 }

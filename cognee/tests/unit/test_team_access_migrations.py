@@ -19,9 +19,9 @@ import cognee
 from cognee.modules.migrations.startup import run_relational_downgrade, run_relational_migrations
 
 BEFORE = "d2b8f5e0c314"
-# With account approval (a7d4e1c9b382) on top: the two reach a server in one update.
-AFTER = "a7d4e1c9b382"
-NEW_COLUMNS = {"mcp_admin", "account_status"}
+# With account approval (a7d4e1c9b382) and system accounts on top: they reach a server in one update.
+AFTER = "b8e5f2d0a493"
+NEW_COLUMNS = {"mcp_admin", "account_status", "kind", "name", "api_access", "renews_keys"}
 ALL = {"manage_users", "grant_capabilities", "revoke_capabilities"}
 PEOPLE = ("owner", "admin", "reader", "member", "lead", "helper", "outsider", "agent")
 
@@ -206,7 +206,7 @@ def test_it_can_run_again_and_back():
         async with _engine().engine.connect() as connection:
             tables = await _tables(connection)
         assert "mcp_admin" not in tables["user_tenants"].columns
-        assert "account_status" not in tables["users"].columns
+        assert not NEW_COLUMNS - {"name"} & set(tables["users"].columns.keys())
         assert not {"access_events", "team_join_requests"} & tables.keys()
         assert await _rows("principal_capabilities") == grants
 

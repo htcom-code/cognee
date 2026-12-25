@@ -79,7 +79,7 @@ async def _read_handshake_user(websocket: WebSocket) -> User | None:
 
             try:
                 user = await backend.get_strategy().read_token(token, user_manager)
-            except BAD_CREDENTIAL_ERRORS as error:
+            except (*BAD_CREDENTIAL_ERRORS, HTTPException) as error:
                 # A failed authentication attempt: try the next backend
                 # and let the caller reject the connection if none
                 # match.

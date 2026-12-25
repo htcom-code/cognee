@@ -8,6 +8,7 @@ from sqlalchemy import select
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.models import User
+from cognee.modules.users.system_accounts.kind import account_kind, is_system
 
 from .config import account_approval_enabled
 
@@ -18,8 +19,10 @@ REJECTED = "rejected"
 class AccountNotApprovedError(PermissionDeniedError):
     """The account, or that of the person who created this agent, is waiting or was rejected."""
 
-    def __init__(self, status: str, agent: bool = False):
-        if agent:
+    def __init__(self, status: str, agent: bool = False, system: bool = False):
+        if system:
+            message = "A server administrator has blocked this system account."
+        elif agent:
             message = "The account of the person who created this agent is not approved."
         elif status == WAITING:
             message = "Your account is waiting for the approval of a server administrator."
@@ -43,8 +46,11 @@ class NoTeamError(PermissionDeniedError):
 
 
 def may_sign_in(user: User) -> bool:
-    """Whether a login is accepted: also to see that the account waits or was rejected."""
-    return user.is_active or is_shut_out(user)
+    """Whether a login is accepted: also to see that the account waits or was rejected.
+
+    Nobody signs in as a system account, in any way.
+    """
+    return (user.is_active or is_shut_out(user)) and not is_system(user)
 
 
 def is_shut_out(user: User) -> bool:
@@ -58,7 +64,7 @@ async def require_approved_account(user: User) -> None:
         AccountNotApprovedError: The account or its creator's is waiting or was rejected.
     """
     if is_shut_out(user):
-        raise AccountNotApprovedError(user.account_status)
+        raise AccountNotApprovedError(user.account_status, system=is_system(user))
     if user.parent_user_id is None:
         return
     async with get_relational_engine().get_async_session() as session:
@@ -70,8 +76,8 @@ async def require_approved_account(user: User) -> None:
 
 
 def works_without_team(user: User) -> bool:
-    """Whether ``user`` is in no team on a server that has nothing to offer outside of one."""
-    return user.tenant_id is None and account_approval_enabled()
+    """Whether ``user`` is in no team, and has nothing outside of one: a system account never has."""
+    return user.tenant_id is None and (account_approval_enabled() or is_system(user))
 
 
 # What is left without a team: the way into one.
@@ -82,7 +88,7 @@ _WITHOUT_TEAM = {
     ("POST", "/activity/calls"),
 }
 # A server administrator also decides about accounts, and creates the first team.
-_ADMINISTRATOR_WITHOUT_TEAM = re.compile("/api/v1/(accounts(/.*)?|permissions/tenants/?)")
+_ADMINISTRATOR_WITHOUT_TEAM = re.compile("/api/v1/((system-)?accounts(/.*)?|permissions/tenants/?)")
 
 
 async def require_team(request: Request, user: User) -> None:
@@ -98,7 +104,7 @@ async def require_team(request: Request, user: User) -> None:
     if not works_without_team(user):
         return
     path = request.scope["path"].removeprefix(request.scope.get("root_path", ""))
-    if user.parent_user_id is None:
+    if account_kind(user) == "person":
         if any(
             method == request.method and route_pattern(route).fullmatch(path)
             for method, route in _WITHOUT_TEAM

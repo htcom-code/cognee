@@ -6,6 +6,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type en from "@/i18n/messages/en.json";
 import { ACCOUNT_KEY } from "@/modules/accounts/useAccount";
 import { getHistory, type HistoryEvent } from "@/modules/accounts/accounts";
+import { MCP_SCOPES } from "@/modules/permissions/teamSettings";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
 import { ghostButtonStyle } from "@/ui/elements/panelTokens";
 import styles from "../SettingsPage.module.css";
@@ -30,7 +31,8 @@ export default function HistoryCard({ teamId }: { teamId: string | null }): Reac
   function describe(event: HistoryEvent): string {
     const known = t.has(`history.actions.${event.action as ActionName}`);
     const action = known ? t(`history.actions.${event.action as ActionName}`) : event.action;
-    const level = event.access === "read" || event.access === "write" ? ` (${t(`levels.${event.access}`)})` : "";
+    const access = MCP_SCOPES.find((scope) => scope === event.access);
+    const level = access ? ` (${t(`levels.${access}`)})` : event.access === "default" ? ` (${t("members.mcpDefaultOnly")})` : "";
     return action + level;
   }
 

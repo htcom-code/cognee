@@ -16,6 +16,7 @@ from cognee.modules.users.permissions.methods import (
     has_user_management_permission,
 )
 from cognee.modules.users.permissions.permission_types import REVOKE_CAPABILITIES
+from cognee.modules.users.system_accounts.kind import is_system
 from cognee.modules.users.team_access.levels import is_team_manager
 from cognee.modules.users.tenants.methods.revoke_tenant_access import revoke_tenant_access
 
@@ -60,7 +61,7 @@ async def remove_user_from_tenant(user_id: UUID, tenant_id: UUID, owner_id: UUID
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
-    await get_user(user_id)
+    user = await get_user(user_id)
     if await is_team_manager(user_id, tenant_id):
         await has_grant_permission(owner_id, tenant_id, REVOKE_CAPABILITIES)
 
@@ -77,7 +78,7 @@ async def remove_user_from_tenant(user_id: UUID, tenant_id: UUID, owner_id: UUID
             raise EntityNotFoundError(message="User not found in this tenant.")
 
         await revoke_tenant_access(session, user_id, tenant_id)
-        if account_approval_enabled():
+        if account_approval_enabled() or is_system(user):
             await note_member_removed(session, user_id, tenant_id, owner_id)
 
         await session.commit()

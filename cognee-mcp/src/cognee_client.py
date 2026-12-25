@@ -67,6 +67,10 @@ SESSION_WRITE_TIMEOUT_SECONDS = 60.0
 SESSION_RANGES = {"24h": timedelta(hours=24), "7d": timedelta(days=7), "30d": timedelta(days=30)}
 
 
+# The API knows it by the same name (cognee/modules/users/system_accounts/mcp_server.py).
+MCP_SECRET_HEADER = "X-Cognee-Mcp-Secret"
+
+
 class CogneeRequestError(httpx.HTTPStatusError):
     """A Cognee API answered with an error, with the server's own reason.
 
@@ -326,6 +330,7 @@ class CogneeClient:
             # One client serves every caller of the sse / http transports, so it
             # keeps no cookies (one caller's would authenticate the next) and
             # sends no API key to another host on a redirect.
+            self._mcp_server_secret = os.getenv("MCP_SERVER_SECRET", "").strip()
             self.client = httpx.AsyncClient(
                 timeout=300.0,  # 5 minute timeout for long operations
                 follow_redirects=True,
@@ -347,6 +352,7 @@ class CogneeClient:
 
         httpx removes ``Authorization`` when a redirect changes origin, but not
         ``X-Api-Key`` or ``X-Tenant-Id``, which carry the caller's own key.
+        The secret this server shares with the API stays there too.
         """
         api = httpx.URL(self.api_url)
         if (request.url.scheme, request.url.host, request.url.port) != (
@@ -356,6 +362,11 @@ class CogneeClient:
         ):
             request.headers.pop("X-Api-Key", None)
             request.headers.pop("X-Tenant-Id", None)
+            request.headers.pop(MCP_SECRET_HEADER, None)
+        elif self._mcp_server_secret:
+            # Proves to the API that this server sent the request: without it, the API refuses
+            # the key of a system account that works through MCP only.
+            request.headers[MCP_SECRET_HEADER] = self._mcp_server_secret
 
     def _get_headers(self, include_content_type: bool = True) -> dict[str, str]:
         """Get headers for API requests.
@@ -974,6 +985,49 @@ class CogneeClient:
             f"/api/v1/permissions/tenants/{team_id}/users/{user_id}",
             "Removing the member",
         )
+
+    # System accounts and their keys. A key is in the answer to the call that issues it, and is
+    # neither logged nor kept here.
+
+    async def list_system_accounts(self) -> list[dict[str, Any]]:
+        answer = await self._team_request(
+            "GET", "/api/v1/system-accounts", "Listing the system accounts"
+        )
+        return answer["accounts"]
+
+    async def create_system_account(self, name: str, team_id: str, access: str) -> None:
+        await self._team_request(
+            "POST",
+            "/api/v1/system-accounts",
+            "Creating the system account",
+            json_body={"name": name, "team_id": team_id, "access": access},
+        )
+
+    async def issue_system_account_key(self, account_id: str, name: str | None) -> dict[str, Any]:
+        return await self._team_request(
+            "POST",
+            f"/api/v1/system-accounts/{account_id}/keys",
+            "Issuing the key",
+            json_body={"name": name},
+        )
+
+    async def revoke_system_account_key(self, account_id: str, key_id: str) -> None:
+        await self._team_request(
+            "DELETE",
+            f"/api/v1/system-accounts/{account_id}/keys/{key_id}",
+            "Revoking the key",
+        )
+
+    async def list_own_keys(self) -> list[dict[str, Any]]:
+        return await self._team_request("GET", "/api/v1/auth/api-keys", "Listing your keys")
+
+    async def issue_own_key(self, name: str | None) -> dict[str, Any]:
+        return await self._team_request(
+            "POST", "/api/v1/auth/api-keys", "Issuing the key", json_body={"name": name}
+        )
+
+    async def revoke_own_key(self, key_id: str) -> None:
+        await self._team_request("DELETE", f"/api/v1/auth/api-keys/{key_id}", "Revoking the key")
 
     # Requests: of accounts, for the server's administrators, and to join the current team.
 

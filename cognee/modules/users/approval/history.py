@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.models import AccessEvent, Tenant, User
+from cognee.modules.users.system_accounts.kind import shown_name
 
 Action = Literal[
     "account_requested",
@@ -25,6 +26,16 @@ Action = Literal[
     "team_requests_closed",
     "member_added",
     "member_removed",
+    "member_access_changed",
+    "member_mcp_scope_changed",
+    "system_account_created",
+    "system_account_deleted",
+    "api_access_on",
+    "api_access_off",
+    "own_keys_on",
+    "own_keys_off",
+    "key_issued",
+    "key_revoked",
 ]
 
 
@@ -49,9 +60,9 @@ def record_event(
         AccessEvent(
             action=action,
             user_id=user.id if user else None,
-            user_email=user.email if user else None,
+            user_email=shown_name(user) if user else None,
             actor_id=actor.id if actor else None,
-            actor_email=actor.email if actor else None,
+            actor_email=shown_name(actor) if actor else None,
             tenant_id=team.id if team else None,
             team_name=team.name if team else None,
             access=access,
