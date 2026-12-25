@@ -2,6 +2,7 @@
   "navigation": {
     "general": "일반",
     "connect": "연결",
+    "manage": "관리",
     "overview": "개요",
     "datasets": "데이터셋",
     "sessions": "대화 기록",
@@ -11,6 +12,11 @@
     "activity": "활동 기록",
     "integrations": "연동",
     "apiKeys": "API 키",
+    "settings": "설정",
+    "teamSettings": "팀 설정",
+    "memberSettings": "멤버 설정",
+    "llmSettings": "LLM 설정",
+    "mcpSettings": "MCP 설정",
     "locked": "작업 공간이 준비되면 사용할 수 있습니다",
     "lockedItem": "{item} — 작업 공간이 준비되면 사용할 수 있습니다",
     "expand": "사이드바 펼치기",
@@ -88,7 +94,7 @@
     "subtitle": "계정과 로그인을 관리합니다.",
     "language": {
       "title": "언어",
-      "subtitle": "메뉴와 화면의 언어입니다. 일부 화면은 영어로만 제공됩니다."
+      "subtitle": "메뉴와 화면의 언어입니다."
     },
     "account": {
       "title": "계정",
@@ -112,13 +118,45 @@
       "logOut": "로그아웃"
     },
     "team": {
-      "title": "팀",
+      "title": "팀 설정",
       "subtitle": "같은 팀 멤버끼리 데이터셋을 공유할 수 있습니다. 소유자가 공유하기 전까지 데이터셋은 비공개입니다.",
       "workingIn": "현재 팀",
+      "workingInNote": "화면, 검색, AI 도구가 모두 이 팀을 기준으로 작동합니다.",
       "teamsFailed": "팀 목록을 불러오지 못했습니다.",
-      "members": "멤버",
-      "membersManaged": "팀 멤버는 소유자와 관리자가 관리합니다.",
-      "membersFailed": "멤버 목록을 불러오지 못했습니다.",
+      "newTeam": "새 팀",
+      "newTeamName": "새 팀 이름",
+      "teamName": "팀 이름",
+      "createTeam": "팀 만들기",
+      "teamUnchanged": "팀을 변경하지 못했습니다"
+    },
+    "managersOnly": "팀의 소유자와 관리자가 관리하는 설정입니다.",
+    "levels": {
+      "off": "사용 안 함",
+      "read": "읽기 전용",
+      "write": "읽기 및 쓰기"
+    },
+    "profile": {
+      "title": "프로필",
+      "close": "닫기"
+    },
+    "members": {
+      "title": "멤버 설정",
+      "subtitle": "현재 팀의 멤버와 각 멤버가 할 수 있는 일을 관리합니다.",
+      "person": "사용자",
+      "role": "역할",
+      "access": "권한",
+      "mcp": "AI 도구(MCP)",
+      "actions": "작업",
+      "accessOf": "{email} 권한",
+      "mcpOf": "{email} AI 도구 권한",
+      "mcpDefault": "팀 기본값({level})",
+      "mcpDefaultOnly": "팀 기본값",
+      "accessNote": "읽기 전용 멤버는 공유받은 권한과 관계없이 이 팀에서 아무것도 추가, 변경, 삭제, 공유할 수 없습니다. 직접 만든 데이터셋도 마찬가지입니다. 소유자와 관리자는 항상 읽고 쓸 수 있습니다.",
+      "mcpNote": "AI 도구는 사용자 본인의 권한보다 더 많은 일을 할 수 없습니다.",
+      "mcpIsOff": "이 팀은 MCP 사용이 꺼져 있어 AI 도구가 작동하지 않습니다.",
+      "accessChanged": "{email} 님의 권한을 변경했습니다.",
+      "failed": "멤버 목록을 불러오지 못했습니다.",
+      "add": "사용자 추가",
       "makeAdmin": "관리자로 지정",
       "removeAdmin": "관리자 해제",
       "makeAdminOf": "{email} 관리자로 지정",
@@ -135,13 +173,98 @@
       "removed": "{email} 님을 내보냈습니다.",
       "emailToAdd": "추가할 이메일 주소",
       "addMember": "멤버 추가",
-      "newTeam": "새 팀",
-      "newTeamName": "새 팀 이름",
-      "teamName": "팀 이름",
-      "createTeam": "팀 만들기",
-      "teamUnchanged": "팀을 변경하지 못했습니다",
       "updated": "팀을 변경했습니다",
       "notUpdated": "팀을 변경하지 못했습니다"
+    },
+    "llm": {
+      "title": "LLM 설정",
+      "subtitle": "현재 팀이 사용하는 언어 모델을 정합니다.",
+      "models": "모델",
+      "modelsNote": "서버 운영자가 제공하는 모델 중에서 고릅니다. 데이터셋은 항상 그 데이터셋이 속한 팀의 모델로 분석합니다.",
+      "noChoices": "서버 운영자가 제공하는 다른 모델이 없어 서버 기본 모델을 사용합니다.",
+      "analysis": {
+        "title": "문서 분석",
+        "note": "문서를 읽어 지식 그래프를 만들고 요약합니다."
+      },
+      "answers": {
+        "title": "답변",
+        "note": "질문에 답하고, 검색 계획, 대화 기억, 그래프 개선 등 그 밖의 텍스트 작업을 합니다."
+      },
+      "serverModel": "서버 기본 모델({model})",
+      "unavailable": "{id}(더 이상 제공되지 않음)",
+      "unavailableNote": "서버가 이 모델을 더 이상 제공하지 않습니다. 다른 모델을 고를 때까지 이 모델이 필요한 작업은 실패하며, 다른 모델로 대신 보내지 않습니다.",
+      "changed": "모델을 변경했습니다",
+      "changedNote": "새 작업부터 선택한 모델을 사용합니다.",
+      "notChanged": "모델을 변경하지 못했습니다",
+      "failed": "모델 정보를 불러오지 못했습니다.",
+      "fixed": {
+        "title": "항상 서버 모델을 사용하는 작업",
+        "note": "아래 작업에는 위에서 고른 모델이 적용되지 않습니다. 로컬 모델을 골라도 이 작업의 내용은 서버 밖으로 전송될 수 있습니다.",
+        "media": "이미지, 오디오, 동영상",
+        "embedding": "임베딩(검색 색인)",
+        "responses": "Responses API",
+        "responsesNote": "서버가 따로 정한 모델을 사용합니다",
+        "embeddingNote": "임베딩 모델은 여기서 바꿀 수 없습니다. 서버의 모든 데이터셋이 이 모델로 색인되어 있어, 모델을 바꾸면 모든 문서를 다시 색인해야 합니다."
+      }
+    },
+    "mcp": {
+      "title": "MCP 설정",
+      "subtitle": "AI 도구를 메모리에 연결하고 AI 도구가 할 수 있는 일을 확인합니다.",
+      "connect": "AI 도구 연결",
+      "noAddress": "서버 운영자가 MCP 서버 주소를 설정하지 않았습니다. 운영자에게 주소를 문의하세요.",
+      "signInNote": "AI 도구에 주소를 등록하면 브라우저에서 이 사이트의 로그인 화면이 열립니다.",
+      "keyNote": "<link>API 키</link>에서 만든 키와 함께 AI 도구에 주소를 등록합니다.",
+      "address": "주소",
+      "claudeCode": "Claude Code",
+      "teamTitle": "팀 전체 설정",
+      "teamNote": "현재 팀의 모든 멤버에게 적용됩니다.",
+      "enabled": "이 팀에서 AI 도구 사용 허용",
+      "enabledNote": "끄면 어떤 AI 도구도 MCP로 이 팀의 데이터를 읽거나 변경할 수 없습니다.",
+      "defaultScope": "멤버 기본값",
+      "defaultScopeNote": "멤버 설정에서 따로 정하지 않은 멤버에게 적용됩니다.",
+      "changed": "MCP 설정을 변경했습니다",
+      "changedNote": "연결된 AI 도구에 바로 적용됩니다.",
+      "notChanged": "MCP 설정을 변경하지 못했습니다",
+      "failed": "MCP 설정을 불러오지 못했습니다.",
+      "toolsTitle": "내 AI 도구가 할 수 있는 일",
+      "isOff": "이 팀은 MCP 사용이 꺼져 있습니다.",
+      "yourScope": {
+        "off": "이 팀에서 내 AI 도구 사용이 꺼져 있습니다.",
+        "read": "이 팀에서 내 AI 도구는 읽기만 할 수 있습니다.",
+        "write": "내 AI 도구는 내 권한 안에서 읽고 쓸 수 있습니다."
+      },
+      "tool": "도구",
+      "does": "하는 일",
+      "needs": "필요한 권한",
+      "forYou": "내 권한",
+      "allowed": "허용",
+      "refused": "거부",
+      "tools": {
+        "recall": "읽을 수 있는 데이터셋에서 질문에 답합니다",
+        "code_search": "데이터셋의 코드를 검색합니다",
+        "list_datasets": "읽을 수 있는 데이터셋 목록을 보여 줍니다",
+        "cognify_status": "데이터셋 처리 상태를 보여 줍니다",
+        "list_sessions": "내 대화 기록 목록을 보여 줍니다",
+        "get_session": "내 대화 기록 하나를 보여 줍니다",
+        "list_teams": "내가 속한 팀 목록을 보여 줍니다",
+        "select_team": "현재 팀을 바꿉니다",
+        "list_team_members": "팀 멤버 목록을 보여 줍니다(소유자와 관리자)",
+        "remember": "텍스트나 파일을 데이터셋에 저장합니다",
+        "improve": "데이터셋의 지식 그래프를 개선합니다",
+        "forget": "메모리에서 데이터를 삭제합니다",
+        "create_dataset": "데이터셋을 만듭니다",
+        "share_dataset": "데이터셋을 팀이나 사용자에게 공유합니다",
+        "unshare_dataset": "데이터셋 공유를 해제합니다",
+        "create_session": "대화 기록을 새로 시작합니다",
+        "remember_turn": "질문과 답변을 대화 기록에 저장합니다",
+        "add_feedback": "대화 기록의 답변을 평가합니다",
+        "add_team_member": "팀에 사용자를 추가합니다(소유자와 관리자)",
+        "remove_team_member": "팀에서 사용자를 내보냅니다(소유자와 관리자)"
+      },
+      "need": {
+        "read": "읽기",
+        "write": "쓰기"
+      }
     }
   },
   "share": {
@@ -281,6 +404,9 @@
       "remove_team_member": "팀 멤버 내보내기",
       "grant_capability": "권한 부여",
       "revoke_capability": "권한 해제",
+      "change_member_access": "멤버 권한 변경",
+      "change_team_mcp": "MCP 설정 변경",
+      "change_team_llm": "LLM 설정 변경",
       "create_role": "역할 만들기",
       "delete_role": "역할 삭제",
       "add_role_member": "역할에 멤버 추가",
@@ -680,7 +806,14 @@
       "integrationSelection": "{provider} 선택 항목을 확인하지 못했습니다. 다시 시도하세요",
       "integrationResources": "{provider} 항목 목록을 불러오지 못했습니다",
       "uploadStatus": "업로드하지 못했습니다(오류 {status})",
-      "notConnected": "작업 공간에 연결되어 있지 않습니다"
+      "notConnected": "작업 공간에 연결되어 있지 않습니다",
+      "accessReadOnly": "이 팀에서는 읽기 권한만 있습니다. 팀의 소유자와 관리자가 권한을 바꿀 수 있습니다.",
+      "limitsOwnerOnly": "소유자와 관리자의 권한은 팀 소유자만 제한할 수 있습니다.",
+      "managersWrite": "팀의 소유자와 관리자는 항상 읽고 쓸 수 있습니다.",
+      "agentAccess": "에이전트의 권한은 에이전트를 만든 사용자의 권한과 같습니다.",
+      "memberNotFound": "이 팀에 없는 사용자입니다.",
+      "modelNotOffered": "이 서버는 {model} 모델을 제공하지 않습니다.",
+      "modelRemoved": "팀이 고른 {model} 모델을 이 서버에서 더 이상 제공하지 않습니다. 다른 모델로 대신 보내지 않았습니다. 팀의 소유자나 관리자가 설정 > LLM 설정에서 다시 고를 수 있습니다."
     },
     "connection": "연결 오류",
     "tryAgain": "다시 시도",

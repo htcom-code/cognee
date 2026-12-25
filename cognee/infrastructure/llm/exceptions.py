@@ -245,6 +245,21 @@ class LLMAPIKeyNotSetError(CogneeValidationError):
         )
 
 
+class LLMModelChoiceUnavailableError(CogneeConfigurationError):
+    """A team chose an entry of ``LLM_MODEL_CHOICES`` that the server no longer has."""
+
+    def __init__(self, choice_id: str) -> None:
+        super().__init__(
+            message=(
+                f"The model '{choice_id}' this team chose is no longer available on this server. "
+                "Nothing was sent to another model. The team's owner or an admin can choose "
+                "again in Settings > LLM."
+            ),
+            name="LLMModelChoiceUnavailableError",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+
 class UnsupportedLLMProviderError(CogneeValidationError):
     """
     Raised when an unsupported LLM provider is specified in the configuration.

@@ -1,1 +1,2 @@
 from .get_permissions_router import get_permissions_router
+from .get_team_settings_router import get_team_settings_router

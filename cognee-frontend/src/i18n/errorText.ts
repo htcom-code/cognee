@@ -67,6 +67,13 @@ export const KNOWN_ERRORS: readonly [RegExp, ErrorKey, ...string[]][] = [
   [/^(\S+) disconnected, but its data could not be deleted$/, "integrationDataKept", "provider"],
   [/^Could not check the (\S+) selection; try again$/, "integrationSelection", "provider"],
   [/^Could not list (\S+) resources$/, "integrationResources", "provider"],
+  [/^Your access to this team is read only\. The team's owner and admins can change that\.$/, "accessReadOnly"],
+  [/^Only the owner of the team can limit the owner and admins\.$/, "limitsOwnerOnly"],
+  [/^The owner and admins of a team always read and write\.$/, "managersWrite"],
+  [/^An agent has the access of the person who created it\.$/, "agentAccess"],
+  [/^User not found in this tenant\.$/, "memberNotFound"],
+  [/^This server does not offer the model '(.+)'\.$/, "modelNotOffered", "model"],
+  [/^The model '(.+)' this team chose is no longer available on this server\. Nothing was sent to another model\. The team's owner or an admin can choose again in Settings > LLM\.$/, "modelRemoved", "model"],
 ];
 
 const PROVIDER_NAMES: Record<string, string> = { google_drive: "Google Drive", gmail: "Gmail" };

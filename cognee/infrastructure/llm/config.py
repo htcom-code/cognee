@@ -1,8 +1,9 @@
 import json
 from functools import lru_cache
 from typing import Any, Literal
+from uuid import UUID
 
-from pydantic import field_validator, model_validator
+from pydantic import PrivateAttr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from cognee.shared.overload_policy import OverloadPolicy, PacingBudget
@@ -209,6 +210,13 @@ class LLMConfig(BaseSettings):
     baml_registry: Any | None = None
 
     model_config = SettingsConfigDict(extra="allow")
+
+    # Only on the config of a team that chose its models, made by
+    # model_choices.build_team_llm_config: the team, the complete config of each stage, and
+    # the chosen entry when LLM_MODEL_CHOICES no longer has it.
+    _team_id: UUID | None = PrivateAttr(default=None)
+    _team_stages: "dict[str, LLMConfig] | None" = PrivateAttr(default=None)
+    _unavailable_choice: str | None = PrivateAttr(default=None)
 
     @field_validator("graph_extraction_reasoning_effort", mode="before")
     @classmethod
@@ -474,6 +482,8 @@ class LLMConfig(BaseSettings):
         """
         if stage not in _STAGE_NAMES:
             return self
+        if self._team_stages is not None:
+            return self._team_stages[stage]
         update: dict[str, Any] = {}
         for field in ("model", "provider", "endpoint", "api_key", "api_version"):
             value = getattr(self, f"llm_{stage}_{field}", None)
@@ -492,6 +502,18 @@ class LLMConfig(BaseSettings):
         # the environment rather than deriving a default, and running it here
         # would move where a misconfiguration is raised.
         return _apply_local_rate_limit_default(stage_config)
+
+    @property
+    def team_id(self) -> UUID | None:
+        """The team whose choice of models this is, or None for any other config."""
+        return self._team_id
+
+    def require_available(self) -> None:
+        """Raise when this is a team's choice that the server no longer offers."""
+        if self._unavailable_choice is not None:
+            from cognee.infrastructure.llm.exceptions import LLMModelChoiceUnavailableError
+
+            raise LLMModelChoiceUnavailableError(self._unavailable_choice)
 
 
 @lru_cache
@@ -545,3 +567,12 @@ def get_llm_context_config() -> LLMConfig:
     from cognee.context_global_variables import llm_config
 
     return llm_config.get() or get_llm_config()
+
+
+def get_server_llm_config() -> LLMConfig:
+    """The config for calls a team's choice does not cover: embeddings, audio and pictures.
+
+    They follow the server's ``LLM_*`` credentials, which a chosen model must not replace.
+    """
+    config = get_llm_context_config()
+    return config if config.team_id is None else get_llm_config()

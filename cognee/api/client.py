@@ -47,7 +47,7 @@ from cognee.api.v1.llm.routers import get_llm_router
 from cognee.api.v1.memify.routers import get_memify_router
 from cognee.api.v1.omp.routers import get_omp_router
 from cognee.api.v1.ontologies.routers.get_ontology_router import get_ontology_router
-from cognee.api.v1.permissions.routers import get_permissions_router
+from cognee.api.v1.permissions.routers import get_permissions_router, get_team_settings_router
 from cognee.api.v1.proposals.routers import get_proposals_router
 from cognee.api.v1.provenance.routers import get_provenance_router
 from cognee.api.v1.recall.routers import get_recall_router
@@ -184,6 +184,11 @@ async def lifespan(app: FastAPI):
     from cognee.modules.call_log.config import get_call_log_config
 
     get_call_log_config()
+    # Same for LLM_MODEL_CHOICES: a bad entry would otherwise fail the first team to choose it.
+    from cognee.infrastructure.llm.model_choices import get_llm_model_choices
+
+    for choice in get_llm_model_choices().values():
+        choice.to_llm_config()
 
     from cognee.tasks.ingestion.save_data_item_to_storage import local_file_paths_configured
 
@@ -294,7 +299,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=allowed_origins,  # Now controlled by env var
     allow_credentials=True,
-    allow_methods=["OPTIONS", "GET", "PUT", "POST", "DELETE"],
+    allow_methods=["OPTIONS", "GET", "PUT", "PATCH", "POST", "DELETE"],
     allow_headers=["*"],
 )
 # To allow origins, set CORS_ALLOWED_ORIGINS env variable to a comma-separated list, e.g.:
@@ -478,6 +483,12 @@ app.include_router(get_search_router(), prefix="/api/v1/search", tags=["search"]
 
 app.include_router(
     get_permissions_router(),
+    prefix="/api/v1/permissions",
+    tags=["permissions"],
+)
+
+app.include_router(
+    get_team_settings_router(),
     prefix="/api/v1/permissions",
     tags=["permissions"],
 )

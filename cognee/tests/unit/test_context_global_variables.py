@@ -102,8 +102,8 @@ async def test_dataset_database_configs_persist_after_exit(monkeypatch):
     async def fake_get_user(_user_id):
         return fake_user
 
-    async def fake_get_dataset_owner_id(_dataset_id):
-        return user_id
+    async def fake_get_dataset_owner_and_team(_dataset_id):
+        return user_id, None
 
     async def fake_get_or_create_dataset_database(_dataset, _user):
         return fake_dataset_database
@@ -123,7 +123,8 @@ async def test_dataset_database_configs_persist_after_exit(monkeypatch):
     )
     monkeypatch.setattr("cognee.context_global_variables.get_user", fake_get_user)
     monkeypatch.setattr(
-        "cognee.context_global_variables._get_dataset_owner_id", fake_get_dataset_owner_id
+        "cognee.context_global_variables._get_dataset_owner_and_team",
+        fake_get_dataset_owner_and_team,
     )
     monkeypatch.setattr(
         "cognee.context_global_variables.get_or_create_dataset_database",
@@ -181,8 +182,8 @@ async def test_storage_resolves_under_dataset_owner_for_acl_grantee(monkeypatch)
         get_user_calls.append(user_id)
         return owner_user
 
-    async def fake_get_dataset_owner_id(_dataset_id):
-        return owner_id
+    async def fake_get_dataset_owner_and_team(_dataset_id):
+        return owner_id, None
 
     async def fake_verify_dataset_access(user_id, checked_dataset_id, permission_type):
         access_checks.append((user_id, checked_dataset_id, permission_type))
@@ -206,7 +207,8 @@ async def test_storage_resolves_under_dataset_owner_for_acl_grantee(monkeypatch)
     )
     monkeypatch.setattr("cognee.context_global_variables.get_user", fake_get_user)
     monkeypatch.setattr(
-        "cognee.context_global_variables._get_dataset_owner_id", fake_get_dataset_owner_id
+        "cognee.context_global_variables._get_dataset_owner_and_team",
+        fake_get_dataset_owner_and_team,
     )
     monkeypatch.setattr(
         "cognee.context_global_variables._verify_dataset_access", fake_verify_dataset_access
@@ -269,8 +271,8 @@ async def test_user_id_is_optional(monkeypatch):
         get_user_calls.append(user_id)
         return owner_user
 
-    async def fake_get_dataset_owner_id(_dataset_id):
-        return owner_id
+    async def fake_get_dataset_owner_and_team(_dataset_id):
+        return owner_id, None
 
     async def fake_get_or_create_dataset_database(_dataset, user):
         registry_calls.append(user)
@@ -291,7 +293,8 @@ async def test_user_id_is_optional(monkeypatch):
     )
     monkeypatch.setattr("cognee.context_global_variables.get_user", fake_get_user)
     monkeypatch.setattr(
-        "cognee.context_global_variables._get_dataset_owner_id", fake_get_dataset_owner_id
+        "cognee.context_global_variables._get_dataset_owner_and_team",
+        fake_get_dataset_owner_and_team,
     )
     monkeypatch.setattr(
         "cognee.context_global_variables.get_or_create_dataset_database",
@@ -336,8 +339,8 @@ async def test_denied_caller_never_reaches_dataset_storage(monkeypatch):
     access_checks = []
     registry_calls = []
 
-    async def fake_get_dataset_owner_id(_dataset_id):
-        return owner_id
+    async def fake_get_dataset_owner_and_team(_dataset_id):
+        return owner_id, None
 
     async def fake_verify_dataset_access(user_id, checked_dataset_id, permission_type):
         access_checks.append((user_id, checked_dataset_id, permission_type))
@@ -357,7 +360,8 @@ async def test_denied_caller_never_reaches_dataset_storage(monkeypatch):
         "cognee.context_global_variables.backend_access_control_enabled", lambda: True
     )
     monkeypatch.setattr(
-        "cognee.context_global_variables._get_dataset_owner_id", fake_get_dataset_owner_id
+        "cognee.context_global_variables._get_dataset_owner_and_team",
+        fake_get_dataset_owner_and_team,
     )
     monkeypatch.setattr(
         "cognee.context_global_variables._verify_dataset_access", fake_verify_dataset_access
@@ -456,7 +460,7 @@ async def test_failed_enter_releases_the_queue_slot(monkeypatch):
     async def boom(_dataset_id):
         raise RuntimeError("dataset owner was deleted")
 
-    monkeypatch.setattr("cognee.context_global_variables._get_dataset_owner_id", boom)
+    monkeypatch.setattr("cognee.context_global_variables._get_dataset_owner_and_team", boom)
     dataset_id = uuid4()
 
     with pytest.raises(RuntimeError, match="dataset owner was deleted"):
@@ -497,7 +501,7 @@ async def test_successful_enter_keeps_the_slot_until_exit(monkeypatch):
         return SimpleNamespace(id=user_id, tenant_id=None)
 
     async def fake_owner(_dataset_id):
-        return user_id
+        return user_id, None
 
     async def fake_get_or_create(_dataset, _user):
         return SimpleNamespace(
@@ -518,7 +522,7 @@ async def test_successful_enter_keeps_the_slot_until_exit(monkeypatch):
         return dataset_database
 
     monkeypatch.setattr("cognee.context_global_variables.get_user", fake_get_user)
-    monkeypatch.setattr("cognee.context_global_variables._get_dataset_owner_id", fake_owner)
+    monkeypatch.setattr("cognee.context_global_variables._get_dataset_owner_and_team", fake_owner)
     monkeypatch.setattr(
         "cognee.context_global_variables.get_or_create_dataset_database", fake_get_or_create
     )

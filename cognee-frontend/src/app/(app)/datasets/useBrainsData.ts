@@ -6,6 +6,7 @@ import { notifications } from "@mantine/notifications";
 import { captureException, recordUploadSuccess, recordUploadFailure } from "@/utils/monitoring";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
 import { SLOW_READ_TIMEOUT_MS } from "@/services/http";
+import { HttpError } from "@/services/http/errors";
 import { useFilter } from "@/ui/layout/FilterContext";
 import getDatasets from "@/modules/datasets/getDatasets";
 import getDatasetDataCount from "@/modules/datasets/getDatasetDataCount";
@@ -511,7 +512,7 @@ export function useBrainsData(): UseBrainsDataResult {
       // Back to the dialog with the name, so it can be tried again.
       setDatasets((prev) => prev.filter((d) => d.id !== placeholderId));
       setNewName(trimmed);
-      setCreateError(t("createFailed"));
+      setCreateError(err instanceof HttpError && err.status === 403 ? errorText(err.message, tErr) : t("createFailed"));
       setShowCreate(true);
       return false;
     }

@@ -1,6 +1,7 @@
 from cognee.modules.data.models.Dataset import Dataset
 from cognee.modules.users.methods.get_user_agents import get_user_agents
 from cognee.modules.users.permissions.methods import get_principal_datasets
+from cognee.modules.users.team_access import get_access_level, via_mcp
 from cognee.shared.logging_utils import get_logger
 
 from ...models.User import User
@@ -12,6 +13,7 @@ async def get_all_user_permission_datasets(user: User, permission_type: str) -> 
     """
         Return a list of datasets the user has permission for.
         If the user is part of a tenant, return datasets his roles have permission for.
+        Nothing is returned beyond the limit set for the user in that tenant (team_access).
     Args:
         user
         permission_type
@@ -19,6 +21,12 @@ async def get_all_user_permission_datasets(user: User, permission_type: str) -> 
     Returns:
         list[Dataset]: List of datasets user has permission for
     """
+    # Everybody in a team may read; only a request through MCP can be limited below that.
+    if permission_type != "read" or via_mcp.get():
+        level = await get_access_level(user, user.tenant_id)
+        if level == "off" or (level == "read" and permission_type != "read"):
+            return []
+
     datasets = []
     # Get all datasets User has explicit access to
     datasets.extend(await get_principal_datasets(user, permission_type))

@@ -1,3 +1,4 @@
+import { HttpError } from "@/services/http/errors";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import getDatasets from "@/modules/datasets/getDatasets";
 import getDatasetDataCount from "@/modules/datasets/getDatasetDataCount";
@@ -118,6 +119,19 @@ describe("a dataset still being created", () => {
 
     expect(result.current.datasets.some((d) => isPendingDataset(d.id))).toBe(false);
     expect(result.current.createError).toBe("Failed to create dataset. Please try again.");
+  });
+
+  it("tells a read-only member why the create was refused, instead of asking them to try again", async () => {
+    jest.mocked(getDatasets).mockResolvedValue([]);
+    jest.mocked(createDataset).mockRejectedValue(new HttpError(403, "Forbidden", "Your access to this team is read only."));
+
+    const { result } = renderHook(() => useBrainsData());
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+    act(() => { result.current.setNewName("fresh"); });
+    await act(async () => { await result.current.handleCreate(null); });
+
+    expect(result.current.createError).toMatch(/access to this team is read only/);
   });
 
   it("never renders two rows for the same dataset when a refresh discovers it before create() itself resolves", async () => {

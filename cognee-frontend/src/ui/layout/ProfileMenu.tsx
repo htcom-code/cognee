@@ -25,14 +25,18 @@ function LogoutIcon() {
   );
 }
 
+const ITEM_CLASS = "flex items-center gap-[10px] rounded-[6px] px-3 py-[10px] hover:bg-white/[0.07] focus-visible:bg-white/[0.07] focus-visible:outline-2 focus-visible:outline-[#BC9BFF]";
+
 interface ProfileMenuProps {
   userName: string;
   userEmail: string;
   profileHref?: string;
+  /** Opens the profile here instead of at profileHref. */
+  onOpenProfile?: () => void;
   logoutHref?: string;
 }
 
-export default function ProfileMenu({ userName, userEmail, profileHref = "/settings", logoutHref = "/api/signout" }: ProfileMenuProps) {
+export default function ProfileMenu({ userName, userEmail, profileHref = "/settings", onOpenProfile, logoutHref = "/api/signout" }: ProfileMenuProps) {
   const t = useTranslations("header");
   const { value: isOpen, toggle, setFalse: close } = useBoolean(false);
   const closeCallback = useCallback(() => close(), [close]);
@@ -86,22 +90,29 @@ export default function ProfileMenu({ userName, userEmail, profileHref = "/setti
 
           <div style={{ height: 1, background: "rgba(255,255,255,0.08)", margin: "2px -6px" }} />
 
-          <Link
-            href={profileHref}
-            onClick={close}
-            className="flex items-center gap-[10px] rounded-[6px] px-3 py-[10px] hover:bg-white/[0.07] focus-visible:bg-white/[0.07] focus-visible:outline-2 focus-visible:outline-[#BC9BFF]"
-            style={{ fontSize: 13, color: "#EDECEA", textDecoration: "none" }}
-          >
-            <PersonIcon />
-            {t("profile")}
-          </Link>
+          {onOpenProfile ? (
+            <button
+              type="button"
+              onClick={() => { close(); onOpenProfile(); }}
+              className={`${ITEM_CLASS} w-full cursor-pointer`}
+              style={{ fontSize: 13, color: "#EDECEA", background: "none", border: "none", fontFamily: "inherit" }}
+            >
+              <PersonIcon />
+              {t("profile")}
+            </button>
+          ) : (
+            <Link href={profileHref} onClick={close} className={ITEM_CLASS} style={{ fontSize: 13, color: "#EDECEA", textDecoration: "none" }}>
+              <PersonIcon />
+              {t("profile")}
+            </Link>
+          )}
 
           <div style={{ height: 1, background: "rgba(255,255,255,0.08)", margin: "2px -6px" }} />
 
           <a
             href={logoutHref}
             onClick={close}
-            className="flex items-center gap-[10px] rounded-[6px] px-3 py-[10px] hover:bg-white/[0.07] focus-visible:bg-white/[0.07] focus-visible:outline-2 focus-visible:outline-[#BC9BFF]"
+            className={ITEM_CLASS}
             style={{ fontSize: 13, color: "#FF8A80", textDecoration: "none" }}
           >
             <LogoutIcon />

@@ -34,6 +34,11 @@ describe("errorText", () => {
     expect(errorText(refusal, korean)).toBe("권한이 없습니다");
   });
 
+  it("tells a limited member what limits them and who can change it", () => {
+    const refusal = "Your access to this team is read only. The team's owner and admins can change that. [PermissionDeniedError]";
+    expect(errorText(refusal, korean)).toBe("이 팀에서는 읽기 권한만 있습니다. 팀의 소유자와 관리자가 권한을 바꿀 수 있습니다.");
+  });
+
   it("leaves a message it does not know as the server wrote it", () => {
     expect(errorText("column \"x\" does not exist", korean)).toBe("column \"x\" does not exist");
   });

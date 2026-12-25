@@ -30,6 +30,7 @@ class Api:
         self.requests: list[httpx.Request] = []
         self.team: str | None = TEAM
         self.refuse: str | None = None
+        self.scope: str | None = None  # None: an API without MCP limits
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -55,6 +56,8 @@ class Api:
                 {"id": MEMBER, "email": "Member@example.com", "is_owner": False},
             ],
         }
+        if self.scope is not None:
+            answers["/permissions/mcp"] = {"scope": self.scope}
         return httpx.Response(200, json=answers[path]) if path in answers else httpx.Response(404)
 
     def changes(self) -> list[tuple]:
@@ -116,14 +119,12 @@ async def test_share_dataset(api, access, granted):
     text = await call("share_dataset", dataset_id=NOTES, access=access)
     assert "'notes'" in text and "team 'Docs'" in text
     assert ("add data" in text) == (access == "edit")
+    # "read" ends an earlier "edit".
+    taken = [] if access == "edit" else ["share", "delete", "write"]
     assert api.changes() == [
-        (
-            "POST",
-            f"/api/v1/permissions/datasets/{TEAM}",
-            {"permission_name": permission},
-            [NOTES],
-        )
-        for permission in granted
+        (method, f"/api/v1/permissions/datasets/{TEAM}", {"permission_name": permission}, [NOTES])
+        for method, permissions in (("DELETE", taken), ("POST", granted))
+        for permission in permissions
     ]
 
 
@@ -258,3 +259,52 @@ async def test_a_log_that_does_not_answer_changes_nothing(api, monkeypatch):
 
     server.cognee_client.client._transport = httpx.MockTransport(handle)
     assert "notes" in await call("list_datasets")
+
+
+async def test_a_read_scope_refuses_the_tools_that_write(api):
+    from src.access import READ_TOOLS
+
+    api.scope = "read"
+    for tool in sorted(set(server.registry.tags) - READ_TOOLS):
+        with pytest.raises(ToolError, match="may only read"):
+            await call(tool)
+    assert api.changes() == []
+    assert "notes" in await call("list_datasets")
+    assert "'Ops'" in await call("select_team", team_id=OTHER_TEAM)
+
+
+async def test_the_proxy_tool_is_no_way_around_the_scope(api):
+    api.scope = "read"
+    server.apply_tool_mode("default")
+    try:
+        with pytest.raises(ToolError, match="may only read"):
+            await call("call_tool", name="create_dataset", arguments={"name": "new"})
+    finally:
+        server.apply_tool_mode("all")
+    assert api.changes() == []
+
+
+async def test_mcp_switched_off_leaves_the_team_choice(api):
+    api.scope = "off"
+    with pytest.raises(ToolError, match="switched off"):
+        await call("list_datasets")
+    assert "Docs" in await call("list_teams")
+    assert "'Ops'" in await call("select_team", team_id=OTHER_TEAM)
+
+
+async def test_every_request_is_marked_as_coming_from_mcp(api):
+    api.scope = "write"
+    await call("list_datasets")
+    await call("share_dataset", dataset_id=NOTES, access="edit")
+    assert api.requests
+    assert {request.headers.get("X-Cognee-Client") for request in api.requests} == {"mcp"}
+
+
+async def test_the_web_ui_shows_the_tools_of_this_server():
+    from src.access import READ_TOOLS
+
+    from cognee.modules.users.team_access.mcp_tools import MCP_TOOLS
+
+    assert MCP_TOOLS == {
+        name: "read" if name in READ_TOOLS else "write" for name in server.registry.tags
+    }

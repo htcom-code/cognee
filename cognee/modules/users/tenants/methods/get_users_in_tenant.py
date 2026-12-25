@@ -21,14 +21,14 @@ async def get_users_in_tenant(tenant_id: UUID, user: User):
     db_engine = get_relational_engine()
     async with db_engine.get_async_session() as session:
         query = (
-            select(User)
+            select(User, UserTenant.access, UserTenant.mcp_scope)
             .join(UserTenant, User.id == UserTenant.user_id)
             .where(UserTenant.tenant_id == tenant_id)
             .options(selectinload(User.roles.and_(Role.tenant_id == tenant_id)))
         )
 
         result = await session.execute(query)
-        users = result.scalars().all()
+        users = result.unique().all()
 
         grants = await session.execute(
             select(PrincipalCapability.principal_id, PrincipalCapability.capability)
@@ -41,7 +41,7 @@ async def get_users_in_tenant(tenant_id: UUID, user: User):
 
         # Format response
         user_data = []
-        for u in users:
+        for u, access, mcp_scope in users:
             user_data.append(
                 {
                     "id": str(u.id),
@@ -50,6 +50,10 @@ async def get_users_in_tenant(tenant_id: UUID, user: User):
                     "is_owner": u.id == tenant.owner_id,
                     # Granted to the person, not through a role or the tenant.
                     "capabilities": capabilities.get(u.id, []),
+                    # The limits set for the person (team_access). The owner and admins read
+                    # and write whatever "access" says; no "mcp_scope" is the team's default.
+                    "access": access or "write",
+                    "mcp_scope": mcp_scope,
                     "parent_user_id": str(u.parent_user_id) if u.parent_user_id else None,
                 }
             )

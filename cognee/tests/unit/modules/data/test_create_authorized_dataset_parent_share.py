@@ -58,7 +58,7 @@ async def test_parent_user_receives_full_permissions(monkeypatch):
 
     _install_fakes(monkeypatch, recorded, fake_get_user)
 
-    agent = SimpleNamespace(id=agent_id, parent_user_id=parent_id)
+    agent = SimpleNamespace(id=agent_id, tenant_id=None, parent_user_id=parent_id)
     await module_under_test.create_authorized_dataset("demo", agent)
 
     agent_perms = sorted({perm for (pid, _, perm) in recorded if pid == agent_id})
@@ -78,7 +78,7 @@ async def test_no_parent_skips_extra_grants(monkeypatch):
 
     _install_fakes(monkeypatch, recorded, fake_get_user)
 
-    agent = SimpleNamespace(id=agent_id, parent_user_id=None)
+    agent = SimpleNamespace(id=agent_id, tenant_id=None, parent_user_id=None)
     await module_under_test.create_authorized_dataset("demo", agent)
 
     principals = {pid for (pid, _, _) in recorded}
@@ -96,7 +96,7 @@ async def test_self_parent_is_ignored(monkeypatch):
 
     _install_fakes(monkeypatch, recorded, fake_get_user)
 
-    user = SimpleNamespace(id=user_id, parent_user_id=user_id)
+    user = SimpleNamespace(id=user_id, tenant_id=None, parent_user_id=user_id)
     await module_under_test.create_authorized_dataset("demo", user)
 
     perms = [perm for (pid, _, perm) in recorded if pid == user_id]
@@ -115,7 +115,7 @@ async def test_missing_parent_does_not_block_creation(monkeypatch):
 
     _install_fakes(monkeypatch, recorded, fake_get_user)
 
-    agent = SimpleNamespace(id=agent_id, parent_user_id=parent_id)
+    agent = SimpleNamespace(id=agent_id, tenant_id=None, parent_user_id=parent_id)
     dataset = await module_under_test.create_authorized_dataset("demo", agent)
 
     assert dataset is not None

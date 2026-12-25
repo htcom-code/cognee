@@ -1,15 +1,13 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import AccountWidget from "./elements/AccountWidget";
 import LanguageWidget from "./elements/LanguageWidget";
 import ProfileWidget from "./elements/ProfileWidget";
 import SecurityWidget from "./elements/SecurityWidget";
-import TeamWidget from "./elements/TeamWidget";
 import { TrackPageView } from "@/modules/analytics";
-import isCloudEnvironment from "@/utils/isCloudEnvironment";
 import styles from "./SettingsPage.module.css";
 
+/** The settings of Cognee Cloud. A self-hosted server has SettingsSection and ProfileDialog. */
 export default function SettingsPage() {
   const t = useTranslations("settings");
   return (
@@ -20,10 +18,9 @@ export default function SettingsPage() {
         <p>{t("subtitle")}</p>
       </header>
       <div className={styles.grid}>
-        {isCloudEnvironment() ? <ProfileWidget /> : <AccountWidget />}
+        <ProfileWidget />
         <SecurityWidget />
         <LanguageWidget />
-        {!isCloudEnvironment() && <TeamWidget />}
       </div>
     </div>
   );

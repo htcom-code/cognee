@@ -19,7 +19,7 @@ export default function NavbarSectionLabel({ label, railed }: NavbarSectionLabel
         fontSize: 11,
         fontWeight: 700,
         letterSpacing: 0.5,
-        color: "rgba(255,255,255,0.3)",
+        color: "rgba(255,255,255,0.5)",
         textTransform: "uppercase",
       }}
     >

@@ -29,6 +29,17 @@ it("shares with the team the user works in", async () => {
   ]));
 });
 
+it("takes back what an earlier share gave when the team may only view", async () => {
+  mockTenantId = "t-1";
+  open();
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "read" } });
+  fireEvent.click(screen.getByRole("button", { name: "Share" }));
+
+  await waitFor(() => expect(mockInstance.fetch.mock.calls.map(([url, { method }]) => [method, url.split("=")[1]])).toEqual([
+    ["DELETE", "share"], ["DELETE", "delete"], ["DELETE", "write"], ["POST", "read"],
+  ]));
+});
+
 it("offers no team to someone who works in none", () => {
   mockTenantId = "local";
   open();

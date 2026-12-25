@@ -1,5 +1,6 @@
 import { asRecords, asString } from "@/modules/permissions/parseResponse";
 import { MANAGE_USERS } from "@/modules/permissions/workspaceCapabilities";
+import { asMcpScope, type McpScope, type MemberAccess } from "@/modules/permissions/teamSettings";
 import type { CogneeInstance } from "@/modules/instances/types";
 
 // Teams are cognee tenants. Every change here is checked by the server.
@@ -16,6 +17,10 @@ export interface TeamMember {
   email: string;
   isOwner: boolean;
   isAdmin: boolean;
+  /** What the person may do in the team at most. The owner and admins always read and write. */
+  access: MemberAccess;
+  /** The same for their AI tools, or null for the team's default. */
+  mcpScope: McpScope | null;
 }
 
 /** The teams the signed-in user belongs to. */
@@ -55,6 +60,8 @@ export async function getTeamMembers(teamId: string, instance: CogneeInstance): 
       email,
       isOwner: member.is_owner === true,
       isAdmin: Array.isArray(member.capabilities) && member.capabilities.includes(MANAGE_USERS),
+      access: member.access === "read" ? "read" : "write",
+      mcpScope: asMcpScope(member.mcp_scope),
     }];
   });
 }

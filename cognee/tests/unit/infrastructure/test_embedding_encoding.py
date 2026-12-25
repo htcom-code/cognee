@@ -448,7 +448,7 @@ def _engine_from_env(monkeypatch, llm_api_key, **env):
         monkeypatch.setenv(name, value)
     config = EmbeddingConfig(_env_file=None)
     monkeypatch.setattr(_FACTORY, "get_embedding_context_config", lambda: config)
-    monkeypatch.setattr(_FACTORY, "get_llm_context_config", lambda: _llm(llm_api_key))
+    monkeypatch.setattr(_FACTORY, "get_server_llm_config", lambda: _llm(llm_api_key))
     create_embedding_engine.cache_clear()
     try:
         with patch.object(LiteLLMEmbeddingEngine, "get_tokenizer", return_value=Mock()):

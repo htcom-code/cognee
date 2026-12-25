@@ -20,6 +20,7 @@ export default function ModalShell({
   onClose,
   width = 420,
   label,
+  aboveHeader = false,
   children,
 }: {
   onClose: () => void;
@@ -31,10 +32,12 @@ export default function ModalShell({
    * so the name has to come through aria-label, which it does forward.
    */
   label?: string;
+  /** Cover the page header too, for a dialog tall enough to reach it. */
+  aboveHeader?: boolean;
   children: ReactNode;
 }): ReactElement {
   return (
-    <Modal.Root opened onClose={onClose} size={width} centered trapFocus returnFocus closeOnEscape closeOnClickOutside>
+    <Modal.Root opened onClose={onClose} size={width} zIndex={aboveHeader ? 400 : undefined} centered trapFocus returnFocus closeOnEscape closeOnClickOutside>
       <Modal.Overlay style={{ background: "rgba(0,0,0,0.3)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" }} />
       <Modal.Content aria-label={label} style={{ background: "transparent", boxShadow: "none", padding: 0 }}>
         <div style={{ background: "rgba(15,15,15,0.92)", backdropFilter: "blur(16px)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, boxShadow: "0 20px 60px rgba(0,0,0,0.6)" }}>

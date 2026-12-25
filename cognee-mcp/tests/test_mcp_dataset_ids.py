@@ -33,6 +33,8 @@ async def requests(monkeypatch):
     def handle(request):
         if request.url.path == "/api/v1/activity/calls":
             return httpx.Response(204)
+        if request.url.path == "/api/v1/permissions/mcp":
+            return httpx.Response(200, json={"scope": "write"})
         seen.append(request)
         if request.url.path == "/api/v1/recall":
             if json.loads(request.content)["query"] == "no hits":

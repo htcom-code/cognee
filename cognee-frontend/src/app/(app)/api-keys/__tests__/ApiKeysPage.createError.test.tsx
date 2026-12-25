@@ -20,7 +20,8 @@ const mockGetApiKeys = jest.fn();
 jest.mock("@/modules/apiKeys/getApiKeys", () => ({ __esModule: true, default: (...a: unknown[]) => mockGetApiKeys(...a) }));
 const mockCreateApiKey = jest.fn();
 jest.mock("@/modules/apiKeys/createAPIKey", () => ({ __esModule: true, default: (...a: unknown[]) => mockCreateApiKey(...a) }));
-jest.mock("@/modules/apiKeys/deleteAPIKey", () => ({ __esModule: true, default: jest.fn() }));
+const mockDeleteApiKey = jest.fn();
+jest.mock("@/modules/apiKeys/deleteAPIKey", () => ({ __esModule: true, default: (...a: unknown[]) => mockDeleteApiKey(...a) }));
 
 const mockNotificationsShow = jest.fn();
 jest.mock("@mantine/notifications", () => ({ notifications: { show: (...a: unknown[]) => mockNotificationsShow(...a) } }));
@@ -132,4 +133,18 @@ describe("ApiKeysPage create-key failure", () => {
     await waitFor(() => expect(mockCreateApiKey).toHaveBeenCalled());
     expect(screen.queryByTestId("api-key-create-error")).toBeNull();
   });
+});
+
+it("keeps a key that could not be revoked and shows why", async () => {
+  jest.spyOn(console, "error").mockImplementation(() => {});
+  mockGetApiKeys.mockResolvedValue([{ id: "k-1", key: "ab**", label: "ci-key", name: "ci-key" }]);
+  mockDeleteApiKey.mockRejectedValue(new Error("Not authorized"));
+  render(<ApiKeysPage />);
+
+  fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
+
+  await waitFor(() => expect(mockNotificationsShow).toHaveBeenCalledWith(
+    expect.objectContaining({ title: "Revoking failed", message: "Not authorized" }),
+  ));
+  expect(screen.getByRole("button", { name: "Revoke" })).toBeInTheDocument();
 });

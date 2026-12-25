@@ -138,6 +138,7 @@ jest.mock("@/ui/elements/DeleteConfirmModal", () => ({
   ),
 }));
 
+import { MantineProvider } from "@mantine/core";
 import { HttpError } from "@/services/http/errors";
 import DatasetDetailPage from "../DatasetDetailPage";
 
@@ -875,5 +876,16 @@ describe("DatasetDetailPage for a dataset that cannot be opened", () => {
     await act(async () => { fireEvent.click(screen.getByText("confirm: Delete dataset")); });
 
     expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ title: "Delete failed", message: "Your access is read only." }));
+  });
+
+  it("shows why a sync was refused", async () => {
+    mockDatasets = [{ id: "ds-1", name: "Contracts", connection_id: "c-1" }];
+    mockCognify.mockRejectedValue(new HttpError(403, "Forbidden", "Your access is read only."));
+    render(<MantineProvider><DatasetDetailPage datasetId="ds-1" /></MantineProvider>);
+    const sync = await screen.findByRole("button", { name: "Sync" });
+    await waitFor(() => expect(sync).toBeEnabled());
+    await act(async () => { fireEvent.click(sync); });
+
+    expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ title: "Sync failed", message: "Your access is read only." }));
   });
 });
