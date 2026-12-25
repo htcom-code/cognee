@@ -8,6 +8,7 @@ from cognee.modules.users.models import Role, User, UserRole
 from cognee.modules.users.permissions.methods.has_user_management_permission import (
     has_user_management_permission,
 )
+from cognee.modules.users.system_accounts.kind import shown_name
 
 
 async def get_users_in_role(tenant_id: UUID, role_id: UUID, user: User):
@@ -59,7 +60,7 @@ async def get_users_in_role(tenant_id: UUID, role_id: UUID, user: User):
             user_list.append(
                 {
                     "id": str(member.id),
-                    "name": member.name or member.email,
+                    "name": shown_name(member),
                 }
             )
 

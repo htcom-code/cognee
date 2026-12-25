@@ -35,6 +35,7 @@ from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.methods import get_default_user, get_visible_user_ids
 from cognee.modules.users.models import User
 from cognee.modules.users.permissions.methods import get_permitted_dataset_ids
+from cognee.modules.users.system_accounts.kind import shown_name
 from cognee.modules.users.tenants.methods.get_users_in_tenant import get_users_in_tenant
 from cognee.shared.logging_utils import get_logger
 
@@ -163,7 +164,7 @@ async def _resolve_scope_emails(
     """
     base_ids = list(visible_user_ids)
     email_by_id: dict[UUIDType, str] = {uid: "unknown" for uid in base_ids}
-    email_by_id[user.id] = user.name or user.email
+    email_by_id[user.id] = shown_name(user)
 
     tenant_member_ids: list[UUIDType] = []
     if user.tenant_id is not None:

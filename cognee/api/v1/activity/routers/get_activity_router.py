@@ -466,6 +466,7 @@ def get_activity_router() -> APIRouter:
         from cognee.modules.search.models.Query import Query
         from cognee.modules.users.models import User
         from cognee.modules.users.models.UserApiKey import UserApiKey
+        from cognee.modules.users.system_accounts.kind import shown_name
 
         visible_ids = await get_visible_user_ids(user.id)
 
@@ -529,7 +530,7 @@ def get_activity_router() -> APIRouter:
 
         agents = []
         for u in all_users:
-            email = u.name or u.email or ""
+            email = shown_name(u) or ""
             is_agent = email.endswith("@cognee.agent")
             is_default = email == "default_user@example.com"
 

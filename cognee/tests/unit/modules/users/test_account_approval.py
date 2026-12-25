@@ -7,6 +7,7 @@ Accounts sign in with real credentials here, since that is what is tested.
 """
 
 import asyncio
+import importlib
 import json
 import pathlib
 import re
@@ -90,6 +91,9 @@ def _isolated_db():
 def _settings(monkeypatch):
     for name, value in SETTINGS.items():
         monkeypatch.setenv(name, value)
+    # Whatever the environment was when an earlier test imported it.
+    module = importlib.import_module("cognee.modules.users.methods.get_authenticated_user")
+    monkeypatch.setattr(module, "REQUIRE_AUTHENTICATION", True)
 
 
 @pytest.fixture
@@ -417,8 +421,6 @@ def test_the_server_does_not_start_when_nobody_could_approve(empty_server, monke
 
 
 def test_it_needs_authentication(monkeypatch):
-    import importlib
-
     module = importlib.import_module("cognee.modules.users.methods.get_authenticated_user")
     monkeypatch.setattr(module, "REQUIRE_AUTHENTICATION", False)
     with pytest.raises(ValueError, match="needs authentication"):

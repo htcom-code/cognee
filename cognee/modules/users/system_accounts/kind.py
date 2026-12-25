@@ -28,7 +28,7 @@ def account_kind(user: User) -> Literal["person", "agent", "system"]:
 
 def shown_name(user: User) -> str:
     """How an account is shown: a system account's address is made up and means nothing."""
-    return user.name or user.email
+    return getattr(user, "name", None) or user.email
 
 
 def shown_name_column():
