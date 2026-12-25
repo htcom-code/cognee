@@ -39,7 +39,7 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang={await getLocale()} className="h-full" {...mantineHtmlProps}>
+    <html lang={await getLocale()} className="h-full" style={{ backgroundColor: "#111111" }} {...mantineHtmlProps}>
       <head>
         <RuntimeConfigScript />
       </head>

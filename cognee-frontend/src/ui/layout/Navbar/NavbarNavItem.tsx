@@ -32,11 +32,12 @@ function matches(pathname: string, link: string): boolean {
 export default function NavbarNavItem({ item, pathname, railed, isLocked }: NavbarNavItemProps): React.JSX.Element {
   const t = useTranslations("navigation");
   const text = t(item.text);
-  const isActive = matches(pathname, item.link);
   const children = item.children ?? [];
+  const childIsOpen = children.some((child) => matches(pathname, child.link));
+  const isActive = matches(pathname, item.link) && !childIsOpen;
   // A submenu stays collapsed until the user is inside the parent's subtree —
   // its children only add depth once they are one click away anyway.
-  const expanded = isActive || children.some((child) => matches(pathname, child.link));
+  const expanded = isActive || childIsOpen;
 
   if (isLocked(item.link)) {
     return (
@@ -58,15 +59,17 @@ export default function NavbarNavItem({ item, pathname, railed, isLocked }: Navb
         text={item.count ? `${text} (${item.count})` : text}
         link={item.link}
         isActive={isActive}
+        isOpen={childIsOpen}
         collapsed={railed}
-        icon={item.icon({ active: isActive })}
+        icon={item.icon({ active: isActive || childIsOpen })}
       />
-      {expanded &&
-        children.map((child) => (
-          <div key={child.link} style={railed ? undefined : { paddingLeft: 14 }}>
-            <NavbarNavItem item={child} pathname={pathname} railed={railed} isLocked={isLocked} />
-          </div>
-        ))}
+      {expanded && children.length > 0 && (
+        <div className="flex flex-col gap-1" style={railed ? undefined : { paddingLeft: 14 }}>
+          {children.map((child) => (
+            <NavbarNavItem key={child.link} item={child} pathname={pathname} railed={railed} isLocked={isLocked} />
+          ))}
+        </div>
+      )}
     </>
   );
 }

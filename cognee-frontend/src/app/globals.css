@@ -67,15 +67,23 @@
   --cognee-terminal-dot: #351A4B;
 }
 
-body {
-  /* Same base and grid as the app shell (CustomAppShell) so route-transition
-     loading states, overscroll, and error boundaries match it instead of
-     flashing the old light design. */
+/* The document itself is dark, with the base and grid of the app shell
+   (CustomAppShell): it is what shows during a change of page, on overscroll, and
+   behind every screen that paints no background of its own. On html, so that it
+   covers a page longer than the window. The root layout repeats the colour inline,
+   for the paint before this file has loaded. */
+html {
   background-color: #111111;
   background-image:
     linear-gradient(rgba(244, 244, 244, 0.10) 1px, transparent 1px),
     linear-gradient(90deg, rgba(244, 244, 244, 0.10) 1px, transparent 1px);
   background-size: 16px 16px;
+}
+
+/* Mantine sets body to its own colour, white in the light scheme, in a file that
+   loads after this one. The longer selector wins whatever the order. */
+html > body {
+  background-color: transparent;
 }
 
 html,
