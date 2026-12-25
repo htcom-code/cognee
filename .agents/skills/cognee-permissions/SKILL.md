@@ -199,9 +199,16 @@ isolation; `REQUIRE_AUTHENTICATION=false` with access control on is ignored
 - **Creating a tenant** is for the superuser and whoever manages one already
   (`authorized_create_tenant`). `create_tenant` itself does not check, for
   startup code and scripts.
+- **Account approval** (`ACCOUNT_APPROVAL`, `cognee/modules/users/approval/`).
+  `users.account_status` is NULL for an approved account; a "waiting" or
+  "rejected" one is inactive as well. `get_authenticated_user` refuses these,
+  and whoever is in no team; only the routes below `/account` accept them, through
+  `get_account_holder`. A decision writes its `access_events` row in its own
+  transaction (`record_event`), and a trigger keeps the table append-only.
 - **A new route or MCP tool** has to be classified in
   `cognee/tests/unit/modules/users/test_managing_routes.py`, or in the MCP
-  server's `src/access.py` and `team_access/mcp_tools.py`.
+  server's `src/access.py` and `team_access/mcp_tools.py`. A route without a
+  sign-in, or one about accounts, also in `test_account_approval.py`.
 - **Grant/revoke endpoints** ride the permissions router
   (`POST`/`DELETE /permissions/capabilities/{principal_id}`) and are gated by
   capabilities of their own: granting needs `grant_capabilities`, revoking
