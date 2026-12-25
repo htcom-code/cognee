@@ -12,7 +12,8 @@ state — so this single instance is safe to share across every retry decorator.
 
 Which failures are retried at all is a separate concern (``llm_retry_condition``):
 authentication, not-found, cancellation, a parameter litellm will not send to the
-model, payment/budget exhaustion, and quota/billing exhaustion are terminal, while
+model, payment/budget exhaustion, quota/billing exhaustion, and an answer cut off
+for length are terminal, while
 transient provider failures remain retryable.
 """
 
@@ -21,6 +22,7 @@ import asyncio
 from tenacity import retry_if_exception, stop_after_attempt, stop_after_delay
 
 from cognee.infrastructure.llm.exceptions import (
+    LLMOutputTruncatedError,
     LLMPaymentRequiredError,
     LLMQuotaExceededError,
     is_budget_exhausted_error,
@@ -76,6 +78,8 @@ def should_retry_llm_exception(error: BaseException) -> bool:
         asyncio.CancelledError,
         LLMQuotaExceededError,
         LLMPaymentRequiredError,
+        # The same request gets the same cut answer.
+        LLMOutputTruncatedError,
         litellm.exceptions.NotFoundError,
         litellm.exceptions.AuthenticationError,
         # Raised before any request is sent: the same call can never succeed.

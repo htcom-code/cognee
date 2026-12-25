@@ -39,6 +39,7 @@ from cognee.tasks.graph.exceptions import (
     InvalidGraphModelError,
     InvalidOntologyAdapterError,
 )
+from cognee.tasks.graph.extract_graph_in_parts import extract_graph_in_parts
 
 logger = get_logger("extract_graph_from_data")
 
@@ -247,6 +248,9 @@ async def extract_graph_from_data(
 ) -> list[DocumentChunk]:
     """
     Extracts and integrates a knowledge graph from the text content of document chunks using a specified graph model.
+
+    A chunk whose graph answer is cut off for length is extracted in parts
+    (``extract_graph_in_parts``); the stored chunk is not changed.
     """
     pipeline_name = ctx.pipeline_name if ctx else None
 
@@ -265,13 +269,18 @@ async def extract_graph_from_data(
         temporal_hints = await _temporal_hints_for(data_chunks)
 
         async def extract_chunk_graph(chunk, hints):
-            with chunk_scope(chunk.id):
-                return await extract_content_graph(
-                    chunk.text,
+            def extract(text):
+                return extract_content_graph(
+                    text,
                     graph_model,
                     custom_prompt=custom_prompt,
                     temporal_hints=hints,
                     **kwargs,
+                )
+
+            with chunk_scope(chunk.id):
+                return await extract_graph_in_parts(
+                    chunk.text, graph_model, extract, getattr(chunk, "document_name", None)
                 )
 
         with pipeline_stage("extraction"):

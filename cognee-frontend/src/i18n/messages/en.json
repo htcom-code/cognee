@@ -815,7 +815,8 @@
       "agentAccess": "An agent has the access of the person who created it.",
       "memberNotFound": "User not found in this team.",
       "modelNotOffered": "This server does not offer the model {model}.",
-      "modelRemoved": "The model {model} this team chose is no longer available on this server. Nothing was sent to another model. The team's owner or an admin can choose again in Settings > LLM."
+      "modelRemoved": "The model {model} this team chose is no longer available on this server. Nothing was sent to another model. The team's owner or an admin can choose again in Settings > LLM.",
+      "answerTooLong": "The answer of the model {model} was cut off for length while building the graph of the document {document}, so the graph was not built. This is fixed in the server's settings: ask the operator to give the model a larger context window or to lower the piece size (DEFAULT_CHUNK_SIZE), then build again."
     },
     "connection": "Connection Error",
     "tryAgain": "Try again",

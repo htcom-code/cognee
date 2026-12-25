@@ -313,6 +313,40 @@ class LLMEmptyResponseError(CogneeSystemError):
         )
 
 
+class LLMOutputTruncatedError(CogneeSystemError):
+    """Raised when a structured-output answer ended for length and cannot be parsed.
+
+    The model ran out of room: its output limit, or what its context window had left
+    after the prompt. Never retried: the same request gets the same cut answer.
+    Graph extraction splits the text instead (``extract_graph_in_parts``).
+    """
+
+    def __init__(
+        self,
+        model: str,
+        prompt_tokens: int | None = None,
+        completion_tokens: int | None = None,
+    ) -> None:
+        self.model = model
+        self.prompt_tokens = prompt_tokens
+        self.completion_tokens = completion_tokens
+        super().__init__(
+            message=(
+                f"LLM model {model} ran out of room before its answer was complete "
+                f"(finish_reason=length, prompt_tokens={prompt_tokens}, "
+                f"completion_tokens={completion_tokens})."
+            ),
+            name="LLMOutputTruncatedError",
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            # Graph extraction recovers from it by splitting; whoever gives up logs.
+            log=False,
+            remediation=(
+                "Give the model more room (a larger context window or output limit) "
+                "or send it less text."
+            ),
+        )
+
+
 class ProviderNotDeducibleError(CogneeValidationError):
     """
     Raised when ``llm_provider`` is not set and cannot be inferred from the

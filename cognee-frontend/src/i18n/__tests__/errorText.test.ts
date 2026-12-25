@@ -34,6 +34,19 @@ describe("errorText", () => {
     expect(errorText(refusal, korean)).toBe("권한이 없습니다");
   });
 
+  it("says why a graph was not built when the model's answer was cut off, from a failed build's stored reason", () => {
+    const stored =
+      "GraphExtractionAnswerTooLongError: The answer of model ollama_chat/qwen3.5:9b did not fit while extracting the graph of " +
+      "document 'handbook'. Its last try ended for length after 12240 answer tokens on a prompt of 4144 tokens; the text was " +
+      "already cut 2 times, down to 512 characters. (Status code: 422) Fix: Give the model a larger context window; caused by LLMOutputTruncatedError: L…";
+
+    expect(errorText(stored, korean)).toBe(
+      "handbook 문서의 그래프를 만드는 중 ollama_chat/qwen3.5:9b 모델의 답이 길이 제한에 걸려 끊겼고, 그래서 그래프를 만들지 못했습니다. " +
+        "서버 설정으로 고쳐야 합니다. 운영자에게 모델의 컨텍스트 크기를 늘리거나 조각 크기(DEFAULT_CHUNK_SIZE)를 줄여 달라고 한 뒤 다시 만드세요.",
+    );
+    expect(errorText(stored, english)).toContain("was cut off for length while building the graph of the document handbook");
+  });
+
   it("tells a limited member what limits them and who can change it", () => {
     const refusal = "Your access to this team is read only. The team's owner and admins can change that. [PermissionDeniedError]";
     expect(errorText(refusal, korean)).toBe("이 팀에서는 읽기 권한만 있습니다. 팀의 소유자와 관리자가 권한을 바꿀 수 있습니다.");
