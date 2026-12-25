@@ -37,8 +37,8 @@ export interface Workspace {
 }
 
 interface FilterContextValue {
-  // Workspace
-  workspace: Workspace;
+  // Workspace; null until it is known which one the account works in
+  workspace: Workspace | null;
   workspaces: Workspace[];
   setWorkspace: (ws: Workspace) => void;
 
@@ -81,8 +81,8 @@ const DEFAULT_WORKSPACES: Workspace[] = [
 ];
 
 const FilterContext = createContext<FilterContextValue>({
-  workspace: DEFAULT_WORKSPACES[0],
-  workspaces: DEFAULT_WORKSPACES,
+  workspace: null,
+  workspaces: [],
   setWorkspace: () => {},
   selectedAgent: null,
   selectedDataset: null,
@@ -252,9 +252,9 @@ export function FilterProvider({ children }: { children: ReactNode }) {
 
   // Build workspaces from available tenants
   const tenantWorkspaces = useMemo<Workspace[]>(() => {
-    if (availableTenants.length === 0) return DEFAULT_WORKSPACES;
+    if (availableTenants.length === 0) return tenant ? DEFAULT_WORKSPACES : [];
     return availableTenants.map((t) => toWorkspace(t.id, t.name));
-  }, [availableTenants]);
+  }, [availableTenants, tenant]);
 
   // Persisted workspace selection. A plain effect flashes the hardcoded
   // default for one frame first; a lazy useState initializer reading
@@ -280,7 +280,7 @@ export function FilterProvider({ children }: { children: ReactNode }) {
   // an extra render round-trip (persistedSelection settles -> this recomputes
   // -> the effect fires -> the mirror updates) for the same flash this exists
   // to avoid.
-  const workspace = useMemo(() => {
+  const workspace = useMemo<Workspace | null>(() => {
     if (tenant) {
       const listed = tenantWorkspaces.find((ws) => ws.id === tenant.tenant_id);
       if (listed) return listed;
@@ -288,14 +288,13 @@ export function FilterProvider({ children }: { children: ReactNode }) {
       if (availableTenants.length === 0 && tenant.tenant_id !== NO_TEAM_ID) return toWorkspace(tenant.tenant_id, tenant.tenant_name);
       return tenantWorkspaces[0];
     }
-    // tenant not resolved yet — prefer the persisted selection over the
-    // hardcoded personal default so a user on another workspace never sees
-    // "Personal workspace" flash first. Once this account's list is in, a
+    // tenant not resolved yet — show the persisted selection, or nothing: a
+    // name guessed here would be another workspace's. Once this account's list is in, a
     // selection outside it is another account's leftover (a login without a
     // sign-out keeps localStorage) and must not be shown.
     const persistedIsOurs = availableTenants.length === 0
       || availableTenants.some((t) => t.id === persistedSelection?.id);
-    return (persistedIsOurs ? persistedSelection : null) ?? tenantWorkspaces[0];
+    return (persistedIsOurs ? persistedSelection : null) ?? tenantWorkspaces[0] ?? null;
   }, [tenant, tenantWorkspaces, persistedSelection, availableTenants]);
 
   // Window-focus refetch, retry-with-backoff, and interval polling are all

@@ -48,8 +48,9 @@ export default async function localFetch(url: URL | RequestInfo, options: Reques
     .then((response) => {
       console.log(`[LOCAL-API] ← ${method} ${fullUrl} — ${response.status} ${response.statusText}`);
       // Keep the HTTP status so callers can handle conflicts, rate limits, etc.
-      // Authentication failures still follow the local sign-in redirect below.
-      if (!response.ok && response.status !== 401 && response.status !== 403) {
+      // A 403 is one of them: the user is signed in and may not do this. Only a 401 follows
+      // the local sign-in redirect below.
+      if (!response.ok && response.status !== 401) {
         return toHttpError(response);
       }
       return handleServerErrors(response, null, false);

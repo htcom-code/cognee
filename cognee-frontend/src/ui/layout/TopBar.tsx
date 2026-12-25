@@ -113,7 +113,7 @@ export default function TopBar() {
   // spell out and avoid. When the two disagree there is nothing trustworthy to
   // say, so the badge says nothing.
   const connectedId = tenant?.tenant_id;
-  const triggerIsConnected = !!connectedId && connectedId === workspace.id;
+  const triggerIsConnected = !!connectedId && connectedId === workspace?.id;
   const connectedInfo = availableTenants.find((t) => t.id === connectedId);
   const triggerBadgeState: WorkspaceBadgeState = !triggerIsConnected
     ? "active"
@@ -137,11 +137,18 @@ export default function TopBar() {
         {/* 1. Workspace switcher */}
         <Dropdown
           trigger={
-            <div className="flex items-center" style={{ gap: 6 }}>
-              <WorkspaceBadge initial={workspace.initial} color={workspace.color} size={20} state={triggerBadgeState} />
-              <span style={{ fontSize: 14, fontWeight: 500, color: "#EDECEA", flexShrink: 0 }}>{workspace.id === "personal" ? t("personalWorkspace") : workspace.name}</span>
-              <Chevron />
-            </div>
+            workspace ? (
+              <div className="flex items-center" style={{ gap: 6 }}>
+                <WorkspaceBadge initial={workspace.initial} color={workspace.color} size={20} state={triggerBadgeState} />
+                <span style={{ fontSize: 14, fontWeight: 500, color: "#EDECEA", flexShrink: 0 }}>{workspace.id === "personal" ? t("personalWorkspace") : workspace.name}</span>
+                <Chevron />
+              </div>
+            ) : (
+              <div role="status" aria-label={t("loadingWorkspace")} className="flex items-center" style={{ gap: 6 }}>
+                <span style={{ width: 20, height: 20, borderRadius: 4, background: "rgba(255,255,255,0.1)" }} />
+                <span style={{ width: 96, height: 12, borderRadius: 4, background: "rgba(255,255,255,0.1)" }} />
+              </div>
+            )
           }
           width={220}
         >
@@ -168,7 +175,7 @@ export default function TopBar() {
             // no-op anyway.
             const wakeFailed = !blocked && tenant?.tenant_id === ws.id && wakeState === "failed";
             return (
-              <div key={ws.id} onClick={() => !blocked && setWorkspace(ws)} className={blocked ? "" : "cursor-pointer"} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 6, background: workspace.id === ws.id ? "rgba(188,155,255,0.20)" : "transparent", opacity: blocked ? 0.5 : 1, cursor: blocked ? "default" : "pointer" }}>
+              <div key={ws.id} onClick={() => !blocked && setWorkspace(ws)} className={blocked ? "" : "cursor-pointer"} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 6, background: workspace?.id === ws.id ? "rgba(188,155,255,0.20)" : "transparent", opacity: blocked ? 0.5 : 1, cursor: blocked ? "default" : "pointer" }}>
                 <WorkspaceBadge
                   initial={ws.initial}
                   color={ws.color}
@@ -176,7 +183,7 @@ export default function TopBar() {
                   state={blocked ? "blocked" : isWaking ? "waking" : (asleep || wakeFailed) ? "asleep" : "active"}
                 />
                 <div style={{ display: "flex", flexDirection: "column" }}>
-                  <span style={{ fontSize: 13, fontWeight: workspace.id === ws.id ? 500 : 400, color: blocked ? "#71717A" : workspace.id === ws.id ? "rgba(188,155,255,0.60)" : "#EDECEA" }}>{ws.id === "personal" ? t("personalWorkspace") : ws.name}</span>
+                  <span style={{ fontSize: 13, fontWeight: workspace?.id === ws.id ? 500 : 400, color: blocked ? "#71717A" : workspace?.id === ws.id ? "rgba(188,155,255,0.60)" : "#EDECEA" }}>{ws.id === "personal" ? t("personalWorkspace") : ws.name}</span>
                   {blocked && <span style={{ fontSize: 10, color: "rgba(237,236,234,0.55)" }}>No active subscription</span>}
                   {(asleep || isWaking || wakeFailed) && (
                     <span style={{ fontSize: 10, color: "rgba(237,236,234,0.55)" }}>
@@ -184,7 +191,7 @@ export default function TopBar() {
                     </span>
                   )}
                 </div>
-                {workspace.id === ws.id && !blocked && <Check />}
+                {workspace?.id === ws.id && !blocked && <Check />}
               </div>
             );
           })}

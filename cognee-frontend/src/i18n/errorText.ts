@@ -14,6 +14,8 @@ export const KNOWN_ERRORS: readonly [RegExp, ErrorKey, ...string[]][] = [
   [/^Session expired$/, "sessionExpired"],
   [/^Forbidden$/, "forbidden"],
   [/^Not authorized(?: (?:for|to read) this dataset)?$/, "forbidden"],
+  [/^Request owner does not have (?:necessary )?permission: \[\w+\] for (?:all datasets requested|any dataset)\.$/, "forbidden"],
+  [/^User does not have permission on documents\.$/, "forbidden"],
   [/^Internal Server Error$/, "server"],
   [/^Cannot connect to the Cognee server at (.+)\. Is it running\?$/, "cannotConnect", "url"],
   [/^Failed to connect to local backend$/, "backendFailed"],
@@ -71,8 +73,10 @@ const PROVIDER_NAMES: Record<string, string> = { google_drive: "Google Drive", g
 
 /** An error message in the reader's language; one that is not known stays as the server wrote it. */
 export function errorText(message: string, t: Translator<"errors">): string {
+  // The API ends its messages with the name of the error: "… [PermissionDeniedError]".
+  const text = message.trim().replace(/ \[\w+\]$/, "");
   for (const [pattern, key, ...names] of KNOWN_ERRORS) {
-    const match = pattern.exec(message.trim());
+    const match = pattern.exec(text);
     if (!match) continue;
     const values = Object.fromEntries(names.map((name, index) => [name, match[index + 1]]));
     if (values.provider) values.provider = PROVIDER_NAMES[values.provider] ?? values.provider;

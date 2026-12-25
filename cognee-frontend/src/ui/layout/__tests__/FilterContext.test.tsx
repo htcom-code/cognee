@@ -89,7 +89,19 @@ describe("FilterContext", () => {
 
     const { result } = renderHook(() => useFilter(), { wrapper: Wrapper });
 
-    await waitFor(() => expect(result.current.workspace.name).toBe("Workspace 2"));
+    await waitFor(() => expect(result.current.workspace?.name).toBe("Workspace 2"));
+  });
+
+  it("names no workspace while it is not known which one the account works in", async () => {
+    mockUseTenant.mockReturnValue({ ...READY_TENANT, tenant: null, tenantReady: false, availableTenants: [] });
+
+    const { result, rerender } = renderHook(() => useFilter(), { wrapper: Wrapper });
+    expect(result.current.workspace).toBeNull();
+    expect(result.current.workspaces).toEqual([]);
+
+    mockUseTenant.mockReturnValue({ ...READY_TENANT, tenant: { tenant_id: "local", tenant_name: "local" }, availableTenants: [] });
+    rerender();
+    expect(result.current.workspace?.name).toBe("Personal workspace");
   });
 
   it("uses the resolved tenant once it loads, even if it differs from the persisted selection", async () => {
@@ -107,7 +119,7 @@ describe("FilterContext", () => {
 
     const { result } = renderHook(() => useFilter(), { wrapper: Wrapper });
 
-    await waitFor(() => expect(result.current.workspace.name).toBe("Personal Workspace"));
+    await waitFor(() => expect(result.current.workspace?.name).toBe("Personal Workspace"));
   });
 
   it("does not show a persisted selection that belongs to another account once this account's workspaces are known", async () => {
@@ -125,7 +137,7 @@ describe("FilterContext", () => {
 
     const { result } = renderHook(() => useFilter(), { wrapper: Wrapper });
 
-    await waitFor(() => expect(result.current.workspace.name).toBe("Personal Workspace"));
+    await waitFor(() => expect(result.current.workspace?.name).toBe("Personal Workspace"));
   });
 });
 
@@ -133,11 +145,11 @@ describe("FilterContext agents roster", () => {
   it("shows the team of a self-hosted account, which has no tenant list", () => {
     mockUseTenant.mockReturnValue({ ...READY_TENANT, tenant: { tenant_id: "t-9", tenant_name: "Example" }, availableTenants: [] });
     const { result, rerender } = renderHook(() => useFilter(), { wrapper: Wrapper });
-    expect(result.current.workspace.name).toBe("Example");
+    expect(result.current.workspace?.name).toBe("Example");
 
     mockUseTenant.mockReturnValue({ ...READY_TENANT, tenant: { tenant_id: "local", tenant_name: "local" }, availableTenants: [] });
     rerender();
-    expect(result.current.workspace.name).toBe("Personal workspace");
+    expect(result.current.workspace?.name).toBe("Personal workspace");
   });
 
   it("fetches the roster once the tenant is ready", async () => {

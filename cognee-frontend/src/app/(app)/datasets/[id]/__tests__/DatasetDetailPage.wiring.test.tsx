@@ -138,6 +138,7 @@ jest.mock("@/ui/elements/DeleteConfirmModal", () => ({
   ),
 }));
 
+import { HttpError } from "@/services/http/errors";
 import DatasetDetailPage from "../DatasetDetailPage";
 
 async function renderPage(): Promise<void> {
@@ -846,5 +847,33 @@ describe("DatasetDetailPage choice wiring", () => {
 
       expect(mockPush).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("DatasetDetailPage for a dataset that cannot be opened", () => {
+  it.each([403, 404])("says so, the same way for any reason, and leads back (%i)", async (status) => {
+    mockGetData.mockRejectedValue(new HttpError(status, "", "reason of the server"));
+    render(<DatasetDetailPage datasetId="ds-1" />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("This dataset can't be openedIt doesn't exist, or you don't have access to it.");
+    expect(screen.getByRole("link", { name: "Back to datasets" })).toHaveAttribute("href", "/datasets");
+    expect(screen.queryByText("pick model")).not.toBeInTheDocument();
+  });
+
+  it("keeps the page when the server fails", async () => {
+    mockGetData.mockRejectedValue(new HttpError(500, "", "down"));
+    await renderPage();
+
+    expect(screen.queryByText("This dataset can't be opened")).not.toBeInTheDocument();
+  });
+
+  it("shows why a dataset was not deleted", async () => {
+    mockDatasets = [{ id: "ds-1", name: "Contracts" }];
+    mockDeleteDataset.mockRejectedValue(new HttpError(403, "Forbidden", "Your access is read only."));
+    await renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await act(async () => { fireEvent.click(screen.getByText("confirm: Delete dataset")); });
+
+    expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ title: "Delete failed", message: "Your access is read only." }));
   });
 });

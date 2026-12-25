@@ -29,6 +29,11 @@ describe("errorText", () => {
     expect(errorText("google_drive is not connected", korean)).toContain("Google Drive");
   });
 
+  it("knows a refusal of the API, which ends with the name of the error", () => {
+    const refusal = "Request owner does not have necessary permission: [delete] for all datasets requested. [PermissionDeniedError]";
+    expect(errorText(refusal, korean)).toBe("권한이 없습니다");
+  });
+
   it("leaves a message it does not know as the server wrote it", () => {
     expect(errorText("column \"x\" does not exist", korean)).toBe("column \"x\" does not exist");
   });

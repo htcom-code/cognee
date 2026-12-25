@@ -1,7 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { withBasePath } from "@/utils/withBasePath";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
@@ -9,6 +8,11 @@ import { useFilter } from "@/ui/layout/FilterContext";
 import { listSessions, sumTokens, type SessionRow } from "@/modules/sessions/getSessions";
 import { trackEvent, TrackPageView } from "@/modules/analytics";
 import { errorText } from "@/i18n/errorText";
+import { notifyError } from "@/utils/notifyError";
+import DeleteConfirmModal from "@/ui/elements/DeleteConfirmModal";
+import ModalShell from "@/ui/elements/ModalShell";
+import PageLoading from "@/ui/elements/PageLoading";
+import { inputStyle } from "@/ui/elements/panelTokens";
 import { timeAgo } from "@/utils/timeAgo";
 
 interface Agent {
@@ -34,9 +38,9 @@ interface Dataset { id: string; name: string; ownerId?: string }
 
 function StatusBadge({ status }: { status: string }) {
   const t = useTranslations("connections");
-  const color = status === "LIVE" ? "#22C55E" : status === "STAGING" ? "#F59E0B" : "#A1A1AA";
+  const color = status === "LIVE" ? "#22C55E" : status === "STAGING" ? "#F59E0B" : "rgba(237,236,234,0.55)";
   const label = t(status === "LIVE" ? "live" : status === "STAGING" ? "staging" : "inactive");
-  const textColor = status === "LIVE" ? "#16A34A" : status === "STAGING" ? "#D97706" : "#71717A";
+  const textColor = status === "LIVE" ? "#22C55E" : status === "STAGING" ? "#F59E0B" : "rgba(237,236,234,0.55)";
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 12, fontWeight: 600, color: textColor }}>
       <span style={{ width: 6, height: 6, borderRadius: "50%", background: color }} />
@@ -58,13 +62,13 @@ function OrgIcon() {
 }
 
 function HoverTooltip({ label, items }: { label: string; items: string[] }) {
-  if (items.length === 0) return <span style={{ fontSize: 13, color: "#A1A1AA" }}>—</span>;
+  if (items.length === 0) return <span style={{ fontSize: 13, color: "rgba(237,236,234,0.55)" }}>—</span>;
   return (
-    <span style={{ position: "relative", fontSize: 13, color: "#6510F4", cursor: "default" }} className="hover-tooltip-trigger">
+    <span style={{ position: "relative", fontSize: 13, color: "#BC9BFF", cursor: "default" }} className="hover-tooltip-trigger">
       {label}
       <span className="hover-tooltip-popup" style={{
         display: "none", position: "absolute", bottom: "calc(100% + 6px)", left: "50%", transform: "translateX(-50%)",
-        background: "#18181B", color: "#fff", borderRadius: 6, padding: "6px 10px", fontSize: 12, whiteSpace: "nowrap",
+        background: "#1a1a1a", color: "#EDECEA", border: "1px solid rgba(255,255,255,0.15)", borderRadius: 6, padding: "6px 10px", fontSize: 12, whiteSpace: "nowrap",
         zIndex: 50, pointerEvents: "none", lineHeight: "18px",
       }}>
         {items.map((name, i) => <span key={i} style={{ display: "block" }}>{name}</span>)}
@@ -191,6 +195,7 @@ export default function ConnectionsPage() {
       });
     } catch (err) {
       console.error("Share failed:", err);
+      notifyError(t("shareFailed"), err, tErr);
     } finally {
       setSharing(false);
     }
@@ -221,6 +226,24 @@ export default function ConnectionsPage() {
     }
   }
 
+  async function handleDeleteAgent(agent: Agent) {
+    if (!cogniInstance) return;
+    setDeletingAgent(true);
+    try {
+      const res = await cogniInstance.fetch(`/v1/agents/${agent.id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error(`Failed to delete agent (${res.status})`);
+      trackEvent({ pageName: "Connections", eventName: "agent_deleted", additionalProperties: { agent_id: agent.id, agent_type: agent.agent_type } });
+      setAgents((prev) => prev.filter((a) => a.id !== agent.id));
+      setSelectedAgentId(null);
+      setShowDeleteAgentModal(false);
+    } catch (err) {
+      console.error("Delete agent failed:", err);
+      notifyError(t("deleteFailed"), err, tErr);
+    } finally {
+      setDeletingAgent(false);
+    }
+  }
+
   function closeCreateAgentModal() {
     setShowCreateAgentModal(false);
     setCreateAgentName("");
@@ -230,7 +253,7 @@ export default function ConnectionsPage() {
   }
 
   if (loading || isInitializing) {
-    return <><TrackPageView page="Connections" /><div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", background: "#FFFFFF" }}><video src={withBasePath("/videos/mascot-waiting.mp4")} autoPlay loop muted playsInline style={{ width: 200, height: "auto" }} /></div></>;
+    return <><TrackPageView page="Connections" /><PageLoading name={t("title")} /></>;
   }
 
   const TABS: { id: Tab; label: string; icon: React.ReactNode }[] = [
@@ -244,8 +267,8 @@ export default function ConnectionsPage() {
       {/* Header */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-          <h1 style={{ fontSize: 20, fontWeight: 300, color: "#18181B", margin: 0, fontFamily: '"TWK Lausanne", system-ui, sans-serif' }}>{t("title")}</h1>
-          <span style={{ fontSize: 14, color: "#71717A" }}>{t("subtitle")}</span>
+          <h1 style={{ fontSize: 20, fontWeight: 300, color: "#EDECEA", margin: 0, fontFamily: '"TWK Lausanne", system-ui, sans-serif' }}>{t("title")}</h1>
+          <span style={{ fontSize: 14, color: "rgba(237,236,234,0.55)" }}>{t("subtitle")}</span>
         </div>
         <Link
           href="#"
@@ -262,7 +285,7 @@ export default function ConnectionsPage() {
       </div>
 
       {/* Tabs */}
-      <div style={{ display: "flex", gap: 0, borderBottom: "1px solid #E4E4E7" }}>
+      <div style={{ display: "flex", gap: 0, borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
         {TABS.map((t) => (
           <button
             key={t.id}
@@ -271,13 +294,13 @@ export default function ConnectionsPage() {
             style={{
               display: "flex", alignItems: "center", gap: 6,
               padding: "10px 20px",
-              background: "none", border: "none", borderBottom: tab === t.id ? "2px solid #6510F4" : "2px solid transparent",
+              background: "none", border: "none", borderBottom: tab === t.id ? "2px solid #BC9BFF" : "2px solid transparent",
               fontSize: 14, fontWeight: tab === t.id ? 500 : 400,
-              color: tab === t.id ? "#6510F4" : "#71717A",
+              color: tab === t.id ? "#BC9BFF" : "rgba(237,236,234,0.55)",
               fontFamily: "inherit", marginBottom: -1,
             }}
           >
-            <span style={{ color: tab === t.id ? "#6510F4" : "#A1A1AA" }}>{t.icon}</span>
+            <span style={{ color: tab === t.id ? "#BC9BFF" : "rgba(237,236,234,0.55)" }}>{t.icon}</span>
             {t.label}
           </button>
         ))}
@@ -289,192 +312,155 @@ export default function ConnectionsPage() {
         const sharedDs = datasets.filter((d) => d.id in currentPerms || d.ownerId === selectedAgent.id);
         const unsharedDs = datasets.filter((d) => !(d.id in currentPerms) && d.ownerId !== selectedAgent.id);
         return (
-          <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.3)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={() => setShowShareModal(false)}>
-            <div onClick={(e) => e.stopPropagation()} style={{ background: "#fff", borderRadius: 12, padding: 24, width: 480, maxHeight: "80vh", display: "flex", flexDirection: "column", gap: 16, boxShadow: "0 16px 48px rgba(0,0,0,0.12)" }}>
-              <h2 style={{ fontSize: 18, fontWeight: 600, color: "#18181B", margin: 0 }}>{t("manageAccess")}</h2>
-              <p style={{ fontSize: 13, color: "#71717A", margin: 0 }}>{t.rich("shareWith", { agent: selectedAgent.agent_type, b: (chunks) => <strong>{chunks}</strong> })}</p>
+          <ModalShell width={480} label={t("manageAccess")} onClose={() => setShowShareModal(false)}>
+            <h2 style={{ fontSize: 18, fontWeight: 600, color: "#EDECEA", margin: 0 }}>{t("manageAccess")}</h2>
+            <p style={{ fontSize: 13, color: "rgba(237,236,234,0.55)", margin: 0 }}>{t.rich("shareWith", { agent: selectedAgent.agent_type, b: (chunks) => <strong>{chunks}</strong> })}</p>
 
-              {/* Shared datasets */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                <span style={{ fontSize: 11, fontWeight: 600, color: "#71717A", textTransform: "uppercase", letterSpacing: 0.3 }}>{t("hasAccess", { count: sharedDs.length })}</span>
-                <div style={{ border: "1px solid #E4E4E7", borderRadius: 8, overflow: "hidden" }}>
-                  {sharedDs.length === 0 ? (
-                    <div style={{ padding: "14px 12px", textAlign: "center", fontSize: 13, color: "#A1A1AA" }}>{t("noneShared")}</div>
-                  ) : (
-                    <div style={{ maxHeight: 180, overflowY: "auto" }}>
-                      {sharedDs.map((d) => (
-                        <div key={d.id} style={{ display: "flex", alignItems: "center", padding: "10px 12px", borderBottom: "1px solid #F4F4F5", gap: 8 }}>
-                          <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#22C55E", flexShrink: 0 }} />
-                          <span style={{ flex: 1, fontSize: 13, fontWeight: 500, color: "#18181B", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</span>
-                          <span style={{ fontSize: 11, color: "#A1A1AA", flexShrink: 0 }}>{d.ownerId === selectedAgent.id ? t("owned") : t("read")}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Unshared datasets */}
-              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                <span style={{ fontSize: 11, fontWeight: 600, color: "#71717A", textTransform: "uppercase", letterSpacing: 0.3 }}>{t("noAccess", { count: unsharedDs.length })}</span>
-                <div style={{ border: "1px solid #E4E4E7", borderRadius: 8, overflow: "hidden" }}>
-                  {unsharedDs.length === 0 ? (
-                    <div style={{ padding: "14px 12px", textAlign: "center", fontSize: 13, color: "#A1A1AA" }}>{t("allShared")}</div>
-                  ) : (
-                    <div style={{ maxHeight: 180, overflowY: "auto" }}>
-                      {unsharedDs.map((d) => (
-                        <div key={d.id} style={{ display: "flex", alignItems: "center", padding: "10px 12px", borderBottom: "1px solid #F4F4F5", gap: 8 }}>
-                          <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#D4D4D8", flexShrink: 0 }} />
-                          <span style={{ flex: 1, fontSize: 13, fontWeight: 500, color: "#18181B", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</span>
-                          <button
-                            onClick={() => handleShareDataset(selectedAgent.id, d.id)}
-                            disabled={sharing}
-                            className="cursor-pointer hover:bg-cognee-hover"
-                            style={{ background: "#fff", border: "1px solid #E4E4E7", borderRadius: 6, padding: "4px 10px", fontSize: 11, fontWeight: 500, color: "#6510F4", fontFamily: "inherit", flexShrink: 0 }}
-                          >
-                            {t("share")}
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                <button onClick={() => setShowShareModal(false)} className="cursor-pointer" style={{ background: "#6510F4", border: "none", borderRadius: 8, padding: "8px 20px", fontSize: 13, fontWeight: 500, color: "#fff", fontFamily: "inherit" }}>{t("finish")}</button>
+            {/* Shared datasets */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={{ fontSize: 11, fontWeight: 600, color: "rgba(237,236,234,0.55)", textTransform: "uppercase", letterSpacing: 0.3 }}>{t("hasAccess", { count: sharedDs.length })}</span>
+              <div style={{ border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, overflow: "hidden" }}>
+                {sharedDs.length === 0 ? (
+                  <div style={{ padding: "14px 12px", textAlign: "center", fontSize: 13, color: "rgba(237,236,234,0.55)" }}>{t("noneShared")}</div>
+                ) : (
+                  <div style={{ maxHeight: 180, overflowY: "auto" }}>
+                    {sharedDs.map((d) => (
+                      <div key={d.id} style={{ display: "flex", alignItems: "center", padding: "10px 12px", borderBottom: "1px solid rgba(255,255,255,0.07)", gap: 8 }}>
+                        <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#22C55E", flexShrink: 0 }} />
+                        <span style={{ flex: 1, fontSize: 13, fontWeight: 500, color: "#EDECEA", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</span>
+                        <span style={{ fontSize: 11, color: "rgba(237,236,234,0.55)", flexShrink: 0 }}>{d.ownerId === selectedAgent.id ? t("owned") : t("read")}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
-          </div>
+
+            {/* Unshared datasets */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={{ fontSize: 11, fontWeight: 600, color: "rgba(237,236,234,0.55)", textTransform: "uppercase", letterSpacing: 0.3 }}>{t("noAccess", { count: unsharedDs.length })}</span>
+              <div style={{ border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, overflow: "hidden" }}>
+                {unsharedDs.length === 0 ? (
+                  <div style={{ padding: "14px 12px", textAlign: "center", fontSize: 13, color: "rgba(237,236,234,0.55)" }}>{t("allShared")}</div>
+                ) : (
+                  <div style={{ maxHeight: 180, overflowY: "auto" }}>
+                    {unsharedDs.map((d) => (
+                      <div key={d.id} style={{ display: "flex", alignItems: "center", padding: "10px 12px", borderBottom: "1px solid rgba(255,255,255,0.07)", gap: 8 }}>
+                        <div style={{ width: 6, height: 6, borderRadius: "50%", background: "rgba(255,255,255,0.25)", flexShrink: 0 }} />
+                        <span style={{ flex: 1, fontSize: 13, fontWeight: 500, color: "#EDECEA", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</span>
+                        <button
+                          onClick={() => handleShareDataset(selectedAgent.id, d.id)}
+                          disabled={sharing}
+                          className="cursor-pointer hover:bg-white/10"
+                          style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, padding: "4px 10px", fontSize: 11, fontWeight: 500, color: "#BC9BFF", fontFamily: "inherit", flexShrink: 0 }}
+                        >
+                          {t("share")}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+              <button onClick={() => setShowShareModal(false)} className="cursor-pointer" style={{ background: "#6510F4", border: "none", borderRadius: 8, padding: "8px 20px", fontSize: 13, fontWeight: 500, color: "#fff", fontFamily: "inherit" }}>{t("finish")}</button>
+            </div>
+          </ModalShell>
         );
       })()}
 
       {/* Create Agent modal */}
       {showCreateAgentModal && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.3)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={closeCreateAgentModal}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: "#fff", borderRadius: 12, padding: 24, width: 480, display: "flex", flexDirection: "column", gap: 16, boxShadow: "0 16px 48px rgba(0,0,0,0.12)" }}>
-            {!createdAgent ? (
-              <>
-                <h2 style={{ fontSize: 18, fontWeight: 600, color: "#18181B", margin: 0 }}>{t("createAgentTitle")}</h2>
-                <p style={{ fontSize: 13, color: "#71717A", margin: 0 }}>
-                  {t("createNote")}
-                </p>
-                <input
-                  type="text"
-                  placeholder={t("namePlaceholder")}
-                  value={createAgentName}
-                  onChange={(e) => setCreateAgentName(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter" && createAgentName.trim()) handleCreateAgent(); }}
-                  autoFocus
-                  style={{ border: "1px solid #E4E4E7", borderRadius: 8, padding: "10px 14px", fontSize: 14, fontFamily: "inherit", outline: "none" }}
-                />
-                {createAgentError && (
-                  <span style={{ fontSize: 12, color: "#DC2626" }}>{createAgentError}</span>
-                )}
-                <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-                  <button onClick={closeCreateAgentModal} className="cursor-pointer" style={{ background: "#fff", border: "1px solid #E4E4E7", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, color: "#3F3F46", fontFamily: "inherit" }}>{t("cancel")}</button>
-                  <button
-                    onClick={handleCreateAgent}
-                    disabled={!createAgentName.trim() || creatingAgent}
-                    className="cursor-pointer"
-                    style={{ background: createAgentName.trim() ? "#6510F4" : "#E4E4E7", border: "none", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, color: createAgentName.trim() ? "#fff" : "#A1A1AA", fontFamily: "inherit" }}
-                  >
-                    {creatingAgent ? t("creating") : t("createAgentTitle")}
-                  </button>
+        <ModalShell width={480} label={t("createAgentTitle")} onClose={closeCreateAgentModal}>
+          {!createdAgent ? (
+            <>
+              <h2 style={{ fontSize: 18, fontWeight: 600, color: "#EDECEA", margin: 0 }}>{t("createAgentTitle")}</h2>
+              <p style={{ fontSize: 13, color: "rgba(237,236,234,0.55)", margin: 0 }}>
+                {t("createNote")}
+              </p>
+              <input
+                type="text"
+                placeholder={t("namePlaceholder")}
+                value={createAgentName}
+                onChange={(e) => setCreateAgentName(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter" && createAgentName.trim()) handleCreateAgent(); }}
+                autoFocus
+                aria-label={t("name")}
+                style={{ ...inputStyle, fontFamily: "inherit" }}
+              />
+              {createAgentError && (
+                <span style={{ fontSize: 12, color: "#F87171" }}>{createAgentError}</span>
+              )}
+              <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                <button onClick={closeCreateAgentModal} className="cursor-pointer" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, color: "rgba(237,236,234,0.7)", fontFamily: "inherit" }}>{t("cancel")}</button>
+                <button
+                  onClick={handleCreateAgent}
+                  disabled={!createAgentName.trim() || creatingAgent}
+                  className="cursor-pointer"
+                  style={{ background: createAgentName.trim() ? "#6510F4" : "rgba(255,255,255,0.08)", border: "none", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, color: createAgentName.trim() ? "#fff" : "rgba(237,236,234,0.55)", fontFamily: "inherit" }}
+                >
+                  {creatingAgent ? t("creating") : t("createAgentTitle")}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 style={{ fontSize: 18, fontWeight: 600, color: "#EDECEA", margin: 0 }}>{t("created")}</h2>
+              <div style={{ display: "flex", gap: 8, background: "rgba(245,158,11,0.12)", border: "1px solid rgba(245,158,11,0.35)", borderRadius: 8, padding: "10px 14px", alignItems: "flex-start" }}>
+                <span style={{ fontSize: 16, flexShrink: 0 }}>&#9888;</span>
+                <span style={{ fontSize: 12, color: "#FBBF24", lineHeight: "18px" }}>
+                  {t("copyNow")}
+                </span>
+              </div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <span style={{ fontSize: 12, fontWeight: 500, color: "rgba(237,236,234,0.55)" }}>{t("agentId")}</span>
+                  <span style={{ fontSize: 13, fontFamily: '"Fira Code", "SF Mono", monospace', color: "#EDECEA", background: "rgba(255,255,255,0.06)", borderRadius: 6, padding: "8px 12px", wordBreak: "break-all" }}>{createdAgent.agentId}</span>
                 </div>
-              </>
-            ) : (
-              <>
-                <h2 style={{ fontSize: 18, fontWeight: 600, color: "#18181B", margin: 0 }}>{t("created")}</h2>
-                <div style={{ display: "flex", gap: 8, background: "#FEF3C7", border: "1px solid #FDE68A", borderRadius: 8, padding: "10px 14px", alignItems: "flex-start" }}>
-                  <span style={{ fontSize: 16, flexShrink: 0 }}>&#9888;</span>
-                  <span style={{ fontSize: 12, color: "#92400E", lineHeight: "18px" }}>
-                    {t("copyNow")}
-                  </span>
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <span style={{ fontSize: 12, fontWeight: 500, color: "rgba(237,236,234,0.55)" }}>{t("agentEmail")}</span>
+                  <span style={{ fontSize: 13, fontFamily: '"Fira Code", "SF Mono", monospace', color: "#EDECEA", background: "rgba(255,255,255,0.06)", borderRadius: 6, padding: "8px 12px" }}>{createdAgent.agentEmail}</span>
                 </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                    <span style={{ fontSize: 12, fontWeight: 500, color: "#71717A" }}>{t("agentId")}</span>
-                    <span style={{ fontSize: 13, fontFamily: '"Fira Code", "SF Mono", monospace', color: "#18181B", background: "#F4F4F5", borderRadius: 6, padding: "8px 12px", wordBreak: "break-all" }}>{createdAgent.agentId}</span>
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <span style={{ fontSize: 12, fontWeight: 500, color: "rgba(237,236,234,0.55)" }}>{t("apiKey")}</span>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(255,255,255,0.06)", borderRadius: 6, padding: "8px 12px" }}>
+                    <span style={{ fontSize: 13, fontFamily: '"Fira Code", "SF Mono", monospace', color: "#EDECEA", flex: 1, wordBreak: "break-all" }}>{createdAgent.agentApiKey}</span>
+                    <button
+                      onClick={() => { navigator.clipboard.writeText(createdAgent.agentApiKey); setCopiedKey(true); setTimeout(() => setCopiedKey(false), 2000); }}
+                      className="cursor-pointer"
+                      style={{ background: copiedKey ? "#22C55E22" : "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 6, padding: "4px 10px", fontSize: 11, fontWeight: 500, color: copiedKey ? "#22C55E" : "rgba(237,236,234,0.7)", fontFamily: "inherit", flexShrink: 0 }}
+                    >
+                      {copiedKey ? t("copied") : t("copy")}
+                    </button>
                   </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                    <span style={{ fontSize: 12, fontWeight: 500, color: "#71717A" }}>{t("agentEmail")}</span>
-                    <span style={{ fontSize: 13, fontFamily: '"Fira Code", "SF Mono", monospace', color: "#18181B", background: "#F4F4F5", borderRadius: 6, padding: "8px 12px" }}>{createdAgent.agentEmail}</span>
-                  </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                    <span style={{ fontSize: 12, fontWeight: 500, color: "#71717A" }}>{t("apiKey")}</span>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#F4F4F5", borderRadius: 6, padding: "8px 12px" }}>
-                      <span style={{ fontSize: 13, fontFamily: '"Fira Code", "SF Mono", monospace', color: "#18181B", flex: 1, wordBreak: "break-all" }}>{createdAgent.agentApiKey}</span>
-                      <button
-                        onClick={() => { navigator.clipboard.writeText(createdAgent.agentApiKey); setCopiedKey(true); setTimeout(() => setCopiedKey(false), 2000); }}
-                        className="cursor-pointer"
-                        style={{ background: copiedKey ? "#22C55E22" : "#fff", border: "1px solid #E4E4E7", borderRadius: 6, padding: "4px 10px", fontSize: 11, fontWeight: 500, color: copiedKey ? "#22C55E" : "#3F3F46", fontFamily: "inherit", flexShrink: 0 }}
-                      >
-                        {copiedKey ? t("copied") : t("copy")}
-                      </button>
-                    </div>
-                  </div>
                 </div>
-                <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                  <button onClick={closeCreateAgentModal} className="cursor-pointer" style={{ background: "#6510F4", border: "none", borderRadius: 8, padding: "8px 20px", fontSize: 13, fontWeight: 500, color: "#fff", fontFamily: "inherit" }}>{t("finish")}</button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+              </div>
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <button onClick={closeCreateAgentModal} className="cursor-pointer" style={{ background: "#6510F4", border: "none", borderRadius: 8, padding: "8px 20px", fontSize: 13, fontWeight: 500, color: "#fff", fontFamily: "inherit" }}>{t("finish")}</button>
+              </div>
+            </>
+          )}
+        </ModalShell>
       )}
 
       {/* Delete Agent modal */}
       {showDeleteAgentModal && selectedAgent && (
-        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.3)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={() => !deletingAgent && setShowDeleteAgentModal(false)}>
-          <div onClick={(e) => e.stopPropagation()} style={{ background: "#fff", borderRadius: 12, padding: 24, width: 420, display: "flex", flexDirection: "column", gap: 16, boxShadow: "0 16px 48px rgba(0,0,0,0.12)" }}>
-            <h2 style={{ fontSize: 18, fontWeight: 600, color: "#18181B", margin: 0 }}>{t("deleteAgent")}</h2>
-            <p style={{ fontSize: 13, color: "#71717A", margin: 0, lineHeight: "20px" }}>
-              {t.rich("deleteQuestion", { agent: selectedAgent.agent_type, b: (chunks) => <strong>{chunks}</strong> })}
-            </p>
-            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-              <button
-                onClick={() => setShowDeleteAgentModal(false)}
-                disabled={deletingAgent}
-                className="cursor-pointer"
-                style={{ background: "#fff", border: "1px solid #E4E4E7", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, color: "#3F3F46", fontFamily: "inherit" }}
-              >
-                {t("cancel")}
-              </button>
-              <button
-                onClick={async () => {
-                  if (!cogniInstance) return;
-                  setDeletingAgent(true);
-                  try {
-                    const res = await cogniInstance.fetch(`/v1/agents/${selectedAgent.id}`, { method: "DELETE" });
-                    if (!res.ok) throw new Error(`Failed to delete agent (${res.status})`);
-                    trackEvent({ pageName: "Connections", eventName: "agent_deleted", additionalProperties: { agent_id: selectedAgent.id, agent_type: selectedAgent.agent_type } });
-                    setAgents((prev) => prev.filter((a) => a.id !== selectedAgent.id));
-                    setSelectedAgentId(null);
-                    setShowDeleteAgentModal(false);
-                  } catch (err) {
-                    console.error("Delete agent failed:", err);
-                  } finally {
-                    setDeletingAgent(false);
-                  }
-                }}
-                disabled={deletingAgent}
-                className="cursor-pointer"
-                style={{ background: "#EF4444", border: "none", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, color: "#fff", fontFamily: "inherit" }}
-              >
-                {deletingAgent ? t("deleting") : t("delete")}
-              </button>
-            </div>
-          </div>
-        </div>
+        <DeleteConfirmModal
+          title={t("deleteAgent")}
+          message={t.rich("deleteQuestion", { agent: selectedAgent.agent_type, b: (chunks) => <strong>{chunks}</strong> })}
+          busy={deletingAgent}
+          onCancel={() => { if (!deletingAgent) setShowDeleteAgentModal(false); }}
+          onConfirm={() => handleDeleteAgent(selectedAgent)}
+        />
       )}
 
       {/* Agents tab */}
       {tab === "agents" && agentUsers.length === 0 && (
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, padding: "60px 20px", flex: 1 }}>
-          <span style={{ color: "#A1A1AA" }}><AgentIconSmall /></span>
-          <span style={{ fontSize: 15, fontWeight: 500, color: "#18181B" }}>{t("empty")}</span>
-          <span style={{ fontSize: 13, color: "#71717A", textAlign: "center", maxWidth: 360 }}>{t("emptyNote")}</span>
+          <span style={{ color: "rgba(237,236,234,0.55)" }}><AgentIconSmall /></span>
+          <span style={{ fontSize: 15, fontWeight: 500, color: "#EDECEA" }}>{t("empty")}</span>
+          <span style={{ fontSize: 13, color: "rgba(237,236,234,0.55)", textAlign: "center", maxWidth: 360 }}>{t("emptyNote")}</span>
           <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
             <Link
               href="#"
@@ -488,8 +474,8 @@ export default function ConnectionsPage() {
               {t("createAgentTitle")}
             </Link>
             <Link
-              href="/connect-agent"
-              style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "#fff", color: "#3F3F46", border: "1px solid #E4E4E7", borderRadius: 8, padding: "8px 20px", fontSize: 13, fontWeight: 500, textDecoration: "none" }}
+              href="/integrations"
+              style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(255,255,255,0.06)", color: "rgba(237,236,234,0.7)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "8px 20px", fontSize: 13, fontWeight: 500, textDecoration: "none" }}
             >
               {t("guides")}
             </Link>
@@ -508,13 +494,13 @@ export default function ConnectionsPage() {
                   className="cursor-pointer"
                   style={{
                     display: "flex", alignItems: "center", gap: 10, padding: "12px 16px",
-                    borderRadius: 8, borderLeft: selectedAgentId === a.id ? "3px solid #6510F4" : "3px solid transparent",
-                    background: selectedAgentId === a.id ? "#F0EDFF" : "transparent",
+                    borderRadius: 8, borderLeft: selectedAgentId === a.id ? "3px solid #BC9BFF" : "3px solid transparent",
+                    background: selectedAgentId === a.id ? "rgba(188,155,255,0.12)" : "transparent",
                     transition: "all 150ms",
                   }}
                 >
-                  <span style={{ color: selectedAgentId === a.id ? "#6510F4" : "#71717A", flexShrink: 0 }}><AgentIconSmall /></span>
-                  <span style={{ fontSize: 13, fontWeight: selectedAgentId === a.id ? 500 : 400, color: selectedAgentId === a.id ? "#6510F4" : "#18181B", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.agent_type}</span>
+                  <span style={{ color: selectedAgentId === a.id ? "#BC9BFF" : "rgba(237,236,234,0.55)", flexShrink: 0 }}><AgentIconSmall /></span>
+                  <span style={{ fontSize: 13, fontWeight: selectedAgentId === a.id ? 500 : 400, color: selectedAgentId === a.id ? "#BC9BFF" : "#EDECEA", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.agent_type}</span>
                 </div>
               ))}
           </div>
@@ -526,10 +512,10 @@ export default function ConnectionsPage() {
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
                   <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <span style={{ fontSize: 18, fontWeight: 600, color: "#18181B", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{selectedAgent.agent_type}</span>
+                      <span style={{ fontSize: 18, fontWeight: 600, color: "#EDECEA", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{selectedAgent.agent_type}</span>
                       <StatusBadge status={selectedAgent.status} />
                     </div>
-                    <span style={{ fontSize: 13, color: "#71717A" }}>
+                    <span style={{ fontSize: 13, color: "rgba(237,236,234,0.55)" }}>
                       {t("datasetCount", { count: agentDatasets.length })}
                       {selectedAgent.last_active ? ` · ${t("lastActive", { time: timeAgo(selectedAgent.last_active, tTime) })}` : ` · ${t("neverConnected")}`}
                     </span>
@@ -538,7 +524,7 @@ export default function ConnectionsPage() {
                     <button
                       onClick={() => setShowDeleteAgentModal(true)}
                       className="cursor-pointer hover:opacity-100"
-                      style={{ display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "1px solid #FECACA", borderRadius: 6, padding: "6px 8px", opacity: 0.7, transition: "opacity 150ms" }}
+                      style={{ display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "1px solid rgba(239,68,68,0.4)", borderRadius: 6, padding: "6px 8px", opacity: 0.7, transition: "opacity 150ms" }}
                       title={t("deleteAgentTitle")}
                     >
                       <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M6 4V3h4v1M5 4v8.5a.5.5 0 00.5.5h5a.5.5 0 00.5-.5V4" stroke="#EF4444" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -557,28 +543,28 @@ export default function ConnectionsPage() {
                 <AgentMetrics sessions={allSessions.filter((s) => s.user_id === selectedAgent.id)} />
 
                 {/* Agent datasets table */}
-                <div style={{ background: "#fff", border: "1px solid #E4E4E7", borderRadius: 12, overflow: "hidden" }}>
-                  <div style={{ display: "flex", padding: "10px 16px", borderBottom: "1px solid #E4E4E7" }}>
-                    <span style={{ flex: 1, fontSize: 11, fontWeight: 500, letterSpacing: "0.5px", color: "#71717A", textTransform: "uppercase", minWidth: 0 }}>{t("dataset")}</span>
-                    <span style={{ width: 80, fontSize: 11, fontWeight: 500, letterSpacing: "0.5px", color: "#71717A", textTransform: "uppercase", flexShrink: 0 }}>{t("owner")}</span>
-                    <span style={{ width: 90, fontSize: 11, fontWeight: 500, letterSpacing: "0.5px", color: "#71717A", textTransform: "uppercase", flexShrink: 0 }}>{t("access")}</span>
-                    <span style={{ width: 70, fontSize: 11, fontWeight: 500, letterSpacing: "0.5px", color: "#71717A", textTransform: "uppercase", flexShrink: 0 }}>{t("statusTitle")}</span>
+                <div style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, overflow: "hidden" }}>
+                  <div style={{ display: "flex", padding: "10px 16px", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
+                    <span style={{ flex: 1, fontSize: 11, fontWeight: 500, letterSpacing: "0.5px", color: "rgba(237,236,234,0.55)", textTransform: "uppercase", minWidth: 0 }}>{t("dataset")}</span>
+                    <span style={{ width: 80, fontSize: 11, fontWeight: 500, letterSpacing: "0.5px", color: "rgba(237,236,234,0.55)", textTransform: "uppercase", flexShrink: 0 }}>{t("owner")}</span>
+                    <span style={{ width: 90, fontSize: 11, fontWeight: 500, letterSpacing: "0.5px", color: "rgba(237,236,234,0.55)", textTransform: "uppercase", flexShrink: 0 }}>{t("access")}</span>
+                    <span style={{ width: 70, fontSize: 11, fontWeight: 500, letterSpacing: "0.5px", color: "rgba(237,236,234,0.55)", textTransform: "uppercase", flexShrink: 0 }}>{t("statusTitle")}</span>
                   </div>
                   {agentDatasets.length === 0 ? (
                     <div style={{ padding: "20px 16px", textAlign: "center" }}>
-                      <span style={{ fontSize: 13, color: "#A1A1AA" }}>{t("agentNoDatasets")}</span>
+                      <span style={{ fontSize: 13, color: "rgba(237,236,234,0.55)" }}>{t("agentNoDatasets")}</span>
                     </div>
                   ) : (
                     agentDatasets.map((d, i) => {
                       const isOwned = selectedAgent && d.ownerId === selectedAgent.id;
                       return (
-                      <div key={d.id} style={{ display: "flex", alignItems: "center", padding: "10px 16px", borderBottom: i < agentDatasets.length - 1 ? "1px solid #F4F4F5" : "none" }}>
+                      <div key={d.id} style={{ display: "flex", alignItems: "center", padding: "10px 16px", borderBottom: i < agentDatasets.length - 1 ? "1px solid rgba(255,255,255,0.07)" : "none" }}>
                         <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
                           <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#22C55E", flexShrink: 0 }} />
-                          <span style={{ fontSize: 13, fontWeight: 500, color: "#18181B", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</span>
+                          <span style={{ fontSize: 13, fontWeight: 500, color: "#EDECEA", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</span>
                         </div>
-                        <span style={{ width: 80, fontSize: 12, color: "#3F3F46", flexShrink: 0 }}>{t(isOwned ? "ownerAgent" : "ownerShared")}</span>
-                        <span style={{ width: 90, fontSize: 12, color: "#3F3F46", flexShrink: 0 }}>{isOwned ? t("readWrite") : (() => { const p = agentPerms[d.id]; if (p?.has("read") && p.has("write")) return t("readWrite"); return t(p?.has("write") ? "write" : "read"); })()}</span>
+                        <span style={{ width: 80, fontSize: 12, color: "rgba(237,236,234,0.7)", flexShrink: 0 }}>{t(isOwned ? "ownerAgent" : "ownerShared")}</span>
+                        <span style={{ width: 90, fontSize: 12, color: "rgba(237,236,234,0.7)", flexShrink: 0 }}>{isOwned ? t("readWrite") : (() => { const p = agentPerms[d.id]; if (p?.has("read") && p.has("write")) return t("readWrite"); return t(p?.has("write") ? "write" : "read"); })()}</span>
                         <span style={{ width: 70, fontSize: 12, color: "#22C55E", fontWeight: 500, flexShrink: 0 }}>{t("indexed")}</span>
                       </div>
                       );
@@ -590,7 +576,7 @@ export default function ConnectionsPage() {
                 <AgentSessionHistory sessions={allSessions.filter((s) => s.user_id === selectedAgent.id)} />
               </>
             ) : (
-              <span style={{ fontSize: 14, color: "#A1A1AA", padding: 20 }}>{t("selectAgent")}</span>
+              <span style={{ fontSize: 14, color: "rgba(237,236,234,0.55)", padding: 20 }}>{t("selectAgent")}</span>
             )}
           </div>
         </div>
@@ -600,34 +586,34 @@ export default function ConnectionsPage() {
       {tab === "my-datasets" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 16, fontWeight: 600, color: "#18181B" }}>{t("myDatasets")}</span>
-            <span style={{ fontSize: 13, color: "#A1A1AA" }}>{t("myDatasetsNote")}</span>
+            <span style={{ fontSize: 16, fontWeight: 600, color: "#EDECEA" }}>{t("myDatasets")}</span>
+            <span style={{ fontSize: 13, color: "rgba(237,236,234,0.55)" }}>{t("myDatasetsNote")}</span>
           </div>
-          <div style={{ background: "#fff", border: "1px solid #E4E4E7", borderRadius: 12, overflow: "hidden" }}>
-            <div style={{ display: "flex", padding: "12px 20px", borderBottom: "1px solid #E4E4E7" }}>
-              <span style={{ flex: 1, fontSize: 12, fontWeight: 500, letterSpacing: "0.5px", color: "#71717A", textTransform: "uppercase" }}>{t("name")}</span>
-              <span style={{ width: 120, fontSize: 12, fontWeight: 500, letterSpacing: "0.5px", color: "#71717A", textTransform: "uppercase", flexShrink: 0 }}>{t("statusTitle")}</span>
-              <span style={{ width: 100, fontSize: 12, fontWeight: 500, letterSpacing: "0.5px", color: "#71717A", textTransform: "uppercase", flexShrink: 0 }}>{t("sharedColumn")}</span>
+          <div style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, overflow: "hidden" }}>
+            <div style={{ display: "flex", padding: "12px 20px", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
+              <span style={{ flex: 1, fontSize: 12, fontWeight: 500, letterSpacing: "0.5px", color: "rgba(237,236,234,0.55)", textTransform: "uppercase" }}>{t("name")}</span>
+              <span style={{ width: 120, fontSize: 12, fontWeight: 500, letterSpacing: "0.5px", color: "rgba(237,236,234,0.55)", textTransform: "uppercase", flexShrink: 0 }}>{t("statusTitle")}</span>
+              <span style={{ width: 100, fontSize: 12, fontWeight: 500, letterSpacing: "0.5px", color: "rgba(237,236,234,0.55)", textTransform: "uppercase", flexShrink: 0 }}>{t("sharedColumn")}</span>
             </div>
             {myDatasets.map((d, i) => (
-              <div key={d.id} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: i < myDatasets.length - 1 ? "1px solid #F4F4F5" : "none" }}>
+              <div key={d.id} style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: i < myDatasets.length - 1 ? "1px solid rgba(255,255,255,0.07)" : "none" }}>
                 <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8 }}>
                   <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#22C55E", flexShrink: 0 }} />
-                  <span style={{ fontSize: 14, fontWeight: 500, color: "#18181B" }}>{d.name}</span>
+                  <span style={{ fontSize: 14, fontWeight: 500, color: "#EDECEA" }}>{d.name}</span>
                 </div>
                 <span style={{ width: 120, fontSize: 13, color: "#22C55E", fontWeight: 500, flexShrink: 0 }}>{t("indexed")}</span>
                 <span style={{ width: 100, flexShrink: 0 }}>
                   {(() => {
                     const s = datasetSharedWith[d.id];
                     const count = s?.agents.length || 0;
-                    if (count === 0) return <span style={{ fontSize: 13, color: "#A1A1AA" }}>—</span>;
+                    if (count === 0) return <span style={{ fontSize: 13, color: "rgba(237,236,234,0.55)" }}>—</span>;
                     return <HoverTooltip label={t("agentCount", { count })} items={s.agents} />;
                   })()}
                 </span>
               </div>
             ))}
             {myDatasets.length === 0 && (
-              <div style={{ padding: "24px 20px", textAlign: "center" }}><span style={{ fontSize: 13, color: "#A1A1AA" }}>{t("noPersonal")}</span></div>
+              <div style={{ padding: "24px 20px", textAlign: "center" }}><span style={{ fontSize: 13, color: "rgba(237,236,234,0.55)" }}>{t("noPersonal")}</span></div>
             )}
           </div>
         </div>
@@ -637,14 +623,14 @@ export default function ConnectionsPage() {
       {tab === "org-shared" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <span style={{ fontSize: 16, fontWeight: 600, color: "#18181B" }}>{t("sharedDatasets")}</span>
-            <span style={{ fontSize: 13, color: "#A1A1AA" }}>{t("sharedNote")}</span>
+            <span style={{ fontSize: 16, fontWeight: 600, color: "#EDECEA" }}>{t("sharedDatasets")}</span>
+            <span style={{ fontSize: 13, color: "rgba(237,236,234,0.55)" }}>{t("sharedNote")}</span>
           </div>
-          <div style={{ background: "#fff", border: "1px solid #E4E4E7", borderRadius: 12, overflow: "hidden" }}>
-            <div style={{ display: "flex", padding: "10px 16px", borderBottom: "1px solid #E4E4E7" }}>
-              <span style={{ flex: 1, fontSize: 11, fontWeight: 500, letterSpacing: "0.5px", color: "#71717A", textTransform: "uppercase", minWidth: 0 }}>{t("name")}</span>
-              <span style={{ width: 160, fontSize: 11, fontWeight: 500, letterSpacing: "0.5px", color: "#71717A", textTransform: "uppercase", flexShrink: 0 }}>{t("usedBy")}</span>
-              <span style={{ width: 70, fontSize: 11, fontWeight: 500, letterSpacing: "0.5px", color: "#71717A", textTransform: "uppercase", flexShrink: 0 }}>{t("statusTitle")}</span>
+          <div style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, overflow: "hidden" }}>
+            <div style={{ display: "flex", padding: "10px 16px", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
+              <span style={{ flex: 1, fontSize: 11, fontWeight: 500, letterSpacing: "0.5px", color: "rgba(237,236,234,0.55)", textTransform: "uppercase", minWidth: 0 }}>{t("name")}</span>
+              <span style={{ width: 160, fontSize: 11, fontWeight: 500, letterSpacing: "0.5px", color: "rgba(237,236,234,0.55)", textTransform: "uppercase", flexShrink: 0 }}>{t("usedBy")}</span>
+              <span style={{ width: 70, fontSize: 11, fontWeight: 500, letterSpacing: "0.5px", color: "rgba(237,236,234,0.55)", textTransform: "uppercase", flexShrink: 0 }}>{t("statusTitle")}</span>
             </div>
             {datasets.map((d, i) => {
               const s = datasetSharedWith[d.id];
@@ -655,22 +641,22 @@ export default function ConnectionsPage() {
               if (agentCount > 0) parts.push(t("agentCount", { count: agentCount }));
               const allNames = [...(s?.users || []), ...(s?.agents || [])];
               return (
-                <div key={d.id} style={{ display: "flex", alignItems: "center", padding: "10px 16px", borderBottom: i < datasets.length - 1 ? "1px solid #F4F4F5" : "none" }}>
+                <div key={d.id} style={{ display: "flex", alignItems: "center", padding: "10px 16px", borderBottom: i < datasets.length - 1 ? "1px solid rgba(255,255,255,0.07)" : "none" }}>
                   <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
                     <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#22C55E", flexShrink: 0 }} />
-                    <span style={{ fontSize: 13, fontWeight: 500, color: "#18181B", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</span>
+                    <span style={{ fontSize: 13, fontWeight: 500, color: "#EDECEA", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.name}</span>
                   </div>
                   <span style={{ width: 160, flexShrink: 0 }}>
                     {parts.length > 0
                       ? <HoverTooltip label={parts.join(" & ")} items={allNames} />
-                      : <span style={{ fontSize: 13, color: "#A1A1AA" }}>—</span>}
+                      : <span style={{ fontSize: 13, color: "rgba(237,236,234,0.55)" }}>—</span>}
                   </span>
                   <span style={{ width: 70, fontSize: 12, color: "#22C55E", fontWeight: 500, flexShrink: 0 }}>{t("indexed")}</span>
                 </div>
               );
             })}
             {datasets.length === 0 && (
-              <div style={{ padding: "24px 20px", textAlign: "center" }}><span style={{ fontSize: 13, color: "#A1A1AA" }}>{t("noShared")}</span></div>
+              <div style={{ padding: "24px 20px", textAlign: "center" }}><span style={{ fontSize: 13, color: "rgba(237,236,234,0.55)" }}>{t("noShared")}</span></div>
             )}
           </div>
         </div>
@@ -701,17 +687,17 @@ function AgentMetrics({ sessions }: { sessions: SessionRow[] }) {
   }
 
   const metrics = [
-    { label: t("sessions"), value: String(total), color: "#18181B" },
-    { label: t("successRate"), value: `${successRate.toFixed(1)}%`, color: successRate >= 95 ? "#16A34A" : successRate >= 80 ? "#D97706" : "#DC2626" },
-    { label: t("tokens"), value: fmt(totalTokens), color: "#18181B" },
-    { label: t("errors"), value: String(totalErrors), color: totalErrors > 0 ? "#DC2626" : "#18181B" },
+    { label: t("sessions"), value: String(total), color: "#EDECEA" },
+    { label: t("successRate"), value: `${successRate.toFixed(1)}%`, color: successRate >= 95 ? "#22C55E" : successRate >= 80 ? "#F59E0B" : "#F87171" },
+    { label: t("tokens"), value: fmt(totalTokens), color: "#EDECEA" },
+    { label: t("errors"), value: String(totalErrors), color: totalErrors > 0 ? "#F87171" : "#EDECEA" },
   ];
 
   return (
     <div style={{ display: "flex", gap: 12 }}>
       {metrics.map((m) => (
-        <div key={m.label} style={{ flex: 1, background: "#fff", border: "1px solid #E4E4E7", borderRadius: 10, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 4 }}>
-          <span style={{ fontSize: 11, fontWeight: 600, color: "#A1A1AA", letterSpacing: "0.06em", textTransform: "uppercase" }}>{m.label}</span>
+        <div key={m.label} style={{ flex: 1, background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 10, padding: "14px 16px", display: "flex", flexDirection: "column", gap: 4 }}>
+          <span style={{ fontSize: 11, fontWeight: 600, color: "rgba(237,236,234,0.55)", letterSpacing: "0.06em", textTransform: "uppercase" }}>{m.label}</span>
           <span style={{ fontSize: 22, fontWeight: 600, color: m.color, fontVariantNumeric: "tabular-nums", lineHeight: "26px" }}>{m.value}</span>
         </div>
       ))}
@@ -734,59 +720,59 @@ function AgentSessionHistory({ sessions }: { sessions: SessionRow[] }) {
   if (visible.length === 0) {
     return (
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <span style={{ fontSize: 14, fontWeight: 600, color: "#18181B" }}>{t("recentSessions")}</span>
-        <div style={{ background: "#fff", border: "1px solid #E4E4E7", borderRadius: 12, padding: "24px 20px", textAlign: "center" }}>
-          <span style={{ fontSize: 13, color: "#A1A1AA" }}>{t("noSessions")}</span>
+        <span style={{ fontSize: 14, fontWeight: 600, color: "#EDECEA" }}>{t("recentSessions")}</span>
+        <div style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: "24px 20px", textAlign: "center" }}>
+          <span style={{ fontSize: 13, color: "rgba(237,236,234,0.55)" }}>{t("noSessions")}</span>
         </div>
       </div>
     );
   }
 
-  const statusColor: Record<string, string> = { running: "#3B82F6", completed: "#22C55E", failed: "#EF4444", abandoned: "#D97706" };
+  const statusColor: Record<string, string> = { running: "#3B82F6", completed: "#22C55E", failed: "#EF4444", abandoned: "#F59E0B" };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <span style={{ fontSize: 14, fontWeight: 600, color: "#18181B" }}>{t("recentSessions")}</span>
+        <span style={{ fontSize: 14, fontWeight: 600, color: "#EDECEA" }}>{t("recentSessions")}</span>
         {sessions.length > 10 && (
-          <Link href="/activity" style={{ fontSize: 12, color: "#6510F4", textDecoration: "none", fontWeight: 500 }}>
-            {t("viewActivity")}
+          <Link href="/sessions" style={{ fontSize: 12, color: "#BC9BFF", textDecoration: "none", fontWeight: 500 }}>
+            {t("viewSessions")}
           </Link>
         )}
       </div>
-      <div style={{ background: "#fff", border: "1px solid #E4E4E7", borderRadius: 12, overflow: "hidden" }}>
-        <div style={{ display: "flex", padding: "10px 20px", borderBottom: "1px solid #E4E4E7" }}>
-          <span style={{ width: 100, fontSize: 12, fontWeight: 500, letterSpacing: "0.5px", color: "#71717A", textTransform: "uppercase", flexShrink: 0 }}>{t("statusTitle")}</span>
-          <span style={{ flex: 1, fontSize: 12, fontWeight: 500, letterSpacing: "0.5px", color: "#71717A", textTransform: "uppercase" }}>{t("session")}</span>
-          <span style={{ width: 100, fontSize: 12, fontWeight: 500, letterSpacing: "0.5px", color: "#71717A", textTransform: "uppercase", flexShrink: 0 }}>{t("model")}</span>
-          <span style={{ width: 80, fontSize: 12, fontWeight: 500, letterSpacing: "0.5px", color: "#71717A", textTransform: "uppercase", flexShrink: 0, textAlign: "right" }}>{t("tokens")}</span>
-          <span style={{ width: 80, fontSize: 12, fontWeight: 500, letterSpacing: "0.5px", color: "#71717A", textTransform: "uppercase", flexShrink: 0, textAlign: "right" }}>{t("time")}</span>
+      <div style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, overflow: "hidden" }}>
+        <div style={{ display: "flex", padding: "10px 20px", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
+          <span style={{ width: 100, fontSize: 12, fontWeight: 500, letterSpacing: "0.5px", color: "rgba(237,236,234,0.55)", textTransform: "uppercase", flexShrink: 0 }}>{t("statusTitle")}</span>
+          <span style={{ flex: 1, fontSize: 12, fontWeight: 500, letterSpacing: "0.5px", color: "rgba(237,236,234,0.55)", textTransform: "uppercase" }}>{t("session")}</span>
+          <span style={{ width: 100, fontSize: 12, fontWeight: 500, letterSpacing: "0.5px", color: "rgba(237,236,234,0.55)", textTransform: "uppercase", flexShrink: 0 }}>{t("model")}</span>
+          <span style={{ width: 80, fontSize: 12, fontWeight: 500, letterSpacing: "0.5px", color: "rgba(237,236,234,0.55)", textTransform: "uppercase", flexShrink: 0, textAlign: "right" }}>{t("tokens")}</span>
+          <span style={{ width: 80, fontSize: 12, fontWeight: 500, letterSpacing: "0.5px", color: "rgba(237,236,234,0.55)", textTransform: "uppercase", flexShrink: 0, textAlign: "right" }}>{t("time")}</span>
         </div>
         {visible.map((s, i) => {
           const status = s.effective_status || s.status || "unknown";
-          const dot = statusColor[status] || "#A1A1AA";
+          const dot = statusColor[status] || "rgba(237,236,234,0.55)";
           const tokens = sumTokens(s.tokens_in, s.tokens_out);
           return (
             <Link
               key={`${s.session_id}-${s.user_id}`}
-              href={`/activity?session=${encodeURIComponent(s.session_id)}`}
-              className="cursor-pointer hover:bg-cognee-hover"
-              style={{ display: "flex", alignItems: "center", padding: "12px 20px", borderBottom: i < visible.length - 1 ? "1px solid #F4F4F5" : "none", textDecoration: "none", color: "inherit", transition: "background 150ms" }}
+              href={`/sessions?session=${encodeURIComponent(s.session_id)}`}
+              className="cursor-pointer hover:bg-white/10"
+              style={{ display: "flex", alignItems: "center", padding: "12px 20px", borderBottom: i < visible.length - 1 ? "1px solid rgba(255,255,255,0.07)" : "none", textDecoration: "none", color: "inherit", transition: "background 150ms" }}
             >
               <div style={{ width: 100, flexShrink: 0, display: "flex", alignItems: "center", gap: 6 }}>
                 <span style={{ width: 6, height: 6, borderRadius: "50%", background: dot, flexShrink: 0 }} />
-                <span style={{ fontSize: 12, color: "#52525B", textTransform: "capitalize" }}>{t.has(`status.${status}` as "status.running") ? t(`status.${status}` as "status.running") : status}</span>
+                <span style={{ fontSize: 12, color: "rgba(237,236,234,0.7)", textTransform: "capitalize" }}>{t.has(`status.${status}` as "status.running") ? t(`status.${status}` as "status.running") : status}</span>
               </div>
-              <span style={{ flex: 1, fontSize: 13, color: "#18181B", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: "monospace" }}>
+              <span style={{ flex: 1, fontSize: 13, color: "#EDECEA", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontFamily: "monospace" }}>
                 {s.session_id.length > 24 ? `${s.session_id.slice(0, 24)}...` : s.session_id}
               </span>
-              <span style={{ width: 100, fontSize: 13, color: "#3F3F46", flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.last_model ?? "—"}</span>
-              <span style={{ width: 80, fontSize: 13, color: "#18181B", flexShrink: 0, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
+              <span style={{ width: 100, fontSize: 13, color: "rgba(237,236,234,0.7)", flexShrink: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{s.last_model ?? "—"}</span>
+              <span style={{ width: 80, fontSize: 13, color: "#EDECEA", flexShrink: 0, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                 {/* A dash, not a 0: the pod does not always record these, and
                     "no tokens" and "no data" are different rows. */}
                 {tokens === null ? "—" : tokens >= 1000 ? `${(tokens / 1000).toFixed(1)}k` : String(tokens)}
               </span>
-              <span style={{ width: 80, fontSize: 12, color: "#A1A1AA", flexShrink: 0, textAlign: "right" }}>
+              <span style={{ width: 80, fontSize: 12, color: "rgba(237,236,234,0.55)", flexShrink: 0, textAlign: "right" }}>
                 {s.last_activity_at ? timeAgo(s.last_activity_at, tTime) : "—"}
               </span>
             </Link>

@@ -2,6 +2,7 @@
 
 import { type SetStateAction, useCallback, useEffect, useRef, useState } from "react";
 import type { CogneeInstance } from "@/modules/instances/types";
+import { HttpError } from "@/services/http/errors";
 import getDatasetData, { DEFAULT_DATASET_DATA_LIMIT } from "./getDatasetData";
 import getDatasetDataCount from "./getDatasetDataCount";
 
@@ -15,6 +16,8 @@ export default function useDatasetDataPages<T extends { id: string }>(
   const [total, setTotal] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
+  // The server's answer to the failed read; null when it gave none.
+  const [errorStatus, setErrorStatus] = useState<number | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const generation = useRef(0);
   const active = useRef(false);
@@ -40,6 +43,7 @@ export default function useDatasetDataPages<T extends { id: string }>(
     setTotal(null);
     setLoading(false);
     setError(false);
+    setErrorStatus(null);
     setHasMore(false);
   }, [invalidate]);
   useEffect(() => {
@@ -78,6 +82,7 @@ export default function useDatasetDataPages<T extends { id: string }>(
     active.current = true;
     setLoading(true);
     setError(false);
+    setErrorStatus(null);
     if (!append && changedDataset) {
       rows.current = [];
       updateData([]);
@@ -114,10 +119,11 @@ export default function useDatasetDataPages<T extends { id: string }>(
       more.current = page.length >= limit && next.length > previous.length;
       updateData(next);
       setHasMore(more.current);
-    } catch {
+    } catch (err) {
       if (generation.current === token) {
         failedAppend.current = append;
         setError(true);
+        setErrorStatus(err instanceof HttpError ? err.status : null);
       }
     } finally {
       if (generation.current === token) {
@@ -132,7 +138,7 @@ export default function useDatasetDataPages<T extends { id: string }>(
   }, [load, error]);
 
   return {
-    data, setData, total, loading, error, hasMore, load, reset,
+    data, setData, total, loading, error, errorStatus, hasMore, load, reset,
     loadMore,
   };
 }

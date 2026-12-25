@@ -8,6 +8,7 @@ import { NO_TEAM_ID } from "@/modules/tenant/types";
 import { useFilter } from "@/ui/layout/FilterContext";
 import { agentDisplayName } from "@/modules/agents/getAgents";
 import { trackEvent } from "@/modules/analytics";
+import { notifyError } from "@/utils/notifyError";
 
 type SharePermission = "read" | "write";
 
@@ -28,6 +29,7 @@ interface ShareDatasetModalProps {
  */
 export default function ShareDatasetModal({ datasetId, datasetName, onClose, pageName = "Brains" }: ShareDatasetModalProps) {
   const t = useTranslations("share");
+  const tErr = useTranslations("errors");
   const { cogniInstance } = useCogniInstance();
   const { tenant } = useTenant();
   const { agents, agentsLoading, agentsError } = useFilter();
@@ -54,6 +56,7 @@ export default function ShareDatasetModal({ datasetId, datasetName, onClose, pag
       setSharedWith((prev) => new Set([...prev, principalId]));
     } catch (err) {
       console.error("Share failed:", err);
+      notifyError(t("failed"), err, tErr);
     } finally {
       setSharing(null);
     }

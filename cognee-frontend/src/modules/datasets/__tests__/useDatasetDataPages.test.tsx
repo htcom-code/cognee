@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import type { CogneeInstance } from "../../instances/types";
+import { HttpError } from "@/services/http/errors";
 import useDatasetDataPages from "../useDatasetDataPages";
 
 const page = (start: number, count: number) => Array.from({ length: count }, (_, i) => ({ id: String(start + i) }));
@@ -192,4 +193,15 @@ test("trimming a prepended row to the render cap is not a server deletion", asyn
   act(() => { result.current.setData(previous => [{ id: "new" }, ...previous]); });
   expect(result.current.data).toHaveLength(100);
   expect(result.current.total).toBe(200);
+});
+
+test("tells a refused read from one without an answer", async () => {
+  const { fetch, result } = setup();
+  fetch.mockRejectedValueOnce(new HttpError(403, "Forbidden", "Not authorized"))
+    .mockRejectedValueOnce(new Error("offline"));
+  await act(async () => { await result.current.load("a"); });
+  expect(result.current.errorStatus).toBe(403);
+  await act(async () => { await result.current.load("a"); });
+  expect(result.current.error).toBe(true);
+  expect(result.current.errorStatus).toBeNull();
 });

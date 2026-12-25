@@ -29,6 +29,7 @@ import { isInsufficientCreditsError } from "@/utils/insufficientCredits";
 import { useLowBalanceUploadWarning } from "@/modules/billing/useLowBalanceUploadWarning";
 import { describeProcessingError } from "./processingErrorMessage";
 import { errorText } from "@/i18n/errorText";
+import { notifyError } from "@/utils/notifyError";
 import { applyCreateBrainTemplate, type CreateBrainTemplateKey } from "./createBrainTemplates";
 import {
   PENDING_DATASET_PREFIX,
@@ -440,6 +441,7 @@ export function useBrainsData(): UseBrainsDataResult {
       setDeleteDocTarget(null);
     } catch (err) {
       console.error("Failed to delete file:", err);
+      notifyError(t("deleteFailed"), err, tErr);
     } finally {
       setDeletingDocId(null);
     }
@@ -456,6 +458,10 @@ export function useBrainsData(): UseBrainsDataResult {
     trackEvent({ pageName: "Brains", eventName: "dataset_deleted", additionalProperties: { dataset_id: ds.id, dataset_name: ds.name } });
     deleteDataset(ds.id, cogniInstance).catch((err) => {
       console.error("Failed to delete dataset:", err);
+      // It is still there: put it back.
+      setDatasets((prev) => prev.some((d) => d.id === ds.id) ? prev : [...prev, ds]);
+      refreshFilterDatasets();
+      notifyError(t("deleteFailed"), err, tErr);
     });
   }
 

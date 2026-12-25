@@ -7,8 +7,9 @@ export default function handleServerErrors(
   useCloud: boolean = true,
 ): Promise<Response> {
   return new Promise((resolve, reject) => {
-    // Local mode: redirect to local login on auth failures
-    if ((response.status === 401 || response.status === 403) && !useCloud) {
+    // Local mode: redirect to local login when the login is missing or expired.
+    // A 403 is not that: the user is signed in and may not do this.
+    if (response.status === 401 && !useCloud) {
       if (typeof window !== "undefined") {
         window.location.href = withBasePath("/local-login");
       }

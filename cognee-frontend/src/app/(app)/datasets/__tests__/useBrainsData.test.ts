@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import getDatasets from "@/modules/datasets/getDatasets";
 import getDatasetDataCount from "@/modules/datasets/getDatasetDataCount";
+import deleteDataset from "@/modules/datasets/deleteDataset";
 import createDataset from "@/modules/datasets/createDataset";
 import { loadGraphModelsConfig } from "@/modules/configuration/userConfiguration";
 import { useBrainsData } from "@/app/(app)/datasets/useBrainsData";
@@ -197,5 +198,20 @@ describe("a dataset still being created", () => {
     expect(result.current.datasets.some((d) => isPendingDataset(d.id))).toBe(true);
 
     await act(async () => { resolveCreate({ id: "ds-1", name: "fresh" }); });
+  });
+});
+
+describe("deleting a dataset", () => {
+  it("puts the dataset back when the server refuses", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => {});
+    jest.mocked(getDatasets).mockResolvedValue([{ id: "ds-1", name: "notes" }]);
+    jest.mocked(getDatasetDataCount).mockResolvedValue(0);
+    jest.mocked(deleteDataset).mockRejectedValue(new Error("Not authorized"));
+    const { result } = renderHook(() => useBrainsData());
+    await waitFor(() => expect(result.current.datasets).toHaveLength(1));
+
+    await act(async () => { result.current.handleDelete(result.current.datasets[0]); });
+
+    expect(result.current.datasets.map((d) => d.id)).toEqual(["ds-1"]);
   });
 });

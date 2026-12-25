@@ -43,7 +43,7 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
           meResponse = await fetchMe();
         }
 
-        if (meResponse.status === 401 || meResponse.status === 403) {
+        if (meResponse.status === 401) {
           // Not authenticated — redirect to local login
           window.location.href = withBasePath("/local-login");
           return;
