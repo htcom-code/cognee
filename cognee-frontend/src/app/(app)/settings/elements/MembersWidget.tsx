@@ -16,6 +16,7 @@ import styles from "../SettingsPage.module.css";
 import HistoryCard from "./HistoryCard";
 import JoinRequests from "./JoinRequests";
 import ManagersOnly from "./ManagersOnly";
+import TeamAgents from "./TeamAgents";
 import { useMcpAccess } from "./useMcpAccess";
 import { TEAMS_KEY } from "./useTeamCapabilities";
 
@@ -27,6 +28,7 @@ export default function MembersWidget(): ReactElement {
       {(teamId) => (
         <>
           <Members teamId={teamId} />
+          <TeamAgents teamId={teamId} />
           {approvalRequired && <JoinRequests teamId={teamId} />}
           {approvalRequired && <HistoryCard teamId={teamId} />}
         </>
@@ -103,6 +105,7 @@ function Members({ teamId }: { teamId: string }): ReactElement {
                   <tr key={member.id}>
                     <td>
                       {email}
+                      {member.isSystem && <span className={styles.subtitle}> · {t("members.system")}</span>}
                       {member.accountStatus && <span className={styles.subtitle}> · {t(`members.account.${member.accountStatus}`)}</span>}
                     </td>
                     <td style={{ whiteSpace: "nowrap" }}>
@@ -111,7 +114,7 @@ function Members({ teamId }: { teamId: string }): ReactElement {
                           onChange={(event) => changeLimits(member, { access: event.target.value as MemberAccess })}>
                           <option value="read">{t("levels.read")}</option>
                           <option value="write">{t("levels.write")}</option>
-                          {iOwnIt && <option value="admin">{t("levels.admin")}</option>}
+                          {iOwnIt && !member.isSystem && <option value="admin">{t("levels.admin")}</option>}
                         </select>
                       ) : t(`levels.${member.access}`)}
                     </td>

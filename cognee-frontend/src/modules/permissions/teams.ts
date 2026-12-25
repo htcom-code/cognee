@@ -14,7 +14,10 @@ export interface Team {
 
 export interface TeamMember {
   id: string;
+  /** The address of a person, or the name of a system account. */
   email: string;
+  /** An account for a tool, not a person. */
+  isSystem: boolean;
   isOwner: boolean;
   /** What the person may do in the team at most. The owner always has "admin". */
   access: MemberAccess;
@@ -54,17 +57,26 @@ export async function getTeamMembers(teamId: string, instance: CogneeInstance): 
   const response = await instance.fetch(`/v1/permissions/tenants/${teamId}/users`);
   return asRecords(await response.json()).flatMap((member) => {
     const id = asString(member.id);
-    const email = asString(member.email);
+    const email = asString(member.name) ?? asString(member.email);
     if (!id || !email || asString(member.parent_user_id)) return [];
     return [{
       id,
       email,
+      isSystem: member.kind === "system",
       isOwner: member.is_owner === true,
       access: asMemberAccess(member.access) ?? "read",
       mcpScope: asMcpScope(member.mcp_scope),
       accountStatus: member.account_status === "waiting" || member.account_status === "rejected" ? member.account_status : null,
     }];
   });
+}
+
+/** The agents that work in a team, without membership of their own. Needs manage_users. */
+export async function getTeamAgents(teamId: string, instance: CogneeInstance): Promise<{ id: string; name: string; createdBy: string }[]> {
+  const response = await instance.fetch(`/v1/permissions/tenants/${teamId}/agents`);
+  return asRecords(await response.json()).map((agent) => ({
+    id: asString(agent.id) ?? "", name: asString(agent.name) ?? "", createdBy: asString(agent.created_by) ?? "",
+  }));
 }
 
 /** Add a person by address, before or after their first login. Needs manage_users. */

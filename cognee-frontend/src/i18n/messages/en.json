@@ -193,7 +193,8 @@
       "account": {
         "waiting": "account waits for approval",
         "rejected": "account was refused"
-      }
+      },
+      "system": "system account"
     },
     "llm": {
       "title": "LLM",
@@ -285,7 +286,14 @@
         "reject_join_request": "Rejects a request to join the team",
         "list_account_requests": "Lists accounts waiting for approval (server administrators)",
         "approve_account": "Approves an account (server administrators)",
-        "reject_account": "Rejects an account (server administrators)"
+        "reject_account": "Rejects an account (server administrators)",
+        "list_system_accounts": "Lists system accounts and their masked keys (server administrators)",
+        "create_system_account": "Creates a system account in your team (server administrators)",
+        "issue_system_account_key": "Issues a key for a system account (server administrators)",
+        "revoke_system_account_key": "Revokes a key of a system account (server administrators)",
+        "list_own_keys": "Lists its own keys (system accounts)",
+        "issue_own_key": "Renews its own key (system accounts that may)",
+        "revoke_own_key": "Revokes its own key (system accounts that may)"
       },
       "need": {
         "read": "Read",
@@ -346,7 +354,17 @@
         "team_requests_opened": "Requests switched on",
         "team_requests_closed": "Requests switched off",
         "member_added": "Added to the team",
-        "member_removed": "Removed from the team"
+        "member_removed": "Removed from the team",
+        "member_access_changed": "Access changed",
+        "member_mcp_scope_changed": "Access of AI tools changed",
+        "system_account_created": "System account created",
+        "system_account_deleted": "System account deleted",
+        "api_access_on": "API access allowed",
+        "api_access_off": "API access taken back",
+        "own_keys_on": "May renew its own keys",
+        "own_keys_off": "May no longer renew its own keys",
+        "key_issued": "Key issued",
+        "key_revoked": "Key revoked"
       }
     },
     "myRequests": {
@@ -425,6 +443,55 @@
       "changed": "Accounts updated",
       "notChanged": "Accounts not updated",
       "failed": "The accounts could not be loaded."
+    },
+    "teamAgents": {
+      "title": "Agents",
+      "note": "An agent works in the team while the person who created it does, and stops with them.",
+      "agent": "Agent",
+      "createdBy": "Created by"
+    },
+    "system": {
+      "title": "System accounts",
+      "note": "Accounts for tools, not for people. Nobody signs in as one: a tool connects with its key. By default the key works through the MCP server only.",
+      "noSecret": "MCP_SERVER_SECRET is not set on this server, so keys that work through MCP only are refused. The operator has to set it here and at the MCP server.",
+      "failed": "The system accounts could not be loaded.",
+      "noTeam": "in no team",
+      "blocked": "blocked",
+      "changed": "System accounts updated",
+      "notChanged": "System accounts not updated",
+      "changedNote": "{name} was changed.",
+      "apiAccess": "API as well",
+      "renewsKeys": "May renew its own keys",
+      "putIntoTeam": "Put {name} into a team",
+      "lastUsed": "last used {time}",
+      "neverUsed": "never used",
+      "issue": "Issue key",
+      "issueOf": "Issue a key for {name}",
+      "issued": "The key was issued.",
+      "keyName": "Name of the new key (optional)",
+      "keyNameOf": "Name of the new key for {name}",
+      "newKey": "New key for {name}",
+      "newKeyNote": "Copy it now. It is not shown again.",
+      "keySaved": "I have copied it",
+      "revoke": "Revoke",
+      "revokeOf": "Revoke the key {key} of {name}",
+      "revokeQuestion": "Revoke the key {key}?",
+      "revokeNote": "Whatever uses it stops at once.",
+      "revoked": "The key was revoked.",
+      "block": "Block",
+      "unblock": "Unblock",
+      "blockQuestion": "Block {name}?",
+      "blockNote": "All its keys stop at once. You can lift this again.",
+      "isBlocked": "{name} was blocked.",
+      "unblocked": "{name} works again.",
+      "delete": "Delete",
+      "deleteQuestion": "Delete {name}?",
+      "deleteNote": "Its keys stop at once. What it wrote stays. An account that owns datasets cannot be deleted.",
+      "deleted": "{name} was deleted.",
+      "create": "New system account",
+      "name": "Name, for example System",
+      "createOne": "Create",
+      "created": "{name} was created. It needs a key to connect."
     }
   },
   "share": {
@@ -617,7 +684,16 @@
       "list_join_requests": "List join requests",
       "approve_join_request": "Approve join request",
       "reject_join_request": "Reject join request",
-      "list_account_requests": "List account requests"
+      "list_account_requests": "List account requests",
+      "create_system_account": "Create system account",
+      "change_system_account": "Change system account",
+      "delete_system_account": "Delete system account",
+      "issue_system_account_key": "Issue key for system account",
+      "revoke_system_account_key": "Revoke key of system account",
+      "list_system_accounts": "List system accounts",
+      "list_own_keys": "List own keys",
+      "issue_own_key": "Issue own key",
+      "revoke_own_key": "Revoke own key"
     }
   },
   "upload": {
@@ -1016,7 +1092,13 @@
       "noTeam": "You are not working in a team. Choose one of yours, or ask to join one.",
       "teamsOnly": "On this server everybody works in a team.",
       "providerAddress": "The address of an account that signs in with GitHub or Google cannot be changed.",
-      "providerPassword": "An account that signs in with GitHub or Google has no password."
+      "providerPassword": "An account that signs in with GitHub or Google has no password.",
+      "systemNameTaken": "Another system account has this name.",
+      "systemName": "A system account needs a name, and not an email address.",
+      "systemOwnsDatasets": "This system account owns datasets ({count}). Delete those first, or block the account.",
+      "systemKeyLimit": "This system account has as many keys as it may.",
+      "systemGone": "This system account does not exist.",
+      "systemNeverManages": "A system account never manages a team."
     },
     "connection": "Connection Error",
     "tryAgain": "Try again",

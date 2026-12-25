@@ -12,6 +12,7 @@ import { notifyError } from "@/utils/notifyError";
 import styles from "../SettingsPage.module.css";
 import DecisionDialog from "./DecisionDialog";
 import HistoryCard from "./HistoryCard";
+import SystemAccounts from "./SystemAccounts";
 
 type Deciding = { person: Person; decision: AccountDecision | "name" };
 
@@ -26,6 +27,7 @@ export default function AccountsWidget(): ReactElement | null {
   return (
     <>
       <People />
+      <SystemAccounts />
       <HistoryCard teamId={null} />
     </>
   );
