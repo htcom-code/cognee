@@ -1,7 +1,7 @@
 from uuid import UUID
 
 from fastapi import status
-from sqlalchemy import or_, select, update
+from sqlalchemy import delete, or_, select, update
 
 from cognee.exceptions import CogneeValidationError
 from cognee.infrastructure.databases.exceptions import EntityNotFoundError
@@ -62,10 +62,7 @@ async def set_member_access(
             is set for somebody who may not manage; or anything is set for an agent, which
             has its creator's limits and never manages.
     """
-    from cognee.modules.users.capabilities.methods import (
-        authorized_grant_capability,
-        authorized_revoke_capability,
-    )
+    from cognee.modules.users.capabilities.methods.grant_capability import insert_grants
     from cognee.modules.users.permissions.methods import (
         get_tenant,
         has_user_management_permission,
@@ -111,11 +108,16 @@ async def set_member_access(
         )
         if result.rowcount == 0:
             raise EntityNotFoundError(message="User not found in this tenant.")
+        # Only the owner gets here with a change of who manages, and the owner may grant and
+        # revoke every capability.
+        if manages and not was_manager:
+            await insert_grants(session, user_id, tenant_id, [MANAGE_USERS], requester_id)
+        elif was_manager and not manages:
+            await session.execute(
+                delete(PrincipalCapability).where(
+                    PrincipalCapability.principal_id == user_id,
+                    PrincipalCapability.tenant_id == tenant_id,
+                    PrincipalCapability.capability.in_(sorted(CAPABILITY_TYPES)),
+                )
+            )
         await session.commit()
-
-    if manages and not was_manager:
-        await authorized_grant_capability(user_id, MANAGE_USERS, requester_id, tenant_id)
-    elif was_manager and not manages:
-        await authorized_revoke_capability(
-            user_id, sorted(CAPABILITY_TYPES), requester_id, tenant_id
-        )

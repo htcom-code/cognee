@@ -305,6 +305,26 @@ def test_the_owner_makes_an_admin_and_takes_it_back(client, team):
     assert client.portal.call(get_own_level, team.member, team.id) == "read"
 
 
+def test_a_failed_lowering_changes_nothing(client, team, monkeypatch):
+    """The level, the scope and the capabilities change together or not at all."""
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    _limit(client, team, team.owner, team.admin, mcp_scope="admin")
+    execute = AsyncSession.execute
+
+    async def _fail_on_delete(self, statement, *args, **kwargs):
+        if getattr(statement, "is_delete", False):
+            raise RuntimeError("the database went away")
+        return await execute(self, statement, *args, **kwargs)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(AsyncSession, "execute", _fail_on_delete)
+        assert _limit(client, team, team.owner, team.admin, access="read").status_code == 500
+
+    after = _member(client, team, team.admin)
+    assert (after["access"], after["mcp_scope"]) == ("admin", "admin")
+
+
 def test_an_admin_through_a_role_is_shown_as_one_and_keeps_it_while_in_the_role(client, team):
     role_id = client.portal.call(create_role, f"leads {uuid4()}", team.owner.id)
     client.portal.call(authorized_grant_capability, role_id, ["manage_users"], team.owner.id)

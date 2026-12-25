@@ -3,10 +3,47 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.exceptions import CapabilityGrantToNonMemberError, PermissionDeniedError
 from cognee.modules.users.models import PrincipalCapability, Role, Tenant, UserTenant
+
+
+async def insert_grants(
+    session: AsyncSession,
+    principal_id: UUID,
+    tenant_id: UUID,
+    capabilities: list[str],
+    granted_by: UUID | None,
+) -> None:
+    """Write the rows of a grant that was checked already. The caller owns the transaction."""
+    # dict.fromkeys drops duplicates in the request while keeping its order
+    rows = [
+        {
+            "principal_id": principal_id,
+            "tenant_id": tenant_id,
+            "capability": capability,
+            "granted_by": granted_by,
+        }
+        for capability in dict.fromkeys(capabilities)
+    ]
+    if not rows:
+        return
+
+    bind = await session.connection()
+    insert = sqlite_insert if bind.dialect.name == "sqlite" else pg_insert
+
+    # ON CONFLICT DO NOTHING rather than select-then-insert: two concurrent
+    # grants of the same capability would both see it missing, and the
+    # second insert would fail on the primary key. Doing nothing on conflict
+    # is also what keeps an existing row's granted_by.
+    await session.execute(
+        insert(PrincipalCapability).on_conflict_do_nothing(
+            index_elements=["principal_id", "tenant_id", "capability"]
+        ),
+        rows,
+    )
 
 
 async def grant_capability(
@@ -83,30 +120,5 @@ async def grant_capability(
             if scope_owner != principal_id and membership.first() is None:
                 raise CapabilityGrantToNonMemberError()
 
-        # dict.fromkeys drops duplicates in the request while keeping its order
-        rows = [
-            {
-                "principal_id": principal_id,
-                "tenant_id": tenant_id,
-                "capability": capability,
-                "granted_by": granted_by,
-            }
-            for capability in dict.fromkeys(capabilities)
-        ]
-        if not rows:
-            return
-
-        bind = await session.connection()
-        insert = sqlite_insert if bind.dialect.name == "sqlite" else pg_insert
-
-        # ON CONFLICT DO NOTHING rather than select-then-insert: two concurrent
-        # grants of the same capability would both see it missing, and the
-        # second insert would fail on the primary key. Doing nothing on conflict
-        # is also what keeps an existing row's granted_by.
-        await session.execute(
-            insert(PrincipalCapability).on_conflict_do_nothing(
-                index_elements=["principal_id", "tenant_id", "capability"]
-            ),
-            rows,
-        )
+        await insert_grants(session, principal_id, tenant_id, capabilities, granted_by)
         await session.commit()
