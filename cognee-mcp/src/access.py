@@ -11,6 +11,7 @@ Direct mode has no teams to set a limit.
 
 from collections.abc import Callable
 
+import httpx
 from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import Middleware
 
@@ -30,9 +31,21 @@ READ_TOOLS = frozenset(
     }
 )
 # The tools that manage the team: they need the "admin" scope. share_dataset is one, because it
-# shares with the whole team; taking that back (unshare_dataset) is only a write.
+# shares with the whole team; taking that back (unshare_dataset) is only a write. Those about
+# accounts are for the server's administrators besides, which the API checks.
 ADMIN_TOOLS = frozenset(
-    {"list_team_members", "add_team_member", "remove_team_member", "share_dataset"}
+    {
+        "list_team_members",
+        "add_team_member",
+        "remove_team_member",
+        "share_dataset",
+        "list_join_requests",
+        "approve_join_request",
+        "reject_join_request",
+        "list_account_requests",
+        "approve_account",
+        "reject_account",
+    }
 )
 _ALWAYS = frozenset({"list_teams", "select_team"})
 # The search transform. call_tool runs the named tool, which is checked itself.
@@ -52,7 +65,13 @@ class AccessMiddleware(Middleware):
         client = self._get_client()
         tool = context.message.name
         if client is not None and tool not in _PROXY_TOOLS | _ALWAYS:
-            scope = await client.get_mcp_scope()
+            try:
+                scope = await client.get_mcp_scope()
+            except httpx.HTTPStatusError as error:
+                if error.response.status_code != 403:
+                    raise
+                # The account waits for approval, was rejected, or is in no team.
+                raise ToolError(str(error)) from error
             if scope == "off":
                 raise ToolError(
                     "MCP is switched off for you in this team. The team's owner and admins can "

@@ -401,9 +401,22 @@ class CogneeClient:
         the API has authentication off, so a worthless token is never taken
         for the API's default user.
         """
-        return await get_api_user_id(
-            self.client, self._auth_headers(credential), api_url=self.api_url
+        headers = self._auth_headers(credential)
+        user_id = await get_api_user_id(self.client, headers, api_url=self.api_url)
+        if user_id is not None:
+            return user_id
+        # An account that waits for approval, or was rejected, is refused there. It may connect:
+        # every tool then answers with that, and works once the account is approved.
+        response = await self.client.get(
+            f"{self.api_url}/api/v1/account",
+            headers=headers,
+            timeout=READ_TIMEOUT_SECONDS,
+            follow_redirects=False,
         )
+        if response.status_code in (401, 403, 404):
+            return None
+        response.raise_for_status()
+        return str(response.json()["id"])
 
     @staticmethod
     def _json_or_success(response: httpx.Response) -> dict[str, Any]:
@@ -897,6 +910,15 @@ class CogneeClient:
         me = await self._team_request("GET", "/api/v1/users/me", "Reading your account")
         return teams, me.get("tenant_id")
 
+    async def works_in_teams_only(self) -> bool:
+        """Whether the server has no space outside of teams (``ACCOUNT_APPROVAL``)."""
+        response = await self._service_request("GET", "/api/v1/account")
+        # Cognee Cloud, and a cognee from before that setting.
+        if response.status_code == 404:
+            return False
+        _raise_for_status(response, "Reading your account")
+        return response.json()["approval_required"]
+
     async def current_team(self) -> dict[str, Any]:
         """The team the caller works in. Raises ``ValueError`` when there is none."""
         teams, current_id = await self.list_teams()
@@ -951,6 +973,41 @@ class CogneeClient:
             "DELETE",
             f"/api/v1/permissions/tenants/{team_id}/users/{user_id}",
             "Removing the member",
+        )
+
+    # Requests: of accounts, for the server's administrators, and to join the current team.
+
+    async def list_accounts(self) -> list[dict[str, Any]]:
+        answer = await self._team_request("GET", "/api/v1/accounts", "Listing the accounts")
+        return answer["accounts"]
+
+    async def decide_account(
+        self, account: dict[str, Any], decision: str, reason: str | None
+    ) -> None:
+        body = {"reason": reason}
+        if decision == "approve":
+            body["seen"] = account["status"]
+        await self._team_request(
+            "POST",
+            f"/api/v1/accounts/{account['id']}/{decision}",
+            "Deciding about the account",
+            json_body=body,
+        )
+
+    async def list_join_requests(self, team_id: str) -> list[dict[str, Any]]:
+        answer = await self._team_request(
+            "GET", f"/api/v1/permissions/tenants/{team_id}/requests", "Listing the requests"
+        )
+        return answer["requests"]
+
+    async def decide_join_request(
+        self, team_id: str, request_id: str, decision: str, **body: str | None
+    ) -> None:
+        await self._team_request(
+            "POST",
+            f"/api/v1/permissions/tenants/{team_id}/requests/{request_id}/{decision}",
+            "Deciding about the request",
+            json_body=body,
         )
 
     async def create_dataset(self, name: str) -> UUID:

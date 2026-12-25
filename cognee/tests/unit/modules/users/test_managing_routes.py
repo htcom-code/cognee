@@ -395,6 +395,12 @@ def test_the_mcp_tools_that_manage_need_the_admin_scope():
         "add_team_member",
         "remove_team_member",
         "share_dataset",
+        "list_join_requests",
+        "approve_join_request",
+        "reject_join_request",
+        "list_account_requests",
+        "approve_account",
+        "reject_account",
     }
 
 
