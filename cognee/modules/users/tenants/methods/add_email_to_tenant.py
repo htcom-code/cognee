@@ -24,7 +24,8 @@ async def add_email_to_tenant(email: str, tenant_id: UUID, requester_id: UUID) -
 
     Someone who already has an account keeps the team they are working in and switches when
     they want to. A new account has nothing to switch away from. It joins the login team as
-    it would have at its first login.
+    it would have at its first login. With ACCOUNT_APPROVAL on, a new account still waits for
+    a server administrator; the place in the team is ready for when it is approved.
 
     Raises:
         PermissionDeniedError: If the requester cannot manage users in the tenant.
@@ -48,7 +49,7 @@ async def add_email_to_tenant(email: str, tenant_id: UUID, requester_id: UUID) -
     if user is None:
         login_team_id = await get_login_team_id(config)
         try:
-            user = await get_or_create_provider_user(email, login_team_id)
+            user = await get_or_create_provider_user(email, login_team_id, added_by=requester_id)
         except ProviderLoginError as error:
             raise CogneeValidationError(
                 message=f"This account cannot be added ({error.code}).",

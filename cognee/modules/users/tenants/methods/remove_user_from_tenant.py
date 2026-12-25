@@ -6,6 +6,8 @@ from sqlalchemy import select
 from cognee.exceptions import CogneeValidationError
 from cognee.infrastructure.databases.exceptions import EntityNotFoundError
 from cognee.infrastructure.databases.relational import get_relational_engine
+from cognee.modules.users.approval.config import account_approval_enabled
+from cognee.modules.users.approval.team_requests import note_member_removed
 from cognee.modules.users.methods import get_user
 from cognee.modules.users.models.UserTenant import UserTenant
 from cognee.modules.users.permissions.methods import (
@@ -25,8 +27,8 @@ async def remove_user_from_tenant(user_id: UUID, tenant_id: UUID, owner_id: UUID
     The tenant owner or any user with user management permission in the tenant
     (an admin) can remove users. Removing an admin takes the right to revoke
     capabilities as well, which only the owner has by default, since it
-    unmakes one. The tenant owner cannot be removed from their own tenant. Removes the user from all roles in the
-    tenant, revokes their permissions on datasets belonging to the tenant, and
+    unmakes one. The tenant owner cannot be removed from their own tenant.
+    Removes the user from all roles in the tenant, revokes their permissions on datasets belonging to the tenant, and
     revokes the capabilities granted to them personally in the tenant. The API
     keys and dataset permissions of the agents they created, and of those
     agents' agents, are revoked too.
@@ -75,5 +77,7 @@ async def remove_user_from_tenant(user_id: UUID, tenant_id: UUID, owner_id: UUID
             raise EntityNotFoundError(message="User not found in this tenant.")
 
         await revoke_tenant_access(session, user_id, tenant_id)
+        if account_approval_enabled():
+            await note_member_removed(session, user_id, tenant_id, owner_id)
 
         await session.commit()

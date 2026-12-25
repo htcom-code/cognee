@@ -1,4 +1,6 @@
-"""The migration to the admin level (e3c9a6f1d425), run on a database of the schema before it.
+"""The migrations to the admin level (e3c9a6f1d425) and to account approval (a7d4e1c9b382).
+
+Run on a database of the schema before both.
 
 The rows are what a server in use has: a team with its owner, an admin, a read-only member, a
 plain member and an agent, roles, a dataset shared with the whole team by a plain member, and an
@@ -17,7 +19,9 @@ import cognee
 from cognee.modules.migrations.startup import run_relational_downgrade, run_relational_migrations
 
 BEFORE = "d2b8f5e0c314"
-AFTER = "e3c9a6f1d425"
+# With account approval (a7d4e1c9b382) on top: the two reach a server in one update.
+AFTER = "a7d4e1c9b382"
+NEW_COLUMNS = {"mcp_admin", "account_status"}
 ALL = {"manage_users", "grant_capabilities", "revoke_capabilities"}
 PEOPLE = ("owner", "admin", "reader", "member", "lead", "helper", "outsider", "agent")
 
@@ -125,12 +129,12 @@ async def _seed() -> dict[str, UUID]:
 
 
 async def _rows(*tables: str) -> dict[str, list]:
-    """Every row of the tables, without the column this migration adds."""
+    """Every row of the tables, without the columns these migrations add."""
     async with _engine().engine.connect() as connection:
         reflected = await _tables(connection)
         found = {}
         for table in tables:
-            columns = [c for c in reflected[table].columns if c.name != "mcp_admin"]
+            columns = [c for c in reflected[table].columns if c.name not in NEW_COLUMNS]
             rows = (await connection.execute(select(*columns))).all()
             found[table] = sorted(map(str, rows))
         return found
@@ -200,7 +204,10 @@ def test_it_can_run_again_and_back():
 
         await run_relational_downgrade(BEFORE)
         async with _engine().engine.connect() as connection:
-            assert "mcp_admin" not in (await _tables(connection))["user_tenants"].columns
+            tables = await _tables(connection)
+        assert "mcp_admin" not in tables["user_tenants"].columns
+        assert "account_status" not in tables["users"].columns
+        assert not {"access_events", "team_join_requests"} & tables.keys()
         assert await _rows("principal_capabilities") == grants
 
         await run_relational_migrations(AFTER)

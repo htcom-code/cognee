@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import select
 
 from cognee.infrastructure.databases.relational import get_relational_engine
+from cognee.modules.users.approval.config import account_approval_enabled
 from cognee.modules.users.authentication.provider_login import (
     ProviderLoginConfig,
     ProviderLoginError,
@@ -37,7 +38,7 @@ async def ensure_login_team(config: ProviderLoginConfig) -> None:
     if await _find_login_team(config) is not None:
         return
     try:
-        owner = await get_or_create_provider_user(config.team_owner)
+        owner = await get_or_create_provider_user(config.team_owner, approved=True)
     except ProviderLoginError as error:
         raise ValueError(
             f"LOGIN_TEAM_OWNER names an account that cannot log in this way ({error.code})"
@@ -46,8 +47,8 @@ async def ensure_login_team(config: ProviderLoginConfig) -> None:
 
 
 async def get_login_team_id(config: ProviderLoginConfig) -> UUID | None:
-    """The configured team, or None when none is configured."""
-    if config.team_name is None:
+    """The team a new account joins, or None: also when people ask to join (ACCOUNT_APPROVAL)."""
+    if config.team_name is None or account_approval_enabled():
         return None
     team_id = await _find_login_team(config)
     if team_id is None:

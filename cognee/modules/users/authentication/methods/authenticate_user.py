@@ -3,6 +3,7 @@ from fastapi_users.exceptions import UserNotExists
 
 from cognee.infrastructure.databases.relational import get_relational_engine
 
+from ...approval.access import may_sign_in
 from ...get_user_db import get_user_db_context
 from ...get_user_manager import get_user_manager_context
 
@@ -18,7 +19,7 @@ async def authenticate_user(email: str, password: str):
         ):
             credentials = OAuth2PasswordRequestForm(username=email, password=password)
             user = await user_manager.authenticate(credentials)
-            if user is None or not user.is_active:
+            if user is None or not may_sign_in(user):
                 return None
             return user
     except UserNotExists:

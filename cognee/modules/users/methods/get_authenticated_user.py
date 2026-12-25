@@ -79,7 +79,28 @@ logger.info(
 
 fastapi_users = get_fastapi_users()
 
-_auth_dependency = fastapi_users.current_user(active=True, optional=not REQUIRE_AUTHENTICATION)
+# Inactive accounts included: get_authenticated_user tells one that waits for approval why it is
+# refused.
+_auth_dependency = fastapi_users.current_user(optional=not REQUIRE_AUTHENTICATION)
+_account_dependency = fastapi_users.current_user()
+
+
+async def get_account_holder(request: Request, user: User = Depends(_account_dependency)) -> User:
+    """The person signed in, also while their account waits for approval or was rejected.
+
+    Only for the routes about one's own account and requests. Everything else depends on
+    ``get_authenticated_user``.
+    """
+    from cognee.modules.call_log.middleware import CLIENT_HEADER
+    from cognee.modules.users.approval.access import may_sign_in
+    from cognee.modules.users.team_access import via_mcp
+
+    if not may_sign_in(user) or user.parent_user_id is not None:
+        raise HTTPException(status_code=401)
+    via_mcp.set(request.headers.get(CLIENT_HEADER) == "mcp")
+    user = await get_user(user.id)
+    request.state.user = user
+    return user
 
 
 async def _apply_team_settings(request: Request, user: User) -> None:
@@ -111,6 +132,14 @@ async def get_authenticated_user(
 
     Always returns a User object for consistent typing.
     """
+    # Imported here: it reaches back to the user methods.
+    from cognee.modules.users.approval.access import require_approved_account, require_team
+
+    if user is not None and not user.is_active and user.account_status is None:
+        if REQUIRE_AUTHENTICATION:
+            raise HTTPException(status_code=401)
+        user = None
+
     if user is None:
         # When authentication is optional and user is None, use default user
         try:
@@ -134,7 +163,9 @@ async def get_authenticated_user(
     if request is not None:
         request.state.user = user
 
+    await require_approved_account(user)
     if request is not None:
+        await require_team(request, user)
         await _apply_team_settings(request, user)
 
     # Who owns the spans this request finishes, so GET /activity/spans returns

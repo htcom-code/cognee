@@ -49,6 +49,12 @@ _READ_ROUTES = _ALWAYS | {
     ("POST", "/agents/register"),
     ("POST", "/agents/unregister"),
     ("DELETE", "/agents/{agent_id}"),
+    # About accounts, which are no team's: for the server's administrators.
+    ("POST", "/accounts/{user_id}/approve"),
+    ("POST", "/accounts/{user_id}/reject"),
+    ("POST", "/accounts/{user_id}/block"),
+    ("PUT", "/accounts/{user_id}/administrator"),
+    ("DELETE", "/accounts/{user_id}/administrator"),
     # The server's own settings, for its superuser.
     ("POST", "/settings"),
 }

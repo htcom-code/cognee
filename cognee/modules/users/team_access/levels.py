@@ -144,6 +144,10 @@ async def get_mcp_level(user: User, tenant_id: UUID | None) -> AccessLevel:
 
 
 async def require_write_access(user: User, tenant_id: UUID | None) -> None:
+    from cognee.modules.users.approval.access import NoTeamError, works_without_team
+
+    if works_without_team(user):
+        raise NoTeamError()
     level = await get_content_level(user, tenant_id)
     if level != "write":
         raise AccessLimitedError(level)

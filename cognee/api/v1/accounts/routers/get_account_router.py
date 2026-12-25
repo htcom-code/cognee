@@ -1,0 +1,157 @@
+from uuid import UUID
+
+from fastapi import APIRouter, Depends
+from pydantic import Field
+
+from cognee.api.DTO import InDTO
+from cognee.modules.users.methods.get_authenticated_user import get_account_holder
+from cognee.modules.users.models import User
+
+
+class AskAgainDTO(InDTO):
+    message: str | None = None
+
+
+class TeamRequestsDTO(InDTO):
+    team_ids: list[UUID] = Field(min_length=1)
+    message: str | None = None
+
+
+def get_account_router() -> APIRouter:
+    """The caller's own account and requests. Also for an account that waits for approval."""
+    router = APIRouter()
+
+    @router.get("")
+    async def get_account(user: User = Depends(get_account_holder)):
+        """
+        Tell the caller what state their account is in.
+
+        Answers an account that is waiting for approval or was rejected too, which every other
+        route refuses.
+
+        ## Response
+        - **id**, **email**: The account
+        - **status** (str): "approved", "waiting" or "rejected"
+        - **reason** (Optional[str]): What the administrator wrote with the last decision
+        - **approval_required** (bool): Whether this server approves accounts and takes requests
+          to join teams (`ACCOUNT_APPROVAL`). There is then nothing to use outside of a team
+        - **team_id** (Optional[UUID]): The team the caller works in
+        - **is_administrator** (bool): Whether the caller is a server administrator
+        - **waiting_accounts** (Optional[int]): Accounts to decide about, for an administrator
+        - **waiting_team_requests** (Optional[int]): Requests to join the caller's current team,
+          for its owner and admins
+
+        ## Error Codes
+        - **401 Unauthorized**: Not signed in, an agent, or an account that was switched off
+        """
+        from cognee.modules.users.approval.accounts import count_waiting_accounts, get_last_reason
+        from cognee.modules.users.approval.administrators import is_administrator
+        from cognee.modules.users.approval.config import account_approval_enabled
+        from cognee.modules.users.approval.team_requests import count_team_requests
+        from cognee.modules.users.permissions.methods import may_manage_users
+
+        enabled = account_approval_enabled()
+        administrator = is_administrator(user)
+        manages = (
+            enabled
+            and user.is_active
+            and user.tenant_id is not None
+            and await may_manage_users(user.id, user.tenant_id)
+        )
+        return {
+            "id": user.id,
+            "email": user.email,
+            "status": user.account_status or "approved",
+            "reason": await get_last_reason(user) if enabled else None,
+            "approval_required": enabled,
+            "team_id": user.tenant_id if user.is_active else None,
+            "is_administrator": administrator,
+            "waiting_accounts": await count_waiting_accounts() if administrator else None,
+            "waiting_team_requests": await count_team_requests(user.tenant_id) if manages else None,
+        }
+
+    @router.post("/request")
+    async def ask_for_approval_again(
+        payload: AskAgainDTO, user: User = Depends(get_account_holder)
+    ):
+        """
+        Ask for approval once more, after the account was rejected.
+
+        ## Request Parameters
+        - **message** (Optional[str]): For the server administrators
+
+        ## Error Codes
+        - **409 Conflict**: The account is not rejected
+        """
+        from cognee.modules.users.approval.accounts import ask_again
+
+        await ask_again(user, payload.message)
+        return {"status": "waiting"}
+
+    @router.get("/teams")
+    async def list_joinable_teams_endpoint(user: User = Depends(get_account_holder)):
+        """
+        List the teams the caller can ask to join.
+
+        Those that accept requests, without the ones the caller is in.
+
+        ## Response
+        A list of `{"id", "name"}`. A team shows nothing else to somebody outside of it.
+        """
+        from cognee.modules.users.approval.team_requests import list_joinable_teams
+
+        return await list_joinable_teams(user)
+
+    @router.get("/team-requests")
+    async def list_own_team_requests(user: User = Depends(get_account_holder)):
+        """
+        List the caller's requests to join teams, the newest first.
+
+        ## Response
+        A list of `{"id", "team", "state", "created_at", "message", "decided_at", "reason"}`.
+        `state` is "waiting", "accepted", "rejected" or "withdrawn"; `reason` is what the team
+        answered.
+        """
+        from cognee.modules.users.approval.team_requests import list_own_requests
+
+        return await list_own_requests(user)
+
+    @router.post("/team-requests")
+    async def request_teams_endpoint(
+        payload: TeamRequestsDTO, user: User = Depends(get_account_holder)
+    ):
+        """
+        Ask to join one or more teams.
+
+        Possible while the account waits for approval; a team sees the request once the account
+        is approved. After a rejection the caller can ask again.
+
+        ## Request Parameters
+        - **team_ids** (List[UUID]): Teams of `GET /account/teams`. All are asked, or none
+        - **message** (Optional[str]): For the owner and admins of these teams
+
+        ## Error Codes
+        - **403 Forbidden**: The account was rejected
+        - **404 Not Found**: A team does not accept requests, or does not exist
+        - **409 Conflict**: The caller is in one of the teams, or waits for its answer
+        """
+        from cognee.modules.users.approval.team_requests import list_own_requests, request_teams
+
+        await request_teams(user, payload.team_ids, payload.message)
+        return await list_own_requests(user)
+
+    @router.delete("/team-requests/{request_id}")
+    async def withdraw_team_request(request_id: UUID, user: User = Depends(get_account_holder)):
+        """
+        Withdraw a request to join a team that was not answered yet.
+
+        ## Error Codes
+        - **404 Not Found**: The caller has no such request
+        - **409 Conflict**: The team has answered it already
+        """
+        from cognee.modules.users.approval.team_requests import withdraw_request
+
+        await withdraw_request(user, request_id)
+        return {"state": "withdrawn"}
+
+    return router

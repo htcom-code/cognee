@@ -27,7 +27,14 @@ ws_auth_module = sys.modules["cognee.modules.users.methods.get_authenticated_web
 
 
 def _user(is_active: bool = True):
-    return SimpleNamespace(id=uuid4(), email="user@example.com", is_active=is_active)
+    return SimpleNamespace(
+        id=uuid4(),
+        email="user@example.com",
+        is_active=is_active,
+        account_status=None,
+        parent_user_id=None,
+        tenant_id=None,
+    )
 
 
 def _backend(name: str, token, user=None, read_token=None):

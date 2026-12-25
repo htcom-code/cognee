@@ -32,6 +32,7 @@ from datetime import datetime, timedelta, timezone
 from sqlalchemy import delete, select, update
 
 from cognee.infrastructure.databases.relational import get_relational_engine
+from cognee.modules.users.approval.access import may_sign_in
 from cognee.modules.users.models import User
 from cognee.modules.users.models.UserRefreshToken import UserRefreshToken
 
@@ -107,7 +108,7 @@ async def redeem_refresh_token(token: str) -> User | None:
     ``REFRESH_TOKEN_LIFETIME_SECONDS``, and for one issued
     ``REFRESH_TOKEN_MAX_LIFETIME_SECONDS`` ago, however recently it was used.
     Also None for one that is signed out while this call is running.
-    A token whose user is inactive, or whose password or token secret changed
+    A token whose user is inactive (one waiting for approval is not refused here), or whose password or token secret changed
     since it was issued, is deleted: like an access token
     (``PasswordBoundJWTStrategy``) it must not outlive either.
     """
@@ -129,7 +130,7 @@ async def redeem_refresh_token(token: str) -> User | None:
         user = (await session.execute(select(User).filter_by(id=refresh_token.user_id))).scalar()
         if (
             user is None
-            or not user.is_active
+            or not may_sign_in(user)
             or not hmac.compare_digest(
                 refresh_token.password_fingerprint, _fingerprint_password(user.hashed_password)
             )

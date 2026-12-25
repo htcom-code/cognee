@@ -16,6 +16,9 @@ MEMBER_ACTIONS = frozenset(
         "change_member_access",
         "change_team_mcp",
         "change_team_llm",
+        "change_team_requests",
+        "accept_team_request",
+        "reject_team_request",
     }
 )
 
@@ -48,6 +51,21 @@ ACTIONS: dict[tuple[str, str], str] = {
     ("PATCH", "/permissions/tenants/{tenant_id}/users/{user_id}/access"): "change_member_access",
     ("PUT", "/permissions/tenants/{tenant_id}/mcp"): "change_team_mcp",
     ("PUT", "/permissions/tenants/{tenant_id}/llm"): "change_team_llm",
+    ("PUT", "/permissions/tenants/{tenant_id}/requests"): "change_team_requests",
+    ("POST", "/permissions/tenants/{tenant_id}/requests/{request_id}/accept"): (
+        "accept_team_request"
+    ),
+    ("POST", "/permissions/tenants/{tenant_id}/requests/{request_id}/reject"): (
+        "reject_team_request"
+    ),
+    ("POST", "/account/request"): "request_account",
+    ("POST", "/account/team-requests"): "request_team",
+    ("DELETE", "/account/team-requests/{request_id}"): "withdraw_team_request",
+    ("POST", "/accounts/{user_id}/approve"): "approve_account",
+    ("POST", "/accounts/{user_id}/reject"): "reject_account",
+    ("POST", "/accounts/{user_id}/block"): "block_account",
+    ("PUT", "/accounts/{user_id}/administrator"): "name_administrator",
+    ("DELETE", "/accounts/{user_id}/administrator"): "remove_administrator",
     ("POST", "/permissions/capabilities/{principal_id}"): "grant_capability",
     ("DELETE", "/permissions/capabilities/{principal_id}"): "revoke_capability",
     ("POST", "/permissions/roles"): "create_role",

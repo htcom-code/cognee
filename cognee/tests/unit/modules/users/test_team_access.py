@@ -174,8 +174,16 @@ def _write_routes():
         if method == "GET" or (method, path.rstrip("/")) in reads:
             continue
         # Not behind get_authenticated_user: sign-in, the account itself (fastapi-users), Slack.
-        # The protocol route /omp/lookup is a search.
-        if path.startswith(("/api/v1/auth/", "/api/v1/users/", "/api/v1/slack/", "/omp/")):
+        # The protocol route /omp/lookup is a search. /account is the person's own.
+        if path.startswith(
+            (
+                "/api/v1/auth/",
+                "/api/v1/users/",
+                "/api/v1/slack/",
+                "/omp/",
+                "/api/v1/account/",
+            )
+        ):
             continue
         yield method, path
 

@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 
 from cognee.infrastructure.databases.exceptions import EntityAlreadyExistsError
 from cognee.infrastructure.databases.relational import get_relational_engine
+from cognee.modules.users.approval.config import account_approval_enabled
 from cognee.modules.users.exceptions import (
     TenantNotFoundError,
     UserNotFoundError,
@@ -38,6 +39,8 @@ async def add_user_to_tenant(
         PermissionDeniedError: If the request owner cannot manage users in the
             tenant.
     """
+    from cognee.modules.users.approval.team_requests import note_member_added
+
     db_engine = get_relational_engine()
 
     # Resolve user + tenant and check permission (each opens its own session)
@@ -66,6 +69,8 @@ async def add_user_to_tenant(
                 user_id=user_id, tenant_id=tenant_id
             )
             await session.execute(create_user_tenant_statement)
+            if account_approval_enabled():
+                await note_member_added(session, user_id, tenant_id, owner_id)
             await session.commit()
 
         except IntegrityError:

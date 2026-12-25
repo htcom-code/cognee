@@ -18,6 +18,7 @@ from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.api_key.hash_api_key import prepare_api_key
 from cognee.modules.users.models.UserApiKey import UserApiKey
 
+from .approval.config import account_approval_enabled
 from .authentication.get_auth_secret import get_auth_secret
 from .get_user_db import get_user_db
 from .models import User
@@ -35,6 +36,11 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
     verification_token_secret = get_auth_secret("FASTAPI_USERS_VERIFICATION_TOKEN_SECRET")
 
     async def on_before_delete(self, user: User, request: Request | None = None) -> None:
+        if request is not None and account_approval_enabled():
+            raise HTTPException(
+                status_code=403,
+                detail="Accounts are not deleted here. A server administrator can block one.",
+            )
         # Imported here: the agents package imports the users package, which imports this module.
         from cognee.modules.agents.delete_agents_of_user import delete_agents_of_user
         from cognee.modules.agents.delete_sync_policies import delete_sync_policies
@@ -94,6 +100,16 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
             raise HTTPException(
                 status_code=403,
                 detail="An agent's email is assigned by the server and cannot be changed.",
+            )
+        if (
+            not safe
+            and account_approval_enabled()
+            and {"is_active", "is_superuser"} & user_update.model_fields_set
+        ):
+            # Those decisions have routes of their own, which keep a history and one administrator.
+            raise HTTPException(
+                status_code=403,
+                detail="Approve or block accounts and name administrators under /api/v1/accounts.",
             )
         if safe and self._logs_in_with_provider(user):
             # The provider's verified address is the identity: whoever holds an address here
