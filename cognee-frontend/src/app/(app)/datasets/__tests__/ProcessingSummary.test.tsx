@@ -23,3 +23,13 @@ test("shows stored completion per document, leaving unknown items unclassified",
   expect(screen.getAllByText("Ready")).toHaveLength(1);
   expect(screen.getAllByText("Not ready")).toHaveLength(1);
 });
+
+test("says why the last run failed when the server recorded a reason", () => {
+  const cause = "GraphExtractionAnswerTooLongError: The answer of model m did not fit while extracting the graph of document 'handbook'. Its last try ended for length.";
+  const { rerender } = render(<ProcessingSummary data={{ total: 1, completed: 0, pending: 1, items: [] }} running={false} failed failureCause={cause} error={false} onRefresh={jest.fn()} />);
+  expect(screen.getByRole("alert")).toHaveTextContent("The answer of the model m was cut off for length while building the graph of the document handbook");
+
+  // A new run is on its way: the old reason no longer describes the dataset.
+  rerender(<ProcessingSummary data={{ total: 1, completed: 0, pending: 1, items: [] }} running failed failureCause={cause} error={false} onRefresh={jest.fn()} />);
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+});

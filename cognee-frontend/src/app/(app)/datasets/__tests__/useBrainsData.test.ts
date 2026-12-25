@@ -25,6 +25,7 @@ jest.mock("@/modules/datasets/useDatasetStatuses", () => ({
   useDatasetStatuses: () => ({ statusDetails: {} }),
 }));jest.mock("@/modules/datasets/useDatasetProcessing", () => ({
   useDatasetProcessing: () => ({ data: undefined, isError: false, refetch: jest.fn() }),
+  useDatasetFailureCause: () => null,
 }));
 
 jest.mock("@/modules/analytics", () => ({ trackEvent: jest.fn() }));

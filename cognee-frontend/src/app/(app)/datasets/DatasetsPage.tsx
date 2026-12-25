@@ -28,6 +28,7 @@ export default function DatasetsPage() {
   const {
     processingCounts,
     processingCountsError,
+    failureCause,
     refreshProcessingCounts,
     isLoading,
     datasets,
@@ -83,6 +84,7 @@ export default function DatasetsPage() {
   // Sharing needs `share` on the dataset; the pod enforces it, the button just does not offer it otherwise.
   const selectedAccess = selectedId ? finder.accessFor(selectedId) : undefined;
   const canShare = showGroups && Boolean(selectedAccess?.permissions.includes("share"));
+  const processingFailed = selectedDataset?.status === "failed" || selectedDataset?.status === "failed_insufficient_credits";
 
   if (isLoading) {
     return (
@@ -198,7 +200,8 @@ export default function DatasetsPage() {
           <DocumentsPanel
             processingCounts={processingCounts}
             processingCountsError={processingCountsError}
-            processingFailed={selectedDataset?.status === "failed" || selectedDataset?.status === "failed_insufficient_credits"}
+            processingFailed={processingFailed}
+            failureCause={failureCause}
             onRefreshProcessing={refreshProcessingCounts}
             selectedId={selectedId}
             selectedName={selectedDataset?.name ?? null}

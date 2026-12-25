@@ -31,6 +31,7 @@ export default function DocumentsPanel<T extends DocRow>({
   processingCounts,
   processingCountsError,
   processingFailed,
+  failureCause,
   onRefreshProcessing,
   processing,
   isUploading,
@@ -65,6 +66,7 @@ export default function DocumentsPanel<T extends DocRow>({
   processingCountsError: boolean;
   /** The last pipeline run failed, which the summary reports next to the item counts. */
   processingFailed: boolean;
+  failureCause?: string | null;
   onRefreshProcessing: () => void;
   processing: boolean;
   isUploading: boolean;
@@ -145,7 +147,7 @@ export default function DocumentsPanel<T extends DocRow>({
         </div>
 
         {selectedId && showProcessingSummary && (
-          <ProcessingSummary data={processingCounts} error={processingCountsError} failed={processingFailed} running={processing} onRefresh={onRefreshProcessing} />
+          <ProcessingSummary data={processingCounts} error={processingCountsError} failed={processingFailed} failureCause={failureCause} running={processing} onRefresh={onRefreshProcessing} />
         )}
 
         {/* Estimate → upload → build all report through one bar (progress.stage);

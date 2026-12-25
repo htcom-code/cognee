@@ -48,7 +48,7 @@ export class InsufficientCreditsProcessingError extends DatasetProcessingError {
 }
 
 /** Why the dataset's last build failed, as the server recorded it; null when it cannot be read. */
-async function readFailureCause(datasetId: string, instance: CogneeInstance): Promise<string | null> {
+export async function readFailureCause(datasetId: string, instance: CogneeInstance): Promise<string | null> {
   try {
     const response = await instance.fetch(`/v1/datasets/status/memory?dataset=${datasetId}`);
     if (!response.ok) return null;

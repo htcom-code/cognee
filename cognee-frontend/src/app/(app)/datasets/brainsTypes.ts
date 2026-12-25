@@ -102,6 +102,8 @@ export function mapProcessingStatus(
 export interface UseBrainsDataResult {
   processingCounts?: DatasetProcessing;
   processingCountsError: boolean;
+  // The server's reason for the selected dataset's failed build, when it recorded one.
+  failureCause: string | null;
   refreshProcessingCounts: () => void;
   isLoading: boolean;
   datasets: Dataset[];
