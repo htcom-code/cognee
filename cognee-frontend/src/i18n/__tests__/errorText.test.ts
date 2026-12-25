@@ -52,6 +52,20 @@ describe("errorText", () => {
     expect(errorText(refusal, korean)).toBe("이 팀에서는 읽기 권한만 있습니다. 팀의 소유자와 관리자가 권한을 바꿀 수 있습니다.");
   });
 
+  it("says that speech recognition is missing when an audio file is refused", () => {
+    const refusal =
+      "Speech recognition is not configured on this server: the LLM provider 'ollama' has no transcription model " +
+      "'whisper-1'. Audio and video files cannot be added until it is. [SpeechRecognitionNotConfiguredError]";
+
+    expect(errorText(refusal, korean)).toBe(
+      "이 서버에는 음성 인식이 설정되어 있지 않아 음성·영상 파일을 추가할 수 없습니다. 음성 인식 모델(whisper-1)이 ollama에 없습니다. " +
+        "운영자에게 음성 인식 모델(TRANSCRIPTION_MODEL)을 설정해 달라고 하세요.",
+    );
+    expect(errorText(refusal, english)).toContain("The provider ollama has no speech-to-text model whisper-1.");
+    // Also as the reason of a general upload error.
+    expect(errorText(`An error occurred during remember: ${refusal}`, korean)).toContain("음성 인식이 설정되어 있지 않아");
+  });
+
   it("leaves a message it does not know as the server wrote it", () => {
     expect(errorText("column \"x\" does not exist", korean)).toBe("column \"x\" does not exist");
   });

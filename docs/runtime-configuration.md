@@ -213,6 +213,11 @@ entry. Keys and endpoints are never sent to the browser.
   and `LLM_QUERY_*` included. `FALLBACK_*` is not used with a chosen model.
 - Pictures, audio, video, embeddings and the Responses API always use the server's models. A team
   that chooses a local model still sends those to them.
+  The Responses API (`POST /api/v1/responses/`) and a picture described by `LLM_MODEL` are sent
+  like a text call: to `LLM_ENDPOINT`, with `LLM_ARGS`. A picture model set apart with
+  `IMAGE_TRANSCRIBE_MODEL` does not get `LLM_ARGS`. Audio and video need `TRANSCRIPTION_MODEL` at
+  the same provider; where the provider has no such model (Ollama has none) the file is refused
+  with `SpeechRecognitionNotConfiguredError` (422).
 - When a chosen entry is removed from the list, the calls that need it fail (409) until the team
   chooses again. They are not sent to another model.
 - The embedding model is one for the whole server, because every stored vector depends on it.

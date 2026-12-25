@@ -431,6 +431,9 @@ class GenericAPIAdapter(LLMInterface):
             raise ValueError(
                 f"Could not determine MIME type for image file: {input}. Is the extension correct?"
             )
+        # The chat model keeps its LLM_ARGS when it describes a picture; a model set apart
+        # for pictures does not get the arguments of another model.
+        model_args = self.llm_args if self.image_transcribe_model == self.model else {}
         response = await litellm.acompletion(
             model=self.image_transcribe_model,
             messages=[
@@ -453,10 +456,13 @@ class GenericAPIAdapter(LLMInterface):
             api_key=self.api_key,
             api_base=self.endpoint,
             api_version=self.api_version,
-            max_completion_tokens=max_completion_tokens or 300,
-            max_retries=self.MAX_RETRIES,
-            # drop_params ignores reasoning_effort on models that don't support it.
-            reasoning_effort=reasoning_effort,
-            drop_params=True,
+            **{
+                **model_args,
+                "max_completion_tokens": max_completion_tokens or 300,
+                "max_retries": self.MAX_RETRIES,
+                # drop_params ignores reasoning_effort on models that don't support it.
+                "reasoning_effort": reasoning_effort,
+                "drop_params": True,
+            },
         )
         return cast(litellm.ModelResponse, response)

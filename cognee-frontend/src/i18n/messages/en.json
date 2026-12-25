@@ -808,6 +808,7 @@
       "integrationSelection": "Could not check the {provider} selection; try again",
       "integrationResources": "Could not list {provider} resources",
       "uploadStatus": "Upload failed: {status}",
+      "speechNotConfigured": "Speech recognition is not set up on this server, so audio and video files cannot be added. The provider {provider} has no speech-to-text model {model}. Ask the operator to set one (TRANSCRIPTION_MODEL).",
       "notConnected": "Not connected to a workspace",
       "accessReadOnly": "Your access to this team is read only. The team's owner and admins can change that.",
       "limitsOwnerOnly": "Only the owner of the team can limit the owner and admins.",

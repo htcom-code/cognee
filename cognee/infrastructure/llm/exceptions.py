@@ -260,6 +260,45 @@ class LLMModelChoiceUnavailableError(CogneeConfigurationError):
         )
 
 
+class SpeechRecognitionNotConfiguredError(CogneeConfigurationError):
+    """The provider has no model that turns speech into text under the configured name.
+
+    Raised for audio and video files, in place of the provider's bare "not found".
+    """
+
+    def __init__(self, model: str, provider: str) -> None:
+        super().__init__(
+            message=(
+                f"Speech recognition is not configured on this server: the LLM provider "
+                f"'{provider}' has no transcription model '{model}'. Audio and video files "
+                "cannot be added until it is."
+            ),
+            name="SpeechRecognitionNotConfiguredError",
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            remediation=(
+                "Set TRANSCRIPTION_MODEL to a speech-to-text model that the provider of "
+                "LLM_PROVIDER and LLM_ENDPOINT serves."
+            ),
+        )
+
+
+class ResponsesRequestRefusedError(CogneeConfigurationError):
+    """The server's model did not serve a Responses API request."""
+
+    def __init__(self, model: str, reason: str) -> None:
+        super().__init__(
+            message=(
+                f"The server's model '{model}' could not serve this Responses API request: {reason}"
+            ),
+            name="ResponsesRequestRefusedError",
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            remediation=(
+                "The Responses API uses LLM_MODEL at LLM_ENDPOINT and needs a model that "
+                "can call tools."
+            ),
+        )
+
+
 class UnsupportedLLMProviderError(CogneeValidationError):
     """
     Raised when an unsupported LLM provider is specified in the configuration.

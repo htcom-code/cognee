@@ -38,6 +38,8 @@ export const KNOWN_ERRORS: readonly [RegExp, ErrorKey, ...string[]][] = [
   [/^Upload cancelled$/, "uploadCancelled"],
   [/^Still connecting to your workspace\. Try the upload again in a moment\.$/, "uploadConnecting"],
   [/^An upload is already in progress\. Wait for it to finish before starting another\.$/, "uploadBusy"],
+  // Not anchored, and before the general upload errors: they may carry it as their reason.
+  [/Speech recognition is not configured on this server: the LLM provider '(.+?)' has no transcription model '(.+?)'\./, "speechNotConfigured", "provider", "model"],
   [/^An error occurred during remember\.$/, "remember"],
   [/^An error occurred during remember: ([\s\S]+)$/, "rememberReason", "reason"],
   [/^Remember service temporarily unavailable\.$/, "rememberUnavailable"],

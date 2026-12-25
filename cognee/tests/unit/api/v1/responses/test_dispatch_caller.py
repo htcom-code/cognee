@@ -9,6 +9,7 @@ tool call may reach.
 
 import importlib
 import json
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
@@ -85,34 +86,33 @@ async def test_prune_is_not_dispatchable():
     assert not hasattr(dispatch_module, "get_default_user")
 
 
+def _post(monkeypatch, body, create_response):
+    monkeypatch.setattr(router_module.LLMGateway, "create_response", create_response)
+    app = FastAPI()
+    app.include_router(get_responses_router(), prefix="/api/v1/responses")
+    app.dependency_overrides[get_authenticated_user] = _caller
+    return TestClient(app).post("/api/v1/responses/", json=body)
+
+
 def test_router_dispatches_as_the_authenticated_caller(monkeypatch):
     caller = _caller()
     dispatched = AsyncMock(return_value="ok")
     monkeypatch.setattr(router_module, "dispatch_function", dispatched)
-    monkeypatch.setattr(router_module, "get_llm_config", lambda: SimpleNamespace(llm_api_key="k"))
-
-    class FakeResponses:
-        async def create(self, **_kwargs):
-            return SimpleNamespace(
-                model_dump=lambda: {
-                    "id": "resp_1",
-                    "output": [
-                        {
-                            "type": "function_call",
-                            "name": "search",
-                            "arguments": json.dumps({"search_query": "q"}),
-                            "call_id": "call_1",
-                        }
-                    ],
-                    "usage": {},
+    create_response = AsyncMock(
+        return_value={
+            "id": "resp_1",
+            "output": [
+                {
+                    "type": "function_call",
+                    "name": "search",
+                    "arguments": json.dumps({"search_query": "q"}),
+                    "call_id": "call_1",
                 }
-            )
-
-    class FakeOpenAI:
-        def __init__(self, **_kwargs):
-            self.responses = FakeResponses()
-
-    monkeypatch.setattr(router_module.openai, "AsyncOpenAI", FakeOpenAI)
+            ],
+            "usage": {},
+        }
+    )
+    monkeypatch.setattr(router_module.LLMGateway, "create_response", create_response)
 
     app = FastAPI()
     app.include_router(get_responses_router(), prefix="/api/v1/responses")
@@ -126,3 +126,48 @@ def test_router_dispatches_as_the_authenticated_caller(monkeypatch):
     assert response.json()["toolCalls"][0]["output"]["status"] == "success"
     assert dispatched.await_count == 1
     assert dispatched.await_args.args[1] is caller
+
+
+def test_router_asks_the_servers_model_and_names_no_provider(monkeypatch):
+    """The request goes through the gateway; the route holds no client, model or address."""
+    create_response = AsyncMock(return_value={"output": []})
+
+    response = _post(monkeypatch, {"input": "hello"}, create_response)
+
+    assert response.status_code == 200, response.text
+    assert create_response.await_args.args == ("hello",)
+    # Not sent by the caller: the server's own temperature stays.
+    assert set(create_response.await_args.kwargs) == {"tools", "tool_choice"}
+    assert not hasattr(router_module, "openai")
+    assert "gpt-" not in Path(router_module.__file__).read_text()
+
+
+def test_router_passes_a_temperature_the_caller_sent(monkeypatch):
+    create_response = AsyncMock(return_value={"output": []})
+
+    _post(monkeypatch, {"input": "hello", "temperature": 0.5}, create_response)
+
+    assert create_response.await_args.kwargs["temperature"] == 0.5
+
+
+def test_router_sends_the_callers_tools_in_the_responses_format(monkeypatch):
+    create_response = AsyncMock(return_value={"output": []})
+    tool = {
+        "type": "function",
+        "function": {
+            "name": "search",
+            "description": "find",
+            "parameters": {"type": "object", "properties": {"search_query": {"type": "string"}}},
+        },
+    }
+
+    _post(monkeypatch, {"input": "hello", "tools": [tool]}, create_response)
+
+    assert create_response.await_args.kwargs["tools"] == [
+        {
+            "type": "function",
+            "name": "search",
+            "description": "find",
+            "parameters": {"type": "object", "properties": {"search_query": {"type": "string"}}},
+        }
+    ]
