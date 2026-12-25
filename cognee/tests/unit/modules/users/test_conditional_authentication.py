@@ -23,7 +23,11 @@ class TestConditionalAuthentication:
         """Test that when REQUIRE_AUTHENTICATION=false and no token, returns default user."""
         # Mock the default user
         mock_default_user = SimpleNamespace(
-            id=uuid4(), email="default@example.com", is_active=True, account_status=None
+            id=uuid4(),
+            email="default@example.com",
+            is_active=True,
+            account_status=None,
+            parent_user_id=None,
         )
         mock_get_default.return_value = mock_default_user
 
@@ -242,7 +246,11 @@ class TestConditionalAuthenticationEdgeCases:
         mock_get_user.return_value = mock_user
 
         mock_default_user = SimpleNamespace(
-            id=uuid4(), email="default@example.com", is_active=True, account_status=None
+            id=uuid4(),
+            email="default@example.com",
+            is_active=True,
+            account_status=None,
+            parent_user_id=None,
         )
         mock_get_default.return_value = mock_default_user
 
@@ -282,7 +290,7 @@ class TestAuthenticationScenarios:
         which should trigger fallback to default user.
         """
         mock_default_user = SimpleNamespace(
-            id=uuid4(), email="default@example.com", account_status=None
+            id=uuid4(), email="default@example.com", account_status=None, parent_user_id=None
         )
         mock_get_default.return_value = mock_default_user
 
