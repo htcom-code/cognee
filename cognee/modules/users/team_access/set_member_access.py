@@ -2,14 +2,25 @@ from uuid import UUID
 
 from fastapi import status
 from sqlalchemy import delete, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from cognee.exceptions import CogneeValidationError
 from cognee.infrastructure.databases.exceptions import EntityNotFoundError
 from cognee.infrastructure.databases.relational import get_relational_engine
+from cognee.modules.users.approval.config import account_approval_enabled
+from cognee.modules.users.approval.history import record_event
 from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.methods import get_user
-from cognee.modules.users.models import PrincipalCapability, Role, UserRole, UserTenant
+from cognee.modules.users.models import (
+    PrincipalCapability,
+    Role,
+    Tenant,
+    User,
+    UserRole,
+    UserTenant,
+)
 from cognee.modules.users.permissions.permission_types import CAPABILITY_TYPES, MANAGE_USERS
+from cognee.modules.users.system_accounts.kind import is_system
 
 from .levels import is_team_manager
 
@@ -39,6 +50,25 @@ async def _manages_without_own_grant(user_id: UUID, tenant_id: UUID) -> bool:
             )
         )
         return grant.first() is not None
+
+
+async def _record(
+    session: AsyncSession,
+    user_id: UUID,
+    tenant_id: UUID,
+    requester_id: UUID,
+    limits: dict[str, str | None],
+) -> None:
+    people = {
+        "user": await session.get(User, user_id),
+        "actor": await session.get(User, requester_id),
+        "team": await session.get(Tenant, tenant_id),
+    }
+    if "access" in limits:
+        record_event(session, "member_access_changed", access=limits["access"], **people)
+    if "mcp_scope" in limits:
+        scope = limits["mcp_scope"] or "default"
+        record_event(session, "member_mcp_scope_changed", access=scope, **people)
 
 
 async def set_member_access(
@@ -78,8 +108,11 @@ async def set_member_access(
         )
     if user_id == owner_id and "access" in limits:
         raise _refuse("The owner of a team always manages it.")
-    if (await get_user(user_id)).parent_user_id is not None:
+    user = await get_user(user_id)
+    if user.parent_user_id is not None:
         raise _refuse("An agent has the access of the person who created it.")
+    if is_system(user) and "admin" in (access, limits.get("mcp_scope")):
+        raise _refuse("A system account never manages a team.")
     manages = access == "admin" if "access" in limits else was_manager
     if was_manager and not manages and await _manages_without_own_grant(user_id, tenant_id):
         raise _refuse(
@@ -120,4 +153,6 @@ async def set_member_access(
                     PrincipalCapability.capability.in_(sorted(CAPABILITY_TYPES)),
                 )
             )
+        if is_system(user) or account_approval_enabled():
+            await _record(session, user_id, tenant_id, requester_id, limits)
         await session.commit()

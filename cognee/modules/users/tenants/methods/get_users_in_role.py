@@ -59,7 +59,7 @@ async def get_users_in_role(tenant_id: UUID, role_id: UUID, user: User):
             user_list.append(
                 {
                     "id": str(member.id),
-                    "name": member.email,
+                    "name": member.name or member.email,
                 }
             )
 

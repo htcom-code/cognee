@@ -68,7 +68,11 @@ async def get_or_create_provider_user(
             await session.refresh(user)
             return user
 
-        if user.hashed_password != NO_PASSWORD_SENTINEL or user.parent_user_id is not None:
+        if (
+            user.hashed_password != NO_PASSWORD_SENTINEL
+            or user.parent_user_id is not None
+            or user.kind is not None
+        ):
             raise ProviderLoginError("account_exists")
         if not may_sign_in(user):
             raise ProviderLoginError("account_inactive")

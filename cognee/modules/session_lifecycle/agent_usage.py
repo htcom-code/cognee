@@ -163,7 +163,7 @@ async def _resolve_scope_emails(
     """
     base_ids = list(visible_user_ids)
     email_by_id: dict[UUIDType, str] = {uid: "unknown" for uid in base_ids}
-    email_by_id[user.id] = user.email
+    email_by_id[user.id] = user.name or user.email
 
     tenant_member_ids: list[UUIDType] = []
     if user.tenant_id is not None:

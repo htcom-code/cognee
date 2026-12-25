@@ -95,4 +95,5 @@ class PasswordBoundJWTStrategy(JWTStrategy[models.UP, models.ID]):
                 user.id,
             )
             return None
-        return user
+        # A system account has keys and no login, wherever a token for one came from.
+        return None if getattr(user, "kind", None) is not None else user

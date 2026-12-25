@@ -13,6 +13,7 @@ from cognee.modules.users.exceptions import (
 from cognee.modules.users.methods import get_user
 from cognee.modules.users.models.UserTenant import UserTenant
 from cognee.modules.users.permissions.methods import get_tenant, has_user_management_permission
+from cognee.modules.users.system_accounts.kind import SystemAccountError, is_system
 
 
 async def add_user_to_tenant(
@@ -56,6 +57,9 @@ async def add_user_to_tenant(
         raise TenantNotFoundError
 
     await has_user_management_permission(requester_id=owner_id, tenant_id=tenant_id)
+
+    if is_system(user):
+        raise SystemAccountError("A server administrator puts a system account into a team.")
 
     async with db_engine.get_async_session() as session:
         if set_as_active_tenant:

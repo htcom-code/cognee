@@ -7,6 +7,7 @@ from sqlalchemy import delete, select
 
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.models import Role, Tenant, User
+from cognee.modules.users.system_accounts.kind import shown_name_column
 from cognee.shared.logging_utils import get_logger
 
 from ..config import get_call_log_config
@@ -19,7 +20,11 @@ _last_purge: float | None = None
 
 
 async def _name_of(session, principal_id: UUID) -> str | None:
-    for column, key in ((User.email, User.id), (Tenant.name, Tenant.id), (Role.name, Role.id)):
+    for column, key in (
+        (shown_name_column(), User.id),
+        (Tenant.name, Tenant.id),
+        (Role.name, Role.id),
+    ):
         if name := await session.scalar(select(column).where(key == principal_id)):
             return name
     return None

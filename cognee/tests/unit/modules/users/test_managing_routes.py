@@ -68,6 +68,7 @@ MANAGING = {
     f"DELETE {P}/users/{{user_id}}/roles": lambda t, who: {"params": {"role_id": str(t.role)}},
     f"GET {P}/tenants/{{tenant_id}}/roles/{{role_id}}/users": lambda t, who: {},
     f"GET {P}/tenants/{{tenant_id}}/roles/users/{{user_id}}": lambda t, who: {},
+    f"GET {P}/tenants/{{tenant_id}}/agents": lambda t, who: {},
     f"GET {P}/tenants/{{tenant_id}}/history": lambda t, who: {},
     f"GET {P}/tenants/{{tenant_id}}/requests": lambda t, who: {},
     f"PUT {P}/tenants/{{tenant_id}}/requests": lambda t, who: {"json": {"accepts": True}},
@@ -106,6 +107,13 @@ OWNER_ONLY = {
 # list of roles leaves out those the caller is not in.
 NOT_MANAGING = """\
 GET /
+GET /api/v1/system-accounts
+POST /api/v1/system-accounts
+GET /api/v1/system-accounts/teams
+DELETE /api/v1/system-accounts/{account_id}
+PATCH /api/v1/system-accounts/{account_id}
+POST /api/v1/system-accounts/{account_id}/keys
+DELETE /api/v1/system-accounts/{account_id}/keys/{key_id}
 GET /api/v1/account
 POST /api/v1/account/request
 GET /api/v1/account/team-requests

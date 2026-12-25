@@ -32,6 +32,7 @@ from cognee.api.startup_checks import report_default_user_login_posture
 from cognee.api.v1.accounts.routers import (
     get_account_router,
     get_accounts_router,
+    get_system_accounts_router,
     get_team_requests_router,
 )
 from cognee.api.v1.activity.routers import get_activity_router
@@ -87,6 +88,7 @@ from cognee.modules.users.methods.get_authenticated_user import (
     _AUTH_REASON,
     REQUIRE_AUTHENTICATION,
 )
+from cognee.modules.users.system_accounts.mcp_server import McpServerMiddleware
 from cognee.shared.logging_utils import get_logger, setup_logging
 
 # Ensure application logging is configured for container stdout/stderr
@@ -297,6 +299,7 @@ async def _stamp_operation_origin(request, call_next):
 
 
 app.add_middleware(CallLogMiddleware)
+app.add_middleware(McpServerMiddleware)
 
 # Read allowed origins from environment variable (comma-separated)
 CORS_ALLOWED_ORIGINS = os.getenv("CORS_ALLOWED_ORIGINS")
@@ -475,6 +478,9 @@ app.include_router(
 
 app.include_router(get_account_router(), prefix="/api/v1/account", tags=["accounts"])
 app.include_router(get_accounts_router(), prefix="/api/v1/accounts", tags=["accounts"])
+app.include_router(
+    get_system_accounts_router(), prefix="/api/v1/system-accounts", tags=["accounts"]
+)
 app.include_router(get_team_requests_router(), prefix="/api/v1/permissions", tags=["permissions"])
 
 app.include_router(
