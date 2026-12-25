@@ -124,6 +124,10 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
     isLoadingTenants: isInitializing,
   }), [user, tenant, teams, hasOwnSpace, isInitializing]);
 
+  // What the browser remembers (searches, the graph last opened) is kept by this id, so by team.
+  const teamId = tenant?.tenant_id;
+  const cogniInstance = useMemo(() => teamId ? { ...localInstance, instanceId: teamId } : null, [teamId]);
+
   // Everything on screen belongs to the team one works in, so another one starts over.
   const switchTenant = useCallback((teamId: string) => {
     selectTeam(teamId === NO_TEAM_ID ? null : teamId, localInstance).then(
@@ -141,7 +145,7 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
   return (
     <TenantContext.Provider value={{
       tenant,
-      cogniInstance: localInstance,
+      cogniInstance,
       localInstance,
       serviceUrl: localApiUrl,
       apiKey: "",

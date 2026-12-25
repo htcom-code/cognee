@@ -135,6 +135,7 @@ function Members({ team }: { team: Team }): ReactElement {
       <p className={`${styles.subtitle} ${styles.field}`}>{t("members.accessNote")}</p>
       <p className={styles.subtitle}>{t("members.adminNote")}</p>
       <p className={styles.subtitle}>{t("members.mcpNote")}</p>
+      {members.data?.some(({ isSystem }) => isSystem) && <p className={styles.subtitle}>{t("members.systemNote")}</p>}
       {mcp?.team?.enabled === false && <p className={styles.warning}>{t("members.mcpIsOff")}</p>}
 
       <div className={styles.section}>
