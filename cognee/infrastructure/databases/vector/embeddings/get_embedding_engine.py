@@ -10,7 +10,7 @@ from cognee.infrastructure.databases.vector.embeddings.config import (
     resolve_embedding_defaults,
 )
 from cognee.infrastructure.llm.config import (
-    get_llm_context_config,
+    get_server_llm_config,
 )
 from cognee.shared.logging_utils import get_logger
 
@@ -35,7 +35,7 @@ def get_embedding_engine() -> EmbeddingEngine:
           retrieved settings.
     """
     config = get_embedding_context_config()
-    llm_config = get_llm_context_config()
+    llm_config = get_server_llm_config()
     provider, model, dimensions = resolve_embedding_defaults(config, llm_config)
     max_completion_tokens = config.embedding_max_completion_tokens
     # Whether the local default model runs because nothing is configured or because

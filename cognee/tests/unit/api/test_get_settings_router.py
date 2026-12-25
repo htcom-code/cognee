@@ -39,6 +39,20 @@ def test_get_settings_refuses_a_non_superuser(monkeypatch):
     assert not called
 
 
+def test_get_settings_shows_nothing_of_a_key(monkeypatch):
+    from cognee.infrastructure.databases.vector import get_vectordb_config
+    from cognee.infrastructure.llm import get_llm_config
+
+    monkeypatch.setattr(get_llm_config(), "llm_api_key", "llm-secret-key")
+    monkeypatch.setattr(get_vectordb_config(), "vector_db_key", "vector-secret-key")
+
+    response = _client(is_superuser=True).get("/api/v1/settings")
+
+    assert response.json()["llm"]["apiKey"] == "**********"
+    assert response.json()["vectorDb"]["apiKey"] == "**********"
+    assert "secret" not in response.text
+
+
 def test_get_settings_serves_a_superuser(monkeypatch):
     fake = {
         "llm": {

@@ -14,7 +14,6 @@ from tenacity import (
 )
 
 from cognee.infrastructure.files.utils.open_data_file import open_data_file
-from cognee.infrastructure.llm.config import get_llm_config
 from cognee.infrastructure.llm.exceptions import raise_if_budget_exhausted
 from cognee.infrastructure.llm.retry_config import (
     llm_retry_condition,
@@ -90,7 +89,7 @@ class MistralAdapter(GenericAPIAdapter):
             litellm.acompletion,
             async_client=True,
             mode=mode,
-            api_key=get_llm_config().llm_api_key,
+            api_key=self.api_key,
         )
         self.mistral_client = Mistral(api_key=self.api_key)
 

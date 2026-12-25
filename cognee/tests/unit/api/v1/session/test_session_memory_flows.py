@@ -668,6 +668,7 @@ class TestRecallSessionMode:
 
         mock_user = MagicMock()
         mock_user.id = uuid4()
+        mock_user.tenant_id = None
         mock_payload = SearchResultPayload(
             result_object="graph result", search_type=SearchType.GRAPH_COMPLETION
         )
@@ -704,6 +705,7 @@ class TestRecallSessionMode:
         )
         mock_user = MagicMock()
         mock_user.id = uuid4()
+        mock_user.tenant_id = None
 
         recall_mod = _get_recall_module()
 
@@ -730,6 +732,7 @@ class TestRecallSessionMode:
         """Graph recall without an explicit user should use the default user."""
         mock_user = MagicMock()
         mock_user.id = uuid4()
+        mock_user.tenant_id = None
         mock_payload = SearchResultPayload(
             result_object="graph result", search_type=SearchType.GRAPH_COMPLETION
         )
@@ -767,6 +770,7 @@ class TestRecallSessionMode:
         recall_mod = _get_recall_module()
         user = MagicMock()
         user.id = uuid4()
+        user.tenant_id = None
         dataset_id = uuid4()
         captured_kwargs = {}
         mock_payload = SearchResultPayload(
@@ -812,6 +816,7 @@ class TestRecallSessionMode:
         recall_mod = _get_recall_module()
         user = MagicMock()
         user.id = uuid4()
+        user.tenant_id = None
         dataset_id = uuid4()
 
         session_entries = [

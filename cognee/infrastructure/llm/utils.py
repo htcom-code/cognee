@@ -1,9 +1,13 @@
 import asyncio
 import os
+from typing import TYPE_CHECKING
 
 from cognee.infrastructure.llm.LLMGateway import LLMGateway
 from cognee.infrastructure.llm.tokenizer.TikToken import TikTokenTokenizer
 from cognee.shared.logging_utils import get_logger
+
+if TYPE_CHECKING:
+    from cognee.infrastructure.llm.config import LLMConfig
 
 logger = get_logger()
 
@@ -30,6 +34,7 @@ async def get_max_chunk_tokens() -> int:
     from cognee.infrastructure.databases.vector.embeddings.input_limit import (
         resolve_input_limit,
     )
+    from cognee.infrastructure.llm.config import get_llm_context_config
 
     # Calculate max chunk size based on the following formula
     embedding_engine = (await get_vector_engine_async()).embedding_engine
@@ -37,7 +42,12 @@ async def get_max_chunk_tokens() -> int:
 
     # We need to make sure chunk size won't take more than half of LLM max context token size
     # but it also can't be bigger than the embedding engine max token size
-    llm_cutoff_point = get_llm_token_ceiling() // 2
+    config = get_llm_context_config()
+    if config.team_id is not None:
+        # Outside a stage a team's config is its model for answers; the chunks are read by
+        # its model for analysis.
+        config = config.stage_config("extraction")
+    llm_cutoff_point = get_llm_token_ceiling(config) // 2
     max_chunk_tokens = min(embedding_engine.max_completion_tokens, llm_cutoff_point)
 
     return max_chunk_tokens
@@ -153,8 +163,8 @@ def get_model_max_completion_tokens(model_name: str) -> int | None:
     return max_completion_tokens
 
 
-def get_llm_token_ceiling() -> int:
-    """The LLM token ceiling, resolved from configuration alone.
+def get_llm_token_ceiling(config: "LLMConfig | None" = None) -> int:
+    """The LLM token ceiling of ``config`` (default: the active one), from configuration alone.
 
     Building an LLM client here would eagerly instantiate the legacy framework's
     adapter even when the litellm_native framework is active. Mirrors the
@@ -165,7 +175,7 @@ def get_llm_token_ceiling() -> int:
     # NOTE: Import must be done in function to avoid circular import issue
     from cognee.infrastructure.llm.config import get_llm_context_config
 
-    config = get_llm_context_config()
+    config = config or get_llm_context_config()
     model_max = get_model_max_completion_tokens(config.llm_model)
     if model_max is not None:
         return min(model_max, config.llm_max_completion_tokens)

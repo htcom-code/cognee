@@ -6,6 +6,7 @@ import { useNavbar } from "../NavbarContext";
 import NavbarFooter from "./NavbarFooter";
 import NavbarNavItem from "./NavbarNavItem";
 import NavbarSectionLabel from "./NavbarSectionLabel";
+import SettingsNavItem from "./SettingsNavItem";
 import { useTenant } from "@/modules/tenant/TenantContext";
 import isCloudEnvironment from "@/utils/isCloudEnvironment";
 import type { NavItem, NavText } from "./NavbarNavItem";
@@ -224,6 +225,12 @@ export default function CustomAppShellNavbar() {
               ))}
             </div>
           ))}
+          {!isCloudEnvironment() && (
+            <div className="mb-4">
+              <NavbarSectionLabel label={t("manage")} railed={railed} />
+              <SettingsNavItem pathname={pathname} railed={railed} />
+            </div>
+          )}
         </nav>
         <NavbarFooter railed={railed} />
       </aside>

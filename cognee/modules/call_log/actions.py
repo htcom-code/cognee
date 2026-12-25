@@ -9,7 +9,15 @@ from uuid import UUID
 
 SHARE_ACTIONS = frozenset({"share_dataset", "unshare_dataset"})
 # The team of these is the one in the path, which need not be the one the caller works in.
-MEMBER_ACTIONS = frozenset({"add_team_member", "remove_team_member"})
+MEMBER_ACTIONS = frozenset(
+    {
+        "add_team_member",
+        "remove_team_member",
+        "change_member_access",
+        "change_team_mcp",
+        "change_team_llm",
+    }
+)
 
 ACTIONS: dict[tuple[str, str], str] = {
     ("POST", "/search"): "search",
@@ -37,6 +45,9 @@ ACTIONS: dict[tuple[str, str], str] = {
     ("POST", "/permissions/tenants/{tenant_id}/users"): "add_team_member",
     ("POST", "/permissions/users/{user_id}/tenants"): "add_team_member",
     ("DELETE", "/permissions/tenants/{tenant_id}/users/{user_id}"): "remove_team_member",
+    ("PATCH", "/permissions/tenants/{tenant_id}/users/{user_id}/access"): "change_member_access",
+    ("PUT", "/permissions/tenants/{tenant_id}/mcp"): "change_team_mcp",
+    ("PUT", "/permissions/tenants/{tenant_id}/llm"): "change_team_llm",
     ("POST", "/permissions/capabilities/{principal_id}"): "grant_capability",
     ("DELETE", "/permissions/capabilities/{principal_id}"): "revoke_capability",
     ("POST", "/permissions/roles"): "create_role",
@@ -65,10 +76,13 @@ ACTIONS: dict[tuple[str, str], str] = {
     ("POST", "/sync"): "sync",
 }
 
-_ROUTES = [
-    (method, re.compile("/api/v1" + re.sub(r"{(\w+)}", r"(?P<\1>[^/]+)", path) + "/?"), action)
-    for (method, path), action in ACTIONS.items()
-]
+
+def route_pattern(path: str) -> re.Pattern[str]:
+    """Matches the request paths of a route below /api/v1, as "/datasets/{dataset_id}"."""
+    return re.compile("/api/v1" + re.sub(r"{(\w+)}", r"(?P<\1>[^/]+)", path) + "/?")
+
+
+_ROUTES = [(method, route_pattern(path), action) for (method, path), action in ACTIONS.items()]
 
 
 def find_action(method: str, path: str) -> tuple[str, dict[str, UUID]] | None:

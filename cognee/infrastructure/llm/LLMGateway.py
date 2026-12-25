@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from cognee.infrastructure.llm import get_llm_config
 from cognee.infrastructure.llm.config import (
     get_llm_context_config,
+    get_server_llm_config,
     resolve_structured_output_framework,
 )
 from cognee.infrastructure.llm.exceptions import raise_if_budget_exhausted
@@ -250,7 +251,10 @@ class LLMGateway:
                 that needs one.
             InstructorNotInstalledError: ``instructor`` framework selected without
                 the ``instructor`` extra.
+            LLMModelChoiceUnavailableError: The team chose a model that
+                ``LLM_MODEL_CHOICES`` no longer has.
         """
+        get_llm_context_config().require_available()
         text_input = _inject_agent_memory(text_input)
         llm_config = get_llm_config()
         framework = resolve_structured_output_framework(llm_config)
@@ -339,19 +343,26 @@ class LLMGateway:
         and BAML (which has no transcription of its own) use the native client,
         which never needs the optional ``instructor`` package.
         """
-        llm_config = get_llm_config()
-        if resolve_structured_output_framework(llm_config) == "instructor":
-            from cognee.infrastructure.llm.structured_output_framework.litellm_instructor.llm.get_llm_client import (
-                get_llm_client,
+        from cognee.context_global_variables import llm_config as llm_config_ctx
+
+        framework = resolve_structured_output_framework(get_llm_config())
+        # Audio and pictures need the models of the server's provider, whatever a team chose.
+        token = llm_config_ctx.set(get_server_llm_config())
+        try:
+            if framework == "instructor":
+                from cognee.infrastructure.llm.structured_output_framework.litellm_instructor.llm.get_llm_client import (
+                    get_llm_client,
+                )
+
+                return get_llm_client()
+
+            from cognee.infrastructure.llm.structured_output_framework.litellm_native.get_native_client import (
+                get_native_client,
             )
 
-            return get_llm_client()
-
-        from cognee.infrastructure.llm.structured_output_framework.litellm_native.get_native_client import (
-            get_native_client,
-        )
-
-        return get_native_client()
+            return get_native_client()
+        finally:
+            llm_config_ctx.reset(token)
 
     @staticmethod
     def create_transcript(input, **kwargs) -> Coroutine[Any, Any, TranscriptionReturnType | None]:

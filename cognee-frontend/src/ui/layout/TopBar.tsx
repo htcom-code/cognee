@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import type en from "@/i18n/messages/en.json";
 import { withBasePath } from "@/utils/withBasePath";
 import { useCallback } from "react";
+import ProfileDialog from "@/app/(app)/settings/elements/ProfileDialog";
 import { usePathname } from "next/navigation";
 import { useCurrentUser } from "@/modules/users/useCurrentUser";
 import { useUser } from "@/modules/users/UserContext";
@@ -94,6 +95,7 @@ export default function TopBar() {
   const { userMe } = useUser();
   const pathname = usePathname();
   const { workspace, workspaces, setWorkspace } = useFilter();
+  const { value: profileIsOpen, setTrue: openProfile, setFalse: closeProfile } = useBoolean(false);
   const { requestCreateWorkspace, availableTenants, wakeState, tenant } = useTenant();
 
   // Derive page label
@@ -235,7 +237,9 @@ export default function TopBar() {
           userName={cloud ? displayName(userMe?.profile ?? null, cloudUser?.name) : localUser?.email ?? ""}
           userEmail={cloud ? cloudUser?.email || "" : tenant && tenant.tenant_id !== NO_TEAM_ID ? tenant.tenant_name : ""}
           logoutHref={withBasePath(cloud ? "/api/signout" : "/local-signout")}
+          onOpenProfile={cloud ? undefined : openProfile}
         />
+        {profileIsOpen && <ProfileDialog onClose={closeProfile} />}
       </div>
 
     </header>

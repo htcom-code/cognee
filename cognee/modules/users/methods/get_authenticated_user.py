@@ -82,6 +82,22 @@ fastapi_users = get_fastapi_users()
 _auth_dependency = fastapi_users.current_user(active=True, optional=not REQUIRE_AUTHENTICATION)
 
 
+async def _apply_team_settings(request: Request, user: User) -> None:
+    """Hold the request to the person's limits in their team, and use the team's LLM choice."""
+    # Imported here: both reach back to the user methods.
+    from cognee.context_global_variables import llm_config
+    from cognee.modules.call_log.middleware import CLIENT_HEADER
+    from cognee.modules.settings.team_llm import get_team_llm_config
+    from cognee.modules.users.team_access import via_mcp
+    from cognee.modules.users.team_access.check_request import check_request_access
+
+    via_mcp.set(request.headers.get(CLIENT_HEADER) == "mcp")
+    await check_request_access(request, user)
+    team_config = await get_team_llm_config(user.tenant_id)
+    if team_config is not None:
+        llm_config.set(team_config)
+
+
 async def get_authenticated_user(
     user: User | None = Depends(_auth_dependency),
     # FastAPI injects the request; the None default keeps direct callers
@@ -117,6 +133,9 @@ async def get_authenticated_user(
     # context, reads it to attribute error telemetry.
     if request is not None:
         request.state.user = user
+
+    if request is not None:
+        await _apply_team_settings(request, user)
 
     # Who owns the spans this request finishes, so GET /activity/spans returns
     # a caller only their own traces.

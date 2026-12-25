@@ -288,7 +288,7 @@ def test_engine_factory_uses_the_resolved_defaults(monkeypatch):
         return object()
 
     monkeypatch.setattr(factory, "get_embedding_context_config", lambda: config)
-    monkeypatch.setattr(factory, "get_llm_context_config", lambda: _llm(api_key=None))
+    monkeypatch.setattr(factory, "get_server_llm_config", lambda: _llm(api_key=None))
     monkeypatch.setattr(factory, "create_embedding_engine", fake_create)
 
     factory.get_embedding_engine()

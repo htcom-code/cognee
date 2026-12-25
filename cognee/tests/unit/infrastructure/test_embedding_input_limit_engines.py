@@ -536,7 +536,10 @@ async def test_resolve_chunk_size_lowers_a_size_above_the_cap_and_names_the_sett
 @pytest.mark.asyncio
 async def test_automatic_chunk_size_is_the_embedding_limit_or_half_the_llm_context():
     llm = SimpleNamespace(
-        llm_model="unknown-model", llm_provider="openai", llm_max_completion_tokens=16384
+        llm_model="unknown-model",
+        llm_provider="openai",
+        llm_max_completion_tokens=16384,
+        team_id=None,
     )
     with (
         patch(

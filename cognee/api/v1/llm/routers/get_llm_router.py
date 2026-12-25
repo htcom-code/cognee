@@ -14,7 +14,7 @@ from cognee import __version__ as cognee_version
 from cognee.api.DTO import InDTO, OutDTO
 from cognee.api.upload_fields import OptionalUploadFile, UploadFile, drop_blank_uploads
 from cognee.exceptions import CogneeApiError
-from cognee.infrastructure.llm import get_llm_config
+from cognee.infrastructure.llm.config import get_llm_context_config
 from cognee.infrastructure.llm.exceptions import LLMPaymentRequiredError
 from cognee.infrastructure.llm.LLMGateway import LLMGateway
 from cognee.infrastructure.llm.prompts import render_prompt
@@ -97,7 +97,7 @@ def _model_aware_sample_text(
     is unavailable.
     """
     try:
-        llm_config = get_llm_config()
+        llm_config = get_llm_context_config()
         model_info = litellm.get_model_info(
             model,
             custom_llm_provider=llm_config.llm_provider or None,
@@ -346,11 +346,13 @@ def get_llm_router() -> APIRouter:
 
             file_contents_text = "\n\n".join(file_contents)
             requested_max_tokens = int(
-                parameters_dict.get("max_tokens", get_llm_config().llm_max_completion_tokens)
+                parameters_dict.get(
+                    "max_tokens", get_llm_context_config().llm_max_completion_tokens
+                )
             )
             sample = _model_aware_sample_text(
                 text=file_contents_text,
-                model=get_llm_config().llm_model,
+                model=get_llm_context_config().llm_model,
                 system_prompt=system_prompt,
                 user_prompt_prefix=user_prompt_prefix,
                 requested_max_tokens=requested_max_tokens,

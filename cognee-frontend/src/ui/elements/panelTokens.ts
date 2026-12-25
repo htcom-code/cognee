@@ -100,7 +100,8 @@ export const selectStyle: CSSProperties = {
   padding: "0 26px 0 10px",
   fontSize: 13,
   color: TEXT_MUTED,
-  background: "#1a1a1a",
+  // The arrow, which appearance: none takes away.
+  background: `#1a1a1a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23999' stroke-width='1.5'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 9px center`,
   border: `1px solid ${BORDER_SOFT}`,
   borderRadius: 6,
   outline: "none",

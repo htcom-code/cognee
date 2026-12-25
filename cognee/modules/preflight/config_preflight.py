@@ -147,11 +147,16 @@ def llm_available(llm_config=None) -> bool:
     this (``recall()`` runs completion types with ``only_context=True`` when no
     LLM can write an answer),
     never off the write-side extractor setting.
+
+    Raises:
+        LLMModelChoiceUnavailableError: The team chose a model the server no longer offers.
+            That is no server without a model: the person has to be told.
     """
     if llm_config is None:
         from cognee.infrastructure.llm.config import get_llm_context_config
 
         llm_config = get_llm_context_config()
+        llm_config.require_available()
     if (llm_config.llm_provider or "").lower() == "mcp-sampling":
         from cognee.infrastructure.llm.structured_output_framework.litellm_instructor.llm.mcp_sampling.session_context import (
             get_sampling_session,

@@ -25,7 +25,7 @@ databases between datasets.
 
 import os
 import warnings
-from contextvars import ContextVar
+from contextvars import ContextVar, Token
 from uuid import UUID
 
 from typing_extensions import Self
@@ -74,8 +74,25 @@ async def set_session_user_context_variable(user):
 
     Retrievers and session-aware completion read ``session_user`` as the acting user;
     the improve/memify session tasks fall back to it when no user is passed to them.
+    Their team's models come with them, for the calls outside any dataset (planning a search,
+    session memory) of a question that did not come as a request.
     """
     session_user.set(user)
+    if user is not None:
+        await _use_team_llm_config(user.tenant_id)
+
+
+async def _use_team_llm_config(team_id: UUID | None) -> Token | None:
+    """Use the models the team chose, unless its config is active or somebody passed one in.
+
+    A config left by a request of another team is replaced. Returns the token to undo it.
+    """
+    active = llm_config.get()
+    if active is not None and active.team_id in (None, team_id):
+        return None
+    from cognee.modules.settings.team_llm import get_team_llm_config
+
+    return llm_config.set(await get_team_llm_config(team_id))
 
 
 def multi_user_support_possible():
@@ -170,8 +187,8 @@ def backend_access_control_enabled():
     return False
 
 
-async def _get_dataset_owner_id(dataset_id: UUID) -> UUID:
-    """Return the owner id of an existing dataset; raise if it does not exist.
+async def _get_dataset_owner_and_team(dataset_id: UUID) -> tuple[UUID, UUID | None]:
+    """Return the owner id and team id of an existing dataset; raise if it does not exist.
 
     No authorization here on purpose — this resolves where the dataset's
     databases live (storage identity), not who may touch them.
@@ -187,7 +204,7 @@ async def _get_dataset_owner_id(dataset_id: UUID) -> UUID:
 
     if dataset is None:
         raise DatasetNotFoundError(f"Dataset {dataset_id} does not exist.")
-    return dataset.owner_id
+    return dataset.owner_id, dataset.tenant_id
 
 
 async def _verify_dataset_access(user_id: UUID, dataset_id: UUID, permission_type: str) -> None:
@@ -326,7 +343,7 @@ class DatabaseContextManager:
         # the dataset_database row, the physical database paths, and the data
         # root all live under the owner (#4829). Resolve the owner from the
         # dataset itself so a caller identity can never redirect them.
-        owner_id = await _get_dataset_owner_id(dataset)
+        owner_id, team_id = await _get_dataset_owner_and_team(dataset)
         owner = await get_user(owner_id)
 
         # To ensure permissions are enforced properly all datasets will have their own databases
@@ -421,6 +438,11 @@ class DatabaseContextManager:
         # model whose width differs from the one that built the dataset.
         if self._check_embedding_model:
             await ensure_embedding_model_matches(dataset_database)
+
+        # The dataset's team, so that work without a request (a resumed cognify, a scheduled
+        # sync) uses its models too.
+        if self._llm_config is None:
+            self._llm_token = await _use_team_llm_config(team_id)
 
     async def _apply(self) -> None:
         if self._applied:

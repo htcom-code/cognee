@@ -11,6 +11,7 @@ import { trackEvent } from "@/modules/analytics";
 import { notifyError } from "@/utils/notifyError";
 
 type SharePermission = "read" | "write";
+const BEYOND_READ = ["share", "delete", "write"] as const;
 
 interface ShareDatasetModalProps {
   datasetId: string;
@@ -41,17 +42,20 @@ export default function ShareDatasetModal({ datasetId, datasetName, onClose, pag
   // AND future workspace member — nothing runs at member-join time.
   const workspacePrincipalId = tenant && tenant.tenant_id !== NO_TEAM_ID ? tenant.tenant_id : null;
 
-  async function handleShare(principalId: string, permissions: SharePermission[] = ["read"]) {
+  function changePermission(method: "POST" | "DELETE", principalId: string, permission: string) {
+    return cogniInstance?.fetch(`/v1/permissions/datasets/${principalId}?permission_name=${permission}`, {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify([datasetId]),
+    });
+  }
+
+  async function handleShare(principalId: string, permissions: SharePermission[] = ["read"], revoked: readonly string[] = []) {
     if (!cogniInstance) return;
     setSharing(principalId);
     try {
-      for (const permission of permissions) {
-        await cogniInstance.fetch(`/v1/permissions/datasets/${principalId}?permission_name=${permission}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify([datasetId]),
-        });
-      }
+      for (const permission of revoked) await changePermission("DELETE", principalId, permission);
+      for (const permission of permissions) await changePermission("POST", principalId, permission);
       trackEvent({ pageName, eventName: "dataset_shared", additionalProperties: { dataset_id: datasetId, agent_id: principalId, permission: permissions.join("+") } });
       setSharedWith((prev) => new Set([...prev, principalId]));
     } catch (err) {
@@ -66,7 +70,9 @@ export default function ShareDatasetModal({ datasetId, datasetName, onClose, pag
     if (!workspacePrincipalId) return;
     // "Can edit" grants read alongside write — the ACL stores them as separate
     // permissions, and write alone would let members cognify but not list/query.
-    handleShare(workspacePrincipalId, workspacePermission === "write" ? ["read", "write"] : ["read"]);
+    // "Can view" takes back what an earlier share gave beyond reading.
+    if (workspacePermission === "write") handleShare(workspacePrincipalId, ["read", "write"]);
+    else handleShare(workspacePrincipalId, ["read"], BEYOND_READ);
   }
 
   return (

@@ -31,7 +31,7 @@ from cognee.infrastructure.databases.vector.exceptions import (
     DatasetReembedIncompleteError,
     EmbeddingDimensionMismatchError,
 )
-from cognee.infrastructure.llm.config import get_llm_context_config
+from cognee.infrastructure.llm.config import get_server_llm_config
 from cognee.modules.users.models import DatasetDatabase
 
 MODEL_KEY = "embedding_model"
@@ -60,7 +60,7 @@ def embedding_model_record() -> dict:
     nothing ever embeds with.
     """
     _provider, model, dimensions = resolve_embedding_defaults(
-        get_embedding_context_config(), get_llm_context_config()
+        get_embedding_context_config(), get_server_llm_config()
     )
     return {MODEL_KEY: model, DIMENSIONS_KEY: dimensions}
 

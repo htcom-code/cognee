@@ -669,6 +669,8 @@ async def test_shared_dataset_is_discoverable_over_mcp_with_an_owned_namesake(mo
     def handler(request):
         if response := me(request):
             return response
+        if request.url.path == "/api/v1/permissions/mcp":
+            return httpx.Response(200, json={"scope": "write"})
         if request.url.path == "/api/v1/datasets":
             return httpx.Response(
                 200,

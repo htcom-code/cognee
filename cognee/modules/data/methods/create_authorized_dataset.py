@@ -7,6 +7,7 @@ from cognee.modules.data.models import Dataset
 from cognee.modules.users.methods import get_user
 from cognee.modules.users.models import User
 from cognee.modules.users.permissions.methods import give_permission_on_dataset
+from cognee.modules.users.team_access import require_write_access
 
 from .create_dataset import create_dataset
 
@@ -28,7 +29,12 @@ async def create_authorized_dataset(dataset_name: str, user: User) -> Dataset:
 
     Returns:
         Dataset: The new authorized dataset.
+
+    Raises:
+        AccessLimitedError: The user may only read in the team they work in.
     """
+    await require_write_access(user, user.tenant_id)
+
     db_engine = get_relational_engine()
 
     async with db_engine.get_async_session() as session:

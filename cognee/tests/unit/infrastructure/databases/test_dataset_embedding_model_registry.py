@@ -374,7 +374,7 @@ def test_keyless_record_follows_the_engine_not_the_config(monkeypatch, llm_api_k
         llm_provider="openai", llm_model="openai/gpt-5-mini", llm_api_key=llm_api_key or ""
     )
     monkeypatch.setattr(ensure_mod, "get_embedding_context_config", lambda: embedding_config)
-    monkeypatch.setattr(ensure_mod, "get_llm_context_config", lambda: llm_config)
+    monkeypatch.setattr(ensure_mod, "get_server_llm_config", lambda: llm_config)
     monkeypatch.setattr(preflight_mod, "_skip_preflight", lambda: False)
 
     assert embedding_model_record() == expected
