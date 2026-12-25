@@ -11,6 +11,9 @@ jest.mock("@/modules/tenant/TenantProvider", () => ({
 jest.mock("@/ui/layout/FilterContext", () => ({ useFilter: () => ({ agents: [], agentsLoading: false, agentsError: null }) }));
 jest.mock("@/modules/analytics", () => ({ trackEvent: jest.fn() }));
 
+const mockNotify = jest.fn();
+jest.mock("@mantine/notifications", () => ({ notifications: { show: (...args: unknown[]) => mockNotify(...args) } }));
+
 function open(): void {
   render(<MantineProvider><ShareDatasetModal datasetId="ds-1" datasetName="notes" onClose={jest.fn()} /></MantineProvider>);
 }
@@ -31,4 +34,14 @@ it("offers no team to someone who works in none", () => {
   open();
 
   expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
+});
+
+it("shows why a dataset was not shared", async () => {
+  mockTenantId = "t-1";
+  jest.spyOn(console, "error").mockImplementation(() => {});
+  mockInstance.fetch.mockRejectedValueOnce(new Error("Your access is read only."));
+  open();
+  fireEvent.click(screen.getByRole("button", { name: "Share" }));
+
+  await waitFor(() => expect(mockNotify).toHaveBeenCalledWith(expect.objectContaining({ title: "Sharing failed", message: "Your access is read only." })));
 });

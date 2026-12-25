@@ -17,6 +17,13 @@ const eslintConfig = [
   // something `next lint` ever covered either.
   { ignores: [".next/**", "out/**", "build/**", "coverage/**", "scripts/**"] },
   ...compat.extends("next/core-web-vitals", "next/typescript"),
+  {
+    // A leading underscore marks what a signature or a destructuring has to
+    // name and the code does not use, as in the open-source stubs.
+    rules: {
+      "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
+    },
+  },
 ];
 
 export default eslintConfig;

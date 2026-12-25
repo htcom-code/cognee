@@ -102,8 +102,8 @@ describe("localFetch login renewal", () => {
   });
 
   it("leaves a forbidden request alone: the login is fine, the permission is missing", async () => {
-    fetchMock.mockResponseOnce("", { status: 403 });
-    await expect(localFetch("/v1/datasets")).rejects.toThrow("Session expired");
+    fetchMock.mockResponseOnce(JSON.stringify({ detail: "You may only read in this team." }), { status: 403 });
+    await expect(localFetch("/v1/datasets")).rejects.toThrow("You may only read in this team.");
     expect(requested()).toEqual(["/datasets"]);
   });
 

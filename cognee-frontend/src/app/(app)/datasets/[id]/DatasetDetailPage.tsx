@@ -58,6 +58,11 @@ import ShareDatasetModal from "@/ui/elements/ShareDatasetModal";
 import { describeProcessingError } from "../processingErrorMessage";
 import { v4 as uuid } from "uuid";
 import { errorText } from "@/i18n/errorText";
+import { notifyError } from "@/utils/notifyError";
+
+// The answers to reading a dataset that does not exist or that the person may
+// not open. The API does not tell the two apart, and neither does the page.
+const UNAVAILABLE_STATUSES = [400, 403, 404, 422];
 
 interface FileEntry {
   id: string;
@@ -144,7 +149,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
   // The list is one bounded page at a time; the dataset-wide total comes from
   // the count endpoint, because the loaded rows cannot supply it.
   const {
-    data: rawFiles, setData: setFiles, error: filesError, loading,
+    data: rawFiles, setData: setFiles, error: filesError, errorStatus: filesErrorStatus, loading,
     total: filesTotal, hasMore, load: loadFilePage, loadMore,
   } = useDatasetDataPages<FileEntry & {
     rawDataLocation?: string; originalExtension?: string; original_extension?: string;
@@ -714,6 +719,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       setDeleteFileTarget(null);
     } catch (err) {
       console.error("Delete failed:", err);
+      notifyError(t("notices.deleteFailed"), err, tErr);
     } finally {
       setDeletingFileId(null);
     }
@@ -739,6 +745,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
         .catch((err) => console.error("Sync build failed:", err));
     } catch (err) {
       console.error("Sync failed:", err);
+      notifyError(t("notices.syncFailed"), err, tErr);
     } finally {
       setSyncing(false);
     }
@@ -779,6 +786,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       if (isMounted()) router.push("/datasets");
     } catch (err) {
       console.error("Delete dataset failed:", err);
+      notifyError(t("notices.deleteFailed"), err, tErr);
       setDeleting(false);
       setShowDeleteConfirm(false);
     }
@@ -790,6 +798,17 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
 
   if ((loading && files.length === 0) || isInitializing) {
     return <><TrackPageView page="Dataset Detail" additionalProperties={{ dataset_id: datasetId }} /><PageLoading name={tDatasets("files")} /></>;
+  }
+
+  if (filesErrorStatus !== null && UNAVAILABLE_STATUSES.includes(filesErrorStatus)) {
+    return (
+      <div role="alert" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 12, height: "100%", padding: 32, textAlign: "center" }}>
+        <TrackPageView page="Dataset Detail" additionalProperties={{ dataset_id: datasetId }} />
+        <h1 style={{ fontSize: 18, fontWeight: 700, color: "#EDECEA", margin: 0 }}>{t("unavailable")}</h1>
+        <p style={{ fontSize: 14, color: "rgba(237,236,234,0.55)", margin: 0 }}>{t("unavailableNote")}</p>
+        <Link href="/datasets" style={{ background: "#6510F4", color: "#fff", borderRadius: 8, padding: "8px 20px", fontSize: 13, fontWeight: 500, textDecoration: "none", marginTop: 8 }}>{t("backToDatasets")}</Link>
+      </div>
+    );
   }
 
   return (

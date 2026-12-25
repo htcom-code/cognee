@@ -14,6 +14,7 @@ import { TrackPageView, trackEvent } from "@/modules/analytics";
 import { isCloudEnvironment } from "@/utils";
 import { notifications } from "@mantine/notifications";
 import { errorText } from "@/i18n/errorText";
+import { notifyError } from "@/utils/notifyError";
 
 function StatusDot({ label, ready }: { label: string; ready: boolean }) {
   return (
@@ -154,6 +155,7 @@ export default function ApiKeysPage() {
       setKeys((prev) => prev.filter((k) => k.id !== id));
     } catch (err) {
       console.error("Failed to revoke key:", err);
+      notifyError(t("revokeFailed"), err, tErr);
     }
   }
 

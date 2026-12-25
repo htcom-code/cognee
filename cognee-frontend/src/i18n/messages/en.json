@@ -56,7 +56,8 @@
       "asleep": "{initial} workspace, asleep",
       "waking": "{initial} workspace, waking up",
       "blocked": "{initial} workspace, no active subscription"
-    }
+    },
+    "loadingWorkspace": "Loading workspace"
   },
   "login": {
     "title": "Welcome back",
@@ -157,7 +158,8 @@
     "loadFailed": "Could not load agents and users. Workspace sharing above still works.",
     "nobody": "No agents or users found.",
     "owner": "Owner",
-    "user": "User"
+    "user": "User",
+    "failed": "Sharing failed"
   },
   "confirm": {
     "cancel": "Cancel",
@@ -382,7 +384,8 @@
       "retryFailed": "Retrying the build failed. Please try again.",
       "noPeriods": "Dataset name cannot contain periods.",
       "nameTaken": "A dataset with this name already exists.",
-      "createFailed": "Failed to create dataset. Please try again."
+      "createFailed": "Failed to create dataset. Please try again.",
+      "deleteFailed": "Delete failed"
     },
     "status": {
       "pending": "Pending",
@@ -532,7 +535,8 @@
       "settingsNotLoadedNote": "This dataset's model, prompt and ontology could not be read, so nothing is built or uploaded with them. Try again.",
       "savingSettings": "Saving your settings",
       "savingSettingsNote": "Try again in a moment.",
-      "rebuildFailed": "Rebuild failed"
+      "rebuildFailed": "Rebuild failed",
+      "syncFailed": "Sync failed"
     },
     "choices": {
       "automatic": "Automatic",
@@ -616,7 +620,10 @@
       "showing": "Showing {shown} of {total} files"
     },
     "textBlob": "Text",
-    "memoryBlob": "Memory · {id}"
+    "memoryBlob": "Memory · {id}",
+    "unavailable": "This dataset can't be opened",
+    "unavailableNote": "It doesn't exist, or you don't have access to it.",
+    "backToDatasets": "Back to datasets"
   },
   "errors": {
     "known": {
@@ -715,7 +722,8 @@
     "empty": "No API keys yet",
     "emptyNote": "Create one to connect agents or use the API programmatically.",
     "createFirst": "Create your first key",
-    "copy": "Copy"
+    "copy": "Copy",
+    "revokeFailed": "Revoking failed"
   },
   "extraction": {
     "saveFailed": "Failed to save settings. Please try again.",
@@ -1482,7 +1490,6 @@
     "errors": "Errors",
     "recentSessions": "Recent Sessions",
     "noSessions": "No sessions recorded yet.",
-    "viewActivity": "View all in Activity →",
     "session": "Session",
     "model": "Model",
     "time": "Time",
@@ -1492,7 +1499,10 @@
       "failed": "failed",
       "abandoned": "abandoned",
       "unknown": "unknown"
-    }
+    },
+    "shareFailed": "Sharing failed",
+    "deleteFailed": "Delete failed",
+    "viewSessions": "View all sessions →"
   },
   "releases": {
     "highlights": "Highlights",

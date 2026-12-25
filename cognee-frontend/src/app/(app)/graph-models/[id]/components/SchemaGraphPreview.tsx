@@ -350,16 +350,7 @@ export default function SchemaGraphPreview({
               onPointerLeave={handleSvgPointerUp}
             >
               <defs>
-                {/* Soft glow for all nodes */}
-                <filter id="sg-glow" x="-60%" y="-60%" width="220%" height="220%">
-                  <feGaussianBlur stdDeviation="3.5" result="blur" />
-                  <feMerge>
-                    <feMergeNode in="blur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
-
-                {/* Strong glow for hovered / selected */}
+                {/* Glow of the ring around the selected node */}
                 <filter id="sg-glow-strong" x="-100%" y="-100%" width="300%" height="300%">
                   <feGaussianBlur stdDeviation="7" result="blur" />
                   <feMerge>
@@ -454,7 +445,6 @@ export default function SchemaGraphPreview({
                   const color = node.type === "missing" ? MISSING_COLOR : ENTITY_COLOR;
                   const r = isHovered || (isAdj && hoveredNodeId !== null) ? NODE_R + 2 : NODE_R;
                   const nodeOpacity = dimmed ? 0.2 : 1;
-                  const glowFilter = isHovered || isSelected ? "url(#sg-glow-strong)" : "url(#sg-glow)";
 
                   return (
                     <g

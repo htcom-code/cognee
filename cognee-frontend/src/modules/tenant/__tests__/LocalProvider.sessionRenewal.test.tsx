@@ -60,6 +60,15 @@ describe("LocalProvider login renewal", () => {
     expect(requested()).toEqual(["/users/me", "/auth/refresh"]);
   });
 
+  it("shows a refusal as an error: a 403 is not a missing login", async () => {
+    fetchMock.mockResponses(["", { status: 403, statusText: "Forbidden" }]);
+
+    render(<LocalProvider><Probe /></LocalProvider>);
+
+    expect(await screen.findByText("Connection Error")).toBeInTheDocument();
+    expect(requested()).toEqual(["/users/me"]);
+  });
+
   it("does not set up the workspace when the login cannot be renewed", async () => {
     fetchMock.mockResponses(["", { status: 401 }], ["", { status: 401 }]);
 
