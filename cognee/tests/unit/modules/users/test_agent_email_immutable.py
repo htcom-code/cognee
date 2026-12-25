@@ -30,7 +30,9 @@ def _agent(plugin_key="hermes-agent"):
 
 
 def _human():
-    return SimpleNamespace(id=uuid4(), parent_user_id=None, email="person@example.com")
+    return SimpleNamespace(
+        id=uuid4(), parent_user_id=None, email="person@example.com", hashed_password="hash"
+    )
 
 
 @pytest.mark.asyncio
