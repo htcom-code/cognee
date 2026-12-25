@@ -317,7 +317,7 @@ async def test_get_authenticated_user_binds_the_trace_owner(monkeypatch):
     from cognee.modules.observability import tracing as tracing_module
 
     auth_module = importlib.import_module("cognee.modules.users.methods.get_authenticated_user")
-    user = SimpleNamespace(id=uuid4())
+    user = SimpleNamespace(id=uuid4(), is_active=True, account_status=None, parent_user_id=None)
 
     async def fake_get_user(_user_id):
         return user
@@ -325,7 +325,7 @@ async def test_get_authenticated_user_binds_the_trace_owner(monkeypatch):
     monkeypatch.setattr(auth_module, "get_user", fake_get_user)
 
     async def run():
-        await auth_module.get_authenticated_user(user=SimpleNamespace(id=user.id))
+        await auth_module.get_authenticated_user(user=user)
         return tracing_module.current_trace_owner()
 
     assert await asyncio.create_task(run()) == str(user.id)

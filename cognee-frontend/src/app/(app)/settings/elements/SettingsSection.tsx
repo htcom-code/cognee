@@ -5,7 +5,7 @@ import type { ReactElement, ReactNode } from "react";
 import { TrackPageView } from "@/modules/analytics";
 import styles from "../SettingsPage.module.css";
 
-type Section = "team" | "members" | "llm" | "mcp";
+type Section = "team" | "members" | "llm" | "mcp" | "accounts";
 
 /** One page of the settings menu. */
 export default function SettingsSection({ section, children }: { section: Section; children: ReactNode }): ReactElement {

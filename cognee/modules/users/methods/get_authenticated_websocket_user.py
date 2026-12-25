@@ -5,6 +5,11 @@ from fastapi_users import exceptions as fastapi_users_exceptions
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.shared.logging_utils import get_logger
 
+from ..approval.access import (
+    AccountNotApprovedError,
+    require_approved_account,
+    works_without_team,
+)
 from ..get_fastapi_users import get_fastapi_users
 from ..get_user_db import get_user_db_context
 from ..get_user_manager import get_user_manager_context
@@ -89,7 +94,11 @@ async def _read_handshake_user(websocket: WebSocket) -> User | None:
                 raise
 
             if user is not None and user.is_active:
-                return user
+                try:
+                    await require_approved_account(user)
+                except AccountNotApprovedError:
+                    return None
+                return None if works_without_team(user) else user
 
     return None
 

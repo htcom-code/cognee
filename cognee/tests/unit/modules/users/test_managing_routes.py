@@ -15,10 +15,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 import cognee
+from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.data.methods import create_authorized_dataset
 from cognee.modules.users.api_key import hash_api_key as hashing
 from cognee.modules.users.capabilities.methods import grant_capability
 from cognee.modules.users.methods import get_user
+from cognee.modules.users.models import TeamJoinRequest
 from cognee.modules.users.roles.methods import add_user_to_role, create_role
 from cognee.modules.users.team_access.mcp_tools import MCP_TOOLS
 from cognee.modules.users.tenants.methods import add_user_to_tenant
@@ -66,6 +68,13 @@ MANAGING = {
     f"DELETE {P}/users/{{user_id}}/roles": lambda t, who: {"params": {"role_id": str(t.role)}},
     f"GET {P}/tenants/{{tenant_id}}/roles/{{role_id}}/users": lambda t, who: {},
     f"GET {P}/tenants/{{tenant_id}}/roles/users/{{user_id}}": lambda t, who: {},
+    f"GET {P}/tenants/{{tenant_id}}/history": lambda t, who: {},
+    f"GET {P}/tenants/{{tenant_id}}/requests": lambda t, who: {},
+    f"PUT {P}/tenants/{{tenant_id}}/requests": lambda t, who: {"json": {"accepts": True}},
+    f"POST {P}/tenants/{{tenant_id}}/requests/{{request_id}}/accept": lambda t, who: {
+        "json": {"access": "read"}
+    },
+    f"POST {P}/tenants/{{tenant_id}}/requests/{{request_id}}/reject": lambda t, who: {"json": {}},
     # Everybody asks about themselves; only a manager about somebody else.
     f"GET {P}/principals/{{principal_id}}/datasets": lambda t, who: {"principal_id": t.other},
     # One's own dataset with everybody; with a role, and with a person: test_team_access.py.
@@ -90,12 +99,26 @@ OWNER_ONLY = {
 }
 
 # These do not manage a team: they read or change content, or are about the caller's own
-# account, or the whole server's (its superuser asks for that itself).
+# account, or the whole server's (its superuser asks for that itself, and its administrators
+# about accounts: test_account_approval.py).
 # Under /permissions, and yet not managing: what the caller sees or does for themselves.
 # Ending a team share is allowed to the dataset's owner as well (test_team_access.py), and the
 # list of roles leaves out those the caller is not in.
 NOT_MANAGING = """\
 GET /
+GET /api/v1/account
+POST /api/v1/account/request
+GET /api/v1/account/team-requests
+POST /api/v1/account/team-requests
+DELETE /api/v1/account/team-requests/{request_id}
+GET /api/v1/account/teams
+GET /api/v1/accounts
+GET /api/v1/accounts/history
+DELETE /api/v1/accounts/{user_id}/administrator
+PUT /api/v1/accounts/{user_id}/administrator
+POST /api/v1/accounts/{user_id}/approve
+POST /api/v1/accounts/{user_id}/block
+POST /api/v1/accounts/{user_id}/reject
 GET /api/v1/activity/agents
 GET /api/v1/activity/calls
 POST /api/v1/activity/calls
@@ -275,6 +298,12 @@ async def _prepare() -> SimpleNamespace:
     await add_user_to_tenant(other.id, team.id, team.owner.id)
     role = await create_role(f"group {uuid4()}", team.owner.id)
     await add_user_to_role(other.id, role, team.owner.id)
+    outsider = await _person()
+    async with get_relational_engine().get_async_session() as session:
+        request = TeamJoinRequest(user_id=outsider.id, tenant_id=team.id)
+        session.add(request)
+        await session.commit()
+        request_id = request.id
     datasets = {}
     for who in ("owner", "admin", "member"):
         dataset = await create_authorized_dataset(f"of {who}", getattr(team, who))
@@ -285,7 +314,8 @@ async def _prepare() -> SimpleNamespace:
         other=other.id,
         role=role,
         empty_role=await create_role(f"group {uuid4()}", team.owner.id),
-        outsider=(await _person()).id,
+        outsider=outsider.id,
+        request=request_id,
         datasets=datasets,
     )
 
@@ -296,6 +326,7 @@ def _status(send, prepared, route: str, who: str) -> int:
         "tenant_id": prepared.id,
         "user_id": prepared.other,
         "role_id": prepared.role,
+        "request_id": prepared.request,
         **MANAGING[route](prepared, who),
     }
     kwargs = {key: request.pop(key) for key in ("params", "json") if key in request}
@@ -364,6 +395,12 @@ def test_the_mcp_tools_that_manage_need_the_admin_scope():
         "add_team_member",
         "remove_team_member",
         "share_dataset",
+        "list_join_requests",
+        "approve_join_request",
+        "reject_join_request",
+        "list_account_requests",
+        "approve_account",
+        "reject_account",
     }
 
 

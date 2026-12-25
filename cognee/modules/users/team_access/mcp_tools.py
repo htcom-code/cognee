@@ -29,4 +29,11 @@ MCP_TOOLS: dict[str, Literal["read", "write", "admin"]] = {
     "list_team_members": "admin",
     "add_team_member": "admin",
     "remove_team_member": "admin",
+    "list_join_requests": "admin",
+    "approve_join_request": "admin",
+    "reject_join_request": "admin",
+    # For server administrators.
+    "list_account_requests": "admin",
+    "approve_account": "admin",
+    "reject_account": "admin",
 }

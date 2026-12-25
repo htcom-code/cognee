@@ -858,7 +858,18 @@ These need a Cognee API server. They act as the signed-in user, and the API deci
 - **list_team_members** lists the members with their roles (admin scope).
 - **add_team_member** and **remove_team_member** change the members by e-mail address (admin scope).
 
+- **list_join_requests** lists who asks to join the team; **approve_join_request** and **reject_join_request** answer them (admin scope).
+
 Creating a team and making somebody an admin stay in the web UI.
+
+### Account tools
+
+For an API with `ACCOUNT_APPROVAL` on, and only for its server administrators, with the `admin` scope in the team they work in.
+
+- **list_account_requests** lists the new accounts that wait for approval.
+- **approve_account** and **reject_account** decide about one by e-mail address.
+
+Somebody whose account waits for approval, or was rejected, can sign in to this server. Every tool then answers with that, and the same connection works once the account is approved.
 
 ### What MCP may do
 

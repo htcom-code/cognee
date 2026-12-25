@@ -1,0 +1,225 @@
+import { MantineProvider } from "@mantine/core";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { toAccount } from "@/modules/accounts/accounts";
+import AccountGate from "@/ui/layout/AccountGate";
+import SettingsNavItem from "@/ui/layout/Navbar/SettingsNavItem";
+import reloadPage from "@/utils/reloadPage";
+import { notifyError } from "@/utils/notifyError";
+import AccountsWidget from "../elements/AccountsWidget";
+import MembersWidget from "../elements/MembersWidget";
+import TeamWidget from "../elements/TeamWidget";
+
+const mockFetch = jest.fn();
+let mockTeam: string | null = "t-1";
+jest.mock("@/modules/tenant/TenantContext", () => ({ localInstance: { fetch: (...args: unknown[]) => mockFetch(...args) } }));
+jest.mock("@/modules/tenant/TenantProvider", () => ({
+  useCogniInstance: () => ({ localInstance: { fetch: mockFetch } }),
+  useTenant: () => ({ tenant: { tenant_id: mockTeam ?? "local", tenant_name: "Docs" }, isOwner: true }),
+}));
+jest.mock("@/modules/users/useLocalUser", () => ({ useLocalUser: () => ({ data: { email: "me@example.com", is_superuser: false } }) }));
+jest.mock("@/utils/isCloudEnvironment", () => ({ __esModule: true, default: () => false }));
+jest.mock("@/utils/reloadPage", () => ({ __esModule: true, default: jest.fn() }));
+jest.mock("@/utils/memberNotifications", () => ({ notifySuccess: jest.fn() }));
+jest.mock("@/utils/notifyError", () => ({ notifyError: jest.fn() }));
+
+const ACCOUNT = {
+  id: "me", email: "me@example.com", status: "approved", reason: null as string | null, approval_required: true, team_id: "t-1" as string | null,
+  is_administrator: false, waiting_accounts: null as number | null, waiting_team_requests: null as number | null,
+};
+const OWNER = ["manage_users", "grant_capabilities", "revoke_capabilities"];
+const PEOPLE = [
+  { id: "p-1", email: "admin@example.com", status: "approved", is_administrator: true, since: null, reason: null, requested_teams: [] },
+  { id: "p-2", email: "new@example.com", status: "waiting", is_administrator: false, since: "2026-12-25T00:00:00Z", reason: "Hello", requested_teams: ["Docs", "Ops"] },
+  { id: "p-3", email: "no@example.com", status: "rejected", is_administrator: false, since: null, reason: null, requested_teams: [] },
+  { id: "p-4", email: "member@example.com", status: "approved", is_administrator: false, since: null, reason: null, requested_teams: [] },
+];
+const REQUEST = { id: "r-1", email: "asks@example.com", state: "waiting", created_at: "2026-12-25T00:00:00Z", message: "Let me in", reason: null };
+const EVENT = { id: 1, created_at: "2026-12-25T00:00:00Z", action: "team_accepted", user_email: "in@example.com", actor_email: "owner@example.com", team: "Docs", access: "read", reason: "Welcome", via: "mcp" };
+
+interface Server { account?: Partial<typeof ACCOUNT>; people?: object[]; accepts?: boolean; requests?: object[]; mine?: object[]; joinable?: object[]; capabilities?: string[]; teams?: object[]; failing?: boolean }
+
+function open(page: ReactElement, { account = {}, people = PEOPLE, accepts = true, requests = [REQUEST], mine = [], joinable = [], capabilities = OWNER, teams = [], failing }: Server = {}): void {
+  mockFetch.mockImplementation(async (url: string, options: RequestInit = {}) => {
+    if (failing && options.method) throw new Error("Refused by the server");
+    const path = url.split("?")[0];
+    const body = path === "/v1/account" ? { ...ACCOUNT, ...account }
+      : path === "/v1/accounts" ? { accounts: people, datasets_without_team: 0 }
+      : path.endsWith("/history") ? { total: 1, events: [EVENT] }
+      : path === "/v1/account/teams" ? joinable
+      : path === "/v1/account/team-requests" ? mine
+      : path.endsWith("/requests") ? { accepts, requests }
+      : path.endsWith("/capabilities/me") ? { capabilities }
+      : path.endsWith("/tenants/me") ? teams : [];
+    return { json: async () => body };
+  });
+  render(<MantineProvider><QueryClientProvider client={new QueryClient()}>{page}</QueryClientProvider></MantineProvider>);
+}
+const changes = () => mockFetch.mock.calls.filter(([, options]) => options?.method)
+  .map(([url, { method, body }]) => [method, url, body && JSON.parse(body)]);
+const gate = (account: Partial<typeof ACCOUNT>) => <AccountGate account={toAccount({ ...ACCOUNT, ...account })} />;
+
+beforeEach(() => { mockTeam = "t-1"; });
+
+describe("the page before the app opens", () => {
+  it("lets a waiting person ask for several teams at once", async () => {
+    const waiting = { status: "waiting", team_id: null };
+    open(gate(waiting), { account: waiting, joinable: [{ id: "t-1", name: "Docs" }, { id: "t-2", name: "Ops" }] });
+    expect(screen.getByRole("heading", { name: "Your account is waiting for approval" })).toBeInTheDocument();
+    const send = await screen.findByRole("button", { name: "Send request" });
+    expect(send).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Docs" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Ops" }));
+    fireEvent.change(screen.getByLabelText("Message to the team (optional)"), { target: { value: "Hi" } });
+    fireEvent.click(send);
+
+    await waitFor(() => expect(changes()).toEqual([["POST", "/v1/account/team-requests", { teamIds: ["t-1", "t-2"], message: "Hi" }]]));
+    expect(reloadPage).not.toHaveBeenCalled();
+  });
+
+  it("shows a rejected person why, and lets them only ask again", async () => {
+    const rejected = { status: "rejected", team_id: null, reason: "Who are you?" };
+    open(gate(rejected), { account: rejected });
+    expect(screen.getByText("Reason: Who are you?")).toBeInTheDocument();
+    expect(screen.queryByText("My teams and requests")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ask again" }));
+
+    await waitFor(() => expect(reloadPage).toHaveBeenCalled());
+    expect(changes()).toEqual([["POST", "/v1/account/request", { message: null }]]);
+  });
+
+  it("opens the app when the decision comes while it is shown", async () => {
+    open(gate({ status: "waiting", team_id: null }), { account: { status: "approved", team_id: "t-1" } });
+    await waitFor(() => expect(reloadPage).toHaveBeenCalled());
+  });
+
+  it("lists the answers and withdraws a request that waits", async () => {
+    mockTeam = null;
+    const mine = [
+      { id: "r-1", team: "Docs", team_id: "t-1", state: "waiting", created_at: "2026-12-25T00:00:00Z", reason: null },
+      { id: "r-2", team: "Ops", team_id: "t-2", state: "rejected", created_at: "2026-12-24T00:00:00Z", reason: "Not yet" },
+    ];
+    open(gate({ team_id: null }), { account: { team_id: null }, mine, joinable: [{ id: "t-1", name: "Docs" }, { id: "t-2", name: "Ops" }] });
+    expect(screen.getByRole("heading", { name: "You are not in a team yet" })).toBeInTheDocument();
+    expect(await screen.findByText("Not yet")).toBeInTheDocument();
+    // One that waits is not asked twice; one that said no is.
+    expect(await screen.findByRole("checkbox", { name: "Ops" })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Docs" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Withdraw the request to Docs" }));
+
+    await waitFor(() => expect(changes()).toEqual([["DELETE", "/v1/account/team-requests/r-1", undefined]]));
+  });
+
+  it("lets an administrator without a team decide about accounts", async () => {
+    mockTeam = null;
+    const administrator = { team_id: null, is_administrator: true };
+    open(gate(administrator), { account: administrator });
+    expect(await screen.findByRole("button", { name: "Approve new@example.com" })).toBeInTheDocument();
+  });
+});
+
+describe("accounts", () => {
+  const ADMINISTRATOR = { is_administrator: true };
+
+  it("approves with a reason, naming the state that was seen", async () => {
+    open(<AccountsWidget />, { account: ADMINISTRATOR });
+    fireEvent.click(await screen.findByRole("button", { name: "Approve new@example.com" }));
+    const dialog = await screen.findByRole("dialog", { name: "Approve new@example.com?" });
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Welcome" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
+
+    await waitFor(() => expect(changes()).toEqual([["POST", "/v1/accounts/p-2/approve", { reason: "Welcome", seen: "waiting" }]]));
+  });
+
+  it("approves a refused account and blocks an approved one", async () => {
+    open(<AccountsWidget />, { account: ADMINISTRATOR });
+    fireEvent.click(await screen.findByRole("button", { name: "Approve no@example.com" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(changes()).toHaveLength(1));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Block member@example.com" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Block member@example.com" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Block member@example.com?" })).getByRole("button", { name: "Block" }));
+
+    await waitFor(() => expect(changes()).toEqual([
+      ["POST", "/v1/accounts/p-3/approve", { reason: null, seen: "rejected" }],
+      ["POST", "/v1/accounts/p-4/block", { reason: null }],
+    ]));
+  });
+
+  it("names an administrator, and offers no way to lose the last one", async () => {
+    open(<AccountsWidget />, { account: ADMINISTRATOR });
+    fireEvent.click(await screen.findByRole("button", { name: "Make member@example.com administrator" }));
+    const dialog = await screen.findByRole("dialog");
+    // What it allows is said before.
+    expect(within(dialog).getByText(/open graphs of other people's datasets/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole("textbox")).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make administrator" }));
+
+    await waitFor(() => expect(changes()).toEqual([["PUT", "/v1/accounts/p-4/administrator", undefined]]));
+    expect(screen.queryByRole("button", { name: "Block admin@example.com" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Remove administrator admin@example.com" })).not.toBeInTheDocument();
+  });
+
+  it("asks the server for nothing when the person is no administrator", async () => {
+    open(<AccountsWidget />);
+    expect(await screen.findByText("The administrators of this server manage this.")).toBeInTheDocument();
+    expect(mockFetch.mock.calls.map(([url]) => url)).toEqual(["/v1/account"]);
+  });
+
+  it("shows the server's reason when a decision is refused", async () => {
+    open(<AccountsWidget />, { account: ADMINISTRATOR, failing: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Reject new@example.com" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Reject" }));
+    await waitFor(() => expect(notifyError).toHaveBeenCalledWith("Accounts not updated", new Error("Refused by the server"), expect.any(Function)));
+  });
+});
+
+describe("members", () => {
+  it("accepts a request to read only", async () => {
+    open(<MembersWidget />);
+    fireEvent.click(await screen.findByRole("button", { name: "Accept asks@example.com" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Access" }), { target: { value: "read" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Accept" }));
+
+    await waitFor(() => expect(changes()).toEqual([["POST", "/v1/permissions/tenants/t-1/requests/r-1/accept", { access: "read", reason: null }]]));
+  });
+
+  it("points to the setting while nobody can ask", async () => {
+    open(<MembersWidget />, { accepts: false, requests: [] });
+    expect(await screen.findByText(/Nobody can ask to join now/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "People can ask to join this team" }));
+
+    await waitFor(() => expect(changes()).toEqual([["PUT", "/v1/permissions/tenants/t-1/requests", { accepts: true }]]));
+  });
+
+  it("shows the history of the team", async () => {
+    open(<MembersWidget />);
+    const row = (await screen.findByText("Request accepted (Read only)")).closest("tr") as HTMLElement;
+    expect(within(row).getByText("in@example.com")).toBeInTheDocument();
+    expect(within(row).getByText("owner@example.com (MCP)")).toBeInTheDocument();
+    expect(mockFetch.mock.calls.map(([url]) => url)).toContain("/v1/permissions/tenants/t-1/history?limit=20&offset=0");
+  });
+
+  it("has none of it on a server without approval", async () => {
+    open(<MembersWidget />, { account: { approval_required: false } });
+    await screen.findByRole("button", { name: "Add member" });
+    await waitFor(() => expect(mockFetch.mock.calls.map(([url]) => url)).toContain("/v1/account"));
+    expect(screen.queryByText("Requests to join")).not.toBeInTheDocument();
+    expect(screen.queryByText("History")).not.toBeInTheDocument();
+  });
+});
+
+it("counts in the menu what waits for a decision", async () => {
+  open(<SettingsNavItem pathname="/settings/team" railed={false} />, { account: { is_administrator: true, waiting_accounts: 2, waiting_team_requests: 1 } });
+  await screen.findByRole("link", { name: "Accounts (2)" });
+  expect(await screen.findByRole("link", { name: "Members (1)" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Settings (3)" })).toBeInTheDocument();
+});
+
+it("offers no space outside of teams", async () => {
+  open(<TeamWidget />, { teams: [{ id: "t-1", name: "Docs", is_owner: true, access: "admin" }] });
+  await screen.findByRole("option", { name: "Docs" });
+  await waitFor(() => expect(screen.queryByRole("option", { name: "Personal (no team)" })).not.toBeInTheDocument());
+});

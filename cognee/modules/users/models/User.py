@@ -2,7 +2,7 @@ from uuid import UUID as uuid_UUID
 
 from fastapi_users import schemas
 from fastapi_users.db import SQLAlchemyBaseUserTableUUID
-from sqlalchemy import Column, ForeignKey, Uuid
+from sqlalchemy import Column, ForeignKey, String, Uuid
 from sqlalchemy.orm import Mapped, relationship
 
 from .Principal import Principal
@@ -23,6 +23,10 @@ class User(SQLAlchemyBaseUserTableUUID, Principal):
     # Parent user — when an agent/service user creates datasets, the parent
     # inherits full permissions automatically. Null for regular human users.
     parent_user_id = Column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+
+    # NULL is approved. "waiting" and "rejected" accounts are inactive as well, so whatever
+    # checks only is_active refuses them. See cognee/modules/users/approval.
+    account_status = Column(String(length=16), nullable=True)
 
     # Many-to-Many Relationship with Roles
     roles: Mapped[list["Role"]] = relationship(

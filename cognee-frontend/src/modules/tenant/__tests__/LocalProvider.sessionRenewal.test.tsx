@@ -6,6 +6,8 @@ import { useTenant } from "../TenantContext";
 // starts with a 401 from the auth probe. The refresh cookie renews the login;
 // only when that fails does the user have to sign in again.
 
+jest.mock("@/ui/layout/AccountGate", () => ({ __esModule: true, default: ({ account }: { account: { status: string } }) => <p>gate: {account.status}</p> }));
+
 function Probe() {
   const { tenant } = useTenant();
   return <span data-testid="tenant-id">{tenant?.tenant_id ?? "none"}</span>;
@@ -34,12 +36,12 @@ describe("LocalProvider login renewal", () => {
     await waitFor(() => {
       expect(screen.getByTestId("tenant-id")).toHaveTextContent("local");
     });
-    expect(requested()).toEqual(["/users/me", "/auth/refresh", "/users/me"]);
+    expect(requested()).toEqual(["/account", "/auth/refresh", "/account"]);
   });
 
   it("sets up the workspace with the team the account works in", async () => {
     fetchMock.mockResponses(
-      JSON.stringify({ id: "u-1", tenant_id: "t-1" }),
+      JSON.stringify({ id: "u-1", team_id: "t-1" }),
       JSON.stringify([{ id: "t-0", name: "Other" }, { id: "t-1", name: "Example" }]),
     );
 
@@ -57,7 +59,7 @@ describe("LocalProvider login renewal", () => {
 
     expect(await screen.findByText("Connection Error")).toBeInTheDocument();
     expect(screen.getByText("Database is busy")).toBeInTheDocument();
-    expect(requested()).toEqual(["/users/me", "/auth/refresh"]);
+    expect(requested()).toEqual(["/account", "/auth/refresh"]);
   });
 
   it("shows a refusal as an error: a 403 is not a missing login", async () => {
@@ -66,7 +68,7 @@ describe("LocalProvider login renewal", () => {
     render(<LocalProvider><Probe /></LocalProvider>);
 
     expect(await screen.findByText("Connection Error")).toBeInTheDocument();
-    expect(requested()).toEqual(["/users/me"]);
+    expect(requested()).toEqual(["/account"]);
   });
 
   it("does not set up the workspace when the login cannot be renewed", async () => {
@@ -75,8 +77,22 @@ describe("LocalProvider login renewal", () => {
     render(<LocalProvider><Probe /></LocalProvider>);
 
     await waitFor(() => {
-      expect(requested()).toEqual(["/users/me", "/auth/refresh"]);
+      expect(requested()).toEqual(["/account", "/auth/refresh"]);
     });
     expect(screen.getByTestId("tenant-id")).toHaveTextContent("none");
+  });
+
+  it.each([
+    ["waiting", { status: "waiting", approval_required: true, team_id: null }],
+    ["rejected", { status: "rejected", approval_required: true, team_id: null }],
+    ["approved", { status: "approved", approval_required: true, team_id: null }],
+  ])("opens nothing of the app for an account that is %s and in no team", async (status, account) => {
+    fetchMock.mockResponses(JSON.stringify(account));
+
+    render(<LocalProvider><Probe /></LocalProvider>);
+
+    expect(await screen.findByText(`gate: ${status}`)).toBeInTheDocument();
+    expect(screen.queryByTestId("tenant-id")).not.toBeInTheDocument();
+    expect(requested()).toEqual(["/account"]);
   });
 });

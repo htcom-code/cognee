@@ -5,6 +5,7 @@ import { useState, type FormEvent, type ReactElement } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { asMcpScope, DEFAULT_MCP_SCOPES, MCP_SCOPES, setMemberAccess, type MemberAccess } from "@/modules/permissions/teamSettings";
 import { addTeamMember, getTeamMembers, removeTeamMember, type TeamMember } from "@/modules/permissions/teams";
+import { ACCOUNT_KEY, useAccount } from "@/modules/accounts/useAccount";
 import { useCogniInstance, useTenant } from "@/modules/tenant/TenantProvider";
 import ModalShell from "@/ui/elements/ModalShell";
 import { modalHintStyle, modalTitleStyle } from "@/ui/elements/modalStyles";
@@ -12,13 +13,26 @@ import { ghostButtonStyle, inputStyle, primaryButtonStyle, selectStyle } from "@
 import { notifySuccess } from "@/utils/memberNotifications";
 import { notifyError } from "@/utils/notifyError";
 import styles from "../SettingsPage.module.css";
+import HistoryCard from "./HistoryCard";
+import JoinRequests from "./JoinRequests";
 import ManagersOnly from "./ManagersOnly";
 import { useMcpAccess } from "./useMcpAccess";
 import { TEAMS_KEY } from "./useTeamCapabilities";
 
-/** The people of the team and what each may do in it. */
+/** The people of the team and what each may do in it, and who asks to join. */
 export default function MembersWidget(): ReactElement {
-  return <ManagersOnly>{(teamId) => <Members teamId={teamId} />}</ManagersOnly>;
+  const approvalRequired = useAccount().data?.approvalRequired === true;
+  return (
+    <ManagersOnly>
+      {(teamId) => (
+        <>
+          <Members teamId={teamId} />
+          {approvalRequired && <JoinRequests teamId={teamId} />}
+          {approvalRequired && <HistoryCard teamId={teamId} />}
+        </>
+      )}
+    </ManagersOnly>
+  );
 }
 
 function Members({ teamId }: { teamId: string }): ReactElement {
@@ -39,7 +53,10 @@ function Members({ teamId }: { teamId: string }): ReactElement {
     onSuccess: (_, { done }) => notifySuccess(t("members.updated"), done),
     onError: (error) => notifyError(t("members.notUpdated"), error, tErr),
     // The signed-in user's own MCP scope is among what can change here.
-    onSettled: () => queryClient.invalidateQueries({ queryKey: TEAMS_KEY }),
+    onSettled: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: TEAMS_KEY }),
+      queryClient.invalidateQueries({ queryKey: ACCOUNT_KEY }),
+    ]),
   });
   const busy = changeMembers.isPending;
   const teamDefault = mcp?.team
@@ -84,7 +101,10 @@ function Members({ teamId }: { teamId: string }): ReactElement {
                 const mayChange = iOwnIt || !manages;
                 return (
                   <tr key={member.id}>
-                    <td>{email}</td>
+                    <td>
+                      {email}
+                      {member.accountStatus && <span className={styles.subtitle}> · {t(`members.account.${member.accountStatus}`)}</span>}
+                    </td>
                     <td style={{ whiteSpace: "nowrap" }}>
                       {member.isOwner ? t("owner") : mayChange ? (
                         <select aria-label={t("members.accessOf", { email })} style={selectStyle} value={member.access} disabled={busy}

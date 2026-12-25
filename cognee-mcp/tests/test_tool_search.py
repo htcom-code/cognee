@@ -172,6 +172,12 @@ async def test_result_window_is_not_the_binding_constraint():
         ("who are the members of my team", "list_team_members"),
         ("add a person to the team", "add_team_member"),
         ("remove a person from the team", "remove_team_member"),
+        ("who asks to join my team", "list_join_requests"),
+        ("accept the request to join the team", "approve_join_request"),
+        ("reject the request to join the team", "reject_join_request"),
+        ("which accounts wait for approval", "list_account_requests"),
+        ("approve the new account", "approve_account"),
+        ("reject the new account", "reject_account"),
         ("rate an answer", "add_feedback"),
         ("the user says the answer was wrong", "add_feedback"),
     ],
@@ -206,7 +212,7 @@ async def test_search_matches_on_vocabulary_not_everything():
         combined = set(
             await search(
                 client,
-                "background ingestion pipeline status progress sessions datasets feedback team",
+                "background ingestion pipeline status progress sessions datasets feedback team account",
             )
         )
 

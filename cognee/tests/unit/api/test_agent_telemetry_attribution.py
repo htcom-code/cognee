@@ -30,6 +30,8 @@ class FakeUser:
         self.tenant_id = uuid.uuid4()
         self.parent_user_id = parent_user_id
         self.email = email
+        self.is_active = True
+        self.account_status = None
 
 
 def _agent() -> FakeUser:

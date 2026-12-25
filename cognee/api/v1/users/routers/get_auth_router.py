@@ -5,6 +5,9 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 
+from cognee.modules.users.approval.access import may_sign_in
+from cognee.modules.users.approval.administrators import claim_first_administrator
+from cognee.modules.users.approval.config import account_approval_enabled
 from cognee.modules.users.authentication.default.default_transport import default_transport
 from cognee.modules.users.authentication.get_client_auth_backend import get_client_auth_backend
 from cognee.modules.users.authentication.mcp_login import (
@@ -244,6 +247,8 @@ def get_auth_router():
         Sets the same cookies as POST /login and redirects to the UI. An allowed address
         that logs in for the first time gets an account without a password. A login that
         cannot be completed redirects to the login page with the reason in login_error.
+        With ACCOUNT_APPROVAL on, a new account waits for a server administrator, and the first
+        person to log in becomes one.
         Returns 404 when no provider is configured.
         """
         config = _require_provider_login_config()
@@ -256,6 +261,8 @@ def get_auth_router():
                 raise ProviderLoginError("provider_refused")
             email = await fetch_allowed_email(config, code, transaction)
             user = await get_or_create_provider_user(email, await get_login_team_id(config))
+            if account_approval_enabled() and await claim_first_administrator(user):
+                user = await get_user(user.id)
         except ProviderLoginError as login_error:
             logger.warning("Provider login failed: %s", login_error.code)
             query = urlencode(
@@ -315,7 +322,8 @@ def get_auth_router():
         """Exchange a code of GET /mcp-login, or a refresh token, for an access token.
 
         For the MCP server only, which proves itself with its client secret. The tokens are
-        those of a browser login and end the same way. A refused request returns an OAuth
+        those of a browser login and end the same way. An account that waits for approval gets
+        them too: every call made with them answers with that. A refused request returns an OAuth
         error body with status 400, or 401 for a wrong client.
         """
         config = _require_mcp_login_config()
@@ -323,7 +331,7 @@ def get_auth_router():
             check_mcp_client(config, client_id, client_secret)
             if grant_type == "authorization_code":
                 user = await get_user(redeem_login_code(code, code_verifier))
-                if not user.is_active:
+                if not may_sign_in(user):
                     raise McpLoginError("invalid_grant")
                 refresh_token = await create_refresh_token(user)
             elif grant_type == "refresh_token":

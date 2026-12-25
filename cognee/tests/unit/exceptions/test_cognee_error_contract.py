@@ -47,6 +47,7 @@ PACKAGE_ROOT = Path(cognee.__file__).parent
 # instantiate every subclass regardless of its signature. A raw KeyError here is
 # turned into an actionable failure (see ``_build_kwargs``).
 SAMPLE_ARGUMENTS = {
+    "status": "waiting",
     # GraphExtractionAnswerTooLongError names the document and the cut-off answer.
     "document_name": "sample-document",
     "prompt_tokens": 100,

@@ -203,4 +203,5 @@ Multi-tenant architecture with users, roles, and Access Control Lists (ACLs):
 - Read, write, delete, and share permissions per dataset
 - Enable with `ENABLE_BACKEND_ACCESS_CONTROL=True`
 - Each person has a level in a team: read, write, or admin, which is managing it (`cognee/modules/users/team_access/`). Their MCP connections have one too, and the smaller counts. A limit is a ceiling over the ACLs: it takes no grant away
+- With `ACCOUNT_APPROVAL` on, server administrators approve accounts, people ask to join teams, and every decision is kept in a history (`cognee/modules/users/approval/`)
 - Supports isolated graph/vector databases per user+dataset — backend support varies; see the multi-tenancy support matrix under "Multi-Tenant Access Control" above

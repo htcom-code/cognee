@@ -12,6 +12,8 @@ export interface NavItem {
   text: NavText;
   link: string;
   icon: (props: { active: boolean }) => ReactNode;
+  /** What waits there for a decision; nothing is shown for none. */
+  count?: number;
   /** Sub-pages rendered indented under this item while its subtree is active. */
   children?: NavItem[];
 }
@@ -53,7 +55,7 @@ export default function NavbarNavItem({ item, pathname, railed, isLocked }: Navb
   return (
     <>
       <NavbarIconLink
-        text={text}
+        text={item.count ? `${text} (${item.count})` : text}
         link={item.link}
         isActive={isActive}
         collapsed={railed}

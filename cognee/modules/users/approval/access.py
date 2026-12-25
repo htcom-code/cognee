@@ -1,0 +1,109 @@
+"""What an account may do at all, before any question about teams and datasets."""
+
+import re
+
+from fastapi import Request
+from sqlalchemy import select
+
+from cognee.infrastructure.databases.relational import get_relational_engine
+from cognee.modules.users.exceptions import PermissionDeniedError
+from cognee.modules.users.models import User
+
+from .config import account_approval_enabled
+
+WAITING = "waiting"
+REJECTED = "rejected"
+
+
+class AccountNotApprovedError(PermissionDeniedError):
+    """The account, or that of the person who created this agent, is waiting or was rejected."""
+
+    def __init__(self, status: str, agent: bool = False):
+        if agent:
+            message = "The account of the person who created this agent is not approved."
+        elif status == WAITING:
+            message = "Your account is waiting for the approval of a server administrator."
+        else:
+            message = (
+                "A server administrator has refused your account. You can ask again in the web UI."
+            )
+        super().__init__(message=message, name="AccountNotApprovedError", log_level="INFO")
+
+
+class NoTeamError(PermissionDeniedError):
+    """The account works in no team, and this server has nothing outside of teams."""
+
+    def __init__(self):
+        super().__init__(
+            message="You are not working in a team. Choose one of yours, or ask to join one in "
+            "the web UI.",
+            name="NoTeamError",
+            log_level="INFO",
+        )
+
+
+def may_sign_in(user: User) -> bool:
+    """Whether a login is accepted: also to see that the account waits or was rejected."""
+    return user.is_active or is_shut_out(user)
+
+
+def is_shut_out(user: User) -> bool:
+    return user.account_status in (WAITING, REJECTED)
+
+
+async def require_approved_account(user: User) -> None:
+    """Refuse an account that is not approved, and the agents of one: that person has their keys.
+
+    Raises:
+        AccountNotApprovedError: The account or its creator's is waiting or was rejected.
+    """
+    if is_shut_out(user):
+        raise AccountNotApprovedError(user.account_status)
+    if user.parent_user_id is None:
+        return
+    async with get_relational_engine().get_async_session() as session:
+        status = await session.scalar(
+            select(User.account_status).where(User.id == user.parent_user_id)
+        )
+    if status is not None:
+        raise AccountNotApprovedError(status, agent=True)
+
+
+def works_without_team(user: User) -> bool:
+    """Whether ``user`` is in no team on a server that has nothing to offer outside of one."""
+    return user.tenant_id is None and account_approval_enabled()
+
+
+# What is left without a team: the way into one.
+_WITHOUT_TEAM = {
+    ("GET", "/auth/me"),
+    ("GET", "/permissions/tenants/me"),
+    ("POST", "/permissions/tenants/select"),
+    ("POST", "/activity/calls"),
+}
+# A server administrator also decides about accounts, and creates the first team.
+_ADMINISTRATOR_WITHOUT_TEAM = re.compile("/api/v1/(accounts(/.*)?|permissions/tenants/?)")
+
+
+async def require_team(request: Request, user: User) -> None:
+    """Refuse a request of somebody in no team, unless it is about getting into one.
+
+    Raises:
+        NoTeamError: There is no team to do this in.
+    """
+    from cognee.modules.call_log.actions import route_pattern
+
+    from .administrators import is_administrator
+
+    if not works_without_team(user):
+        return
+    path = request.scope["path"].removeprefix(request.scope.get("root_path", ""))
+    if user.parent_user_id is None:
+        if any(
+            method == request.method and route_pattern(route).fullmatch(path)
+            for method, route in _WITHOUT_TEAM
+        ):
+            return
+        if is_administrator(user) and _ADMINISTRATOR_WITHOUT_TEAM.fullmatch(path):
+            return
+    raise NoTeamError()

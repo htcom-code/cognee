@@ -124,6 +124,12 @@ TEAM_TOOLS = {
     "list_team_members",
     "add_team_member",
     "remove_team_member",
+    "list_join_requests",
+    "approve_join_request",
+    "reject_join_request",
+    "list_account_requests",
+    "approve_account",
+    "reject_account",
 }
 EXPECTED_TOOLS = (
     MEMORY_API_TOOLS

@@ -19,6 +19,7 @@ from cognee.infrastructure.background_tasks import wait_for_background_tasks
 
 TEAM = "aaaaaaaa-1111-4111-8111-111111111111"
 OTHER_TEAM = "bbbbbbbb-2222-4222-8222-222222222222"
+REQUEST = "00000000-0000-0000-0000-0000000000f7"
 NOTES = "cccccccc-3333-4333-8333-333333333333"
 MEMBER = "dddddddd-4444-4444-8444-444444444444"
 
@@ -31,12 +32,19 @@ class Api:
         self.team: str | None = TEAM
         self.refuse: str | None = None
         self.scope: str | None = None  # None: an API without MCP limits
+        self.account = "approved"
+        self.teams_only = False
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
         path = request.url.path.removeprefix("/api/v1")
         if path == "/activity/calls":
             return httpx.Response(204)
+        if self.account != "approved" and path != "/account":
+            if path == "/users/me":
+                return httpx.Response(401, json={"detail": "Unauthorized"})
+            text = f"Your account is {self.account}. [AccountNotApprovedError]"
+            return httpx.Response(403, json={"detail": text})
         if self.refuse and request.method != "GET":
             return httpx.Response(403, json={"detail": self.refuse})
         if request.method != "GET":
@@ -55,6 +63,29 @@ class Api:
                 {"id": "2", "email": "admin@example.com", "is_owner": False, "access": "admin"},
                 {"id": MEMBER, "email": "Member@example.com", "is_owner": False, "access": "write"},
             ],
+        }
+        answers |= {
+            "/account": {"id": MEMBER, "approval_required": self.teams_only},
+            f"/permissions/tenants/{TEAM}/requests": {
+                "accepts": True,
+                "requests": [
+                    {
+                        "id": REQUEST,
+                        "email": "New@example.com",
+                        "created_at": "2026-12-25T00:00:00Z",
+                        "message": "Let me in",
+                    }
+                ],
+            },
+            "/accounts": {
+                "accounts": [
+                    {"id": "7", "email": "wait@example.com", "status": "waiting"}
+                    | {"since": "2026-12-25T00:00:00Z", "reason": None}
+                    | {"requested_teams": ["Docs", "Ops"]},
+                    {"id": "8", "email": "no@example.com", "status": "rejected"},
+                    {"id": "9", "email": "yes@example.com", "status": "approved"},
+                ]
+            },
         }
         if self.scope is not None:
             answers["/permissions/mcp"] = {"scope": self.scope}
@@ -103,6 +134,59 @@ async def test_list_teams_shows_the_current_one(api):
     assert f"- Ops (id {OTHER_TEAM})\n" in text
     api.team = None
     assert "- Personal (no team), you work here" in await call("list_teams")
+
+
+async def test_list_teams_has_no_space_outside_of_teams_where_there_is_none(api):
+    api.teams_only = True
+    assert "Personal" not in await call("list_teams")
+    api.team = None
+    assert "ask to join one in the web UI" in await call("list_teams")
+
+
+async def test_join_requests(api):
+    listed = await call("list_join_requests")
+    assert "- New@example.com, since 2026-12-25" in listed and "'Let me in'" in listed
+    accepted = await call("approve_join_request", email=" new@example.com ", access="read")
+    assert "now in team 'Docs' and may read." in accepted
+    assert "rejected" in await call("reject_join_request", email="new@example.com", reason="No")
+    assert "no open request of who@example.com" in await call(
+        "reject_join_request", email="who@example.com"
+    )
+    path = f"/api/v1/permissions/tenants/{TEAM}/requests/{REQUEST}"
+    assert api.changes() == [
+        ("POST", f"{path}/accept", {}, {"access": "read", "reason": None}),
+        ("POST", f"{path}/reject", {}, {"reason": "No"}),
+    ]
+
+
+async def test_account_requests(api):
+    listed = await call("list_account_requests")
+    assert "- wait@example.com, since 2026-12-25T00:00:00Z, asks for: Docs, Ops" in listed
+    assert "no@example.com" not in listed and "yes@example.com" not in listed
+    assert "is approved" in await call("approve_account", email="Wait@example.com")
+    assert "is approved" in await call("approve_account", email="no@example.com", reason="Sorry")
+    assert "is rejected" in await call("reject_account", email="wait@example.com")
+    for tool, email in (
+        ("reject_account", "yes@example.com"),
+        ("approve_account", "yes@example.com"),
+    ):
+        assert "is approved, not waiting" in await call(tool, email=email)
+    assert api.changes() == [
+        ("POST", "/api/v1/accounts/7/approve", {}, {"reason": None, "seen": "waiting"}),
+        ("POST", "/api/v1/accounts/8/approve", {}, {"reason": "Sorry", "seen": "rejected"}),
+        ("POST", "/api/v1/accounts/7/reject", {}, {"reason": None}),
+    ]
+
+
+async def test_an_account_that_waits_connects_and_is_told_so(api):
+    api.account = "waiting"
+    client = server.cognee_client
+    assert await client.get_credential_owner("token") == MEMBER
+    for tool in ("list_datasets", "list_team_members"):
+        with pytest.raises(ToolError, match="Your account is waiting"):
+            await call(tool)
+    assert "Your account is waiting" in await call("list_teams")
+    assert api.changes() == []
 
 
 async def test_select_team(api):

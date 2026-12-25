@@ -18,6 +18,7 @@ from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.api_key.hash_api_key import prepare_api_key
 from cognee.modules.users.models.UserApiKey import UserApiKey
 
+from .approval.config import account_approval_enabled
 from .authentication.get_auth_secret import get_auth_secret
 from .get_user_db import get_user_db
 from .models import User
@@ -35,6 +36,11 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
     verification_token_secret = get_auth_secret("FASTAPI_USERS_VERIFICATION_TOKEN_SECRET")
 
     async def on_before_delete(self, user: User, request: Request | None = None) -> None:
+        if request is not None and account_approval_enabled():
+            raise HTTPException(
+                status_code=403,
+                detail="Accounts are not deleted here. A server administrator can block one.",
+            )
         # Imported here: the agents package imports the users package, which imports this module.
         from cognee.modules.agents.delete_agents_of_user import delete_agents_of_user
         from cognee.modules.agents.delete_sync_policies import delete_sync_policies
@@ -84,14 +90,59 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
         (:func:`cognee.modules.integrations.agent_identity.plugin_key_from_agent_email`).
         fastapi-users' ``PATCH /users/me`` would let the agent's own key
         rewrite it, so an email change on an agent row is refused here, on
-        every update path. Humans keep changing their email as before.
+        every update path.
+
+        So is a change of the email or password a person makes to their own account when it
+        logs in with a provider. Somebody could otherwise take the address of a colleague
+        who has not logged in yet, whose first login would then open this account.
         """
         if user.parent_user_id is not None and user_update.email not in (None, user.email):
             raise HTTPException(
                 status_code=403,
                 detail="An agent's email is assigned by the server and cannot be changed.",
             )
+        if (
+            not safe
+            and account_approval_enabled()
+            and {"is_active", "is_superuser"} & user_update.model_fields_set
+        ):
+            # Those decisions have routes of their own, which keep a history and one administrator.
+            raise HTTPException(
+                status_code=403,
+                detail="Approve or block accounts and name administrators under /api/v1/accounts.",
+            )
+        if safe and self._logs_in_with_provider(user):
+            # The provider's verified address is the identity: whoever holds an address here
+            # is who logs in with it. A password would end that and open the same way in.
+            if user_update.email is not None and user_update.email.lower() != user.email.lower():
+                raise HTTPException(
+                    status_code=403,
+                    detail="The address of an account that logs in with a provider cannot be changed.",
+                )
+            if user_update.password is not None:
+                raise HTTPException(
+                    status_code=403,
+                    detail="An account that logs in with a provider has no password.",
+                )
         return await super().update(user_update, user, safe=safe, request=request)
+
+    @staticmethod
+    def _logs_in_with_provider(user: User) -> bool:
+        """A person's account without a password, on a server with a provider login.
+
+        The default user has none either until its operator sets one, and never logs in there.
+        """
+        from cognee.base_config import get_base_config
+
+        from .authentication.provider_login import get_provider_login_config
+        from .methods.create_default_user import DEFAULT_USER_EMAIL, NO_PASSWORD_SENTINEL
+
+        return (
+            user.parent_user_id is None
+            and user.hashed_password == NO_PASSWORD_SENTINEL
+            and user.email != (get_base_config().default_user_email or DEFAULT_USER_EMAIL)
+            and get_provider_login_config() is not None
+        )
 
     async def on_after_login(
         self, user: User, request: Request | None = None, response: Response | None = None

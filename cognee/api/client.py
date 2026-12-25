@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from traceback import format_exc
 
 import uvicorn
-from fastapi import FastAPI, Request, status
+from fastapi import Depends, FastAPI, Request, status
 from fastapi.encoders import jsonable_encoder
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
@@ -29,6 +29,11 @@ import cognee.modules.integrations.linear
 import cognee.modules.integrations.notion
 from cognee.api.exception_telemetry import send_api_exception_telemetry
 from cognee.api.startup_checks import report_default_user_login_posture
+from cognee.api.v1.accounts.routers import (
+    get_account_router,
+    get_accounts_router,
+    get_team_requests_router,
+)
 from cognee.api.v1.activity.routers import get_activity_router
 from cognee.api.v1.add.routers import get_add_router
 from cognee.api.v1.agents.routers import get_agents_router
@@ -70,6 +75,7 @@ from cognee.api.v1.users.routers import (
     get_verify_router,
     get_visualize_router,
 )
+from cognee.api.v1.users.routers.get_register_router import require_open_registration
 from cognee.api.v1.validate.routers import get_validate_router
 from cognee.api.v1.visualize.routers import get_schema_router
 from cognee.exceptions import CogneeApiError, remediation_for
@@ -165,10 +171,18 @@ async def lifespan(app: FastAPI):
 
     get_mcp_login_config()
     provider_login_config = get_provider_login_config()
+    # Before the login team, whose owner's account must not pass for the oldest one in use.
+    from cognee.modules.users.approval.startup import (
+        prepare_account_approval,
+        report_datasets_without_team,
+    )
+
+    await prepare_account_approval(can_log_in=provider_login_config is not None)
     if provider_login_config is not None:
         from cognee.modules.users.tenants.methods import ensure_login_team
 
         await ensure_login_team(provider_login_config)
+    await report_datasets_without_team()
     # Fail the boot, not every later request: a bad IMPROVE_* value (an
     # IMPROVE_STAGES_DISABLED typo, an out-of-range alpha) raises here with the
     # full message instead of surfacing as a generic 409 per improve call.
@@ -456,7 +470,12 @@ app.include_router(
     get_register_router(),
     prefix="/api/v1/auth",
     tags=["auth"],
+    dependencies=[Depends(require_open_registration)],
 )
+
+app.include_router(get_account_router(), prefix="/api/v1/account", tags=["accounts"])
+app.include_router(get_accounts_router(), prefix="/api/v1/accounts", tags=["accounts"])
+app.include_router(get_team_requests_router(), prefix="/api/v1/permissions", tags=["permissions"])
 
 app.include_router(
     get_reset_password_router(),

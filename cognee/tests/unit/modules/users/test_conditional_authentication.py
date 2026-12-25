@@ -22,7 +22,13 @@ class TestConditionalAuthentication:
     ):
         """Test that when REQUIRE_AUTHENTICATION=false and no token, returns default user."""
         # Mock the default user
-        mock_default_user = SimpleNamespace(id=uuid4(), email="default@example.com", is_active=True)
+        mock_default_user = SimpleNamespace(
+            id=uuid4(),
+            email="default@example.com",
+            is_active=True,
+            account_status=None,
+            parent_user_id=None,
+        )
         mock_get_default.return_value = mock_default_user
 
         # Use gau_mod.get_authenticated_user instead
@@ -239,7 +245,13 @@ class TestConditionalAuthenticationEdgeCases:
         )
         mock_get_user.return_value = mock_user
 
-        mock_default_user = SimpleNamespace(id=uuid4(), email="default@example.com", is_active=True)
+        mock_default_user = SimpleNamespace(
+            id=uuid4(),
+            email="default@example.com",
+            is_active=True,
+            account_status=None,
+            parent_user_id=None,
+        )
         mock_get_default.return_value = mock_default_user
 
         # Test with user
@@ -277,7 +289,9 @@ class TestAuthenticationScenarios:
         All these scenarios result in FastAPI Users returning None when optional=True,
         which should trigger fallback to default user.
         """
-        mock_default_user = SimpleNamespace(id=uuid4(), email="default@example.com")
+        mock_default_user = SimpleNamespace(
+            id=uuid4(), email="default@example.com", account_status=None, parent_user_id=None
+        )
         mock_get_default.return_value = mock_default_user
 
         # All the above scenarios result in user=None being passed to our function

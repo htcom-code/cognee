@@ -8,3 +8,5 @@ from .Tenant import Tenant
 from .ACL import ACL
 from .PrincipalCapability import PrincipalCapability
 from .PrincipalConfiguration import PrincipalConfiguration
+from .AccessEvent import AccessEvent
+from .TeamJoinRequest import TeamJoinRequest

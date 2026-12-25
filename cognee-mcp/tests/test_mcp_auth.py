@@ -1305,6 +1305,8 @@ async def test_api_mode_asks_the_api_whose_credential_it_is():
         ("/api/v1/users/me", "Bearer alice-key"),
         ("/api/v1/users/me", "Bearer bob-key"),
         ("/api/v1/users/me", "Bearer bad"),
+        # Perhaps of an account that waits for approval.
+        ("/api/v1/account", "Bearer bad"),
     ]
 
 
@@ -1356,6 +1358,7 @@ async def test_api_mode_asks_a_cloud_tenant_with_its_key_and_tenant_headers():
     assert seen == [
         ("/api/v1/users/me", "alice-key", tenant),
         ("/api/v1/users/me", "bad", tenant),
+        ("/api/v1/account", "bad", tenant),
     ]
 
 

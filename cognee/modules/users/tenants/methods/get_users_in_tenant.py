@@ -64,6 +64,8 @@ async def get_users_in_tenant(tenant_id: UUID, user: User):
                     # no longer manages does nothing more than "write".
                     "access": level,
                     "mcp_scope": "write" if scope == "admin" and level != "admin" else scope,
+                    # "waiting" or "rejected" for somebody who cannot use the server (yet).
+                    "account_status": u.account_status,
                     "parent_user_id": str(u.parent_user_id) if u.parent_user_id else None,
                 }
             )

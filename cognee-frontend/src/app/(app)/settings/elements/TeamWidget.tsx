@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState, type FormEvent, type ReactElement } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { createTeam, selectTeam } from "@/modules/permissions/teams";
+import { useAccount } from "@/modules/accounts/useAccount";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
 import { useLocalUser } from "@/modules/users/useLocalUser";
 import { ghostButtonStyle, inputStyle, selectStyle } from "@/ui/elements/panelTokens";
@@ -23,6 +24,8 @@ export default function TeamWidget(): ReactElement {
   const { data: user } = useLocalUser();
   const [newTeam, setNewTeam] = useState("");
   const teams = useMyTeams();
+  // Such a server has no space outside of teams.
+  const teamsOnly = useAccount().data?.approvalRequired === true;
   // As the server decides it: whoever manages a team already, and the server's administrator.
   const mayCreate = user?.is_superuser === true || (teams.data ?? []).some((team) => team.access === "admin");
 
@@ -53,7 +56,7 @@ export default function TeamWidget(): ReactElement {
                 const next = event.target.value || null;
                 changeTeam.mutate(() => selectTeam(next, localInstance));
               }}>
-              <option value="">{t("noTeam")}</option>
+              {(!teamsOnly || teamId === null) && <option value="" disabled={teamsOnly}>{t(teamsOnly ? "team.chooseTeam" : "noTeam")}</option>}
               {(teams.data ?? []).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
             </select>
           )}
