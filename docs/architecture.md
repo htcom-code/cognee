@@ -202,5 +202,5 @@ Atomic knowledge units that form the foundation of graph structures. All graph n
 Multi-tenant architecture with users, roles, and Access Control Lists (ACLs):
 - Read, write, delete, and share permissions per dataset
 - Enable with `ENABLE_BACKEND_ACCESS_CONTROL=True`
-- A team's owner and admins can limit a member, or a member's MCP connections, to reading (`cognee/modules/users/team_access/`). The limit is a ceiling over the ACLs: it takes no grant away
+- Each person has a level in a team: read, write, or admin, which is managing it (`cognee/modules/users/team_access/`). Their MCP connections have one too, and the smaller counts. A limit is a ceiling over the ACLs: it takes no grant away
 - Supports isolated graph/vector databases per user+dataset — backend support varies; see the multi-tenancy support matrix under "Multi-Tenant Access Control" above

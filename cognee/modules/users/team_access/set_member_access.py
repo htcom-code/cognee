@@ -1,16 +1,44 @@
 from uuid import UUID
 
 from fastapi import status
-from sqlalchemy import update
+from sqlalchemy import or_, select, update
 
 from cognee.exceptions import CogneeValidationError
 from cognee.infrastructure.databases.exceptions import EntityNotFoundError
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.methods import get_user
-from cognee.modules.users.models import UserTenant
+from cognee.modules.users.models import PrincipalCapability, Role, UserRole, UserTenant
+from cognee.modules.users.permissions.permission_types import CAPABILITY_TYPES, MANAGE_USERS
 
 from .levels import is_team_manager
+
+
+def _refuse(message: str) -> CogneeValidationError:
+    return CogneeValidationError(
+        message=message, name="CogneeValidationError", status_code=status.HTTP_400_BAD_REQUEST
+    )
+
+
+async def _manages_without_own_grant(user_id: UUID, tenant_id: UUID) -> bool:
+    """Whether a role of the person, or the team itself, lets them manage users."""
+    role_ids = (
+        select(UserRole.role_id)
+        .join(Role, Role.id == UserRole.role_id)
+        .where(UserRole.user_id == user_id, Role.tenant_id == tenant_id)
+    )
+    async with get_relational_engine().get_async_session() as session:
+        grant = await session.execute(
+            select(PrincipalCapability.principal_id).where(
+                PrincipalCapability.tenant_id == tenant_id,
+                PrincipalCapability.capability == MANAGE_USERS,
+                or_(
+                    PrincipalCapability.principal_id == tenant_id,
+                    PrincipalCapability.principal_id.in_(role_ids),
+                ),
+            )
+        )
+        return grant.first() is not None
 
 
 async def set_member_access(
@@ -18,16 +46,26 @@ async def set_member_access(
 ) -> None:
     """Change what a member of the team may do at most.
 
-    ``limits`` holds the ones to change: ``access`` ("read" or "write") and ``mcp_scope``
-    ("off", "read", "write", or None for the team's default).
+    ``limits`` holds the ones to change: ``access`` ("read", "write" or "admin") and
+    ``mcp_scope`` ("off", "read", "write", "admin", or None for the team's default).
+
+    "admin" as ``access`` is holding the manage_users capability: it is granted here.
+    "read" or "write" takes it away again, with any other capability the person was given,
+    since those are managing too. Only the owner of the team does either.
 
     Raises:
-        PermissionDeniedError: If the requester cannot manage users in the team, or is an
-            admin and the member is the owner or an admin. Only the owner limits those.
+        PermissionDeniedError: If the requester cannot manage users in the team, or is not
+            its owner and the change is about the owner or an admin, or makes one.
         EntityNotFoundError: If the person is not in the team.
-        CogneeValidationError: If ``access`` is set for the owner or an admin, who always
-            read and write, or anything is set for an agent, which has its creator's limits.
+        CogneeValidationError: If ``access`` is set for the owner, who always manages; if an
+            admin is one through a role, which this cannot take away; if the "admin" scope
+            is set for somebody who may not manage; or anything is set for an agent, which
+            has its creator's limits and never manages.
     """
+    from cognee.modules.users.capabilities.methods import (
+        authorized_grant_capability,
+        authorized_revoke_capability,
+    )
     from cognee.modules.users.permissions.methods import (
         get_tenant,
         has_user_management_permission,
@@ -35,30 +73,49 @@ async def set_member_access(
 
     await has_user_management_permission(requester_id, tenant_id)
     owner_id = (await get_tenant(tenant_id)).owner_id
-    is_manager = await is_team_manager(user_id, tenant_id)
-    if is_manager and requester_id != owner_id:
+    access = limits.get("access")
+    was_manager = await is_team_manager(user_id, tenant_id)
+    if (was_manager or access == "admin") and requester_id != owner_id:
         raise PermissionDeniedError(
-            message="Only the owner of the team can limit the owner and admins."
+            message="Only the owner of the team can change the owner and admins, or make one."
         )
-    if is_manager and "access" in limits:
-        raise CogneeValidationError(
-            message="The owner and admins of a team always read and write.",
-            name="CogneeValidationError",
-            status_code=status.HTTP_400_BAD_REQUEST,
-        )
+    if user_id == owner_id and "access" in limits:
+        raise _refuse("The owner of a team always manages it.")
     if (await get_user(user_id)).parent_user_id is not None:
-        raise CogneeValidationError(
-            message="An agent has the access of the person who created it.",
-            name="CogneeValidationError",
-            status_code=status.HTTP_400_BAD_REQUEST,
+        raise _refuse("An agent has the access of the person who created it.")
+    manages = access == "admin" if "access" in limits else was_manager
+    if was_manager and not manages and await _manages_without_own_grant(user_id, tenant_id):
+        raise _refuse(
+            "This person manages the team through a role. Take them out of the role first."
         )
+    if limits.get("mcp_scope") == "admin" and not manages:
+        raise _refuse("The admin scope is for the owner and admins of the team.")
+
+    values: dict[str, str | bool | None] = {}
+    if "access" in limits:
+        # The capability says who is an admin; the column keeps the level below it.
+        values["access"] = "write" if access == "admin" else access
+    if "mcp_scope" in limits:
+        scope = limits["mcp_scope"]
+        values["mcp_scope"] = "write" if scope == "admin" else scope
+        values["mcp_admin"] = True if scope == "admin" else None
+    elif was_manager != manages:
+        # Their AI tools stop managing with them, and do not start again by themselves.
+        values["mcp_admin"] = None
 
     async with get_relational_engine().get_async_session() as session:
         result = await session.execute(
             update(UserTenant)
             .where(UserTenant.user_id == user_id, UserTenant.tenant_id == tenant_id)
-            .values(**limits)
+            .values(**values)
         )
         if result.rowcount == 0:
             raise EntityNotFoundError(message="User not found in this tenant.")
         await session.commit()
+
+    if manages and not was_manager:
+        await authorized_grant_capability(user_id, MANAGE_USERS, requester_id, tenant_id)
+    elif was_manager and not manages:
+        await authorized_revoke_capability(
+            user_id, sorted(CAPABILITY_TYPES), requester_id, tenant_id
+        )

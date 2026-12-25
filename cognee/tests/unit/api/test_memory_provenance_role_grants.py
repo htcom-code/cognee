@@ -375,24 +375,27 @@ async def test_provenance_scope_drops_a_workspace_dataset_the_member_has_no_gran
 @pytest.mark.asyncio
 async def test_provenance_scope_gives_a_tenant_admin_the_whole_workspace():
     """Administering a tenant is decided in one place for the whole API
-    (``has_user_management_permission``: the owner plus the admin role names).
+    (``has_user_management_permission``: the owner plus whoever holds manage_users).
     A deployment that promotes an admin must not have to remember this
     endpoint separately."""
     from sqlalchemy import select
 
     from cognee.api.v1.visualize.routers.get_schema_router import _provenance_scope
     from cognee.infrastructure.databases.relational import get_relational_engine
-    from cognee.modules.users.models import Role, User, UserRole
+    from cognee.modules.users.capabilities.methods import grant_capability
+    from cognee.modules.users.models import Role, User, UserRole, UserTenant
 
     seed = await _seed()
 
     db_engine = get_relational_engine()
     async with db_engine.get_async_session() as session:
+        session.add(UserTenant(user_id=seed["member_id"], tenant_id=seed["tenant_id"]))
         admin_role_id = uuid4()
         session.add(Role(id=admin_role_id, name="admin", tenant_id=seed["tenant_id"]))
         await session.flush()
         session.add(UserRole(user_id=seed["member_id"], role_id=admin_role_id))
         await session.commit()
+    await grant_capability(admin_role_id, seed["tenant_id"], "manage_users")
 
     async with db_engine.get_async_session() as session:
         member = (

@@ -1,4 +1,5 @@
 from .create_tenant import create_tenant
+from .authorized_create_tenant import authorized_create_tenant
 from .add_user_to_tenant import add_user_to_tenant
 from .select_tenant import select_tenant
 from .get_tenant_roles import get_tenant_roles

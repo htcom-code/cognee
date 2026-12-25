@@ -103,11 +103,6 @@
       "team": "Team"
     },
     "noTeam": "Personal (no team)",
-    "roles": {
-      "owner": "Owner",
-      "admin": "Admin",
-      "member": "Member"
-    },
     "security": {
       "title": "Security",
       "subtitle": "Manage your account security and session",
@@ -127,14 +122,38 @@
       "newTeamName": "Name of the new team",
       "teamName": "Team name",
       "createTeam": "Create team",
-      "teamUnchanged": "Team not changed"
+      "teamUnchanged": "Team not changed",
+      "whoCreates": "The owner and admins of a team, and the administrator of this server, can create teams."
+    },
+    "shares": {
+      "title": "Shared with the whole team",
+      "note": "Datasets every member can open. When you stop sharing one, its owner keeps it, and so does anyone it was shared with personally.",
+      "failed": "The shared datasets could not be loaded.",
+      "none": "No dataset is shared with the whole team.",
+      "dataset": "Dataset",
+      "owner": "Owner",
+      "everybodyMay": "Everyone may",
+      "notInTeam": "No longer in the team",
+      "end": "Stop sharing",
+      "endOf": "Stop sharing {name}",
+      "ended": "No longer shared",
+      "endedNote": "{name} is no longer shared with the whole team.",
+      "notEnded": "Still shared",
+      "permissions": {
+        "read": "read",
+        "write": "write",
+        "delete": "delete",
+        "share": "share"
+      }
     },
     "managersOnly": "The owner and admins of the team manage this.",
     "levels": {
       "off": "Off",
       "read": "Read only",
-      "write": "Read and write"
+      "write": "Read and write",
+      "admin": "Admin"
     },
+    "owner": "Owner",
     "profile": {
       "title": "Profile",
       "close": "Close"
@@ -143,7 +162,6 @@
       "title": "Members",
       "subtitle": "The people in the team you work in, and what each may do.",
       "person": "Person",
-      "role": "Role",
       "access": "Access",
       "mcp": "AI tools (MCP)",
       "actions": "Actions",
@@ -151,18 +169,13 @@
       "mcpOf": "AI tools of {email}",
       "mcpDefault": "Team default ({level})",
       "mcpDefaultOnly": "Team default",
-      "accessNote": "Read only: the person cannot add, change, delete or share anything in this team, their own datasets included, whatever was shared with them. The owner and admins always read and write.",
-      "mcpNote": "AI tools never get more than the person's own access.",
+      "accessNote": "Read only: the person cannot add, change, delete or share anything in this team, their own datasets included, whatever was shared with them.",
+      "adminNote": "Admin: the person also manages the team. They add and remove people, set what each may do, share datasets with everyone, change the LLM and MCP settings, and create teams. Only the owner makes admins.",
+      "mcpNote": "AI tools never get more than the person's own access. They manage the team only with Admin set here, which the owner can do for themselves and the admins.",
       "mcpIsOff": "MCP is switched off for this team, so no AI tool works in it.",
       "accessChanged": "The access of {email} was changed.",
       "failed": "The members could not be loaded.",
       "add": "Add a person",
-      "makeAdmin": "Make admin",
-      "removeAdmin": "Remove admin",
-      "makeAdminOf": "Make admin {email}",
-      "removeAdminFrom": "Remove admin from {email}",
-      "nowAdmin": "{email} is now an admin.",
-      "nowMember": "{email} is now a member.",
       "remove": "Remove",
       "removeMember": "Remove {email}",
       "removeQuestion": "Remove {email}?",
@@ -231,7 +244,8 @@
       "yourScope": {
         "off": "AI tools are switched off for you in this team.",
         "read": "In this team your AI tools may only read.",
-        "write": "Your AI tools may read and write, within your own access."
+        "write": "Your AI tools may read and write, within your own access.",
+        "admin": "Your AI tools may read, write and manage the team, within your own access."
       },
       "tool": "Tool",
       "does": "What it does",
@@ -248,22 +262,23 @@
         "get_session": "Shows one of your sessions",
         "list_teams": "Lists your teams",
         "select_team": "Changes the team you work in",
-        "list_team_members": "Lists the members of your team (owner and admins)",
+        "list_team_members": "Lists the members of your team",
         "remember": "Saves text or files to a dataset",
         "improve": "Improves the graph of a dataset",
         "forget": "Deletes data from memory",
         "create_dataset": "Creates a dataset",
-        "share_dataset": "Shares a dataset with the team or a person",
-        "unshare_dataset": "Takes back a share",
+        "share_dataset": "Shares a dataset with the whole team",
+        "unshare_dataset": "Stops sharing a dataset with the whole team",
         "create_session": "Starts a session",
         "remember_turn": "Saves a question and its answer to a session",
         "add_feedback": "Rates an answer in a session",
-        "add_team_member": "Adds a person to the team (owner and admins)",
-        "remove_team_member": "Removes a person from the team (owner and admins)"
+        "add_team_member": "Adds a person to the team",
+        "remove_team_member": "Removes a person from the team"
       },
       "need": {
         "read": "Read",
-        "write": "Write"
+        "write": "Write",
+        "admin": "Admin"
       }
     }
   },
@@ -272,6 +287,9 @@
     "intro": "Share <strong>{name}</strong> with your whole workspace, or grant read access to individual agents and users.",
     "everyone": "Everyone in workspace",
     "everyoneNote": "All current and future members",
+    "everyoneHas": "Shared with everyone: {level}",
+    "managersShare": "Only the owner and admins can share with everyone",
+    "stopSharing": "Stop sharing",
     "canEdit": "Can edit",
     "canView": "Can view",
     "share": "Share",
@@ -811,8 +829,13 @@
       "speechNotConfigured": "Speech recognition is not set up on this server, so audio and video files cannot be added. The provider {provider} has no speech-to-text model {model}. Ask the operator to set one (TRANSCRIPTION_MODEL).",
       "notConnected": "Not connected to a workspace",
       "accessReadOnly": "Your access to this team is read only. The team's owner and admins can change that.",
-      "limitsOwnerOnly": "Only the owner of the team can limit the owner and admins.",
-      "managersWrite": "The owner and admins of a team always read and write.",
+      "adminsOwnerOnly": "Only the owner of the team can change the owner and admins, or make one.",
+      "ownerManages": "The owner of a team always manages it.",
+      "adminByRole": "This person manages the team through a role. Take them out of the role first.",
+      "adminScopeManagersOnly": "The admin scope is for the owner and admins of the team.",
+      "teamCreate": "Only the server's administrator and the admins of a team can create a team.",
+      "manageTeam": "Only the owner and admins of the team can do this.",
+      "manageAdmins": "Only the owner of the team can do this.",
       "agentAccess": "An agent has the access of the person who created it.",
       "memberNotFound": "User not found in this team.",
       "modelNotOffered": "This server does not offer the model {model}.",

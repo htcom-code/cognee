@@ -1,7 +1,8 @@
 """What the team lets the caller do through MCP (API mode).
 
-The owner and admins of a team set it in the web UI: off, read, or read and write. The API
-enforces it on every request of this server, which ``label_request`` marks. ``AccessMiddleware``
+The owner and admins of a team set it in the web UI: off, read, read and write, or managing
+the team as well ("admin", for the owner and admins only). The API enforces it on every
+request of this server, which ``label_request`` marks. ``AccessMiddleware``
 asks before the tool runs, so that a tool which answers first and writes later (``remember`` in the
 background) says no at once, and a refused tool leaves nothing half done.
 
@@ -26,8 +27,12 @@ READ_TOOLS = frozenset(
         "get_session",
         "list_teams",
         "select_team",
-        "list_team_members",
     }
+)
+# The tools that manage the team: they need the "admin" scope. share_dataset is one, because it
+# shares with the whole team; taking that back (unshare_dataset) is only a write.
+ADMIN_TOOLS = frozenset(
+    {"list_team_members", "add_team_member", "remove_team_member", "share_dataset"}
 )
 _ALWAYS = frozenset({"list_teams", "select_team"})
 # The search transform. call_tool runs the named tool, which is checked itself.
@@ -57,5 +62,10 @@ class AccessMiddleware(Middleware):
                 raise ToolError(
                     f"{tool} changes data, and you may only read in this team through MCP. The "
                     "team's owner and admins can change that."
+                )
+            if scope != "admin" and tool in ADMIN_TOOLS:
+                raise ToolError(
+                    f"{tool} manages the team, and MCP has no admin scope for you in it. The "
+                    "team's owner can give it to the owner and admins."
                 )
         return await call_next(context)

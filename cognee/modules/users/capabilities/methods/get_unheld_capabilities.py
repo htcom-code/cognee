@@ -11,9 +11,8 @@ async def get_unheld_capabilities(
         Return the capabilities, out of the given ones, the requester does not
         hold in the tenant.
 
-        "Holds" means passes has_grant_permission for it, so the tenant owner,
-        the deprecated admin role and tenant-wide grants count exactly as they
-        do everywhere else. Used wherever a requester hands capabilities to
+        "Holds" means passes has_grant_permission for it, so the tenant owner
+        and tenant-wide grants count exactly as they do everywhere else. Used wherever a requester hands capabilities to
         someone, directly or through a role, so that nobody can give out more
         than they have.
     Args:

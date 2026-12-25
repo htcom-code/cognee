@@ -3,10 +3,9 @@
 import { useTranslations } from "next-intl";
 import { useState, type FormEvent, type ReactElement } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { asMcpScope, MCP_SCOPES, setMemberAccess, type MemberAccess } from "@/modules/permissions/teamSettings";
+import { asMcpScope, DEFAULT_MCP_SCOPES, MCP_SCOPES, setMemberAccess, type MemberAccess } from "@/modules/permissions/teamSettings";
 import { addTeamMember, getTeamMembers, removeTeamMember, type TeamMember } from "@/modules/permissions/teams";
-import { setWorkspaceAdmin } from "@/modules/permissions/workspaceAdmins";
-import { useCogniInstance } from "@/modules/tenant/TenantProvider";
+import { useCogniInstance, useTenant } from "@/modules/tenant/TenantProvider";
 import ModalShell from "@/ui/elements/ModalShell";
 import { modalHintStyle, modalTitleStyle } from "@/ui/elements/modalStyles";
 import { ghostButtonStyle, inputStyle, primaryButtonStyle, selectStyle } from "@/ui/elements/panelTokens";
@@ -14,15 +13,8 @@ import { notifySuccess } from "@/utils/memberNotifications";
 import { notifyError } from "@/utils/notifyError";
 import styles from "../SettingsPage.module.css";
 import ManagersOnly from "./ManagersOnly";
-import type { TeamRole } from "./teamRole";
 import { useMcpAccess } from "./useMcpAccess";
-import { useTeam } from "./useTeam";
 import { TEAMS_KEY } from "./useTeamCapabilities";
-
-function roleOf(member: TeamMember): TeamRole {
-  if (member.isOwner) return "owner";
-  return member.isAdmin ? "admin" : "member";
-}
 
 /** The people of the team and what each may do in it. */
 export default function MembersWidget(): ReactElement {
@@ -33,7 +25,8 @@ function Members({ teamId }: { teamId: string }): ReactElement {
   const t = useTranslations("settings");
   const tErr = useTranslations("errors");
   const { localInstance } = useCogniInstance();
-  const { can } = useTeam();
+  // Only the owner decides about admins, and about themselves.
+  const { isOwner: iOwnIt } = useTenant();
   const queryClient = useQueryClient();
   const [newMember, setNewMember] = useState("");
   const [removing, setRemoving] = useState<TeamMember | null>(null);
@@ -79,7 +72,6 @@ function Members({ teamId }: { teamId: string }): ReactElement {
             <thead>
               <tr>
                 <th scope="col">{t("members.person")}</th>
-                <th scope="col">{t("members.role")}</th>
                 <th scope="col">{t("members.access")}</th>
                 <th scope="col">{t("members.mcp")}</th>
                 <th scope="col"><span className="sr-only">{t("members.actions")}</span></th>
@@ -88,48 +80,36 @@ function Members({ teamId }: { teamId: string }): ReactElement {
             <tbody>
               {members.data.map((member) => {
                 const { email } = member;
-                const isPlain = !member.isOwner && !member.isAdmin;
+                const manages = member.access === "admin";
+                const mayChange = iOwnIt || !manages;
                 return (
                   <tr key={member.id}>
                     <td>{email}</td>
-                    <td style={{ whiteSpace: "nowrap" }}>{t(`roles.${roleOf(member)}`)}</td>
-                    <td>
-                      {isPlain ? (
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      {member.isOwner ? t("owner") : mayChange ? (
                         <select aria-label={t("members.accessOf", { email })} style={selectStyle} value={member.access} disabled={busy}
                           onChange={(event) => changeLimits(member, { access: event.target.value as MemberAccess })}>
-                          <option value="write">{t("levels.write")}</option>
                           <option value="read">{t("levels.read")}</option>
+                          <option value="write">{t("levels.write")}</option>
+                          {iOwnIt && <option value="admin">{t("levels.admin")}</option>}
                         </select>
-                      ) : t("levels.write")}
+                      ) : t(`levels.${member.access}`)}
                     </td>
                     <td>
-                      {/* Only the owner sets the limits of the owner and the admins. */}
-                      {isPlain || can.canManageAdmins ? (
+                      {mayChange ? (
                         <select aria-label={t("members.mcpOf", { email })} style={selectStyle} value={member.mcpScope ?? ""} disabled={busy}
                           onChange={(event) => changeLimits(member, { mcpScope: asMcpScope(event.target.value) })}>
                           <option value="">{teamDefault}</option>
-                          {MCP_SCOPES.map((scope) => <option key={scope} value={scope}>{t(`levels.${scope}`)}</option>)}
+                          {(manages ? MCP_SCOPES : DEFAULT_MCP_SCOPES).map((scope) => <option key={scope} value={scope}>{t(`levels.${scope}`)}</option>)}
                         </select>
                       ) : member.mcpScope ? t(`levels.${member.mcpScope}`) : teamDefault}
                     </td>
-                    <td>
-                      {!member.isOwner && (
-                        <div className="flex gap-2" style={{ justifyContent: "flex-end" }}>
-                          {can.canManageAdmins && (
-                            <button type="button" style={{ ...ghostButtonStyle, whiteSpace: "nowrap" }} disabled={busy}
-                              aria-label={t(member.isAdmin ? "members.removeAdminFrom" : "members.makeAdminOf", { email })}
-                              onClick={() => changeMembers.mutate({
-                                change: () => setWorkspaceAdmin(member.id, teamId, !member.isAdmin, localInstance),
-                                done: t(member.isAdmin ? "members.nowMember" : "members.nowAdmin", { email }),
-                              })}>
-                              {t(member.isAdmin ? "members.removeAdmin" : "members.makeAdmin")}
-                            </button>
-                          )}
-                          <button type="button" style={{ ...ghostButtonStyle, whiteSpace: "nowrap" }} disabled={busy}
-                            aria-label={t("members.removeMember", { email })} onClick={() => setRemoving(member)}>
-                            {t("members.remove")}
-                          </button>
-                        </div>
+                    <td style={{ textAlign: "right" }}>
+                      {!member.isOwner && mayChange && (
+                        <button type="button" style={{ ...ghostButtonStyle, whiteSpace: "nowrap" }} disabled={busy}
+                          aria-label={t("members.removeMember", { email })} onClick={() => setRemoving(member)}>
+                          {t("members.remove")}
+                        </button>
                       )}
                     </td>
                   </tr>
@@ -140,6 +120,7 @@ function Members({ teamId }: { teamId: string }): ReactElement {
         </div>
       )}
       <p className={`${styles.subtitle} ${styles.field}`}>{t("members.accessNote")}</p>
+      <p className={styles.subtitle}>{t("members.adminNote")}</p>
       <p className={styles.subtitle}>{t("members.mcpNote")}</p>
       {mcp?.team?.enabled === false && <p className={styles.warning}>{t("members.mcpIsOff")}</p>}
 

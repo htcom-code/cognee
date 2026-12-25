@@ -1,6 +1,5 @@
 import { asRecords, asString } from "@/modules/permissions/parseResponse";
-import { MANAGE_USERS } from "@/modules/permissions/workspaceCapabilities";
-import { asMcpScope, type McpScope, type MemberAccess } from "@/modules/permissions/teamSettings";
+import { asMcpScope, asMemberAccess, type McpScope, type MemberAccess } from "@/modules/permissions/teamSettings";
 import type { CogneeInstance } from "@/modules/instances/types";
 
 // Teams are cognee tenants. Every change here is checked by the server.
@@ -10,14 +9,14 @@ export interface Team {
   name: string;
   /** Whether the signed-in user owns the team. An admin of it does not. */
   isOwner: boolean;
+  access: MemberAccess;
 }
 
 export interface TeamMember {
   id: string;
   email: string;
   isOwner: boolean;
-  isAdmin: boolean;
-  /** What the person may do in the team at most. The owner and admins always read and write. */
+  /** What the person may do in the team at most. The owner always has "admin". */
   access: MemberAccess;
   /** The same for their AI tools, or null for the team's default. */
   mcpScope: McpScope | null;
@@ -29,7 +28,7 @@ export async function getMyTeams(instance: CogneeInstance): Promise<Team[]> {
   return asRecords(await response.json()).flatMap((team) => {
     const id = asString(team.id);
     const name = asString(team.name);
-    return id && name ? [{ id, name, isOwner: team.is_owner === true }] : [];
+    return id && name ? [{ id, name, isOwner: team.is_owner === true, access: asMemberAccess(team.access) ?? "read" }] : [];
   });
 }
 
@@ -59,8 +58,7 @@ export async function getTeamMembers(teamId: string, instance: CogneeInstance): 
       id,
       email,
       isOwner: member.is_owner === true,
-      isAdmin: Array.isArray(member.capabilities) && member.capabilities.includes(MANAGE_USERS),
-      access: member.access === "read" ? "read" : "write",
+      access: asMemberAccess(member.access) ?? "read",
       mcpScope: asMcpScope(member.mcp_scope),
     }];
   });

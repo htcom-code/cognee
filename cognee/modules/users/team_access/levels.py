@@ -7,11 +7,14 @@ from sqlalchemy import select
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.exceptions import CapabilityDeniedError, PermissionDeniedError
 from cognee.modules.users.models import User, UserTenant
+from cognee.modules.users.permissions.permission_types import MANAGE_USERS
 
 from .mcp_settings import get_team_mcp_settings
 
-AccessLevel = Literal["off", "read", "write"]
-_ORDER: tuple[AccessLevel, ...] = ("off", "read", "write")
+# Each level includes the ones before it. "admin" is managing the team: its members, what
+# they may do, what is shared with all of them, and its settings.
+AccessLevel = Literal["off", "read", "write", "admin"]
+_ORDER: tuple[AccessLevel, ...] = ("off", "read", "write", "admin")
 
 # The current request comes from the MCP server, which marks each one. Set by
 # get_authenticated_user, and inherited by the background work the request starts.
@@ -33,18 +36,32 @@ class AccessLimitedError(PermissionDeniedError):
         super().__init__(message=f"{limit} The team's owner and admins can change that.")
 
 
+class McpAdminScopeError(CapabilityDeniedError):
+    """The person may manage the team, but the AI tools they connect through MCP may not.
+
+    A CapabilityDeniedError, so that what asks "does the requester hold this?" gets a no.
+    """
+
+    def __init__(self, log_level: str = "ERROR"):
+        PermissionDeniedError.__init__(
+            self,
+            message="Managing a team through MCP needs the admin scope. "
+            "The team's owner can give it to you.",
+            log_level=log_level,
+        )
+
+
 async def is_team_manager(user_id: UUID, tenant_id: UUID) -> bool:
     """Whether the person is the owner of the team or one of its admins."""
-    from cognee.modules.users.permissions.methods import has_user_management_permission
+    from cognee.modules.users.permissions.methods import get_effective_capabilities
 
-    try:
-        return await has_user_management_permission(user_id, tenant_id, log_level="DEBUG")
-    except CapabilityDeniedError:
-        return False
+    return MANAGE_USERS in await get_effective_capabilities(user_id, tenant_id)
 
 
-async def _get_limits(user: User, tenant_id: UUID) -> tuple[UUID, str | None, str | None]:
-    """The person ``user`` acts for, and the two limits stored for them.
+async def _get_limits(
+    user: User, tenant_id: UUID
+) -> tuple[UUID, str | None, str | None, bool | None]:
+    """The person ``user`` acts for, and the limits stored for them.
 
     An agent has the limits of the person who created it: that person holds its keys.
     """
@@ -57,33 +74,52 @@ async def _get_limits(user: User, tenant_id: UUID) -> tuple[UUID, str | None, st
             )
         limits = (
             await session.execute(
-                select(UserTenant.access, UserTenant.mcp_scope).where(
+                select(UserTenant.access, UserTenant.mcp_scope, UserTenant.mcp_admin).where(
                     UserTenant.user_id == person_id, UserTenant.tenant_id == tenant_id
                 )
             )
         ).first()
-    return (person_id, *(limits or (None, None)))
+    return (person_id, *(limits or (None, None, None)))
+
+
+def stored_mcp_scope(mcp_scope: str | None, mcp_admin: bool | None) -> AccessLevel | None:
+    """The scope set for a member, or None for the default of the team.
+
+    "admin" is kept as "write" with ``mcp_admin`` beside it, so an image from before the
+    admin scope reads a value it knows.
+    """
+    return "admin" if mcp_scope == "write" and mcp_admin else mcp_scope  # type: ignore[return-value]
+
+
+async def _get_mcp_scope(
+    tenant_id: UUID, mcp_scope: str | None, mcp_admin: bool | None
+) -> AccessLevel:
+    settings = await get_team_mcp_settings(tenant_id)
+    if not settings.enabled:
+        return "off"
+    return stored_mcp_scope(mcp_scope, mcp_admin) or settings.default_scope
 
 
 async def _get_level(user: User, tenant_id: UUID | None, mcp: bool) -> AccessLevel:
     if tenant_id is None:
         return "write"
-    person_id, access, mcp_scope = await _get_limits(user, tenant_id)
+    person_id, access, mcp_scope, mcp_admin = await _get_limits(user, tenant_id)
     # A limit set before somebody became an admin does not count while they are one.
     level: AccessLevel = "write"
-    if access == "read" and not await is_team_manager(person_id, tenant_id):
+    if await is_team_manager(person_id, tenant_id):
+        # An agent works with content. It never manages, whoever created it.
+        level = "admin" if user.parent_user_id is None else "write"
+    elif access == "read":
         level = "read"
     if not mcp:
         return level
-    settings = await get_team_mcp_settings(tenant_id)
-    scope = (mcp_scope or settings.default_scope) if settings.enabled else "off"
-    return min(level, scope, key=_ORDER.index)
+    return min(level, await _get_mcp_scope(tenant_id, mcp_scope, mcp_admin), key=_ORDER.index)
 
 
 async def get_access_level(user: User, tenant_id: UUID | None) -> AccessLevel:
     """What the current request may do for ``user`` in the team at most.
 
-    Outside a team there is nobody to set a limit.
+    Outside a team there is nobody to set a limit, and nothing to manage: "write".
     """
     return await _get_level(user, tenant_id, via_mcp.get())
 
@@ -100,5 +136,34 @@ async def get_mcp_level(user: User, tenant_id: UUID | None) -> AccessLevel:
 
 async def require_write_access(user: User, tenant_id: UUID | None) -> None:
     level = await get_access_level(user, tenant_id)
-    if level != "write":
+    if level not in ("write", "admin"):
         raise AccessLimitedError(level)
+
+
+async def require_managing_request(
+    requester_id: UUID, tenant_id: UUID, log_level: str = "ERROR"
+) -> None:
+    """Refuse a managing action that the requester's kind of request may not make.
+
+    Called for a requester who holds the capability the action needs, by the one check all
+    managing goes through (``has_grant_permission``).
+
+    Raises:
+        CapabilityDeniedError: The requester is an agent.
+        McpAdminScopeError: The request comes through MCP without the admin scope.
+    """
+    async with get_relational_engine().get_async_session() as session:
+        is_agent = (
+            await session.scalar(select(User.parent_user_id).where(User.id == requester_id))
+        ) is not None
+        limits = (
+            await session.execute(
+                select(UserTenant.mcp_scope, UserTenant.mcp_admin).where(
+                    UserTenant.user_id == requester_id, UserTenant.tenant_id == tenant_id
+                )
+            )
+        ).first()
+    if is_agent:
+        raise CapabilityDeniedError(MANAGE_USERS, log_level=log_level)
+    if via_mcp.get() and await _get_mcp_scope(tenant_id, *(limits or (None, None))) != "admin":
+        raise McpAdminScopeError(log_level=log_level)

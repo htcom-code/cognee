@@ -32,8 +32,7 @@ async def get_effective_capabilities(user_id: UUID, tenant_id: UUID) -> set[str]
         without a grant.
 
         A tenant with no grants yet resolves to an empty set for everyone but
-        the owner; the deprecated role-name fallback in has_grant_permission is
-        what carries such a tenant until its capabilities are assigned.
+        the owner. What a role is called gives it nothing.
     Args:
         user_id: Id of the user.
         tenant_id: Id of the tenant the capabilities are scoped to.

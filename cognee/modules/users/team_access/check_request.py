@@ -2,6 +2,10 @@
 
 It fails closed: a request that is not a GET counts as a write unless it is listed here, so a
 new route is refused to someone who may only read until somebody decides otherwise.
+
+Managing a team, the level above writing, is not decided here but where every managing action
+asks for its capability (``has_grant_permission``): there the team is the one the action is
+about, which need not be the one the person works in.
 """
 
 import re
@@ -45,7 +49,6 @@ _READ_ROUTES = _ALWAYS | {
     ("POST", "/agents/register"),
     ("POST", "/agents/unregister"),
     ("DELETE", "/agents/{agent_id}"),
-    ("POST", "/permissions/tenants"),
     # The server's own settings, for its superuser.
     ("POST", "/settings"),
 }
@@ -76,6 +79,8 @@ async def check_request_access(request: Request, user: User) -> None:
     if _is_listed(request, _ALWAYS_PATTERNS):
         return
     level = await get_access_level(user, user.tenant_id)
-    if level == "write" or (level == "read" and (reads or _is_listed(request, _READ_PATTERNS))):
+    if level in ("write", "admin"):
+        return
+    if level == "read" and (reads or _is_listed(request, _READ_PATTERNS)):
         return
     raise AccessLimitedError(level)

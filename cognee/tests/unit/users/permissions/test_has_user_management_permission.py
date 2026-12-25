@@ -9,16 +9,25 @@ from cognee.modules.users.permissions.methods import (
     has_user_management_permission,
 )
 from cognee.modules.users.permissions.permission_types import MANAGE_USERS
+from cognee.modules.users.team_access import levels
 
-# Module where get_effective_capabilities and get_user_role_names_in_tenant are
-# looked up when has_user_management_permission runs: it delegates to
-# has_grant_permission for MANAGE_USERS
+# Module where get_effective_capabilities is looked up when
+# has_user_management_permission runs: it delegates to has_grant_permission for
+# MANAGE_USERS
 _perm_mod = importlib.import_module(has_grant_permission.__module__)
 
 # Module where get_tenant is looked up when the capability resolution runs
 _cap_mod = importlib.import_module(
     "cognee.modules.users.permissions.methods.get_effective_capabilities"
 )
+
+
+@pytest.fixture(autouse=True)
+def _any_request_may_manage(monkeypatch):
+    async def passes(*_args, **_kwargs):
+        return None
+
+    monkeypatch.setattr(levels, "require_managing_request", passes)
 
 
 class FakeTenant:
@@ -64,49 +73,7 @@ async def test_has_user_management_permission_non_owner_denied(monkeypatch):
     async def fake_get_capabilities(_user_id, _tenant_id):
         return set()
 
-    async def fake_get_user_role_names(_user_id, _tenant_id):
-        return []  # no allowed roles
-
     monkeypatch.setattr(_perm_mod, "get_effective_capabilities", fake_get_capabilities)
-    monkeypatch.setattr(_perm_mod, "get_user_role_names_in_tenant", fake_get_user_role_names)
-
-    with pytest.raises(PermissionDeniedError):
-        await has_user_management_permission(requester_id, tenant_id)
-
-
-@pytest.mark.asyncio
-async def test_has_user_management_permission_allowed_role(monkeypatch):
-    """Deprecated fallback: an "admin" role still grants access until it is migrated."""
-    requester_id = uuid4()
-    tenant_id = uuid4()
-
-    async def fake_get_capabilities(_user_id, _tenant_id):
-        return set()  # capability not granted yet
-
-    async def fake_get_user_role_names(_user_id, _tenant_id):
-        return ["admin"]
-
-    monkeypatch.setattr(_perm_mod, "get_effective_capabilities", fake_get_capabilities)
-    monkeypatch.setattr(_perm_mod, "get_user_role_names_in_tenant", fake_get_user_role_names)
-
-    result = await has_user_management_permission(requester_id, tenant_id)
-    assert result is True
-
-
-@pytest.mark.asyncio
-async def test_has_user_management_permission_non_owner_wrong_role_denied(monkeypatch):
-    """Requester has neither the capability nor a role in the deprecated set."""
-    requester_id = uuid4()
-    tenant_id = uuid4()
-
-    async def fake_get_capabilities(_user_id, _tenant_id):
-        return set()
-
-    async def fake_get_user_role_names(_user_id, _tenant_id):
-        return ["member"]  # not in LEGACY_ALL_CAPABILITY_ROLE_NAMES
-
-    monkeypatch.setattr(_perm_mod, "get_effective_capabilities", fake_get_capabilities)
-    monkeypatch.setattr(_perm_mod, "get_user_role_names_in_tenant", fake_get_user_role_names)
 
     with pytest.raises(PermissionDeniedError):
         await has_user_management_permission(requester_id, tenant_id)

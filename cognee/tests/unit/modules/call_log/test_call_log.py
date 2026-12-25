@@ -96,11 +96,13 @@ def _written(server) -> None:
 class Person:
     """An account and its signed-in client: a bearer token, or a browser's cookie."""
 
-    def __init__(self, server, name: str):
+    def __init__(self, server, name: str, is_superuser: bool = False):
         from cognee.modules.users.methods import create_user
 
         self.email = f"{name}-{uuid4().hex[:8]}@example.com"
-        self.id = asyncio.run(create_user(self.email, PASSWORD, is_verified=True)).id
+        self.id = asyncio.run(
+            create_user(self.email, PASSWORD, is_verified=True, is_superuser=is_superuser)
+        ).id
         self.server = server
         self.browser = server()
         login = self.browser.post(
@@ -123,7 +125,9 @@ class Person:
 @pytest.fixture(scope="module")
 def team(server):
     owner, admin, member, stranger = (
-        Person(server, name) for name in ("owner", "admin", "member", "stranger")
+        # The first team of a server is created by its superuser.
+        Person(server, name, is_superuser=name == "owner")
+        for name in ("owner", "admin", "member", "stranger")
     )
     created = owner.api.post("/api/v1/permissions/tenants", params={"tenant_name": "Example"})
     team_id = created.json()["tenant_id"]

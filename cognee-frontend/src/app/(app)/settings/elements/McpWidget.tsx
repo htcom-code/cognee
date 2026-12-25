@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { ReactElement } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type en from "@/i18n/messages/en.json";
-import { asMcpScope, MCP_SCOPES, setTeamMcp, type McpAccess, type TeamMcp } from "@/modules/permissions/teamSettings";
+import { asMcpScope, DEFAULT_MCP_SCOPES, scopeIncludes, setTeamMcp, type McpAccess, type TeamMcp } from "@/modules/permissions/teamSettings";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
 import { InlineCodeBlock } from "@/ui/elements/InlineCodeBlock";
 import { selectStyle } from "@/ui/elements/panelTokens";
@@ -53,7 +53,7 @@ export default function McpWidget(): ReactElement | null {
                   <td>{t(`mcp.tools.${name as ToolName}`)}</td>
                   <td style={{ whiteSpace: "nowrap" }}>{t(`mcp.need.${access}`)}</td>
                   <td style={{ whiteSpace: "nowrap" }}>
-                    {t(mcp.scope === "write" || mcp.scope === access || ALWAYS_ALLOWED.has(name) ? "mcp.allowed" : "mcp.refused")}
+                    {t(scopeIncludes(mcp.scope, access) || ALWAYS_ALLOWED.has(name) ? "mcp.allowed" : "mcp.refused")}
                   </td>
                 </tr>
               ))}
@@ -128,7 +128,7 @@ function TeamSettings({ teamId, team }: { teamId: string; team: TeamMcp }): Reac
         <div className={styles.field}>
           <select aria-label={t("mcp.defaultScope")} style={selectStyle} value={team.defaultScope} disabled={change.isPending}
             onChange={(event) => change.mutate({ ...team, defaultScope: asMcpScope(event.target.value) ?? team.defaultScope })}>
-            {MCP_SCOPES.map((scope) => <option key={scope} value={scope}>{t(`levels.${scope}`)}</option>)}
+            {DEFAULT_MCP_SCOPES.map((scope) => <option key={scope} value={scope}>{t(`levels.${scope}`)}</option>)}
           </select>
         </div>
       </div>

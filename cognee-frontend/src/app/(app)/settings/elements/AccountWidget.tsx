@@ -2,26 +2,20 @@
 
 import { useTranslations } from "next-intl";
 import type { ReactElement } from "react";
-import type { WorkspaceCapabilities } from "@/modules/permissions/workspaceCapabilities";
 import { useTenant } from "@/modules/tenant/TenantProvider";
 import { NO_TEAM_ID } from "@/modules/tenant/types";
 import { useLocalUser } from "@/modules/users/useLocalUser";
 import styles from "../SettingsPage.module.css";
-import type { TeamRole } from "./teamRole";
-import { useTeamCapabilities } from "./useTeamCapabilities";
+import { useMyTeams } from "./useMyTeams";
 
-function roleWith(can: WorkspaceCapabilities): TeamRole {
-  if (can.canManageAdmins) return "owner";
-  return can.canManageUsers ? "admin" : "member";
-}
-
-/** Who is signed in to a self-hosted server, and as what. */
+/** Who is signed in to a self-hosted server, and what they may do in the team they work in. */
 export default function AccountWidget(): ReactElement {
   const t = useTranslations("settings");
   const { data: user } = useLocalUser();
   const { tenant } = useTenant();
   const team = tenant && tenant.tenant_id !== NO_TEAM_ID ? tenant : null;
-  const { data: can } = useTeamCapabilities(team?.tenant_id ?? null);
+  const { data: teams } = useMyTeams();
+  const mine = teams?.find(({ id }) => id === team?.tenant_id);
 
   return (
     <section className={styles.card} aria-labelledby="account-heading">
@@ -35,7 +29,7 @@ export default function AccountWidget(): ReactElement {
         <h3 className={styles.label}>{t("account.team")}</h3>
         <p className={styles.subtitle}>
           {team ? team.tenant_name : t("noTeam")}
-          {team && can && ` · ${t(`roles.${roleWith(can)}`)}`}
+          {mine && ` · ${mine.isOwner ? t("owner") : t(`levels.${mine.access}`)}`}
         </p>
       </div>
     </section>

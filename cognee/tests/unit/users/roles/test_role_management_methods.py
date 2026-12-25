@@ -1,5 +1,6 @@
 import importlib
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
@@ -76,6 +77,7 @@ async def test_delete_role_uses_user_management_permission_and_deletes_principal
         permission_calls.append((requester_id, tenant_id))
         return True
 
+    monkeypatch.setattr(_delete_role_mod, "require_role_revocation", AsyncMock())
     monkeypatch.setattr(_delete_role_mod, "get_relational_engine", lambda: FakeEngine(session))
     monkeypatch.setattr(
         _delete_role_mod,
@@ -112,6 +114,7 @@ async def test_remove_user_from_role_uses_user_management_permission(monkeypatch
         permission_calls.append((requester_id, tenant_id))
         return True
 
+    monkeypatch.setattr(_remove_user_mod, "require_role_revocation", AsyncMock())
     monkeypatch.setattr(_remove_user_mod, "get_relational_engine", lambda: FakeEngine(session))
     monkeypatch.setattr(
         _remove_user_mod,

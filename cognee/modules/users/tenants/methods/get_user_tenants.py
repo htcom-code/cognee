@@ -7,7 +7,12 @@ from cognee.modules.users.models.UserTenant import UserTenant
 
 
 async def get_user_tenants(user: User):
-    """The tenants a user belongs to, and whether the user owns each."""
+    """The tenants a user belongs to, whether the user owns each, and their level in it.
+
+    "access" is what the user may do there at most without MCP: "read", "write" or "admin".
+    """
+    from cognee.modules.users.team_access import get_own_level
+
     db_engine = get_relational_engine()
     async with db_engine.get_async_session() as session:
         tenant_results = await session.execute(
@@ -17,15 +22,14 @@ async def get_user_tenants(user: User):
         )
         tenants = tenant_results.scalars().all()
 
-        # Format response
-        tenant_list = []
-        for tenant in tenants:
-            tenant_list.append(
-                {
-                    "id": str(tenant.id),
-                    "name": tenant.name,
-                    "is_owner": tenant.owner_id == user.id,
-                }
-            )
-
-    return tenant_list
+    # get_own_level opens sessions of its own: asked after ours is closed, so the request
+    # never holds two pooled connections at once.
+    return [
+        {
+            "id": str(tenant.id),
+            "name": tenant.name,
+            "is_owner": tenant.owner_id == user.id,
+            "access": await get_own_level(user, tenant.id),
+        }
+        for tenant in tenants
+    ]

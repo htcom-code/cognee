@@ -794,11 +794,14 @@ async def test_a_granter_can_only_pass_on_what_they_hold():
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("granter", ["owner", "admin role member"])
-async def test_the_owner_and_the_admin_role_can_grant_the_whole_catalog(granter):
+async def test_the_owner_and_a_role_that_holds_everything_can_grant_the_whole_catalog(granter):
     """Both pass every capability check, so the hold rule never stops them,
     which is how the first grants in a tenant get made."""
     from cognee.infrastructure.databases.relational import get_relational_engine
-    from cognee.modules.users.capabilities.methods import authorized_grant_capability
+    from cognee.modules.users.capabilities.methods import (
+        authorized_grant_capability,
+        grant_capability,
+    )
     from cognee.modules.users.models import Role, UserRole
     from cognee.modules.users.permissions.permission_types import CAPABILITY_TYPES
 
@@ -815,6 +818,8 @@ async def test_the_owner_and_the_admin_role_can_grant_the_whole_catalog(granter)
             await session.flush()
             session.add(UserRole(user_id=granter_id, role_id=admin_role_id))
             await session.commit()
+        # What the migration e3c9a6f1d425 writes for a role of this name.
+        await grant_capability(admin_role_id, tenant_id, sorted(CAPABILITY_TYPES))
 
     await authorized_grant_capability(tenant_id, sorted(CAPABILITY_TYPES), granter_id, tenant_id)
 

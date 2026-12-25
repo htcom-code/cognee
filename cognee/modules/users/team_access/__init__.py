@@ -1,9 +1,14 @@
 """What a member of a team may do at most: the limits an owner or admin sets.
 
+There are three levels, each including the one before: "read", "write" and "admin", which is
+managing the team. A person's level and the scope of their AI tools (MCP) are set apart, and
+the smaller of the two holds for a request that comes through MCP.
+
 A limit is a ceiling. It takes nothing away from what was shared with the person, so lifting
 it gives back what they had. ``get_access_level`` is the one answer to "may they write?";
 it is asked where the datasets of a user are resolved, where a dataset is created, and once
 per request (``check_request_access``), so a route that forgets to ask is refused all the same.
+"May they manage?" is asked by ``has_grant_permission``, which every managing action calls.
 """
 
 from .levels import (

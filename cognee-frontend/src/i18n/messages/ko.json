@@ -103,11 +103,6 @@
       "team": "팀"
     },
     "noTeam": "개인 (팀 없음)",
-    "roles": {
-      "owner": "소유자",
-      "admin": "관리자",
-      "member": "멤버"
-    },
     "security": {
       "title": "보안",
       "subtitle": "계정 보안과 로그인을 관리합니다",
@@ -127,14 +122,38 @@
       "newTeamName": "새 팀 이름",
       "teamName": "팀 이름",
       "createTeam": "팀 만들기",
-      "teamUnchanged": "팀을 변경하지 못했습니다"
+      "teamUnchanged": "팀을 변경하지 못했습니다",
+      "whoCreates": "팀의 소유자와 관리자, 서버 관리자만 팀을 만들 수 있습니다."
+    },
+    "shares": {
+      "title": "팀 전체에 공유된 데이터셋",
+      "note": "모든 멤버가 열 수 있는 데이터셋입니다. 공유를 해제해도 데이터셋 소유자와 개별로 공유받은 사용자는 계속 사용할 수 있습니다.",
+      "failed": "공유된 데이터셋을 불러오지 못했습니다.",
+      "none": "팀 전체에 공유된 데이터셋이 없습니다.",
+      "dataset": "데이터셋",
+      "owner": "소유자",
+      "everybodyMay": "모든 멤버의 권한",
+      "notInTeam": "팀에 없는 사용자",
+      "end": "공유 해제",
+      "endOf": "{name} 공유 해제",
+      "ended": "공유를 해제했습니다",
+      "endedNote": "{name} 데이터셋은 더 이상 팀 전체에 공유되지 않습니다.",
+      "notEnded": "공유를 해제하지 못했습니다",
+      "permissions": {
+        "read": "읽기",
+        "write": "쓰기",
+        "delete": "삭제",
+        "share": "공유"
+      }
     },
     "managersOnly": "팀의 소유자와 관리자가 관리하는 설정입니다.",
     "levels": {
       "off": "사용 안 함",
       "read": "읽기 전용",
-      "write": "읽기 및 쓰기"
+      "write": "읽기 및 쓰기",
+      "admin": "관리자"
     },
+    "owner": "소유자",
     "profile": {
       "title": "프로필",
       "close": "닫기"
@@ -143,7 +162,6 @@
       "title": "멤버 설정",
       "subtitle": "현재 팀의 멤버와 각 멤버가 할 수 있는 일을 관리합니다.",
       "person": "사용자",
-      "role": "역할",
       "access": "권한",
       "mcp": "AI 도구(MCP)",
       "actions": "작업",
@@ -151,18 +169,13 @@
       "mcpOf": "{email} AI 도구 권한",
       "mcpDefault": "팀 기본값({level})",
       "mcpDefaultOnly": "팀 기본값",
-      "accessNote": "읽기 전용 멤버는 공유받은 권한과 관계없이 이 팀에서 아무것도 추가, 변경, 삭제, 공유할 수 없습니다. 직접 만든 데이터셋도 마찬가지입니다. 소유자와 관리자는 항상 읽고 쓸 수 있습니다.",
-      "mcpNote": "AI 도구는 사용자 본인의 권한보다 더 많은 일을 할 수 없습니다.",
+      "accessNote": "읽기 전용: 공유받은 권한과 관계없이 이 팀에서 아무것도 추가, 변경, 삭제, 공유할 수 없습니다. 직접 만든 데이터셋도 마찬가지입니다.",
+      "adminNote": "관리자: 팀도 관리합니다. 사용자를 추가하거나 내보내고, 각자의 권한을 정하고, 데이터셋을 팀 전체에 공유하고, LLM과 MCP 설정을 바꾸고, 팀을 만들 수 있습니다. 관리자는 소유자만 지정할 수 있습니다.",
+      "mcpNote": "AI 도구는 사용자 본인의 권한보다 더 많은 일을 할 수 없습니다. AI 도구로 팀을 관리하려면 여기에서 관리자로 설정해야 하며, 소유자가 본인과 관리자에게만 설정할 수 있습니다.",
       "mcpIsOff": "이 팀은 MCP 사용이 꺼져 있어 AI 도구가 작동하지 않습니다.",
       "accessChanged": "{email} 님의 권한을 변경했습니다.",
       "failed": "멤버 목록을 불러오지 못했습니다.",
       "add": "사용자 추가",
-      "makeAdmin": "관리자로 지정",
-      "removeAdmin": "관리자 해제",
-      "makeAdminOf": "{email} 관리자로 지정",
-      "removeAdminFrom": "{email} 관리자 해제",
-      "nowAdmin": "{email} 님이 관리자가 되었습니다.",
-      "nowMember": "{email} 님이 일반 멤버가 되었습니다.",
       "remove": "내보내기",
       "removeMember": "{email} 내보내기",
       "removeQuestion": "{email} 님을 내보낼까요?",
@@ -231,7 +244,8 @@
       "yourScope": {
         "off": "이 팀에서 내 AI 도구 사용이 꺼져 있습니다.",
         "read": "이 팀에서 내 AI 도구는 읽기만 할 수 있습니다.",
-        "write": "내 AI 도구는 내 권한 안에서 읽고 쓸 수 있습니다."
+        "write": "내 AI 도구는 내 권한 안에서 읽고 쓸 수 있습니다.",
+        "admin": "내 AI 도구는 내 권한 안에서 읽고 쓰고 팀을 관리할 수 있습니다."
       },
       "tool": "도구",
       "does": "하는 일",
@@ -248,22 +262,23 @@
         "get_session": "내 대화 기록 하나를 보여 줍니다",
         "list_teams": "내가 속한 팀 목록을 보여 줍니다",
         "select_team": "현재 팀을 바꿉니다",
-        "list_team_members": "팀 멤버 목록을 보여 줍니다(소유자와 관리자)",
+        "list_team_members": "팀 멤버 목록을 보여 줍니다",
         "remember": "텍스트나 파일을 데이터셋에 저장합니다",
         "improve": "데이터셋의 지식 그래프를 개선합니다",
         "forget": "메모리에서 데이터를 삭제합니다",
         "create_dataset": "데이터셋을 만듭니다",
-        "share_dataset": "데이터셋을 팀이나 사용자에게 공유합니다",
-        "unshare_dataset": "데이터셋 공유를 해제합니다",
+        "share_dataset": "데이터셋을 팀 전체에 공유합니다",
+        "unshare_dataset": "데이터셋의 팀 전체 공유를 해제합니다",
         "create_session": "대화 기록을 새로 시작합니다",
         "remember_turn": "질문과 답변을 대화 기록에 저장합니다",
         "add_feedback": "대화 기록의 답변을 평가합니다",
-        "add_team_member": "팀에 사용자를 추가합니다(소유자와 관리자)",
-        "remove_team_member": "팀에서 사용자를 내보냅니다(소유자와 관리자)"
+        "add_team_member": "팀에 사용자를 추가합니다",
+        "remove_team_member": "팀에서 사용자를 내보냅니다"
       },
       "need": {
         "read": "읽기",
-        "write": "쓰기"
+        "write": "쓰기",
+        "admin": "관리자"
       }
     }
   },
@@ -272,6 +287,9 @@
     "intro": "<strong>{name}</strong> 데이터셋을 작업 공간 전체에 공유하거나, 에이전트와 사용자에게 개별로 읽기 권한을 줍니다.",
     "everyone": "작업 공간의 모든 사람",
     "everyoneNote": "현재 멤버와 앞으로 추가될 멤버 전체",
+    "everyoneHas": "모두에게 공유됨: {level}",
+    "managersShare": "소유자와 관리자만 모두에게 공유할 수 있습니다",
+    "stopSharing": "공유 해제",
     "canEdit": "편집 가능",
     "canView": "보기 가능",
     "share": "공유",
@@ -811,8 +829,13 @@
       "speechNotConfigured": "이 서버에는 음성 인식이 설정되어 있지 않아 음성·영상 파일을 추가할 수 없습니다. 음성 인식 모델({model})이 {provider}에 없습니다. 운영자에게 음성 인식 모델(TRANSCRIPTION_MODEL)을 설정해 달라고 하세요.",
       "notConnected": "작업 공간에 연결되어 있지 않습니다",
       "accessReadOnly": "이 팀에서는 읽기 권한만 있습니다. 팀의 소유자와 관리자가 권한을 바꿀 수 있습니다.",
-      "limitsOwnerOnly": "소유자와 관리자의 권한은 팀 소유자만 제한할 수 있습니다.",
-      "managersWrite": "팀의 소유자와 관리자는 항상 읽고 쓸 수 있습니다.",
+      "adminsOwnerOnly": "소유자와 관리자의 권한은 팀 소유자만 바꿀 수 있고, 관리자도 팀 소유자만 지정할 수 있습니다.",
+      "ownerManages": "팀 소유자는 항상 팀을 관리합니다.",
+      "adminByRole": "이 사용자는 그룹을 통해 팀을 관리합니다. 먼저 그 그룹에서 제외하세요.",
+      "adminScopeManagersOnly": "AI 도구의 관리자 권한은 팀의 소유자와 관리자에게만 설정할 수 있습니다.",
+      "teamCreate": "서버 관리자와 팀의 관리자만 팀을 만들 수 있습니다.",
+      "manageTeam": "팀의 소유자와 관리자만 할 수 있습니다.",
+      "manageAdmins": "팀 소유자만 할 수 있습니다.",
       "agentAccess": "에이전트의 권한은 에이전트를 만든 사용자의 권한과 같습니다.",
       "memberNotFound": "이 팀에 없는 사용자입니다.",
       "modelNotOffered": "이 서버는 {model} 모델을 제공하지 않습니다.",
