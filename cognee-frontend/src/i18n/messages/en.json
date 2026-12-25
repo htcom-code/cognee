@@ -198,7 +198,8 @@
         "waiting": "account waits for approval",
         "rejected": "account was refused"
       },
-      "system": "system account"
+      "system": "system account",
+      "systemNote": "System account: it only reaches datasets shared with it or with the whole team. Open a dataset and choose the account in its Share dialog. Server administrators create system accounts under Accounts."
     },
     "llm": {
       "models": "Models",

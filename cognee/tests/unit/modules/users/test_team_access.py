@@ -586,6 +586,44 @@ def test_read_only_where_one_works_does_not_stop_managing_elsewhere(client, team
     assert client.post("/api/v1/datasets", json={"name": "a"}).status_code == 403
 
 
+def test_managing_elsewhere_opens_no_content_of_either_team(client, team, second):
+    """Every other route that writes is refused as before, whichever team its ids belong to."""
+    _limit(client, team, team.owner, team.member, access="read")
+    opened = set()
+    for of in (team, second):
+        ids = {"tenant_id": of.id, "principal_id": of.id, "dataset_id": of.shared.id}
+        for method, route in _write_routes():
+            path = re.sub(
+                r"{(\w+_id)}", lambda name, ids=ids: str(ids.get(name[1], uuid4())), route
+            )
+            response = _as(client, team.member).request(method, re.sub(r"[{}]", "", path), json={})
+            if response.status_code != 403 or "read only" not in response.text:
+                opened.add((of.id, f"{method} {route}"))
+
+    managing = "/api/v1/permissions"
+    named = {
+        route
+        for method, path in _write_routes()
+        if (route := f"{method} {path}").split(" ")[1].startswith(f"{managing}/tenants/{{")
+    } | {f"DELETE {managing}/datasets/{{principal_id}}"}
+    # Creating a team names none, so it is open whichever team the ids are of.
+    create = f"POST {managing}/tenants"
+    assert opened == {(second.id, route) for route in named} | {
+        (team.id, create),
+        (second.id, create),
+    }
+
+
+def test_managing_elsewhere_ends_shares_with_that_team_only(client, team, second):
+    """Its admin takes back what is shared with it, and gives nobody anything."""
+    _limit(client, team, team.owner, team.member, access="read")
+    for of, dataset in ((second, team.shared), (second, second.shared), (team, second.shared)):
+        url = f"/api/v1/permissions/datasets/{of.id}?permission_name=read"
+        given = _as(client, team.member).post(url, json=[str(dataset.id)])
+        assert given.status_code == 403
+    assert _names(client, team.member, "write") == []
+
+
 @pytest.mark.parametrize("way", ["mcp", "key"])
 def test_read_only_where_one_works_stops_ai_tools_and_keys_everywhere(client, team, second, way):
     _limit(client, second, second.owner, team.member, mcp_scope="admin")

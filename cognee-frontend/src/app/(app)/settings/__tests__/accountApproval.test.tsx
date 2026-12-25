@@ -247,6 +247,7 @@ describe("system accounts", () => {
     const access = screen.getByRole("combobox", { name: "Access of Jira" });
     expect(within(access).queryByRole("option", { name: "Admin" })).not.toBeInTheDocument();
     expect(screen.queryByText("system-1@cognee.system")).not.toBeInTheDocument();
+    expect(screen.getByText(/choose the account in its Share dialog/)).toBeInTheDocument();
     const agent = (await screen.findByText("helper")).closest("tr") as HTMLElement;
     expect(within(agent).getByText("member@example.com")).toBeInTheDocument();
   });
