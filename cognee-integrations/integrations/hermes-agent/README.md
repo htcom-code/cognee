@@ -447,6 +447,12 @@ COGNEE_API_KEY=...
 > mint with. A remote `COGNEE_BASE_URL` without a key fails at startup with a
 > clear error rather than a 401 on every call.
 
+> **Set `COGNEE_API_KEY` for a localhost server you run yourself as well.** Servers
+> that list API keys without their value give the plugin no key to reuse. Without
+> `COGNEE_API_KEY` it then creates a new key each time Hermes starts, and once the
+> account holds 100 keys (`MAX_USER_API_KEYS`) signing in fails until some are
+> revoked. Create one key on the server's API Keys page and set it here.
+
 > **Where the default user's password comes from.** cognee >= 1.6.0 ships no
 > built-in default-user password: the API server creates the default user at
 > startup only when `DEFAULT_USER_PASSWORD` is set in *its* environment. The

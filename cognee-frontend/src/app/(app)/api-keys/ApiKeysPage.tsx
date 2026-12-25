@@ -1,12 +1,15 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useState, useEffect } from "react";
 import { useCogniInstance, useTenant } from "@/modules/tenant/TenantProvider";
+import { NO_TEAM_ID } from "@/modules/tenant/types";
 import UpgradeBanner from "@/ui/elements/UpgradeBanner";
 import PageLoading from "@/ui/elements/PageLoading";
 import SkeletonBar from "@/ui/elements/SkeletonBar";
-import getApiKeys from "@/modules/apiKeys/getApiKeys";
+import DeleteConfirmModal from "@/ui/elements/DeleteConfirmModal";
+import ModalShell from "@/ui/elements/ModalShell";
+import getApiKeys, { type ApiKey } from "@/modules/apiKeys/getApiKeys";
 import createApiKey from "@/modules/apiKeys/createAPIKey";
 import deleteApiKey from "@/modules/apiKeys/deleteAPIKey";
 import getMyUserId from "@/modules/apiKeys/getMyUserId";
@@ -15,6 +18,7 @@ import { isCloudEnvironment } from "@/utils";
 import { notifications } from "@mantine/notifications";
 import { errorText } from "@/i18n/errorText";
 import { notifyError } from "@/utils/notifyError";
+import { formatDateTime } from "@/utils/formatDate";
 
 function StatusDot({ label, ready }: { label: string; ready: boolean }) {
   return (
@@ -25,17 +29,11 @@ function StatusDot({ label, ready }: { label: string; ready: boolean }) {
   );
 }
 
-interface ApiKey {
-  id: string;
-  name: string;
-  label: string;
-  key: string;
-  isNew?: boolean;
-}
+const MONO = 'ui-monospace, Menlo, Monaco, "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", monospace';
 
 function CopyIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(237,236,234,0.35)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
       <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
     </svg>
@@ -54,6 +52,7 @@ export default function ApiKeysPage() {
   const tErr = useTranslations("errors");
   const t = useTranslations("apiKeys");
   const tNav = useTranslations("navigation");
+  const locale = useLocale();
   const { cogniInstance, serviceUrl, isInitializing } = useCogniInstance();
   const { tenant, hasAccess, tenantReady } = useTenant();
   const isCloud = isCloudEnvironment();
@@ -63,7 +62,12 @@ export default function ApiKeysPage() {
   const [keys, setKeys] = useState<ApiKey[]>([]);
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // The new key, in full. It is held only until the person closes the dialog.
+  const [createdKey, setCreatedKey] = useState<string | null>(null);
+  const [keyCopied, setKeyCopied] = useState(false);
+  const [keyToRevoke, setKeyToRevoke] = useState<ApiKey | null>(null);
+  const [revoking, setRevoking] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newName, setNewName] = useState("");
@@ -88,7 +92,7 @@ export default function ApiKeysPage() {
   }, [tenantReady]);
 
   // Use tenant ID from context (set during provisioning), not from /users/me
-  const tenantId = tenant?.tenant_id || null;
+  const tenantId = tenant && tenant.tenant_id !== NO_TEAM_ID ? tenant.tenant_id : null;
   const isDev = serviceUrl?.includes("dev-aws") || serviceUrl?.includes("dev.cloud");
   const apiDocsUrl = serviceUrl ? `${serviceUrl}/docs` : null;
 
@@ -101,10 +105,11 @@ export default function ApiKeysPage() {
 
   async function loadKeys() {
     try {
-      const data = await getApiKeys();
-      setKeys(Array.isArray(data) ? data.map((k) => ({ ...k, name: k.name || k.label || "", isNew: false })) : []);
-    } catch {
-      setKeys([]);
+      setKeys(await getApiKeys());
+      setLoadError(null);
+    } catch (err) {
+      console.error("Failed to list API keys:", err);
+      setLoadError(errorText(err instanceof Error ? err.message : String(err), tErr));
     } finally {
       setLoading(false);
     }
@@ -116,7 +121,7 @@ export default function ApiKeysPage() {
     setCreating(true);
     setCreateError(null);
     try {
-      const result = await createApiKey({ name, noRedirectOnAuth: true });
+      const result = await createApiKey({ name });
       if (!result.ok) {
         const reason = errorText(result.error, tErr);
         setCreateError(reason);
@@ -126,18 +131,9 @@ export default function ApiKeysPage() {
       trackEvent({ pageName: "API Keys", eventName: "api_key_created", additionalProperties: { key_name: name } });
       setNewName("");
       setShowCreateModal(false);
+      setKeyCopied(false);
+      setCreatedKey(result.key.key);
       await loadKeys();
-      const created = result.key;
-      if (created) {
-        // Surface the full key once — this is the only time the server returns
-        // it in clear text.
-        setKeys((prev) => prev.map((k) => (k.id === created.id ? { ...k, key: created.key, isNew: true } : k)));
-      } else {
-        // The key was created but the response carried no clear-text key, so
-        // there is nothing to reveal. Say so rather than silently listing a
-        // masked key the user can never read.
-        notifications.show({ title: t("created"), message: t("createdHidden", { name }), color: "yellow" });
-      }
     } catch (err) {
       console.error("Failed to create key:", err);
       const message = t("createError");
@@ -149,6 +145,7 @@ export default function ApiKeysPage() {
   }
 
   async function handleRevoke(id: string) {
+    setRevoking(true);
     try {
       await deleteApiKey(id);
       trackEvent({ pageName: "API Keys", eventName: "api_key_revoked", additionalProperties: { key_id: id } });
@@ -156,18 +153,24 @@ export default function ApiKeysPage() {
     } catch (err) {
       console.error("Failed to revoke key:", err);
       notifyError(t("revokeFailed"), err, tErr);
+      // Somebody may have revoked it in another window: show what is left.
+      await loadKeys();
+    } finally {
+      setRevoking(false);
+      setKeyToRevoke(null);
     }
   }
 
-  function handleCopy(id: string, key: string) {
-    navigator.clipboard.writeText(key).then(() => {
+  async function handleCopy(key: string) {
+    try {
+      // Throws as well when the page is not served over HTTPS: there is no clipboard then.
+      await navigator.clipboard.writeText(key);
       trackEvent({ pageName: "API Keys", eventName: "api_key_copied" });
-      setCopiedId(id);
-      setTimeout(() => setCopiedId(null), 1500);
-    }).catch((err) => {
+      setKeyCopied(true);
+    } catch (err) {
       console.error("Failed to copy API key:", err);
       notifications.show({ title: t("copyFailed"), message: t("copyFailedNote"), color: "red" });
-    });
+    }
   }
 
   if (isInitializing) {
@@ -230,6 +233,38 @@ export default function ApiKeysPage() {
         </div>
       )}
 
+      {keyToRevoke && (
+        <DeleteConfirmModal
+          title={t("revokeTitle")}
+          message={t.rich("revokeQuestion", {
+            name: keyToRevoke.name || t("unnamed"),
+            label: keyToRevoke.label ?? "****",
+            b: (chunks) => <strong>{chunks}</strong>,
+            code: (chunks) => <span className="cs-mask" data-cs-mask="true" style={{ fontFamily: MONO }}>{chunks}</span>,
+          })}
+          confirmLabel={t("revoke")}
+          busy={revoking}
+          onCancel={() => { if (!revoking) setKeyToRevoke(null); }}
+          onConfirm={() => handleRevoke(keyToRevoke.id)}
+        />
+      )}
+
+      {/* Closed only by its button: a click beside it would lose the key for good. */}
+      {createdKey && (
+        <ModalShell onClose={() => {}} width={520} label={t("created")}>
+          <h2 style={{ fontSize: 18, fontWeight: 700, color: "#EDECEA", margin: 0 }}>{t("created")}</h2>
+          <p style={{ fontSize: 13, color: "rgba(237,236,234,0.7)", margin: 0, lineHeight: "20px" }}>{t("copyNow")}</p>
+          <div className="cs-mask" data-cs-mask="true" data-testid="api-key-new-value" style={{ background: "rgba(34,197,94,0.15)", border: "1px solid rgba(34,197,94,0.4)", borderRadius: 6, padding: "10px 12px", fontSize: 13, color: "#22C55E", fontFamily: MONO, wordBreak: "break-all" }}>{createdKey}</div>
+          <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+            <button onClick={() => handleCopy(createdKey)} className="cursor-pointer" style={{ display: "flex", alignItems: "center", gap: 6, background: "#6510F4", border: "none", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, color: "#fff", fontFamily: "inherit" }}>
+              {keyCopied ? <CheckIcon /> : <CopyIcon />}
+              {keyCopied ? t("keyCopied") : t("copyKey")}
+            </button>
+            <button onClick={() => setCreatedKey(null)} className="cursor-pointer" style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, color: "rgba(237,236,234,0.7)", fontFamily: "inherit" }}>{t("keySaved")}</button>
+          </div>
+        </ModalShell>
+      )}
+
       {/* Connection details */}
       <div style={{ background: "rgba(255,255,255,0.06)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: "20px 24px", display: "flex", flexDirection: "column", gap: 16 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -287,14 +322,14 @@ export default function ApiKeysPage() {
 
         {/* Auth header hint */}
         <div style={{ display: "flex", alignItems: "center", gap: 8, background: "#18181B", borderRadius: 8, padding: "10px 16px" }}>
-          <span style={{ fontSize: 12, color: "rgba(237,236,234,0.65)", fontFamily: 'ui-monospace, Menlo, Monaco, "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", monospace', flex: 1 }}>X-Api-Key: {"<your-api-key>"}{tenantId ? `  •  X-Tenant-Id: ${tenantId}` : ""}</span>
-          <CopyBtn id="header" text={`X-Api-Key: <your-api-key>${tenantId ? `\nX-Tenant-Id: ${tenantId}` : ""}`} copiedField={copiedField} setCopiedField={setCopiedField} light />
+          <span style={{ fontSize: 12, color: "rgba(237,236,234,0.65)", fontFamily: 'ui-monospace, Menlo, Monaco, "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", monospace', flex: 1 }}>X-Api-Key: {"<your-api-key>"}{isCloud && tenantId ? `  •  X-Tenant-Id: ${tenantId}` : ""}</span>
+          <CopyBtn id="header" text={`X-Api-Key: <your-api-key>${isCloud && tenantId ? `\nX-Tenant-Id: ${tenantId}` : ""}`} copiedField={copiedField} setCopiedField={setCopiedField} light />
         </div>
       </div>
 
       {/* Documentation links */}
       <div style={{ display: "flex", gap: 12 }}>
-        <a
+        {isCloud && <a
           href={isDev ? "https://api.dev-aws.cognee.ai/docs" : "https://api.aws.cognee.ai/docs"}
           target="_blank"
           rel="noopener noreferrer"
@@ -308,7 +343,7 @@ export default function ApiKeysPage() {
             <span style={{ fontSize: 12, color: "rgba(237,236,234,0.35)" }}>{t("referenceNote")}</span>
           </div>
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(237,236,234,0.35)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ marginLeft: "auto", flexShrink: 0 }}><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" /></svg>
-        </a>
+        </a>}
         {apiDocsUrl && (
           <a
             href={apiDocsUrl}
@@ -350,7 +385,10 @@ export default function ApiKeysPage() {
         {/* Header */}
         <div style={{ display: "flex", alignItems: "center", padding: "12px 24px", borderBottom: "1px solid rgba(255,255,255,0.1)", background: "rgba(255,255,255,0.04)" }}>
           <span style={{ width: 200, fontSize: 13, fontWeight: 500, color: "rgba(237,236,234,0.55)" }}>{t("name")}</span>
+          <span style={{ width: 170, fontSize: 13, fontWeight: 500, color: "rgba(237,236,234,0.55)" }}>{t("kind")}</span>
           <span style={{ flex: 1, fontSize: 13, fontWeight: 500, color: "rgba(237,236,234,0.55)" }}>{t("key")}</span>
+          <span style={{ width: 205, fontSize: 13, fontWeight: 500, color: "rgba(237,236,234,0.55)" }}>{t("createdAt")}</span>
+          <span style={{ width: 205, fontSize: 13, fontWeight: 500, color: "rgba(237,236,234,0.55)" }}>{t("lastUsedAt")}</span>
           <span style={{ width: 80 }} />
         </div>
 
@@ -384,27 +422,16 @@ export default function ApiKeysPage() {
             <div style={{ width: 200, display: "flex", flexDirection: "column", gap: 2 }}>
               <span style={{ fontSize: 14, fontWeight: 500, color: "#EDECEA" }}>{k.name || t("unnamed")}</span>
             </div>
-            <div style={{ flex: 1, display: "flex", alignItems: "center", gap: 8 }}>
-              {k.isNew ? (
-                /* Show full key once for newly created keys */
-                <div style={{ display: "flex", alignItems: "center", gap: 8, background: "rgba(34,197,94,0.15)", border: "1px solid rgba(34,197,94,0.4)", borderRadius: 6, padding: "6px 12px" }}>
-                  <span className="cs-mask" data-cs-mask="true" data-testid="api-key-new-value" style={{ fontSize: 12, color: "#22C55E", fontFamily: 'ui-monospace, Menlo, Monaco, "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", monospace', wordBreak: "break-all" }}>{k.key}</span>
-                  <button onClick={() => handleCopy(k.id, k.key)} className="cursor-pointer" style={{ background: "none", border: "none", padding: 2, display: "flex", flexShrink: 0 }} title={t("copyKey")}>
-                    {copiedId === k.id ? <CheckIcon /> : <CopyIcon />}
-                  </button>
-                </div>
-              ) : (
-                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                  <span className="cs-mask" data-cs-mask="true" style={{ fontSize: 13, color: "rgba(237,236,234,0.7)", fontFamily: 'ui-monospace, Menlo, Monaco, "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", monospace' }}>{k.label || k.key}</span>
-                  <button onClick={() => handleCopy(k.id, k.key)} className="cursor-pointer" style={{ background: "none", border: "none", padding: 2, display: "flex" }} title={t("copyKey")}>
-                    {copiedId === k.id ? <CheckIcon /> : <CopyIcon />}
-                  </button>
-                </div>
-              )}
+            <div style={{ width: 170, display: "flex", flexDirection: "column", gap: 2 }}>
+              <span style={{ fontSize: 13, color: "rgba(237,236,234,0.7)" }}>{t(`kinds.${k.kind}`)}</span>
+              {k.agentName && <span style={{ fontSize: 12, color: "rgba(237,236,234,0.55)", wordBreak: "break-all" }}>{k.agentName}</span>}
             </div>
+            <span className="cs-mask" data-cs-mask="true" style={{ flex: 1, fontSize: 13, color: "rgba(237,236,234,0.7)", fontFamily: MONO }}>{k.label ?? "****"}</span>
+            <span style={{ width: 205, fontSize: 13, color: "rgba(237,236,234,0.55)" }}>{formatDateTime(k.createdAt, locale)}</span>
+            <span style={{ width: 205, fontSize: 13, color: "rgba(237,236,234,0.55)" }}>{k.lastUsedAt ? formatDateTime(k.lastUsedAt, locale) : t("neverUsed")}</span>
             <div style={{ width: 80, display: "flex", justifyContent: "flex-end" }}>
               <button
-                onClick={() => handleRevoke(k.id)}
+                onClick={() => setKeyToRevoke(k)}
                 disabled={!hasAccess}
                 className="cursor-pointer hover:underline"
                 style={{ background: "none", border: "none", fontSize: 13, color: hasAccess ? "#EF4444" : "rgba(237,236,234,0.35)", fontFamily: "inherit", cursor: hasAccess ? "pointer" : "not-allowed" }}
@@ -415,7 +442,11 @@ export default function ApiKeysPage() {
           </div>
         ))}
 
-        {!loading && keys.length === 0 && (
+        {loadError && (
+          <p role="alert" style={{ fontSize: 13, color: "#F87171", margin: 0, padding: "24px" }}>{t("loadFailed", { reason: loadError })}</p>
+        )}
+
+        {!loading && !loadError && keys.length === 0 && (
           <div style={{ padding: "48px 24px", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 12 }}>
             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="rgba(237,236,234,0.35)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />

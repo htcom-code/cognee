@@ -142,7 +142,8 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
 
     async def get_by_token(self, token: str) -> User | None:
         relational_engine = get_relational_engine()
-        prepared_api_key = prepare_api_key(token)
+        # In a thread: hashing a key is slow on purpose, and any request can bring one.
+        prepared_api_key = await asyncio.to_thread(prepare_api_key, token)
 
         # Resolve the API key AND the user in a single short-lived session, then
         # release the connection. The previous code called self.get() while this

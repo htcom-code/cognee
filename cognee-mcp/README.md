@@ -491,7 +491,7 @@ claude mcp add cognee-http -t http http://localhost:8000/mcp \
 ```
 
 Create a key in the cognee UI, or with `POST /api/v1/auth/api-keys` on a cognee API
-server that uses the same databases.
+server that uses the same databases. The key is shown only then.
 
 **`MCP_BASE_URL`.** In direct mode, sign-in redirects the browser to the server's own
 address, so the server has to know the address clients reach it at. Bound to loopback

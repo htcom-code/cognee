@@ -3,6 +3,7 @@ import {
   CLAUDE_DESKTOP_MCP_ENTRY,
   COGNEE_MCP_SPEC,
   COGNEE_MCP_VERSION,
+  fillTemplate,
   HERMES_MCP_CONFIG,
   MCP_STDIO_CONFIG,
 } from "@/data/prompts";
@@ -47,5 +48,32 @@ describe("MCP launcher pin", () => {
     const copied = writeText.mock.calls[0][0];
     expect(copied).toContain(COGNEE_MCP_SPEC);
     expect(copied).not.toMatch(UNPINNED);
+  });
+});
+
+// Without the scheme the MCP server sends the key as a login token, and a self-hosted API
+// answers 401.
+describe("API key scheme", () => {
+  const cognee = (json: string) => JSON.parse(json).mcpServers.cognee;
+  const filled = (template: string) => fillTemplate(template, props.baseUrl, props.apiKey);
+  function copyFrom(Preview: typeof ConfigPreview, label: string): string {
+    const writeText = jest.fn();
+    Object.assign(navigator, { clipboard: { writeText } });
+    fireEvent.click(render(<Preview {...props} />).getByLabelText(label));
+    return writeText.mock.calls[0][0];
+  }
+  const env = { COGNEE_BASE_URL: props.baseUrl, COGNEE_API_KEY: "ck_test", COGNEE_API_AUTH_SCHEME: "x-api-key" };
+  const args = [COGNEE_MCP_SPEC, "--api-url", props.baseUrl, "--api-token", "ck_test", "--api-auth-scheme", "x-api-key"];
+
+  it("is in the configs that use the environment", () => {
+    expect(cognee(filled(MCP_STDIO_CONFIG)).env).toEqual(env);
+    expect(cognee(`{"mcpServers": {${copyFrom(CursorConfigPreview, "Copy the cognee entry")}}}`).env).toEqual(env);
+    expect(filled(HERMES_MCP_CONFIG)).toContain('COGNEE_API_AUTH_SCHEME: "x-api-key"');
+  });
+
+  it("is in the configs that use arguments", () => {
+    expect(cognee(`{${filled(CLAUDE_DESKTOP_MCP_ENTRY)}}`).args).toEqual(args);
+    expect(cognee(`{${copyFrom(ConfigPreview, "Copy the highlighted block").replace(/,$/, "")}}`).args).toEqual(args);
+    expect(cognee(copyFrom(GeminiConfigPreview, "Copy the full config")).args).toEqual(args);
   });
 });

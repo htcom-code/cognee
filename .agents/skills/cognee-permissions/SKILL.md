@@ -98,8 +98,9 @@ Full walkthrough: `examples/demos/permissions/user_permissions_and_access_contro
   `POST /api/v1/auth/login` (form fields `username`, `password`). The
   response sets an auth cookie and returns `{"access_token", "token_type":
   "bearer"}`; send `Authorization: Bearer <token>`.
-- **API keys:** `POST /api/v1/auth/api-keys` creates one (`GET` lists,
-  `DELETE /api-keys/{id}` removes); send it as `X-Api-Key: <key>`.
+- **API keys:** `POST /api/v1/auth/api-keys` creates one and is the
+  only response that shows the key (`GET` lists them without it, those of your
+  agents included, `DELETE /api-keys/{id}` removes); send it as `X-Api-Key: <key>`.
 - **Default user over HTTP:** it has no password unless
   `DEFAULT_USER_PASSWORD` is set (the server logs a warning at startup).
 - **Change a password:** send `{"password": "<new>"}` to

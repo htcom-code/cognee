@@ -271,13 +271,14 @@ class TestHttpConnectAgainstRealServer(unittest.TestCase):
                 self.assertEqual(backend.url, url)
                 self.assertTrue(backend.registered, "agent connection should register")
                 # A server with auth enabled hands back a key; one with auth
-                # disabled needs none. A second connection must land on the same
-                # key, looked up on the server rather than in a file.
+                # disabled needs none. The server never lists a key's value, so a
+                # second connection gets a key of its own.
                 if backend.api_key:
                     again = HttpBackend()
                     again.connect(url=url, api_key="", timeout=60.0)
                     try:
-                        self.assertEqual(again.api_key, backend.api_key)
+                        self.assertTrue(again.api_key, "second connection should get a key")
+                        self.assertTrue(again.registered, "second connection should register")
                     finally:
                         again.close(timeout=15.0)
             finally:

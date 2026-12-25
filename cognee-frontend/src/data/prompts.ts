@@ -538,6 +538,8 @@ export const COGNEE_MCP_SPEC = `cognee-mcp@${COGNEE_MCP_VERSION}`;
 // fetches and runs the package on demand — no separate `pip install` step, and
 // it avoids the bare-`cognee-mcp`-on-PATH problem that GUI hosts hit (spawn
 // ENOENT). Requires uv (https://docs.astral.sh/uv) to be installed.
+// Every config names the x-api-key scheme: without it the MCP server sends the key
+// to a self-hosted API as a login token, which the API refuses.
 export const MCP_STDIO_CONFIG = `{
   "mcpServers": {
     "cognee": {
@@ -545,7 +547,8 @@ export const MCP_STDIO_CONFIG = `{
       "args": ["${COGNEE_MCP_SPEC}"],
       "env": {
         "COGNEE_BASE_URL": "{{BASE_URL}}",
-        "COGNEE_API_KEY": "{{API_KEY}}"
+        "COGNEE_API_KEY": "{{API_KEY}}",
+        "COGNEE_API_AUTH_SCHEME": "x-api-key"
       }
     }
   }
@@ -559,7 +562,8 @@ export const HERMES_MCP_CONFIG = `mcp_servers:
     args: ["${COGNEE_MCP_SPEC}"]
     env:
       COGNEE_BASE_URL: "{{BASE_URL}}"
-      COGNEE_API_KEY: "{{API_KEY}}"`;
+      COGNEE_API_KEY: "{{API_KEY}}"
+      COGNEE_API_AUTH_SCHEME: "x-api-key"`;
 
 // Claude Desktop's config file already exists (it holds "preferences" and other
 // keys), so users MERGE this "mcpServers" key into it — hence no outer file
@@ -573,7 +577,8 @@ export const CLAUDE_DESKTOP_MCP_ENTRY = `"mcpServers": {
     "args": [
       "${COGNEE_MCP_SPEC}",
       "--api-url", "{{BASE_URL}}",
-      "--api-token", "{{API_KEY}}"
+      "--api-token", "{{API_KEY}}",
+      "--api-auth-scheme", "x-api-key"
     ]
   }
 }`;

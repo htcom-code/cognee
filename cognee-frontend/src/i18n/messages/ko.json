@@ -762,7 +762,9 @@
       "cannotConnect": "{url}의 Cognee 서버에 연결할 수 없습니다. 서버가 실행 중인지 확인하세요.",
       "backendFailed": "서버에 연결하지 못했습니다",
       "backendStatus": "서버가 {status} 오류로 응답했습니다: {reason}",
-      "apiKeysCloudOnly": "API 키 만들기는 Cognee Cloud에서만 지원합니다.",
+      "apiKeyNotFound": "이미 없는 키입니다.",
+      "apiKeyLimit": "만들 수 있는 API 키 수를 모두 썼습니다. 쓰지 않는 키를 폐기하세요.",
+      "apiKeyCreate": "키를 만들지 못했습니다. 다시 시도하세요.",
       "streamSilent": "{seconds}초 동안 서버에서 아무 응답도 오지 않았습니다.",
       "recall": "답변을 찾는 중 오류가 발생했습니다.",
       "answerDropped": "답변이 도착하기 전에 연결이 끊겼습니다.",
@@ -823,7 +825,6 @@
   "apiKeys": {
     "createFailed": "API 키를 만들지 못했습니다",
     "created": "API 키를 만들었습니다",
-    "createdHidden": "\"{name}\" 키를 만들었지만 값을 표시하지 못했습니다. 값이 필요하면 이 키를 폐기하고 새로 만드세요.",
     "createError": "키를 만드는 중 문제가 발생했습니다. 다시 시도하세요.",
     "copyFailed": "복사하지 못했습니다",
     "copyFailedNote": "키를 클립보드에 복사하지 못했습니다. 직접 선택해서 복사하세요.",
@@ -856,7 +857,22 @@
     "emptyNote": "에이전트를 연결하거나 프로그램에서 API를 사용하려면 키를 만드세요.",
     "createFirst": "첫 키 만들기",
     "copy": "복사",
-    "revokeFailed": "폐기하지 못했습니다"
+    "revokeFailed": "폐기하지 못했습니다",
+    "revokeTitle": "API 키 폐기",
+    "revokeQuestion": "<b>{name}</b>(<code>{label}</code>) 키를 폐기할까요? 이 키를 쓰는 모든 프로그램이 바로 작동을 멈춥니다. 되돌릴 수 없습니다.",
+    "copyNow": "지금 키를 복사해 안전한 곳에 보관하세요. 다시 표시되지 않습니다. 잃어버리면 이 키를 폐기하고 새로 만드세요.",
+    "keyCopied": "복사됨",
+    "keySaved": "보관했습니다",
+    "kind": "종류",
+    "kinds": {
+      "personal": "개인",
+      "plugin": "플러그인",
+      "agent": "에이전트"
+    },
+    "createdAt": "만든 시각",
+    "lastUsedAt": "마지막 사용",
+    "neverUsed": "사용한 적 없음",
+    "loadFailed": "키 목록을 불러오지 못했습니다: {reason}"
   },
   "extraction": {
     "saveFailed": "설정을 저장하지 못했습니다. 다시 시도하세요.",
@@ -1089,7 +1105,8 @@
     "goToSessions": "대화 기록으로 이동 →",
     "connectedDone": "연결되었습니다",
     "loading": "불러오는 중…",
-    "os": "운영체제"
+    "os": "운영체제",
+    "apiKeyNote": "복사한 내용의 <b>your-api-key</b>를 본인의 키로 바꾸세요. 키는 <link>API 키</link>에서 만들며, 만들 때 한 번만 표시됩니다."
   },
   "oauth": {
     "cancelled": "인증을 취소해 {provider}에 연결하지 않았습니다. 언제든 다시 시작할 수 있습니다.",
