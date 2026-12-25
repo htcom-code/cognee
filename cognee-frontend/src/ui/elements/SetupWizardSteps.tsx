@@ -8,6 +8,7 @@ import type { CogneeInstance } from "@/modules/instances/types";
 import type { AgentIntegrationKey } from "@/modules/agents/getAgentConnections";
 import { InlineCodeBlock } from "@/ui/elements/InlineCodeBlock";
 import { TerminalBlock } from "@/ui/elements/AgentSetupBlocks";
+import { ApiKeyNote } from "@/ui/elements/ApiKeyNote";
 import { AgentConnectionStatus } from "@/ui/elements/AgentConnectionStatus";
 
 interface SetupWizardStepsProps {
@@ -36,6 +37,7 @@ export function SetupWizardSteps({ steps, currentStep, agent, cogniInstance, onS
 
   return (
     <>
+      <ApiKeyNote />
       {steps.map((step, i) => {
         const isStepActive = expandedSteps ? expandedSteps.has(i) : currentStep === i;
         const isDone = !expandedSteps && i < currentStep;

@@ -103,7 +103,8 @@ export function ConfigPreview({ baseUrl, apiKey, loading }: { baseUrl: string; a
     '      "args": [',
     `        "${COGNEE_MCP_SPEC}",`,
     `        "--api-url", "${loading ? "…" : baseUrl}",`,
-    `        "--api-token", "${loading ? "…" : apiKey}"`,
+    `        "--api-token", "${loading ? "…" : apiKey}",`,
+    '        "--api-auth-scheme", "x-api-key"',
     "      ]",
     "    }",
     "  },",
@@ -140,7 +141,8 @@ export function CursorConfigPreview({ baseUrl, apiKey, loading }: { baseUrl: str
     `      "args": ["${COGNEE_MCP_SPEC}"],`,
     '      "env": {',
     `        "COGNEE_BASE_URL": "${loading ? "…" : baseUrl}",`,
-    `        "COGNEE_API_KEY": "${loading ? "…" : apiKey}"`,
+    `        "COGNEE_API_KEY": "${loading ? "…" : apiKey}",`,
+    '        "COGNEE_API_AUTH_SCHEME": "x-api-key"',
     "      }",
     "    }",
   ];
@@ -186,16 +188,17 @@ export function GeminiConfigPreview({ baseUrl, apiKey, loading }: { baseUrl: str
     '      "args": [',
     `        "${COGNEE_MCP_SPEC}",`,
     `        "--api-url", "${loading ? "…" : baseUrl}",`,
-    `        "--api-token", "${loading ? "…" : apiKey}"`,
+    `        "--api-token", "${loading ? "…" : apiKey}",`,
+    '        "--api-auth-scheme", "x-api-key"',
     "      ]",
     "    }",
     "  }",
     "}",
   ];
-  // The "cognee" entry spans lines 2–9 (its opening brace through its closing
+  // The "cognee" entry spans lines 2–10 (its opening brace through its closing
   // brace) — highlighted so users merging into an existing file can see the
   // exact lines to lift out.
-  const isEntry = (i: number): boolean => i >= 2 && i <= 9;
+  const isEntry = (i: number): boolean => i >= 2 && i <= 10;
   function doCopy() {
     if (loading) return;
     navigator.clipboard.writeText(fullBlock.join("\n"));

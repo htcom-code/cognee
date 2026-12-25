@@ -6,6 +6,7 @@ import { useOsPreference } from "@/ui/layout/OsPreferenceContext";
 import type { SetupConnectorCfg } from "@/modules/integrations/types";
 import { isAgentIntegrationKey } from "@/modules/agents/getAgentConnections";
 import { useDashboardTelemetry } from "@/app/(app)/dashboard/hooks/useDashboardTelemetry";
+import { isCloudEnvironment } from "@/utils";
 import { SetupWizardModal } from "./SetupWizardModal";
 import { ConnectedAgentModal } from "./ConnectedAgentModal";
 
@@ -50,10 +51,11 @@ export function AgentSetupModal({ cards, connectedKeys, activeKey, onClose, onSt
 
   const baseUrl = serviceUrl || "https://your-tenant.aws.cognee.ai";
   const resolvedKey = apiKey || "your-api-key";
-  // See AgentConnectionSection: the gate is "no usable key yet", not just
-  // "still initializing" — otherwise the placeholder key above can be copied
-  // into ~/.cognee/.env over a real one.
-  const steps = activeCfg.buildSteps(baseUrl, resolvedKey, isInitializing || !apiKey, os);
+  // See AgentConnectionSection: on Cognee Cloud the gate is "no usable key yet", not
+  // just "still initializing" — otherwise the placeholder key above can be copied
+  // into ~/.cognee/.env over a real one. A self-hosted server never fills the key in:
+  // ApiKeyNote tells the person to.
+  const steps = activeCfg.buildSteps(baseUrl, resolvedKey, isInitializing || (isCloudEnvironment() && !apiKey), os);
   const currentStep = stepIndexMap[activeCfg.key] ?? 0;
   // A connected plugin agent (claude-code/codex) opens the connection summary
   // instead of the install steps — those steps ask the user to do something

@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { isCloudEnvironment } from "@/utils";
 import { withBasePath } from "@/utils/withBasePath";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -8,6 +9,7 @@ import { trackEvent } from "@/modules/analytics";
 import { isAgentIntegrationKey } from "@/modules/agents/getAgentConnections";
 import type { AgentIntegrationKey } from "@/modules/agents/getAgentConnections";
 import Modal from "@/ui/elements/Modal/Modal";
+import { ApiKeyNote } from "@/ui/elements/ApiKeyNote";
 import { OsToggle } from "@/ui/elements/OsToggle";
 import { useOsPreference } from "@/ui/layout/OsPreferenceContext";
 import { cardsCfg, getSteps } from "./agentConnectionSteps";
@@ -57,14 +59,15 @@ export function AgentConnectionSection({
   const [activeKey, setActiveKey] = useState<AciAgentKey | null>(null);
   const [stepIndexMap, setStepIndexMap] = useState<Partial<Record<AciAgentKey, number>>>({});
   const baseUrl = serviceUrl ?? "https://your-tenant.aws.cognee.ai";
-  const resolvedKey = apiKey ?? "your-api-key";
+  const resolvedKey = apiKey || "your-api-key";
   // `!apiKey` belongs in the gate as much as `isInitializing` does: provisioning
   // releases the spinner before the key lands (useTenantInit.ts:256), so a new
   // user sits at isInitializing === false with no key for a minute or two. The
   // Claude Code / Codex steps write ~/.cognee/.env, where copying the
   // "your-api-key" placeholder would replace a working key rather than set a
-  // throwaway shell variable.
-  const stepOpts = { baseUrl, resolvedKey, isInitializing: isInitializing || !apiKey, os };
+  // throwaway shell variable. A self-hosted server never fills the key in, and
+  // ApiKeyNote tells the person to.
+  const stepOpts = { baseUrl, resolvedKey, isInitializing: isInitializing || (isCloudEnvironment() && !apiKey), os };
 
   function handleCardClick(key: AciAgentKey) {
     trackEvent({ pageName: "Dashboard", eventName: "agent_card_clicked", additionalProperties: { card: key } });
@@ -146,6 +149,7 @@ export function AgentConnectionSection({
         <div style={{ display: "flex", justifyContent: "flex-end", padding: "12px 20px 0" }}>
           <OsToggle />
         </div>
+        <ApiKeyNote />
         {activeSteps.map((step, i) => (
           <AciStepRow
             key={i}

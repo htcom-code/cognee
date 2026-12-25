@@ -762,7 +762,9 @@
       "cannotConnect": "Cannot connect to the Cognee server at {url}. Is it running?",
       "backendFailed": "Failed to connect to local backend",
       "backendStatus": "Local backend returned {status}: {reason}",
-      "apiKeysCloudOnly": "API key creation requires Cognee Cloud.",
+      "apiKeyNotFound": "This key no longer exists.",
+      "apiKeyLimit": "You have reached the maximum number of API keys. Revoke one you no longer need.",
+      "apiKeyCreate": "The key could not be created. Please try again.",
       "streamSilent": "The stream sent nothing for {seconds} s.",
       "recall": "An error occurred during recall.",
       "answerDropped": "The connection dropped before the answer was delivered.",
@@ -823,7 +825,6 @@
   "apiKeys": {
     "createFailed": "Could not create API key",
     "created": "API key created",
-    "createdHidden": "\"{name}\" was created, but the key could not be shown. Revoke it and create a new one if you need the value.",
     "createError": "Something went wrong while creating the key. Please try again.",
     "copyFailed": "Copy failed",
     "copyFailedNote": "Could not copy the key to your clipboard. Please select and copy it manually.",
@@ -856,7 +857,22 @@
     "emptyNote": "Create one to connect agents or use the API programmatically.",
     "createFirst": "Create your first key",
     "copy": "Copy",
-    "revokeFailed": "Revoking failed"
+    "revokeFailed": "Revoking failed",
+    "revokeTitle": "Revoke API key",
+    "revokeQuestion": "Revoke <b>{name}</b> (<code>{label}</code>)? Everything that uses this key stops working at once. This cannot be undone.",
+    "copyNow": "Copy the key now and keep it somewhere safe. It will not be shown again. If you lose it, revoke it and create a new one.",
+    "keyCopied": "Copied",
+    "keySaved": "I have saved it",
+    "kind": "Type",
+    "kinds": {
+      "personal": "Personal",
+      "plugin": "Plugin",
+      "agent": "Agent"
+    },
+    "createdAt": "Created",
+    "lastUsedAt": "Last used",
+    "neverUsed": "Never",
+    "loadFailed": "Could not load the keys: {reason}"
   },
   "extraction": {
     "saveFailed": "Failed to save settings. Please try again.",
@@ -1089,7 +1105,8 @@
     "goToSessions": "Go to Sessions →",
     "connectedDone": "Connected successfully",
     "loading": "Loading…",
-    "os": "Operating system"
+    "os": "Operating system",
+    "apiKeyNote": "Replace <b>your-api-key</b> in what you copy with your own key. Create one under <link>API Keys</link>; it is shown only once."
   },
   "oauth": {
     "cancelled": "Authorization was cancelled, so {provider} is not connected. You can start again whenever you like.",

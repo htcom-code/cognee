@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MantineProvider } from "@mantine/core";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import ApiKeysPage from "../ApiKeysPage";
 
 // The bug this pins: a failed key creation only ever reported through a
@@ -31,8 +32,10 @@ beforeEach(() => {
   mockGetApiKeys.mockResolvedValue([]);
 });
 
+const renderPage = () => render(<MantineProvider><ApiKeysPage /></MantineProvider>);
+
 async function openCreateModal() {
-  render(<ApiKeysPage />);
+  renderPage();
   // Two unrelated in-flight effects (loadKeys, getMyUserId) settle around here
   // and print an act() warning regardless of what this test does afterward;
   // pre-existing to the component, not something this fix introduces.
@@ -130,21 +133,23 @@ describe("ApiKeysPage create-key failure", () => {
 
     fireEvent.click(screen.getByTestId("api-key-create-submit"));
 
-    await waitFor(() => expect(mockCreateApiKey).toHaveBeenCalled());
+    expect(await screen.findByTestId("api-key-new-value")).toHaveTextContent("abc123");
     expect(screen.queryByTestId("api-key-create-error")).toBeNull();
   });
 });
 
 it("keeps a key that could not be revoked and shows why", async () => {
   jest.spyOn(console, "error").mockImplementation(() => {});
-  mockGetApiKeys.mockResolvedValue([{ id: "k-1", key: "ab**", label: "ci-key", name: "ci-key" }]);
+  mockGetApiKeys.mockResolvedValue([{ id: "k-1", label: "ab12cd34****", name: "ci-key", kind: "personal" }]);
   mockDeleteApiKey.mockRejectedValue(new Error("Not authorized"));
-  render(<ApiKeysPage />);
+  renderPage();
 
   fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
+  fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Revoke" }));
 
   await waitFor(() => expect(mockNotificationsShow).toHaveBeenCalledWith(
     expect.objectContaining({ title: "Revoking failed", message: "Not authorized" }),
   ));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(screen.getByRole("button", { name: "Revoke" })).toBeInTheDocument();
 });

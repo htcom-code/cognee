@@ -132,7 +132,10 @@ def render_form(
     alternative = ""
     if method == "api_key":
         title = "Connect with an API key"
-        intro = "Find your key in Cognee under API Keys, or ask your administrator for one."
+        intro = (
+            "Create a key in Cognee under API Keys; it is shown only once. "
+            "Or ask your administrator for one."
+        )
         fields = (
             "<label>Cognee API key<input type='password' name='api_key' "
             "autocomplete='off' autocapitalize='none' spellcheck='false' required autofocus></label>"

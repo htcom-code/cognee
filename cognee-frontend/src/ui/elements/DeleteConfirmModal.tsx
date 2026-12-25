@@ -14,16 +14,19 @@ export default function DeleteConfirmModal({
   onConfirm,
   onCancel,
   busy = false,
+  confirmLabel,
 }: {
   title: string;
   message: ReactNode;
   onConfirm: () => void;
   onCancel: () => void;
   busy?: boolean;
+  /** Names the action when it is not "Delete". */
+  confirmLabel?: string;
 }): ReactElement {
   const t = useTranslations("confirm");
   return (
-    <ModalShell onClose={onCancel}>
+    <ModalShell onClose={onCancel} label={title}>
       <h2 style={{ fontSize: 18, fontWeight: 700, color: "#EDECEA", margin: 0 }}>{title}</h2>
       <p style={{ fontSize: 13, color: "rgba(237,236,234,0.55)", margin: 0 }}>{message}</p>
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
@@ -32,7 +35,7 @@ export default function DeleteConfirmModal({
         <button onClick={onConfirm} disabled={busy} className="cursor-pointer"
           style={{ display: "flex", alignItems: "center", gap: 6, background: "#EF4444", border: "none", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, color: "#fff", fontFamily: "inherit" }}>
           {busy && <Loader size={14} color="#fff" />}
-          {busy ? t("deleting") : t("delete")}
+          {confirmLabel ?? (busy ? t("deleting") : t("delete"))}
         </button>
       </div>
     </ModalShell>

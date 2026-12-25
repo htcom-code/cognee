@@ -1,4 +1,3 @@
-import secrets
 from uuid import UUID
 
 from sqlalchemy import select
@@ -9,17 +8,24 @@ from cognee.modules.users.models.UserApiKey import UserApiKey
 from cognee.shared.logging_utils import get_logger
 
 from .exceptions import ApiKeyDeletionError, ApiKeyNotFoundError
+from .get_managed_api_keys import is_managed_by
 
 logger = get_logger(__name__)
 
 
 async def delete_api_key(user: User, api_key_id: UUID):
+    """Delete a key of ``user`` or of an agent they created."""
     relational_engine = get_relational_engine()
 
     async with relational_engine.get_async_session() as session:
         try:
             user_api_key = (
-                await session.execute(select(UserApiKey).filter_by(id=api_key_id, user_id=user.id))
+                await session.execute(
+                    select(UserApiKey).where(
+                        UserApiKey.id == api_key_id,
+                        UserApiKey.user_id.in_(select(User.id).where(is_managed_by(user))),
+                    )
+                )
             ).scalar()
 
             if not user_api_key:

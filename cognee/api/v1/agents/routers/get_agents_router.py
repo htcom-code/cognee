@@ -81,11 +81,10 @@ def get_agents_router() -> APIRouter:
     ) -> AgentWithApiKeyDTO:
         """Create an agent sub-user and issue its API key.
 
-        Returns agentId, agentEmail and agentApiKey. With HASH_API_KEY=true the raw key is
-        shown only in this response; with the default (false) GET /api/v1/auth/api-keys
-        also returns it to the agent. A name that already exists for this caller (compared
-        lowercased, with spaces turned into hyphens) returns 409, and a caller that is itself
-        an agent returns 403, since agents cannot create agents.
+        Returns agentId, agentEmail and agentApiKey. The key is shown only in this response;
+        GET /api/v1/auth/api-keys lists it without its value. A name that already exists for
+        this caller (compared lowercased, with spaces turned into hyphens) returns 409, and a
+        caller that is itself an agent returns 403, since agents cannot create agents.
 
         ## Query Parameters
         - **name** (str): Unique name for the new agent user; a conflict is returned if an

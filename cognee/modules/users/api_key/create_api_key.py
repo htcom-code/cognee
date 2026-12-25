@@ -1,3 +1,4 @@
+import asyncio
 import secrets
 from uuid import UUID
 
@@ -49,7 +50,8 @@ async def create_api_key(user: User, name: str | None = None):
 
     relational_engine = get_relational_engine()
 
-    user_api_key, api_key = build_api_key_row(user.id, name)
+    # In a thread: hashing a key is slow on purpose.
+    user_api_key, api_key = await asyncio.to_thread(build_api_key_row, user.id, name)
 
     async with relational_engine.get_async_session() as session:
         session.add(user_api_key)
