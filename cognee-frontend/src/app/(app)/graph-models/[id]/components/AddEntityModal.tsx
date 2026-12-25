@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button, Flex, Modal, Stack, Text, TextInput, Textarea } from "@mantine/core";
 
@@ -20,6 +21,7 @@ const inputStyles = {
 };
 
 export default function AddEntityModal({ opened, onClose, onSubmit }: AddEntityModalProps) {
+  const t = useTranslations("graphModel");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [nameError, setNameError] = useState("");
@@ -27,11 +29,11 @@ export default function AddEntityModal({ opened, onClose, onSubmit }: AddEntityM
   function handleSubmit() {
     const trimmed = name.trim();
     if (!trimmed) {
-      setNameError("Name is required.");
+      setNameError(t("nameRequired"));
       return;
     }
     if (!/^[A-Z][a-zA-Z0-9]*$/.test(trimmed)) {
-      setNameError("Must be PascalCase (e.g. PersonEntity).");
+      setNameError(t("pascalError"));
       return;
     }
     onSubmit(trimmed, description.trim() || undefined);
@@ -49,7 +51,7 @@ export default function AddEntityModal({ opened, onClose, onSubmit }: AddEntityM
     <Modal
       opened={opened}
       onClose={handleClose}
-      title="New Entity"
+      title={t("newEntity")}
       centered
       radius="0.5rem"
       styles={{
@@ -65,9 +67,9 @@ export default function AddEntityModal({ opened, onClose, onSubmit }: AddEntityM
     >
       <Stack gap="0.75rem">
         <TextInput
-          label="Entity name"
-          placeholder="e.g. Person"
-          description="Must be PascalCase"
+          label={t("entityName")}
+          placeholder={t("entityNamePlaceholder")}
+          description={t("pascalNote")}
           value={name}
           onChange={(e) => {
             setName(e.currentTarget.value);
@@ -80,8 +82,8 @@ export default function AddEntityModal({ opened, onClose, onSubmit }: AddEntityM
           autoFocus
         />
         <Textarea
-          label="Description"
-          placeholder="Optional description"
+          label={t("descriptionLabel")}
+          placeholder={t("descriptionPlaceholder")}
           value={description}
           onChange={(e) => setDescription(e.currentTarget.value)}
           styles={inputStyles}
@@ -89,7 +91,7 @@ export default function AddEntityModal({ opened, onClose, onSubmit }: AddEntityM
           rows={2}
         />
         <Text size="xs" c="rgba(237,236,234,0.45)">
-          Tip: Entity names should be singular PascalCase nouns (Person, Document, Company).
+          {t("entityTip")}
         </Text>
         <Flex justify="flex-end" gap="0.5rem" mt="0.25rem">
           <Button
@@ -98,7 +100,7 @@ export default function AddEntityModal({ opened, onClose, onSubmit }: AddEntityM
             radius="0.5rem"
             styles={{ root: { background: "transparent", border: "1px solid rgba(255,255,255,0.15)", color: "rgba(237,236,234,0.8)" } }}
           >
-            Cancel
+            {t("cancel")}
           </Button>
           <Button
             onClick={handleSubmit}
@@ -106,7 +108,7 @@ export default function AddEntityModal({ opened, onClose, onSubmit }: AddEntityM
             style={{ backgroundColor: "#6510F4" }}
             radius="0.5rem"
           >
-            Add Entity
+            {t("addEntity")}
           </Button>
         </Flex>
       </Stack>

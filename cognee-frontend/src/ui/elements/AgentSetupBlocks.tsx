@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { withBasePath } from "@/utils/withBasePath";
 import { useState, type ReactElement } from "react";
 import Image from "next/image";
@@ -23,7 +24,7 @@ function CopyIcon(): ReactElement {
  * Terminal block with a line-number gutter and a single copy control for the
  * whole block — the user runs all of it, so there is nothing to copy piecemeal.
  */
-export function TerminalBlock({ lines, loading, placeholder = "Preparing…", copyLabel = "Copy", onCopied }: {
+export function TerminalBlock({ lines, loading, placeholder, copyLabel, onCopied }: {
   lines: string[];
   loading?: boolean;
   placeholder?: string;
@@ -31,8 +32,9 @@ export function TerminalBlock({ lines, loading, placeholder = "Preparing…", co
   /** Fired after a successful copy — callers use it to track the interaction. */
   onCopied?: () => void;
 }): ReactElement {
+  const t = useTranslations("connectors");
   const [copied, setCopied] = useState(false);
-  const shown = loading ? [placeholder] : lines;
+  const shown = loading ? [placeholder ?? t("preparing")] : lines;
 
   function copy(): void {
     if (loading) return;
@@ -67,7 +69,7 @@ export function TerminalBlock({ lines, loading, placeholder = "Preparing…", co
           style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 7, width: "100%", background: "rgba(255,255,255,0.05)", border: "none", borderTop: "1px solid rgba(255,255,255,0.08)", padding: "9px 0", fontSize: 12.5, fontWeight: 500, color: copied ? "#22C55E" : "rgba(237,236,234,0.8)", fontFamily: "inherit" }}
         >
           <CopyIcon />
-          {copied ? "Copied" : copyLabel}
+          {copied ? t("copied") : copyLabel ?? t("copy")}
         </button>
       )}
     </div>
@@ -145,11 +147,12 @@ function StatusLineLoupe(): ReactElement {
  * about four pixels tall.
  */
 export function StatusLineScreenshot(): ReactElement {
+  const t = useTranslations("connectors");
   return (
     <div style={{ position: "relative", width: "100%", lineHeight: 0 }}>
       <Image
         src={withBasePath("/visuals/claude-code-statusline.png")}
-        alt="A Claude Code window with the Cognee status line in the bottom-left corner"
+        alt={t("statusLineAlt")}
         width={SHOT_W}
         height={SHOT_H}
         style={{ width: "100%", height: "auto", display: "block" }}

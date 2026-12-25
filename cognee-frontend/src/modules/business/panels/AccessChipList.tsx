@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import type { BusinessGraphNode } from "../types";
 import type { AccessSlot } from "../useGovernanceIndex";
@@ -27,11 +28,12 @@ interface ChipProps {
 // Read-only: permission editing is a real API call on a future ticket, not
 // something this panel simulates locally (see the module header comment).
 function Chip({ dataset, slot, focused }: ChipProps) {
-  const name = String(dataset.name || "dataset");
+  const t = useTranslations("graph");
+  const name = String(dataset.name || t("datasetFallback"));
   if (!slot) {
     return (
       <span
-        title={`${name}: no access`}
+        title={t("noAccess", { name })}
         className={`max-w-full truncate rounded border border-dashed border-[#2A3652] px-1.5 py-0.5 text-[9.5px] text-[#7E8CA6] opacity-60 ${
           focused ? FOCUSED_RING : ""
         }`}
@@ -42,12 +44,12 @@ function Chip({ dataset, slot, focused }: ChipProps) {
   }
   return (
     <span
-      title={slot.owns ? `${name} — owner, full control` : name}
+      title={slot.owns ? t("fullControl", { name }) : name}
       className={`flex max-w-full items-baseline gap-1 rounded border px-1.5 py-0.5 text-[9.5px] ${
         slot.owns ? "border-[#43D9E8]/45 text-[#43D9E8]" : "border-[#2A3652] text-[#7E8CA6]"
       } ${focused ? FOCUSED_RING : ""}`}
     >
-      <span className="truncate">{name}</span> <b className="shrink-0">{permissionCode(slot)}</b>
+      <span className="truncate">{name}</span> <b className="shrink-0">{permissionCode(slot, t)}</b>
     </span>
   );
 }
@@ -64,6 +66,7 @@ function Chip({ dataset, slot, focused }: ChipProps) {
 export default function AccessChipList({
   access, datasets, principalName, focusedDatasetId,
 }: AccessChipListProps) {
+  const t = useTranslations("graph");
   const [expanded, setExpanded] = useState(false);
   const listId = useId();
   // Nothing to disclose before any dataset exists: an "access · 0/0" row on
@@ -88,10 +91,10 @@ export default function AccessChipList({
         onClick={(e) => { e.stopPropagation(); setExpanded((prev) => !prev); }}
         aria-expanded={expanded}
         aria-controls={listId}
-        aria-label={`${principalName} access: ${granted.length} of ${datasets.length} datasets`}
+        aria-label={t("accessOf", { name: principalName, granted: granted.length, total: datasets.length })}
         className="text-[9.5px] text-[#7E8CA6] hover:text-[#F5A83C]"
       >
-        access · {granted.length}/{datasets.length} {expanded ? "▾" : "▸"}
+        {t("access")} · {granted.length}/{datasets.length} {expanded ? "▾" : "▸"}
       </button>
       {expanded && (
         <div id={listId} className="mt-1 flex flex-wrap items-center gap-1">

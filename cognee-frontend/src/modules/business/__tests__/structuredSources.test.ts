@@ -1,6 +1,9 @@
 import { computeBrainState } from "@/modules/business/computeBrainState";
 import { groupStructuredSources } from "@/modules/business/structuredSources";
 import type { BusinessGraphLink, BusinessGraphNode } from "@/modules/business/types";
+import { englishTranslator } from "@/i18n/testing";
+
+const t = englishTranslator("graph");
 
 const nodes: BusinessGraphNode[] = [
   { id: "people", type: "SchemaTable", name: "people" },
@@ -30,7 +33,7 @@ describe("structured source groups", () => {
     const state = computeBrainState([
       { id: "r", type: "DltRow", belongs_to_set: "crm" as unknown as string[] },
       { id: "t", type: "SchemaTable", name: "people" },
-    ], [{ source: "r", target: "t", relation: "is_row_of", edge_class: "semantic" }]);
+    ], [{ source: "r", target: "t", relation: "is_row_of", edge_class: "semantic" }], t);
     expect(state.sourceNames).toEqual(["crm"]);
     expect(state.byId.r.belongs_to_set).toEqual(["crm"]);
   });
@@ -38,7 +41,7 @@ describe("structured source groups", () => {
   it("drops non-string entries from a belongs_to_set array so they never reach the source names", () => {
     const state = computeBrainState([
       { id: "r", type: "DltRow", belongs_to_set: ["crm", 5, ""] as unknown as string[] },
-    ], []);
+    ], [], t);
     expect(state.sourceNames).toEqual(["crm"]);
   });
 
@@ -73,7 +76,7 @@ describe("structured source groups", () => {
   });
 
   it("gives each file its own source filter and layout territory without joining files across foreign keys", () => {
-    const state = computeBrainState(nodes, links);
+    const state = computeBrainState(nodes, links, t);
     expect(state.sourceNames).toEqual(["File: people.csv", "File: projects.csv"]);
     expect(state.setEntityCount).toEqual({ "File: people.csv": 3, "File: projects.csv": 2 });
     expect(state.entityAnchors.ana).not.toEqual(state.entityAnchors.task);
@@ -121,7 +124,7 @@ describe("structured source groups", () => {
   });
 
   it("does not mistake a CSV filename for an agent session source", () => {
-    const state = computeBrainState([{ id: "r", type: "DltRow", document_name: "session_learnings.csv" }], []);
+    const state = computeBrainState([{ id: "r", type: "DltRow", document_name: "session_learnings.csv" }], [], t);
     expect(state.sourceNames).toEqual(["File: session_learnings.csv"]);
     expect(state.sessionSetNames).toEqual([]);
   });

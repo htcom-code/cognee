@@ -1,6 +1,8 @@
 import { connectionIntegrationKey, sessionIntegrationKey } from "@/modules/agents/getAgentConnections";
 import type { AgentConnection, AgentDataset, AgentIntegrationKey } from "@/modules/agents/getAgentConnections";
 import type { SessionRow } from "@/modules/sessions/getSessions";
+import type { Locale } from "@/i18n/locale";
+import type { Translator } from "@/i18n/types";
 import { formatClockTime } from "@/utils/formatDate";
 
 /**
@@ -47,29 +49,31 @@ export function writesToDatasetsDetailed(agent: AgentIntegrationKey, connections
   return Array.from(byName.values()).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-const MEMORY_MODE_PHRASES: Record<string, string> = {
-  hybrid: "session + knowledge graph",
-  session: "session only",
-  cognee: "knowledge graph",
+const MEMORY_MODE_KEYS: Record<string, "modeHybrid" | "modeSession" | "modeCognee"> = {
+  hybrid: "modeHybrid",
+  session: "modeSession",
+  cognee: "modeCognee",
 };
 
 /** Human wording for a connection's `memory_mode`, or null for "none"/
  *  "unknown"/anything this frontend doesn't recognize — omitted rather than
  *  guessed at, same reasoning as `memory_mode`'s own type. */
-export function memoryModePhrase(memoryMode: string): string | null {
-  return MEMORY_MODE_PHRASES[memoryMode] ?? null;
+export function memoryModePhrase(memoryMode: string, t: Translator<"agents">): string | null {
+  const key = MEMORY_MODE_KEYS[memoryMode];
+  return key ? t(key) : null;
 }
 
-const DATASET_ROLE_PHRASES: Record<string, string> = {
-  read_write: "reads and writes",
-  read: "reads from",
-  write: "writes to",
+const DATASET_ROLE_KEYS: Record<string, "roleReadWrite" | "roleRead" | "roleWrite"> = {
+  read_write: "roleReadWrite",
+  read: "roleRead",
+  write: "roleWrite",
 };
 
 /** Human wording for a dataset's `role`, or null for anything this frontend
  *  doesn't recognize. */
-export function datasetRolePhrase(role: string): string | null {
-  return DATASET_ROLE_PHRASES[role] ?? null;
+export function datasetRolePhrase(role: string, t: Translator<"agents">): string | null {
+  const key = DATASET_ROLE_KEYS[role];
+  return key ? t(key) : null;
 }
 
 /**
@@ -83,16 +87,16 @@ export function datasetRolePhrase(role: string): string | null {
  * an unrecognized or absent role omits that half entirely rather than
  * guessing.
  */
-export function memoryLineText(memoryMode: string, datasets: readonly AgentDataset[]): string | null {
-  const modePhrase = memoryModePhrase(memoryMode);
+export function memoryLineText(memoryMode: string, datasets: readonly AgentDataset[], t: Translator<"agents">): string | null {
+  const modePhrase = memoryModePhrase(memoryMode, t);
   const roles = new Set(datasets.map((d) => d.role));
   const uniformRole = roles.size === 1 ? datasets[0]?.role : null;
-  const roleWord = uniformRole ? datasetRolePhrase(uniformRole) : null;
-  const rolePhrase = roleWord && datasets.length > 0
-    ? `${roleWord} ${datasets.length === 1 ? datasets[0].name : `${datasets.length} datasets`}`
+  const roleKey = uniformRole ? DATASET_ROLE_KEYS[uniformRole] : undefined;
+  const rolePhrase = roleKey && datasets.length > 0
+    ? t(`${roleKey}Of`, { target: datasets.length === 1 ? datasets[0].name : t("datasets", { count: datasets.length }) })
     : null;
   const parts = [modePhrase, rolePhrase].filter((p): p is string => p !== null);
-  return parts.length > 0 ? `Memory: ${parts.join(" · ")}` : null;
+  return parts.length > 0 ? t("memoryLine", { parts: parts.join(" · ") }) : null;
 }
 
 /**
@@ -106,6 +110,7 @@ export function memoryLineText(memoryMode: string, datasets: readonly AgentDatas
  */
 export function sessionDurationPhrase(
   session: Pick<SessionRow, "started_at" | "last_activity_at" | "ended_at">,
+  tTime: Translator<"time">,
 ): string | null {
   const end = session.ended_at ?? session.last_activity_at;
   if (!session.started_at || !end) return null;
@@ -114,26 +119,27 @@ export function sessionDurationPhrase(
   if (Number.isNaN(startMs) || Number.isNaN(endMs)) return null;
   const mins = Math.round((endMs - startMs) / 60000);
   if (mins < 0) return null;
-  if (mins < 1) return "under a minute";
-  if (mins < 60) return `${mins}m`;
+  if (mins < 1) return tTime("underMinute");
+  if (mins < 60) return tTime("minutes", { n: mins });
   const hours = Math.floor(mins / 60);
   const rest = mins % 60;
-  return rest > 0 ? `${hours}h ${rest}m` : `${hours}h`;
+  return rest > 0 ? tTime("hoursMinutes", { h: hours, m: rest }) : tTime("hours", { n: hours });
 }
 
-const SESSION_STATUS_LABELS: Record<string, string> = {
-  running: "Running",
-  completed: "Ended",
-  abandoned: "Abandoned",
-  failed: "Failed",
+const SESSION_STATUS_KEYS: Record<string, "sessionRunning" | "sessionEnded" | "sessionAbandoned" | "sessionFailed"> = {
+  running: "sessionRunning",
+  completed: "sessionEnded",
+  abandoned: "sessionAbandoned",
+  failed: "sessionFailed",
 };
 
 /** "Running" / "Ended" / "Abandoned" / "Failed" for a session row, off the
  *  same running/completed/abandoned/failed values the Activity page reads.
  *  Null for unknown statuses. */
-export function sessionStatusLabel(session: Pick<SessionRow, "status" | "effective_status">): string | null {
+export function sessionStatusLabel(session: Pick<SessionRow, "status" | "effective_status">, t: Translator<"agents">): string | null {
   const status = (session.effective_status || session.status || "").toLowerCase();
-  return SESSION_STATUS_LABELS[status] ?? null;
+  const key = SESSION_STATUS_KEYS[status];
+  return key ? t(key) : null;
 }
 
 /** "Started 1:27 PM" for a session that started today, "Started Sep 30, 1:27
@@ -141,7 +147,7 @@ export function sessionStatusLabel(session: Pick<SessionRow, "status" | "effecti
  *  feature uses, so a session row and "First connected" can't render the
  *  same instant two different ways). Null when `startedAt` is missing or
  *  fails to parse. */
-export function sessionStartedLabel(startedAt: string | null, now: Date): string | null {
-  const when = formatClockTime(startedAt, now);
-  return when ? `Started ${when}` : null;
+export function sessionStartedLabel(startedAt: string | null, now: Date, locale: Locale, t: Translator<"agents">): string | null {
+  const when = formatClockTime(startedAt, now, locale);
+  return when ? t("startedAt", { time: when }) : null;
 }

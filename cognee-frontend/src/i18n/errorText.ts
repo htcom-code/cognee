@@ -1,0 +1,83 @@
+import type { Translator } from "./types";
+import type en from "./messages/en.json";
+
+type ErrorKey = keyof typeof en["errors"]["known"];
+
+/**
+ * The fixed messages the server and the request code answer with, as patterns.
+ * What a pattern captures fills the placeholders named after its key.
+ */
+export const KNOWN_ERRORS: readonly [RegExp, ErrorKey, ...string[]][] = [
+  [/^No connection to the server\.$/, "noConnection"],
+  [/^Request timed out\.$/, "timedOut"],
+  [/^Something went wrong$/, "somethingWrong"],
+  [/^Session expired$/, "sessionExpired"],
+  [/^Forbidden$/, "forbidden"],
+  [/^Not authorized(?: (?:for|to read) this dataset)?$/, "forbidden"],
+  [/^Internal Server Error$/, "server"],
+  [/^Cannot connect to the Cognee server at (.+)\. Is it running\?$/, "cannotConnect", "url"],
+  [/^Failed to connect to local backend$/, "backendFailed"],
+  [/^Local backend returned (\d+): (.*)$/, "backendStatus", "status", "reason"],
+  [/^API key creation requires Cognee Cloud\.$/, "apiKeysCloudOnly"],
+  [/^The stream sent nothing for ([\d.]+) s\.$/, "streamSilent", "seconds"],
+  [/^Recall failed(?: \(\d+\))?$/, "recall"],
+  [/^An error occurred during recall\.$/, "recall"],
+  [/^The connection dropped before the answer was delivered\.$/, "answerDropped"],
+  [/^Delete failed: (\d+)$/, "delete", "status"],
+  [/^Status check failed: (\d+)$/, "statusCheck", "status"],
+  [/^Failed to download file: (\d+)$/, "download", "status"],
+  [/^Config (?:read|store) failed: (\d+)$/, "config", "status"],
+  [/^Dataset (\S+) processing ended with status: (.+)$/, "processingEnded", "dataset", "status"],
+  [/^Upload stopped waiting after (\d+)s \(.*\)\. The server may still be processing them\.$/, "uploadWait", "seconds"],
+  [/^Upload failed: (\d+)$/, "uploadStatus", "status"],
+  [/^Not connected to a workspace$/, "notConnected"],
+  [/^Upload cancelled$/, "uploadCancelled"],
+  [/^Still connecting to your workspace\. Try the upload again in a moment\.$/, "uploadConnecting"],
+  [/^An upload is already in progress\. Wait for it to finish before starting another\.$/, "uploadBusy"],
+  [/^An error occurred during remember\.$/, "remember"],
+  [/^An error occurred during remember: ([\s\S]+)$/, "rememberReason", "reason"],
+  [/^Remember service temporarily unavailable\.$/, "rememberUnavailable"],
+  [/^Invalid remember request\.$/, "rememberInvalid"],
+  [/^Dataset not found$/, "datasetNotFound"],
+  [/^Dataset \(\S+\) not found\.$/, "datasetNotFound"],
+  [/^Error creating dataset\.$/, "datasetCreate"],
+  [/^Error retrieving datasets\.$/, "datasetList"],
+  [/^LLM schema inference failed\.$/, "schemaInference"],
+  [/^LLM custom prompt generation failed\.$/, "promptGeneration"],
+  [/^Ontology key already exists\.$/, "ontologyExists"],
+  [/^Ontology key not found(?: or invalid)?\.$/, "ontologyNotFound"],
+  [/^Ontology upload failed\.$/, "ontologyUpload"],
+  [/^Ontology delete failed\.$/, "ontologyDelete"],
+  [/^Invalid ontology request\.$/, "ontologyInvalid"],
+  [/^Skill ingestion failed \(HTTP (\d+)\)$/, "skillIngest", "status"],
+  [/^Failed to ingest skill$/, "skillIngestFailed"],
+  [/^Failed to build the visualization payload$/, "graphPayload"],
+  [/^Agent with name '(.+)' already exists$/, "agentExists", "name"],
+  [/^Agent not found$/, "agentNotFound"],
+  [/^Failed to create agent(?: \(\d+\))?$/, "agentCreate"],
+  [/^The Google integration request failed\.$/, "google"],
+  [/^The server returned an unexpected Google authorization URL\.$/, "googleUrl"],
+  [/^The server did not accept the sync request\.$/, "syncRefused"],
+  [/^(\S+) (?:account )?is not connected$/, "integrationNotConnected", "provider"],
+  [/^(\S+) integration is not configured on this server\.$/, "integrationNotConfigured", "provider"],
+  [/^(\S+) is limiting requests; try again shortly$/, "integrationLimited", "provider"],
+  [/^(\S+) is syncing; disconnect once the sync has finished$/, "integrationSyncing", "provider"],
+  [/^(\S+) disconnected, but its data could not be deleted$/, "integrationDataKept", "provider"],
+  [/^Could not check the (\S+) selection; try again$/, "integrationSelection", "provider"],
+  [/^Could not list (\S+) resources$/, "integrationResources", "provider"],
+];
+
+const PROVIDER_NAMES: Record<string, string> = { google_drive: "Google Drive", gmail: "Gmail" };
+
+/** An error message in the reader's language; one that is not known stays as the server wrote it. */
+export function errorText(message: string, t: Translator<"errors">): string {
+  for (const [pattern, key, ...names] of KNOWN_ERRORS) {
+    const match = pattern.exec(message.trim());
+    if (!match) continue;
+    const values = Object.fromEntries(names.map((name, index) => [name, match[index + 1]]));
+    if (values.provider) values.provider = PROVIDER_NAMES[values.provider] ?? values.provider;
+    // tsc cannot relate a key picked at run time to its placeholders; errorText.test.ts checks them.
+    return (t as unknown as (key: string, values: Record<string, string>) => string)(`known.${key}`, values);
+  }
+  return message;
+}

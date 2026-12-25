@@ -2,6 +2,9 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import NodePanel from "@/modules/business/panels/NodePanel";
 import { computeBrainState } from "@/modules/business/computeBrainState";
 import type { BusinessEntity } from "@/modules/business/sceneTypes";
+import { englishTranslator } from "@/i18n/testing";
+
+const t = englishTranslator("graph");
 
 function renderPanel(entity: BusinessEntity) {
   const onSimulateRemoval = jest.fn();
@@ -14,7 +17,7 @@ function renderPanel(entity: BusinessEntity) {
 describe("NodePanel", () => {
   it("shows a short CSV label, expandable complete row data and no business failure simulation", () => {
     const text = "Table: people\nColumns:\n  - person (TEXT)\n\nRow Data:\n  person: Ana Horvat\n  company: Atlas Labs";
-    const state = computeBrainState([{ id: "row", type: "DltRow", name: "Table: people Columns:", text }], []);
+    const state = computeBrainState([{ id: "row", type: "DltRow", name: "Table: people Columns:", text }], [], t);
     renderPanel(state.entities[0]);
 
     expect(screen.getByText("Ana Horvat", { selector: "div" })).toBeInTheDocument();

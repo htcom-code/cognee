@@ -5,6 +5,7 @@ import type { BusinessEntity } from "../sceneTypes";
 import type { ColorEncoding } from "../colorEncoding";
 import { setsOf, sourceLabel } from "../computeBrainState";
 import { truncate } from "../textUtils";
+import type { Translator } from "@/i18n/types";
 
 // A node_set name is user/pipeline-supplied and unbounded in length (a
 // 1000+ char name is possible) — without a cap it draws full-width every
@@ -23,6 +24,7 @@ export function drawSourceHulls(
   entityType: Record<string, string>,
   dimmed: number,
   transformK: number,
+  t: Translator<"graph">,
 ): void {
   ctx.textAlign = "center";
   const names = focusSets ? [...focusSets] : sourceNames;
@@ -73,6 +75,6 @@ export function drawSourceHulls(
     const topY = Math.min(...hull.map((p) => p[1])) - 12;
     ctx.font = "600 13px 'TWKLausanne', sans-serif";
     ctx.fillStyle = `rgba(${rgb.r},${rgb.g},${rgb.b},${0.85 * dimmed})`;
-    ctx.fillText(truncate(sourceLabel(name), HULL_LABEL_MAX_CHARS), mean(members, (n) => n.x ?? 0) || 0, topY);
+    ctx.fillText(truncate(sourceLabel(name, t), HULL_LABEL_MAX_CHARS), mean(members, (n) => n.x ?? 0) || 0, topY);
   });
 }

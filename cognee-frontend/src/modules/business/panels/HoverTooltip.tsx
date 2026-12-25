@@ -1,9 +1,11 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { SceneHit } from "../canvas/businessHitTest";
 import { setsOf } from "../computeBrainState";
 import { codeDisplayName } from "../codeGraph";
-import { structuredTypeName } from "@/modules/business/structuredGraph";
+import { structuredTypeName, typeLabel } from "@/modules/business/structuredGraph";
+import { sourceLabel, isSessionSetName } from "@/modules/business/computeBrainState";
 
 interface HoverTooltipProps {
   hit: SceneHit;
@@ -29,6 +31,7 @@ const MAX_MEMBER_NAMES = 5;
 // entirely mute to hover, which is what "tooltip doesn't work" was actually
 // reporting: the default zoom level's hover never showed anything.
 export default function HoverTooltip({ hit, docCount, connectionCount, x, y, containerWidth }: HoverTooltipProps) {
+  const t = useTranslations("graph");
   if (!hit) return null;
   const maxLeft = containerWidth > 0 ? containerWidth - 260 : x + 14;
   const style = { left: Math.min(x + 14, maxLeft), top: y + 14 };
@@ -39,12 +42,12 @@ export default function HoverTooltip({ hit, docCount, connectionCount, x, y, con
     const names = tn.members.slice(0, MAX_MEMBER_NAMES).map((m) => String(m.name || "")).join(", ");
     return (
       <div className={className} style={style}>
-        <b className="text-[#E9EEF6]">{tn.name}</b> · {tn.members.length} record{tn.members.length === 1 ? "" : "s"}
+        <b className="text-[#E9EEF6]">{typeLabel(tn.name, t)}</b> · {t("records", { count: tn.members.length })}
         <br />
         <span className="text-[#7E8CA6]">
           {names}{tn.members.length > MAX_MEMBER_NAMES ? "…" : ""}
           <br />
-          zoom in to explore
+          {t("zoomIn")}
         </span>
       </div>
     );
@@ -69,10 +72,10 @@ export default function HoverTooltip({ hit, docCount, connectionCount, x, y, con
       )}
       <br />
       <span className="text-[#7E8CA6]">
-        {structuredTypeName(entity) || entity.type || ""}
-        {sets.length ? ` · from ${sets.join(", ")}` : ""}
-        {docCount ? ` · seen in ${docCount} places` : ""}
-        {connectionCount ? ` · ${connectionCount} connection${connectionCount === 1 ? "" : "s"}` : ""}
+        {typeLabel(structuredTypeName(entity) || entity.type || "", t)}
+        {sets.length ? ` · ${t("from", { sources: sets.map((set) => (isSessionSetName(set) ? set : sourceLabel(set, t))).join(", ") })}` : ""}
+        {docCount ? ` · ${t("seenIn", { count: docCount })}` : ""}
+        {connectionCount ? ` · ${t("connections", { count: connectionCount })}` : ""}
       </span>
     </div>
   );

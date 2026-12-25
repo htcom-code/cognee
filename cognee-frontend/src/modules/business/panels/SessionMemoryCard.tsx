@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { SessionEvent } from "../types";
 import { truncate } from "../textUtils";
 import { sourceLabel } from "../computeBrainState";
@@ -20,6 +21,7 @@ interface SessionMemoryCardProps {
 // shows the tenant's recent search history regardless of which user opened
 // this — accurate today, gracefully approximate once that link exists.
 export default function SessionMemoryCard({ principalName, events, distilledSets, onDismiss }: SessionMemoryCardProps) {
+  const t = useTranslations("graph");
   if (!principalName) return null;
   const qas = events.filter((e) => (e.kind || "search") === "search" && e.question);
 
@@ -31,14 +33,14 @@ export default function SessionMemoryCard({ principalName, events, distilledSets
       <button
         type="button"
         onClick={onDismiss}
-        aria-label="dismiss"
+        aria-label={t("dismiss")}
         className="absolute right-2.5 top-1.5 text-sm text-[#7E8CA6] hover:text-[#E9EEF6]"
       >
         ✕
       </button>
-      <div className="pr-4 text-[13px] font-semibold text-[#E9EEF6]">{principalName} — session memory</div>
+      <div className="pr-4 text-[13px] font-semibold text-[#E9EEF6]">{t("sessionMemory", { name: principalName })}</div>
       <div className="mt-1 text-[11px] text-[#7E8CA6]">
-        {qas.length ? `${qas.length} exchange${qas.length === 1 ? "" : "s"}` : "no session activity yet"}
+        {qas.length ? t("exchanges", { count: qas.length }) : t("noSessionActivity")}
       </div>
       {qas.length > 0 && (
         <div className="mt-1.5 max-h-[160px] overflow-y-auto text-[12px] leading-[1.5]">
@@ -57,8 +59,8 @@ export default function SessionMemoryCard({ principalName, events, distilledSets
       )}
       <div className="mt-2 text-[11px]" style={{ color: distilledSets.length ? "#43D9E8" : "#7E8CA6" }}>
         {distilledSets.length
-          ? `✦ distilled into the graph as: ${distilledSets.map(sourceLabel).join(", ")} — now lensed below`
-          : "nothing distilled into the graph yet — run improve() with session_ids to turn this history into session_learnings"}
+          ? `✦ ${t("distilledAs", { sources: distilledSets.map((set) => sourceLabel(set, t)).join(", ") })}`
+          : t("notDistilled")}
       </div>
     </div>
   );

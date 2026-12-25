@@ -10,6 +10,7 @@ import { drawDocumentBadges, drawPlumbingLayer } from "./businessAuxLayers";
 import { drawSourceHulls } from "./businessSourceHulls";
 import { quadraticPoint, hashSeed } from "./businessCanvasHelpers";
 import { edgeKey } from "./businessGraphFocus";
+import type { Translator } from "@/i18n/types";
 
 // Who opened this spotlight. Four producers set `spotlight` with four
 // different window widths and only one of them has an agent behind it, so
@@ -32,6 +33,7 @@ export interface Spotlight {
 }
 
 export interface DrawState {
+  t: Translator<"graph">;
   transform: Transform;
   level: number;
   entities: BusinessEntity[];
@@ -358,13 +360,13 @@ export function draw(
   if (state.level <= 1 && instAlpha > 0.01) {
     drawSourceHulls(
       ctx, state.entities, state.sourceNames, state.encoding, state.focusSets, state.focusTypes, state.entityType,
-      dimmed * instAlpha, state.transform.k,
+      dimmed * instAlpha, state.transform.k, state.t,
     );
   }
   if (typeAlpha > 0.01) {
     drawTypeModelLayer(
       ctx, state.typeNodes, state.typeLinks, state.encoding,
-      typeAlpha, dimmed, state.focusSets, state.focusTypes, state.transform.k,
+      typeAlpha, dimmed, state.focusSets, state.focusTypes, state.transform.k, state.t,
     );
   }
   if (instAlpha > 0.01) {

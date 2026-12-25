@@ -7,20 +7,16 @@ import type {
 } from "@/modules/datasets/searchCode";
 import type { CogneeInstance } from "@/modules/instances/types";
 import { codeIntentFor, FILE_LIMIT, type CodeIntent } from "@/app/(app)/search/codeIntent";
+import type { Translator } from "@/i18n/types";
 
 const MAX_EDGES_SHOWN = 40;
 
-const KIND_LABELS: Record<string, { one: string; many: string }> = {
-  module: { one: "module", many: "Modules" },
-  route: { one: "route", many: "Routes" },
-  service: { one: "service", many: "Services" },
-  storage: { one: "storage resource", many: "Storage" },
-  dependency: { one: "dependency", many: "Dependencies" },
-  symbol: { one: "symbol", many: "Symbols" },
-  test_ref: { one: "test", many: "Tests" },
-  insight: { one: "insight", many: "Insights" },
-  lint: { one: "lint finding", many: "Lint findings" },
-};
+const KINDS = ["module", "route", "service", "storage", "dependency", "symbol", "test_ref", "insight", "lint"] as const;
+
+function kindLabel(kind: string, form: "one" | "many", t: Translator<"codeSearch">): string {
+  const known = KINDS.find((k) => k === kind);
+  return known ? t(`kinds.${known}.${form}`) : kind;
+}
 
 // Where a node sits rather than what it does — and a file view already says
 // where everything in it sits.
@@ -52,49 +48,48 @@ function groupByKind(facts: CodeFact[]): Map<string, CodeFact[]> {
   return groups;
 }
 
-function kindSections(facts: CodeFact[]): string[] {
+function kindSections(facts: CodeFact[], t: Translator<"codeSearch">): string[] {
   return [...groupByKind(facts)].map(([kind, members]) => {
-    const heading = KIND_LABELS[kind]?.many ?? kind;
+    const heading = kindLabel(kind, "many", t);
     return `**${heading}** (${members.length})\n${members.map((f) => factLine(f, false)).join("\n")}`;
   });
 }
 
-function formatFacts(result: CodeFactsResult, intent: CodeIntent): string {
+function formatFacts(result: CodeFactsResult, intent: CodeIntent, t: Translator<"codeSearch">): string {
   const shown = result.facts.length;
   if (shown === 0) {
     if (intent.listing) {
-      return `This dataset's code graph has no ${KIND_LABELS[intent.listing]?.one ?? intent.listing} entries.`;
+      return t("noneOfKind", { kind: kindLabel(intent.listing, "one", t) });
     }
     return [
-      `No symbol, file or module name contains \`${intent.term ?? ""}\`.`,
-      "Code search matches names rather than answering questions — try a function, class or file name, or ask for the architecture.",
+      t("noName", { term: intent.term ?? "" }),
+      t("namesOnly"),
     ].join("\n\n");
   }
 
-  const more = result.total > shown ? `, showing the first ${shown}` : "";
+  const more = result.total > shown ? t("firstShown", { count: shown }) : "";
   // A structural listing stands in for the overview on a pod that cannot draw one.
   if (!intent.term && !intent.listing) {
-    return [`**Structure of this codebase** — ${result.total} entries${more}`, ...kindSections(result.facts)].join("\n\n");
+    return [`**${t("structure")}** — ${t("entries", { count: result.total })}${more}`, ...kindSections(result.facts, t)].join("\n\n");
   }
   if (intent.listing) {
-    const label = KIND_LABELS[intent.listing]?.many ?? intent.listing;
+    const label = kindLabel(intent.listing, "many", t);
     return [`**${label}** — ${result.total}${more}`, result.facts.map((f) => factLine(f, false)).join("\n")].join("\n\n");
   }
-  const noun = result.total === 1 ? "match" : "matches";
   return [
-    `**${result.total} ${noun} for \`${intent.term ?? ""}\`**${more}`,
+    `**${t("matches", { count: result.total, term: intent.term ?? "" })}**${more}`,
     result.facts.map((f) => factLine(f, true)).join("\n"),
   ].join("\n\n");
 }
 
-function formatArchitecture(result: CodeArchitectureResult): string {
+function formatArchitecture(result: CodeArchitectureResult, t: Translator<"codeSearch">): string {
   if (result.nodes.length === 0) {
-    return "This dataset has no code graph to draw. Code search works on datasets built from a repository.";
+    return t("noGraph");
   }
   const repos = (result.repos ?? []).map((r) => `\`${r}\``).join(", ");
   const total = result.stats?.nodes_total ?? result.nodes.length;
-  const truncated = result.stats?.truncated ? `, showing ${result.nodes.length} of ${total}` : "";
-  const sections = [`**Architecture${repos ? ` of ${repos}` : ""}** — ${total} components${truncated}`, ...kindSections(result.nodes)];
+  const truncated = result.stats?.truncated ? t("someShown", { shown: result.nodes.length, total }) : "";
+  const sections = [`**${repos ? t("architectureOf", { repos }) : t("architecture")}** — ${t("components", { count: total })}${truncated}`, ...kindSections(result.nodes, t)];
 
   const edges = (result.edges ?? []).filter((e) => e.source && e.target);
   if (edges.length > 0) {
@@ -102,8 +97,8 @@ function formatArchitecture(result: CodeArchitectureResult): string {
       const weight = e.count && e.count > 1 ? ` ×${e.count}` : "";
       return `- \`${e.source}\` → \`${e.target}\` (${e.type}${weight})`;
     });
-    const rest = edges.length > MAX_EDGES_SHOWN ? `\n- … and ${edges.length - MAX_EDGES_SHOWN} more` : "";
-    sections.push(`**How they depend on each other**\n${lines.join("\n")}${rest}`);
+    const rest = edges.length > MAX_EDGES_SHOWN ? `\n- … ${t("andMore", { count: edges.length - MAX_EDGES_SHOWN })}` : "";
+    sections.push(`**${t("dependencies")}**\n${lines.join("\n")}${rest}`);
   }
   return sections.join("\n\n");
 }
@@ -112,16 +107,16 @@ function isEmpty(result: CodeSearchResult): boolean {
   return result.operation === "architecture" ? result.nodes.length === 0 : result.facts.length === 0;
 }
 
-export function formatCodeResults(results: CodeSearchResult[], intent: CodeIntent): string {
+export function formatCodeResults(results: CodeSearchResult[], intent: CodeIntent, t: Translator<"codeSearch">): string {
   if (results.length === 0) {
-    return "The workspace returned nothing for this dataset. Code search works on datasets built from a repository.";
+    return t("nothing");
   }
   // One payload per dataset searched. A dataset with no code graph answers
   // with an empty one, which is worth saying once if nothing matched anywhere
   // and not at all next to a dataset that did.
   const found = results.filter((result) => !isEmpty(result));
   return (found.length > 0 ? found : results.slice(0, 1))
-    .map((result) => (result.operation === "architecture" ? formatArchitecture(result) : formatFacts(result, intent)))
+    .map((result) => (result.operation === "architecture" ? formatArchitecture(result, t) : formatFacts(result, intent, t)))
     .join("\n\n---\n\n");
 }
 
@@ -132,7 +127,7 @@ function nameInFile(fact: CodeFact, file: string): string {
   return name.startsWith(`${modulePath}.`) ? name.slice(modulePath.length + 1) : name;
 }
 
-function relationsLine(fact: CodeFact): string {
+function relationsLine(fact: CodeFact, t: Translator<"codeSearch">): string {
   const byType = new Map<string, string[]>();
   for (const relation of fact.relations ?? []) {
     if (!relation.target || CONTAINMENT_RELATIONS.has(relation.type)) continue;
@@ -140,39 +135,39 @@ function relationsLine(fact: CodeFact): string {
   }
   return [...byType]
     .map(([type, targets]) => {
-      const shown = targets.slice(0, MAX_TARGETS_SHOWN).map((t) => `\`${t}\``).join(", ");
-      const rest = targets.length > MAX_TARGETS_SHOWN ? ` +${targets.length - MAX_TARGETS_SHOWN} more` : "";
+      const shown = targets.slice(0, MAX_TARGETS_SHOWN).map((target) => `\`${target}\``).join(", ");
+      const rest = targets.length > MAX_TARGETS_SHOWN ? ` ${t("plusMore", { count: targets.length - MAX_TARGETS_SHOWN })}` : "";
       return `${type} ${shown}${rest}`;
     })
     .join(" · ");
 }
 
-function fileEntryLine(fact: CodeFact, file: string): string {
+function fileEntryLine(fact: CodeFact, file: string, t: Translator<"codeSearch">): string {
   const parts = [`\`${nameInFile(fact, file)}\``];
   if (fact.symbol_kind) parts.push(fact.symbol_kind);
-  if (typeof fact.line === "number") parts.push(`line ${fact.line}`);
+  if (typeof fact.line === "number") parts.push(t("line", { line: fact.line }));
   const lines = [`- ${parts.join(" — ")}`];
   if (fact.description) lines.push(`  ${fact.description}`);
-  const relations = relationsLine(fact);
+  const relations = relationsLine(fact, t);
   if (relations) lines.push(`  ${relations}`);
   return lines.join("\n");
 }
 
 /** What one file defines, in source order, grouped by kind. */
-export function formatFileContents(file: string, facts: CodeFact[], total: number): string {
+export function formatFileContents(file: string, facts: CodeFact[], total: number, t: Translator<"codeSearch">): string {
   const own = facts.find((f) => f.kind === "file_ref");
   const language = own?.properties?.language;
   const heading = `**\`${file}\`**${typeof language === "string" ? ` — ${language}` : ""}`;
   const entries = facts.filter((f) => f.kind !== "file_ref").sort((a, b) => (a.line ?? 0) - (b.line ?? 0));
   if (entries.length === 0) {
-    return `${heading}\n\nThe code graph has this file, but nothing was extracted from it — no functions, classes or other symbols.`;
+    return `${heading}\n\n${t("fileEmpty")}`;
   }
-  const more = total > facts.length ? `, showing the first ${facts.length}` : "";
+  const more = total > facts.length ? t("firstShown", { count: facts.length }) : "";
   const sections = [...groupByKind(entries)].map(
     ([kind, members]) =>
-      `**${KIND_LABELS[kind]?.many ?? kind}** (${members.length})\n${members.map((f) => fileEntryLine(f, file)).join("\n")}`,
+      `**${kindLabel(kind, "many", t)}** (${members.length})\n${members.map((f) => fileEntryLine(f, file, t)).join("\n")}`,
   );
-  return [`${heading} — ${entries.length} ${entries.length === 1 ? "entry" : "entries"}${more}`, ...sections].join("\n\n");
+  return [`${heading} — ${t("entries", { count: entries.length })}${more}`, ...sections].join("\n\n");
 }
 
 function factsIn(results: CodeSearchResult[]): { facts: CodeFact[]; total: number } {
@@ -191,12 +186,13 @@ async function answerFileQuestion(
   text: string,
   file: string,
   datasetIds: string[],
+  t: Translator<"codeSearch">,
 ): Promise<string> {
   const contentsOf = async (path: string) =>
     factsIn(await searchCode(instance, { query: text, codeQuery: { operation: "query_facts", file: path, limit: FILE_LIMIT }, datasetIds }));
 
   const direct = await contentsOf(file);
-  if (direct.facts.length > 0) return formatFileContents(file, direct.facts, direct.total);
+  if (direct.facts.length > 0) return formatFileContents(file, direct.facts, direct.total, t);
 
   const found = factsIn(
     await searchCode(instance, {
@@ -208,13 +204,13 @@ async function answerFileQuestion(
   const paths = [...new Set(found.facts.map((f) => f.file ?? f.name ?? "").filter((path) => path.length > 0))];
   if (paths.length === 1) {
     const resolved = await contentsOf(paths[0]);
-    return formatFileContents(paths[0], resolved.facts, resolved.total);
+    return formatFileContents(paths[0], resolved.facts, resolved.total, t);
   }
   if (paths.length > 1) {
-    const more = found.total > paths.length ? ` (showing ${paths.length} of ${found.total})` : "";
-    return [`**Several files match \`${file}\`**${more} — ask about one by its full path:`, paths.map((path) => `- \`${path}\``).join("\n")].join("\n\n");
+    const more = found.total > paths.length ? ` (${t("showingOf", { shown: paths.length, total: found.total })})` : "";
+    return [`**${t("severalFiles", { file })}**${more} — ${t("askFullPath")}`, paths.map((path) => `- \`${path}\``).join("\n")].join("\n\n");
   }
-  return `No file in this dataset's code graph matches \`${file}\`.`;
+  return t("noFile", { file });
 }
 
 /**
@@ -230,18 +226,19 @@ export async function answerCodeQuestion(
   instance: CogneeInstance,
   text: string,
   datasetIds: string[],
+  t: Translator<"codeSearch">,
 ): Promise<string> {
   const intent = codeIntentFor(text);
-  if (intent.file) return answerFileQuestion(instance, text, intent.file, datasetIds);
+  if (intent.file) return answerFileQuestion(instance, text, intent.file, datasetIds, t);
   try {
     const results = await searchCode(instance, { query: text, codeQuery: intent.codeQuery, datasetIds });
-    return formatCodeResults(results, intent);
+    return formatCodeResults(results, intent, t);
   } catch (err) {
     // "architecture" is newer than code search itself. A pod without it still
     // has every node the overview is drawn from, so list those instead of
     // failing a question the workspace can answer.
     if (!intent.fallback || !isUnsupportedOperation(err)) throw err;
     const results = await searchCode(instance, { query: text, codeQuery: intent.fallback, datasetIds });
-    return formatCodeResults(results, intent);
+    return formatCodeResults(results, intent, t);
   }
 }

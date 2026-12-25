@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, type MouseEvent, type RefObject } from "react";
 import type { BrainState, BusinessEntity } from "../sceneTypes";
 import type { ColorMode } from "../colorEncoding";
@@ -112,6 +113,7 @@ const BusinessCanvas = forwardRef<BusinessCanvasHandle, BusinessCanvasProps>(fun
   },
   ref,
 ) {
+  const t = useTranslations("graph");
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const hoveredIdRef = useRef<string | null>(null);
@@ -393,6 +395,7 @@ const BusinessCanvas = forwardRef<BusinessCanvasHandle, BusinessCanvasProps>(fun
       ctx.translate(transformRef.current.x, transformRef.current.y);
       ctx.scale(transformRef.current.k, transformRef.current.k);
       draw(ctx, {
+        t,
         transform: transformRef.current,
         level: plumbingRef.current ? 3 : levelRef.current,
         entities: brain.entities,
@@ -459,7 +462,7 @@ const BusinessCanvas = forwardRef<BusinessCanvasHandle, BusinessCanvasProps>(fun
     // instead of being torn down and rebuilt on every one (COG-6233; see
     // this component's own header comment on why refs exist).
     brain, encoding, transformRef, levelRef, plumbingRef, dpr, width, height, newbornAt,
-    reducedMotion, sourceCardRefs,
+    reducedMotion, sourceCardRefs, t,
   ]);
 
   const handleMouseMove = useCallback(

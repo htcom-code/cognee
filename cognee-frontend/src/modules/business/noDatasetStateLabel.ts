@@ -21,10 +21,7 @@ export interface NoDatasetState {
   governanceFailed: boolean;
 }
 
-export const NO_DATASET_SELECTED =
-  "no dataset selected — create a dataset and upload documents to see your business model";
-export const WORKSPACE_UNREADABLE =
-  "couldn't load this workspace's datasets — check your connection and reload";
+export type NoDatasetReason = "noDatasetSelected" | "workspaceUnreadable";
 
 export default function noDatasetStateLabel({
   isLoading,
@@ -32,16 +29,16 @@ export default function noDatasetStateLabel({
   listState,
   readableDatasetCount,
   governanceFailed,
-}: NoDatasetState): string | null {
+}: NoDatasetState): NoDatasetReason | null {
   // A dataset is on screen, or something is still arriving: neither is this
   // function's business.
   if (isLoading || activeDatasetId) return null;
   // A failed fetch outranks an empty list, whichever of the two failed: being
   // told to create a dataset when the request for them just failed is the one
   // message that is certainly wrong.
-  if (governanceFailed || listState === "unavailable") return WORKSPACE_UNREADABLE;
+  if (governanceFailed || listState === "unavailable") return "workspaceUnreadable";
   // Still answering — the switcher's own label says so, and a moment later
   // this is answerable for real.
   if (listState === "loading") return null;
-  return readableDatasetCount === 0 ? NO_DATASET_SELECTED : null;
+  return readableDatasetCount === 0 ? "noDatasetSelected" : null;
 }

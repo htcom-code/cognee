@@ -1,3 +1,5 @@
+import type { Translator } from "@/i18n/types";
+
 /**
  * Text handed to the pod without a filename is stored as "text_<md5>.txt".
  *
@@ -14,9 +16,6 @@ export function isTextBlobName(name: string): boolean {
 export type TextBlobDescription =
   | { kind: "memory"; sessionId: string }
   | { kind: "text"; title: string };
-
-/** Shown when a blob cannot be read, or has nothing usable to show. */
-export const TEXT_BLOB_FALLBACK = "Text";
 
 const TITLE_MAX = 80;
 /** Markdown ornaments on the first line describe the text, they do not name it. */
@@ -91,8 +90,8 @@ export default function describeTextBlob(raw: string): TextBlobDescription {
 }
 
 /** The row title for a hashed blob; `null` is a read that failed. */
-export function textBlobLabel(description: TextBlobDescription | null | undefined): string {
-  if (!description) return TEXT_BLOB_FALLBACK;
-  if (description.kind === "memory") return `Memory · ${description.sessionId}`;
-  return description.title || TEXT_BLOB_FALLBACK;
+export function textBlobLabel(description: TextBlobDescription | null | undefined, t: Translator<"dataset">): string {
+  if (!description) return t("textBlob");
+  if (description.kind === "memory") return t("memoryBlob", { id: description.sessionId });
+  return description.title || t("textBlob");
 }

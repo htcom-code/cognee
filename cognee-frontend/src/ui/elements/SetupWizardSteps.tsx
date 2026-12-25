@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ReactElement } from "react";
 import { useRouter } from "next/navigation";
 import type { StepDef } from "@/modules/integrations/types";
@@ -30,6 +31,7 @@ interface SetupWizardStepsProps {
  * Setup tab. Plugin steps can be expanded independently.
  */
 export function SetupWizardSteps({ steps, currentStep, agent, cogniInstance, onStepSelect, onCopied, onClose, expandedSteps, onStepToggle, connectedAfterOpen = false }: SetupWizardStepsProps): ReactElement {
+  const t = useTranslations("connectors");
   const router = useRouter();
 
   return (
@@ -48,13 +50,13 @@ export function SetupWizardSteps({ steps, currentStep, agent, cogniInstance, onS
               <span style={{ flex: 1, fontSize: 14, fontWeight: isStepActive ? 500 : 400, color: isDone ? "rgba(237,236,234,0.4)" : isStepActive ? "#EDECEA" : "rgba(237,236,234,0.35)" }}>
                 {step.title}
               </span>
-              {isDone && <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase", background: "rgba(34,197,94,0.12)", color: "#22C55E", borderRadius: 100, padding: "2px 8px", flexShrink: 0 }}>Done</span>}
+              {isDone && <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase", background: "rgba(34,197,94,0.12)", color: "#22C55E", borderRadius: 100, padding: "2px 8px", flexShrink: 0 }}>{t("done")}</span>}
             </div>
             <div aria-hidden={!isStepActive} inert={!isStepActive} style={{ display: "grid", gridTemplateRows: isStepActive ? "1fr" : "0fr", opacity: isStepActive ? 1 : 0, transition: "grid-template-rows 260ms ease, opacity 200ms ease" }}>
               <div style={{ overflow: "hidden" }}>
                 <div onClick={(e) => e.stopPropagation()} style={{ padding: "10px 20px 18px 56px" }}>
                   {step.description && <p style={{ fontSize: 13, color: "rgba(237,236,234,0.55)", margin: "0 0 12px", lineHeight: 1.6, whiteSpace: "pre-line" }}>{step.description}</p>}
-                  {step.lines && <TerminalBlock lines={step.lines} loading={step.loading} placeholder="Preparing your credentials…" copyLabel={step.copyLabel} onCopied={() => onCopied?.("terminal", i)} />}
+                  {step.lines && <TerminalBlock lines={step.lines} loading={step.loading} placeholder={t("preparingCredentials")} copyLabel={step.copyLabel} onCopied={() => onCopied?.("terminal", i)} />}
                   {step.code && <InlineCodeBlock code={step.code} toCopy={step.codeToCopy} loading={step.loading} onCopy={() => onCopied?.("code", i)} />}
                   {step.codeBlocks && (
                     <div style={{ display: "flex", flexDirection: "column", gap: step.codeBlocks.some(cb => cb.label) ? 14 : 8 }}>
@@ -72,8 +74,8 @@ export function SetupWizardSteps({ steps, currentStep, agent, cogniInstance, onS
                   )}
                   {step.content}
                   {i < steps.length - 1
-                    ? expandedSteps ? null : <p style={{ margin: "10px 0 0", fontSize: 12, color: "#C8C8C8" }}>Click step {i + 2} when ready ↓</p>
-                    : <button onClick={(e) => { e.stopPropagation(); onClose(); router.push("/sessions"); }} style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 5, background: "none", border: "1px solid rgba(255,255,255,0.15)", borderRadius: 0, padding: "7px 14px", fontSize: 13, fontWeight: 500, color: "rgba(237,236,234,0.7)", fontFamily: "inherit", cursor: "pointer" }}>Go to Sessions →</button>}
+                    ? expandedSteps ? null : <p style={{ margin: "10px 0 0", fontSize: 12, color: "#C8C8C8" }}>{t("nextStep", { step: i + 2 })}</p>
+                    : <button onClick={(e) => { e.stopPropagation(); onClose(); router.push("/sessions"); }} style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 5, background: "none", border: "1px solid rgba(255,255,255,0.15)", borderRadius: 0, padding: "7px 14px", fontSize: 13, fontWeight: 500, color: "rgba(237,236,234,0.7)", fontFamily: "inherit", cursor: "pointer" }}>{t("goToSessions")}</button>}
                 </div>
               </div>
             </div>
@@ -83,7 +85,7 @@ export function SetupWizardSteps({ steps, currentStep, agent, cogniInstance, onS
       {agent && (
         <div style={{ padding: "0 20px 16px 56px" }}>
           {connectedAfterOpen
-            ? <div role="status" style={{ color: "#22C55E", fontSize: 13 }}>✓ Connected successfully</div>
+            ? <div role="status" style={{ color: "#22C55E", fontSize: 13 }}>✓ {t("connectedDone")}</div>
             : <AgentConnectionStatus agent={agent} cogniInstance={cogniInstance} pageName="Integrations" />}
         </div>
       )}

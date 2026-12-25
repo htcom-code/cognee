@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { withBasePath } from "@/utils/withBasePath";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -44,6 +45,7 @@ export function AgentOnboarding({ agent, serviceUrl, apiKey, cogniInstance, onRe
   cogniInstance: ReturnType<typeof useCogniInstance>["cogniInstance"];
   onRestart: () => void;
 }) {
+  const tCon = useTranslations("connectors");
   const router = useRouter();
   const { markWelcomeSeen, markOnboardingComplete } = useUser();
   const track = useOnboardingTrackEvent();
@@ -57,7 +59,7 @@ export function AgentOnboarding({ agent, serviceUrl, apiKey, cogniInstance, onRe
   const credsReady = Boolean(serviceUrl && apiKey);
   const baseUrl = serviceUrl || "https://your-tenant.aws.cognee.ai";
   const resolvedKey = apiKey || "your-api-key";
-  const steps = agentSetupSteps(agent, { os, baseUrl, apiKey: resolvedKey, loading: !credsReady });
+  const steps = agentSetupSteps(agent, { os, baseUrl, apiKey: resolvedKey, loading: !credsReady }, tCon);
 
   function finish(): void {
     track({ pageName: "Onboarding", eventName: "onboarding_completed", additionalProperties: { destination: "dashboard", path: agent } });
@@ -103,7 +105,7 @@ export function AgentOnboarding({ agent, serviceUrl, apiKey, cogniInstance, onRe
             <OsToggle />
           </div>
           <p style={{ fontSize: 15, color: "rgba(237,236,234,0.65)", margin: "10px 0 0", lineHeight: "22px" }}>
-            {setupIntro(agent, os)}
+            {setupIntro(agent, os, tCon)}
           </p>
         </div>
 

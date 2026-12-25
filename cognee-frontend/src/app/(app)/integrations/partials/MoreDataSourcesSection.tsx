@@ -1,8 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { withBasePath } from "@/utils/withBasePath";
 import { useState, type ReactElement } from "react";
 import { trackEvent } from "@/modules/analytics";
+import type en from "@/i18n/messages/en.json";
 
 // Started from the native integrations offered in Claude Desktop's connector
 // directory, so the false-door list measures demand against a set users already
@@ -19,44 +21,44 @@ import { trackEvent } from "@/modules/analytics";
 // DataSourceSection, rendered above this section) — so they aren't shown twice.
 interface DataSource {
   name: string;
-  description: string;
+  about: keyof typeof en["integrations"]["catalog"];
   initials: string;
   color: string;
   logo?: string;
 }
 
 const INTEGRATIONS: DataSource[] = [
-  { name: "Confluence",   description: "Spaces and wikis",            initials: "Cf", color: "#172B4D", logo: "confluence" },
-  { name: "Jira",         description: "Tickets and epics",           initials: "Jr", color: "#0052CC", logo: "jira" },
-  { name: "HubSpot",      description: "Contacts, deals, and notes",  initials: "Hs", color: "#FF7A59", logo: "hubspot" },
-  { name: "Salesforce",   description: "Accounts, opportunities, and cases",initials: "Sf", color: "#00A1E0", logo: "salesforce" },
-  { name: "Vercel",       description: "Projects and deployments",    initials: "Ve", color: "#000000", logo: "vercel" },
-  { name: "Stripe",       description: "Customers and invoices",      initials: "St", color: "#635BFF", logo: "stripe" },
-  { name: "SharePoint",   description: "Sites, pages, and documents", initials: "Sp", color: "#036C70", logo: "sharepoint" },
-  { name: "OneDrive",     description: "Files and shared folders",    initials: "Od", color: "#0078D4", logo: "onedrive" },
-  { name: "Microsoft Teams",description: "Chats, channels, and meetings",initials: "Mt", color: "#5059C9", logo: "teams" },
-  { name: "Outlook",      description: "Email and calendar",          initials: "Ol", color: "#0078D4", logo: "outlook" },
-  { name: "Granola",      description: "Meeting notes and transcripts",initials: "Gr", color: "#C2410C", logo: "granola" },
-  { name: "Intercom",     description: "Conversations and articles",  initials: "In", color: "#1F8DED", logo: "intercom" },
-  { name: "PostHog",      description: "Product analytics",           initials: "Ph", color: "#F54E00", logo: "posthog" },
-  { name: "Obsidian",     description: "Vaults and linked notes",     initials: "Ob", color: "#6C31E3", logo: "obsidian" },
-  { name: "Asana",        description: "Tasks and projects",          initials: "As", color: "#F06A6A", logo: "asana" },
-  { name: "monday.com",   description: "Boards, items, and updates",  initials: "Mo", color: "#FF3D57", logo: "monday" },
-  { name: "Figma",        description: "Design files and comments",   initials: "Fg", color: "#F24E1E", logo: "figma" },
-  { name: "Jira Service Management",description: "Service requests and knowledge base",initials: "JS", color: "#0052CC" },
-  { name: "Bitbucket",    description: "Repositories and pull requests",initials: "Bb", color: "#0052CC", logo: "bitbucket" },
-  { name: "Box",          description: "Documents and files",         initials: "Bx", color: "#0061D5", logo: "box" },
-  { name: "Canva",        description: "Designs and brand assets",    initials: "Cv", color: "#00C4CC", logo: "canva" },
-  { name: "MotherDuck",   description: "Your data warehouse",         initials: "Md", color: "#F9A825", logo: "motherduck" },
-  { name: "Word",         description: "Documents and comments",      initials: "Wd", color: "#2B579A", logo: "word" },
-  { name: "Excel",        description: "Workbooks and sheets",        initials: "Xl", color: "#217346", logo: "excel" },
-  { name: "PowerPoint",   description: "Decks and speaker notes",     initials: "Pp", color: "#B7472A", logo: "powerpoint" },
-  { name: "OneNote",      description: "Notebooks and pages",         initials: "On", color: "#7719AA", logo: "onenote" },
-  { name: "Trello",       description: "Boards and cards",            initials: "Tr", color: "#0052CC", logo: "trello" },
-  { name: "Loom",         description: "Video messages and transcripts",initials: "Lo", color: "#625DF5", logo: "loom" },
-  { name: "Xero",         description: "Accounting and invoices",     initials: "Xe", color: "#13B5EA", logo: "xero" },
-  { name: "lemlist",      description: "Outreach campaigns",          initials: "Ll", color: "#4F46E5", logo: "lemlist" },
-  { name: "Workable",     description: "Candidates and pipelines",    initials: "Wk", color: "#16A34A", logo: "workable" },
+  { name: "Confluence",   about: "confluence",            initials: "Cf", color: "#172B4D", logo: "confluence" },
+  { name: "Jira",         about: "jira",           initials: "Jr", color: "#0052CC", logo: "jira" },
+  { name: "HubSpot",      about: "hubSpot",  initials: "Hs", color: "#FF7A59", logo: "hubspot" },
+  { name: "Salesforce",   about: "salesforce",initials: "Sf", color: "#00A1E0", logo: "salesforce" },
+  { name: "Vercel",       about: "vercel",    initials: "Ve", color: "#000000", logo: "vercel" },
+  { name: "Stripe",       about: "stripe",      initials: "St", color: "#635BFF", logo: "stripe" },
+  { name: "SharePoint",   about: "sharePoint", initials: "Sp", color: "#036C70", logo: "sharepoint" },
+  { name: "OneDrive",     about: "oneDrive",    initials: "Od", color: "#0078D4", logo: "onedrive" },
+  { name: "Microsoft Teams",about: "microsoftTeams",initials: "Mt", color: "#5059C9", logo: "teams" },
+  { name: "Outlook",      about: "outlook",          initials: "Ol", color: "#0078D4", logo: "outlook" },
+  { name: "Granola",      about: "granola",initials: "Gr", color: "#C2410C", logo: "granola" },
+  { name: "Intercom",     about: "intercom",  initials: "In", color: "#1F8DED", logo: "intercom" },
+  { name: "PostHog",      about: "postHog",           initials: "Ph", color: "#F54E00", logo: "posthog" },
+  { name: "Obsidian",     about: "obsidian",     initials: "Ob", color: "#6C31E3", logo: "obsidian" },
+  { name: "Asana",        about: "asana",          initials: "As", color: "#F06A6A", logo: "asana" },
+  { name: "monday.com",   about: "mondaycom",  initials: "Mo", color: "#FF3D57", logo: "monday" },
+  { name: "Figma",        about: "figma",   initials: "Fg", color: "#F24E1E", logo: "figma" },
+  { name: "Jira Service Management",about: "jiraServiceManagement",initials: "JS", color: "#0052CC" },
+  { name: "Bitbucket",    about: "bitbucket",initials: "Bb", color: "#0052CC", logo: "bitbucket" },
+  { name: "Box",          about: "box",         initials: "Bx", color: "#0061D5", logo: "box" },
+  { name: "Canva",        about: "canva",    initials: "Cv", color: "#00C4CC", logo: "canva" },
+  { name: "MotherDuck",   about: "motherDuck",         initials: "Md", color: "#F9A825", logo: "motherduck" },
+  { name: "Word",         about: "word",      initials: "Wd", color: "#2B579A", logo: "word" },
+  { name: "Excel",        about: "excel",        initials: "Xl", color: "#217346", logo: "excel" },
+  { name: "PowerPoint",   about: "powerPoint",     initials: "Pp", color: "#B7472A", logo: "powerpoint" },
+  { name: "OneNote",      about: "oneNote",         initials: "On", color: "#7719AA", logo: "onenote" },
+  { name: "Trello",       about: "trello",            initials: "Tr", color: "#0052CC", logo: "trello" },
+  { name: "Loom",         about: "loom",initials: "Lo", color: "#625DF5", logo: "loom" },
+  { name: "Xero",         about: "xero",     initials: "Xe", color: "#13B5EA", logo: "xero" },
+  { name: "lemlist",      about: "lemlist",          initials: "Ll", color: "#4F46E5", logo: "lemlist" },
+  { name: "Workable",     about: "workable",    initials: "Wk", color: "#16A34A", logo: "workable" },
 ];
 
 // These data sources aren't built yet. Each card presents as a real, available
@@ -71,6 +73,7 @@ function ComingSoonModal({
   source: DataSource;
   onClose: () => void;
 }): ReactElement {
+  const t = useTranslations("integrations");
   const [notified, setNotified] = useState(false);
 
   function requestNotify() {
@@ -90,10 +93,10 @@ function ComingSoonModal({
             <span style={{ color: "#fff", fontSize: 12, fontWeight: 700 }}>{source.initials}</span>
           </div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 15, fontWeight: 700, color: "#EDECEA", lineHeight: "20px" }}>Coming soon</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: "#EDECEA", lineHeight: "20px" }}>{t("comingSoon")}</div>
             <div style={{ fontSize: 12, color: "rgba(237,236,234,0.45)", marginTop: 1 }}>{source.name}</div>
           </div>
-          <button onClick={onClose} aria-label="Close" style={{ background: "none", border: "none", color: "rgba(237,236,234,0.65)", cursor: "pointer", padding: 4, borderRadius: 6, lineHeight: 1 }}>
+          <button onClick={onClose} aria-label={t("close")} style={{ background: "none", border: "none", color: "rgba(237,236,234,0.65)", cursor: "pointer", padding: 4, borderRadius: 6, lineHeight: 1 }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
           </button>
         </div>
@@ -102,16 +105,16 @@ function ComingSoonModal({
             <div style={{ display: "flex", alignItems: "flex-start", gap: 10 }}>
               <svg width="18" height="18" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0, marginTop: 1 }}><circle cx="8" cy="8" r="7" stroke="#22C55E" strokeWidth="1.3" /><path d="M5 8.2L7 10.2L11 5.8" stroke="#22C55E" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
               <p style={{ margin: 0, fontSize: 14, color: "rgba(237,236,234,0.75)", lineHeight: 1.6 }}>
-                Thanks — we’ll email you the moment the <strong style={{ color: "#EDECEA" }}>{source.name}</strong> integration is live.
+                {t.rich("notifyThanks", { name: source.name, b: (chunks) => <strong style={{ color: "#EDECEA" }}>{chunks}</strong> })}
               </p>
             </div>
           ) : (
             <>
               <p style={{ margin: "0 0 16px", fontSize: 14, color: "rgba(237,236,234,0.6)", lineHeight: 1.6 }}>
-                We can let you know once the <strong style={{ color: "#EDECEA" }}>{source.name}</strong> integration is live to upgrade your Company Dataset.
+                {t.rich("notifyOffer", { name: source.name, b: (chunks) => <strong style={{ color: "#EDECEA" }}>{chunks}</strong> })}
               </p>
               <button onClick={requestNotify} style={{ display: "inline-flex", alignItems: "center", gap: 6, background: "#6510F4", border: "none", borderRadius: 8, padding: "9px 16px", fontSize: 13.5, fontWeight: 600, color: "#fff", cursor: "pointer", fontFamily: "inherit" }}>
-                Get notified once live
+                {t("notify")}
               </button>
             </>
           )}
@@ -122,13 +125,14 @@ function ComingSoonModal({
 }
 
 export default function MoreDataSourcesSection(): ReactElement {
+  const t = useTranslations("integrations");
   const [activeName, setActiveName] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const activeSource = INTEGRATIONS.find((it) => it.name === activeName) ?? null;
 
   const q = query.trim().toLowerCase();
   const filtered = q
-    ? INTEGRATIONS.filter((it) => it.name.toLowerCase().includes(q) || it.description.toLowerCase().includes(q))
+    ? INTEGRATIONS.filter((it) => it.name.toLowerCase().includes(q) || t(`catalog.${it.about}`).toLowerCase().includes(q))
     : INTEGRATIONS;
 
   function openSource(source: DataSource) {
@@ -159,8 +163,8 @@ export default function MoreDataSourcesSection(): ReactElement {
 
       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
         <div>
-          <h2 style={{ fontSize: 18, fontWeight: 700, color: "#EDECEA", margin: "0 0 4px", letterSpacing: "-0.01em" }}>More data sources</h2>
-          <p style={{ fontSize: 14, color: "rgba(237,236,234,0.55)", margin: 0 }}>Not live yet — tell us which ones to prioritize.</p>
+          <h2 style={{ fontSize: 18, fontWeight: 700, color: "#EDECEA", margin: "0 0 4px", letterSpacing: "-0.01em" }}>{t("moreSources")}</h2>
+          <p style={{ fontSize: 14, color: "rgba(237,236,234,0.55)", margin: 0 }}>{t("moreNote")}</p>
         </div>
         <div style={{ position: "relative", width: 240, maxWidth: "100%" }}>
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none" style={{ position: "absolute", left: 11, top: "50%", marginTop: -7.5, pointerEvents: "none" }}>
@@ -172,8 +176,8 @@ export default function MoreDataSourcesSection(): ReactElement {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search data sources"
-            aria-label="Search data sources"
+            placeholder={t("searchSources")}
+            aria-label={t("searchSources")}
             style={{ width: "100%", background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 9, padding: "8px 12px 8px 32px", fontSize: 13, color: "#EDECEA", fontFamily: "inherit" }}
           />
         </div>
@@ -192,10 +196,10 @@ export default function MoreDataSourcesSection(): ReactElement {
               </div>
               <div style={{ minWidth: 0, flex: 1 }}>
                 <div style={{ fontSize: 14, fontWeight: 500, color: "#EDECEA", fontFamily: '"TWKLausanne", sans-serif', overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", lineHeight: 1.3 }}>{it.name}</div>
-                <div style={{ fontSize: 12, color: "rgba(237,236,234,0.45)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", lineHeight: 1.4 }}>{it.description}</div>
+                <div style={{ fontSize: 12, color: "rgba(237,236,234,0.45)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", lineHeight: 1.4 }}>{t(`catalog.${it.about}`)}</div>
               </div>
               <span className="ds-connect" style={{ position: "absolute", right: 11, top: "50%", marginTop: -12, display: "inline-flex", alignItems: "center", gap: 3, background: "rgba(24,24,27,0.95)", backdropFilter: "blur(8px)", border: "1px solid rgba(188,155,255,0.4)", borderRadius: 6, padding: "3px 8px", fontSize: 11, fontWeight: 600, color: "#BC9BFF" }}>
-                Connect
+                {t("connect")}
                 <svg width="11" height="11" viewBox="0 0 16 16" fill="none"><path d="M6 3l5 5-5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
               </span>
             </button>
@@ -203,14 +207,17 @@ export default function MoreDataSourcesSection(): ReactElement {
         </div>
       ) : (
         <div style={{ textAlign: "center", padding: "28px 16px", fontSize: 13.5, color: "rgba(237,236,234,0.5)", lineHeight: 1.6 }}>
-          No data sources match “{query.trim()}”.{" "}
-          <a href={`mailto:social@cognee.ai?subject=${encodeURIComponent(`Integration request: ${query.trim()}`)}`} style={{ color: "#6510F4", textDecoration: "underline" }}>Request it</a> and we’ll consider it next.
+          {t.rich("noMatch", {
+            query: query.trim(),
+            a: (chunks) => <a href={`mailto:social@cognee.ai?subject=${encodeURIComponent(`Integration request: ${query.trim()}`)}`} style={{ color: "#6510F4", textDecoration: "underline" }}>{chunks}</a>,
+          })}
         </div>
       )}
 
       <p style={{ fontSize: 13, color: "rgba(237,236,234,0.35)", textAlign: "center", margin: 0 }}>
-        More integrations on the way.{" "}
-        <a href="mailto:social@cognee.ai?subject=Integration%20request" style={{ color: "#6510F4", textDecoration: "underline" }}>Let us know</a> what to prioritize.
+        {t.rich("moreComing", {
+          a: (chunks) => <a href="mailto:social@cognee.ai?subject=Integration%20request" style={{ color: "#6510F4", textDecoration: "underline" }}>{chunks}</a>,
+        })}
       </p>
 
       {activeSource && <ComingSoonModal source={activeSource} onClose={() => setActiveName(null)} />}

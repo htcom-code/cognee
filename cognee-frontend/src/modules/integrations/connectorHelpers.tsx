@@ -1,13 +1,20 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { withBasePath } from "@/utils/withBasePath";
 import { useState, type ReactNode } from "react";
 import { CLAUDE_DESKTOP_MCP_ENTRY, COGNEE_MCP_SPEC, fillTemplate } from "@/data/prompts";
 import { terminalName } from "./agentSetupSteps";
 import { exportEnvVar } from "@/utils/osCommands";
 import type { PreferredOs } from "@/ui/layout/OsPreferenceContext";
+import type { Translator } from "@/i18n/types";
 
 const MONO_FONT = 'ui-monospace, Menlo, Monaco, "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", monospace';
+
+/** The <b> of the step texts. */
+export const bold = {
+  b: (chunks: ReactNode): ReactNode => <strong style={{ color: "#EDECEA" }}>{chunks}</strong>,
+};
 
 export function imgIcon(src: string, alt: string) {
   return <img src={withBasePath(src)} alt={alt} style={{ width: 24, height: 24, objectFit: "contain" }} />;
@@ -22,10 +29,10 @@ export function imgIcon(src: string, alt: string) {
 // missing (see prompts.ts). Nothing on those paths sources ~/.cognee/.env —
 // only the Claude Code and Codex plugins read it, and those two build their
 // steps from agentSetupSteps() instead (CLO-532).
-export function credStep(baseUrl: string, apiKey: string, loading: boolean, os: PreferredOs) {
+export function credStep(baseUrl: string, apiKey: string, loading: boolean, os: PreferredOs, t: Translator<"connectors">) {
   return {
-    title: "Set your API credentials",
-    description: `Run these in the ${terminalName(os)} you will start your agent from — they apply to that session. Add them to your shell profile to keep them across terminals.`,
+    title: t("credentials"),
+    description: t("credentialsNote", { terminal: terminalName(os, t) }),
     code: exportEnvVar(os, "COGNEE_BASE_URL", baseUrl),
     codeToCopy: `${exportEnvVar(os, "COGNEE_BASE_URL", baseUrl)}\n${exportEnvVar(os, "COGNEE_API_KEY", apiKey)}`,
     loading,
@@ -36,18 +43,13 @@ export function ApiIcon() {
 }
 
 /** The "Install uv (provides uvx)" step shared by every MCP-based connector. */
-export function installUvStep() {
+export function installUvStep(t: Translator<"connectors">) {
   return {
-    title: "Install uv (provides uvx)",
-    description: (
-      <>
-        <strong style={{ color: "#EDECEA" }}>Open your terminal</strong> and{" "}
-        <strong style={{ color: "#EDECEA" }}>install uv</strong> using one of the below methods:
-      </>
-    ),
+    title: t("installUv"),
+    description: t.rich("installUvNote", bold),
     codeBlocks: [
       { label: "Homebrew", code: "brew install uv" },
-      { label: "Install script", code: "curl -LsSf https://astral.sh/uv/install.sh | sh" },
+      { label: t("installScript"), code: "curl -LsSf https://astral.sh/uv/install.sh | sh" },
     ],
   };
 }
@@ -86,6 +88,7 @@ function CopyButton({ copied, onCopy, ariaLabel }: { copied: boolean; onCopy: ()
  * matching the "}," the preview shows.
  */
 export function ConfigPreview({ baseUrl, apiKey, loading }: { baseUrl: string; apiKey: string; loading: boolean }) {
+  const t = useTranslations("connectors");
   const [copied, setCopied] = useState(false);
   function doCopy() {
     if (loading) return;
@@ -108,7 +111,7 @@ export function ConfigPreview({ baseUrl, apiKey, loading }: { baseUrl: string; a
   const dim = "rgba(237,236,234,0.4)";
   return (
     <div style={{ position: "relative", background: "#18181B", borderRadius: 0, marginBottom: 4 }}>
-      <CopyButton copied={copied} onCopy={doCopy} ariaLabel={copied ? "Copied" : "Copy the highlighted block"} />
+      <CopyButton copied={copied} onCopy={doCopy} ariaLabel={copied ? t("copied") : t("copyBlock")} />
       <div style={{ overflowX: "auto", padding: "12px 0", fontFamily: MONO_FONT, fontSize: 12.5, lineHeight: 1.75, whiteSpace: "pre" }}>
         <div style={{ padding: "0 14px", color: dim }}>{"{"}</div>
         {inserted.map((line, i) => (
@@ -129,6 +132,7 @@ export function ConfigPreview({ baseUrl, apiKey, loading }: { baseUrl: string; a
  * existing mcpServers object.
  */
 export function CursorConfigPreview({ baseUrl, apiKey, loading }: { baseUrl: string; apiKey: string; loading: boolean }) {
+  const t = useTranslations("connectors");
   const [copied, setCopied] = useState(false);
   const cogneeBlock = [
     '    "cognee": {',
@@ -149,7 +153,7 @@ export function CursorConfigPreview({ baseUrl, apiKey, loading }: { baseUrl: str
   const dim = "rgba(237,236,234,0.4)";
   return (
     <div style={{ position: "relative", background: "#18181B", borderRadius: 0, marginBottom: 4 }}>
-      <CopyButton copied={copied} onCopy={doCopy} ariaLabel={copied ? "Copied" : "Copy the cognee entry"} />
+      <CopyButton copied={copied} onCopy={doCopy} ariaLabel={copied ? t("copied") : t("copyEntry")} />
       <div style={{ overflowX: "auto", padding: "12px 0", fontFamily: MONO_FONT, fontSize: 12.5, lineHeight: 1.75, whiteSpace: "pre" }}>
         <div style={{ padding: "0 14px", color: dim }}>{"{"}</div>
         <div style={{ padding: "0 14px", color: dim }}>{'  "mcpServers": {'}</div>
@@ -172,6 +176,7 @@ export function CursorConfigPreview({ baseUrl, apiKey, loading }: { baseUrl: str
  * reader can see exactly which value is the tenant URL and which is the key.
  */
 export function GeminiConfigPreview({ baseUrl, apiKey, loading }: { baseUrl: string; apiKey: string; loading: boolean }) {
+  const t = useTranslations("connectors");
   const [copied, setCopied] = useState(false);
   const fullBlock = [
     "{",
@@ -199,7 +204,7 @@ export function GeminiConfigPreview({ baseUrl, apiKey, loading }: { baseUrl: str
   }
   return (
     <div style={{ position: "relative", background: "#18181B", borderRadius: 0, marginBottom: 4 }}>
-      <CopyButton copied={copied} onCopy={doCopy} ariaLabel={copied ? "Copied" : "Copy the full config"} />
+      <CopyButton copied={copied} onCopy={doCopy} ariaLabel={copied ? t("copied") : t("copyConfig")} />
       <div style={{ overflowX: "auto", padding: "12px 0", fontFamily: MONO_FONT, fontSize: 12.5, lineHeight: 1.75, whiteSpace: "pre" }}>
         {fullBlock.map((line, i) => (
           <div key={i} style={{ padding: "0 14px", color: loading ? "rgba(237,236,234,0.5)" : "#EDECEA", background: isEntry(i) ? "rgba(34,197,94,0.13)" : "transparent", borderLeft: isEntry(i) ? "2px solid #22C55E" : "2px solid transparent" }}>{line}</div>

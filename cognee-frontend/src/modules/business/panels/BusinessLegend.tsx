@@ -1,7 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { CODE_TYPE_COLORS, type ColorMode } from "../colorEncoding";
+import type { Translator } from "@/i18n/types";
 
 // The view piles up visual conventions (rings, colors, moving dots) that a
 // first-time viewer has no way to decode — this is the decoder card, the
@@ -42,30 +44,23 @@ function Glyph({ kind }: { kind: string }) {
   }
 }
 
-const COLOR_LABELS: Record<ColorMode, string> = {
-  type: "color = what kind of thing it is (the biggest types in this dataset, the rest gray; the same type can be another color in another dataset)",
-  source: "color = which source it came from",
-};
+const COLOR_MODES: ColorMode[] = ["type", "source"];
 
-const COLOR_MODES: { mode: ColorMode; label: string }[] = [
-  { mode: "type", label: "type" },
-  { mode: "source", label: "source" },
-];
 
-function legendItems(colorMode: ColorMode): { kind: string; label: string }[] {
+function legendItems(colorMode: ColorMode, t: Translator<"graph">): { kind: string; label: string }[] {
   return [
-    { kind: "size", label: "size = importance" },
-    { kind: "color", label: COLOR_LABELS[colorMode] },
-    { kind: "code", label: "square = code (module, symbol and dependency each have their own color)" },
-    { kind: "table", label: "rectangle = table; circle = row or other record" },
-    { kind: "value", label: "diamond = cell value" },
-    { kind: "structure", label: "faint dashed line = row belongs to a table or has a cell value; solid line = other recorded relationship" },
-    { kind: "amber", label: "amber ring = part of the live answer" },
-    { kind: "answered", label: "dashed ring = answered questions before" },
-    { kind: "double", label: "double ring = spans sources / agent memory" },
-    { kind: "path", label: "green ring = shortest path between two records" },
-    { kind: "orphan", label: "faint dashed gray = no connections yet" },
-    { kind: "dot", label: "drifting dots = relationships at work" },
+    { kind: "size", label: t("legend.size") },
+    { kind: "color", label: t(`legend.color.${colorMode}`) },
+    { kind: "code", label: t("legend.code") },
+    { kind: "table", label: t("legend.table") },
+    { kind: "value", label: t("legend.value") },
+    { kind: "structure", label: t("legend.structure") },
+    { kind: "amber", label: t("legend.amber") },
+    { kind: "answered", label: t("legend.answered") },
+    { kind: "double", label: t("legend.double") },
+    { kind: "path", label: t("legend.path") },
+    { kind: "orphan", label: t("legend.orphan") },
+    { kind: "dot", label: t("legend.dot") },
   ];
 }
 
@@ -75,27 +70,28 @@ interface BusinessLegendProps {
 }
 
 export default function BusinessLegend({ colorMode, onColorModeChange }: BusinessLegendProps) {
+  const t = useTranslations("graph");
   const [open, setOpen] = useState(false);
 
   return (
     <div className="absolute bottom-3 left-3 z-10">
       {open && (
         <div className="mb-1.5 w-[248px] rounded-[10px] border border-[#2A3652] bg-[#1A2438] p-2.5 text-[10.5px] text-[#7E8CA6]">
-          {legendItems(colorMode).map((item) => (
+          {legendItems(colorMode, t).map((item) => (
             <div key={item.kind} className="mb-1.5 flex items-center gap-2 last:mb-0">
               <Glyph kind={item.kind} />
               <span>{item.label}</span>
             </div>
           ))}
           <div className="mt-1.5 border-t border-[#2A3652] pt-1.5">
-            click a record to focus its neighborhood · shift+click a second to trace the path between them
+            {t("legend.hint")}
           </div>
         </div>
       )}
       <div className="mb-1.5 flex items-center gap-1.5 text-[10.5px] text-[#7E8CA6]">
-        <span>color by</span>
-        <div role="group" aria-label="Color the graph by" className="flex overflow-hidden rounded-[8px] border border-[#2A3652]">
-          {COLOR_MODES.map(({ mode, label }) => (
+        <span>{t("colorBy")}</span>
+        <div role="group" aria-label={t("colorByLabel")} className="flex overflow-hidden rounded-[8px] border border-[#2A3652]">
+          {COLOR_MODES.map((mode) => (
             <button
               key={mode}
               type="button"
@@ -105,7 +101,7 @@ export default function BusinessLegend({ colorMode, onColorModeChange }: Busines
                 colorMode === mode ? "bg-[#1A2438] text-[#E9EEF6]" : "hover:text-[#E9EEF6]"
               }`}
             >
-              {label}
+              {t(`colorMode.${mode}`)}
             </button>
           ))}
         </div>
@@ -117,7 +113,7 @@ export default function BusinessLegend({ colorMode, onColorModeChange }: Busines
           open ? "border-[#43D9E8] text-[#43D9E8]" : "border-[#2A3652] text-[#7E8CA6] hover:text-[#E9EEF6]"
         }`}
       >
-        {open ? "✕ legend" : "? legend"}
+        {open ? "✕" : "?"} {t("legend.title")}
       </button>
     </div>
   );

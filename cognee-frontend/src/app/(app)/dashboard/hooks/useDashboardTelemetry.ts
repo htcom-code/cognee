@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
@@ -134,6 +135,7 @@ export interface DashboardTelemetry {
  * because the mistake is no longer expressible.
  */
 export function useDashboardTelemetry(): DashboardTelemetry {
+  const t = useTranslations("overview");
   const { cogniInstance, isInitializing } = useCogniInstance();
   const { tenant, tenantReady } = useTenant();
   const { loading: filterLoading } = useFilter();
@@ -271,12 +273,12 @@ export function useDashboardTelemetry(): DashboardTelemetry {
   useEffect(() => {
     if (!telemetryBreaker.isOpen) return;
     notifications.show({
-      title: "Workspace is having trouble responding",
-      message: "We'll keep trying in the background — some data may be out of date.",
+      title: t("trouble"),
+      message: t("troubleNote"),
       color: "orange",
       autoClose: 8000,
     });
-  }, [telemetryBreaker.isOpen]);
+  }, [telemetryBreaker.isOpen, t]);
 
   // Read the query directly. There was a useState mirror here, kept on the
   // stated grounds that it "survives a failed poll tick so one bad request

@@ -1,3 +1,5 @@
+import type { Translator } from "@/i18n/types";
+
 /**
  * The OAuth callback's outcome, carried from the popup back to the page that
  * opened it.
@@ -158,33 +160,33 @@ export function isFailureOutcome(outcome: string | null): outcome is string {
  * The slug is appended for anything unrecognised so a new backend outcome
  * degrades to something still reportable rather than to silence.
  */
-export function describeOAuthFailure(outcome: string, providerName: string): string {
+export function describeOAuthFailure(outcome: string, providerName: string, t: Translator<"oauth">): string {
   switch (outcome) {
     case "cancelled":
-      return `Authorization was cancelled, so ${providerName} is not connected. You can start again whenever you like.`;
+      return t("cancelled", { provider: providerName });
     case "error_already_connected":
-      return `This ${providerName} workspace is already connected to a different Cognee workspace. A ${providerName} workspace can only be connected in one place — disconnect it there first, then connect it here.`;
+      return t("alreadyConnected", { provider: providerName });
     case "error_invalid_state":
-      return `The authorization link expired before it was approved. Close this and start again — the link is only valid for a few minutes.`;
+      return t("expired");
     case "error_exchange_failed":
-      return `${providerName} refused the authorization. Try once more; if it keeps failing, this needs a look at the ${providerName} app configuration.`;
+      return t("refused", { provider: providerName });
     case "error_not_configured":
-      return `${providerName} is not switched on in this environment yet, so the authorization could not be completed.`;
+      return t("notConfigured", { provider: providerName });
     case "error_start_failed":
       // The provider was never reached: this is the authorize call itself
       // failing, so nothing about the provider's own configuration is implied.
-      return `Could not start connecting ${providerName}. Please try again.`;
+      return t("startFailed", { provider: providerName });
     case "error_session_expired":
       // An org owner's approval can take longer than a session lasts, and the
       // completing call is authenticated — so this is the one failure the
       // provider had no part in, and telling the reader to go audit the app
       // configuration would send them somewhere with nothing to find.
-      return `Your session expired while ${providerName} was being authorized, so the connection was not saved. Sign in again and reconnect.`;
+      return t("sessionExpired", { provider: providerName });
     case "error_not_authorized":
       // The control plane re-checks ownership when the browser comes back,
       // because an install takes long enough for it to have changed since.
-      return `You are no longer the owner of this workspace, so the ${providerName} connection was not saved. Ask the current owner to connect it.`;
+      return t("notOwner", { provider: providerName });
     default:
-      return `Connecting ${providerName} failed (${outcome}).`;
+      return t("failed", { provider: providerName, outcome });
   }
 }

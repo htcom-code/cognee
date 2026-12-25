@@ -1,5 +1,6 @@
 import { channelForSessionId, isSessionRunning } from "@/modules/sessions/getSessions";
 import type { SessionRow } from "@/modules/sessions/getSessions";
+import type { Translator } from "@/i18n/types";
 import { timeAgo } from "@/utils/timeAgo";
 import type { NodeStatus } from "@/app/(app)/dashboard/partials/redesign/MemoryFlowDiagram";
 
@@ -108,25 +109,33 @@ export function agentStatusText(
   status: NodeStatus,
   lastSeenAt: string | null,
   now: Date,
+  t: Translator<"agents">,
+  tTime: Translator<"time">,
 ): { badge: string; detail: string | null } {
   if (status === "live") {
     const lastSeenMs = lastSeenAt ? Date.parse(lastSeenAt) : Number.NaN;
     // "Now" is a claim that needs a fresh timestamp behind it. With none, or
     // an unparseable one, all that is known is that the server still reports
     // a running session, so that is all this says.
-    if (!lastSeenAt || Number.isNaN(lastSeenMs)) return { badge: "Live", detail: "running" };
+    if (!lastSeenAt || Number.isNaN(lastSeenMs)) return { badge: t("live"), detail: t("running") };
     const detail =
-      now.getTime() - lastSeenMs <= ACTIVE_NOW_MS ? "active now" : `running · last activity ${timeAgo(lastSeenAt)}`;
-    return { badge: "Live", detail };
+      now.getTime() - lastSeenMs <= ACTIVE_NOW_MS ? t("activeNow") : t("runningSince", { time: timeAgo(lastSeenAt, tTime) });
+    return { badge: t("live"), detail };
   }
-  if (status === "connected") return { badge: "Connected", detail: lastSeenAt ? `last seen ${timeAgo(lastSeenAt)}` : null };
-  if (status === "unknown") return { badge: "Checking…", detail: null };
-  return { badge: "Not connected yet", detail: null };
+  if (status === "connected") return { badge: t("connected"), detail: lastSeenAt ? t("lastSeen", { time: timeAgo(lastSeenAt, tTime) }) : null };
+  if (status === "unknown") return { badge: t("checking"), detail: null };
+  return { badge: t("notConnected"), detail: null };
 }
 
 /** `agentStatusText`, joined into the one-line sentence the graph's node
  *  tooltip shows. */
-export function agentStatusTooltip(status: NodeStatus, lastSeenAt: string | null, now: Date): string {
-  const { badge, detail } = agentStatusText(status, lastSeenAt, now);
+export function agentStatusTooltip(
+  status: NodeStatus,
+  lastSeenAt: string | null,
+  now: Date,
+  t: Translator<"agents">,
+  tTime: Translator<"time">,
+): string {
+  const { badge, detail } = agentStatusText(status, lastSeenAt, now, t, tTime);
   return detail ? `${badge}, ${detail}` : badge;
 }

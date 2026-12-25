@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { BusinessCanvasHandle } from "./canvas/BusinessCanvas";
 import type { Spotlight } from "./canvas/businessDraw";
@@ -34,6 +35,7 @@ export function useReasoningTraceWalk(
   narrate: (text: string, color?: string) => void,
   setSpotlight: (spotlight: Spotlight | null) => void,
 ): ReasoningTraceWalk {
+  const t = useTranslations("graph");
   const [isPlaying, setIsPlaying] = useState(false);
   const cancelledRef = useRef(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -51,7 +53,7 @@ export function useReasoningTraceWalk(
       entityById: Record<string, BusinessEntity>,
       onDone: () => void,
     ) => {
-      const steps = buildReasoningTrace(ids, semanticLinks, entityById);
+      const steps = buildReasoningTrace(ids, semanticLinks, entityById, t);
       if (!steps.length) {
         onDone();
         return;
@@ -75,7 +77,7 @@ export function useReasoningTraceWalk(
       };
       runStep(0);
     },
-    [canvasRef, narrate, setSpotlight],
+    [canvasRef, narrate, setSpotlight, t],
   );
 
   useEffect(

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ReactElement } from "react";
 import type { SetupConnectorCfg } from "@/modules/integrations/types";
 import { isAgentIntegrationKey } from "@/modules/agents/getAgentConnections";
@@ -32,6 +33,8 @@ interface SetupConnectorCardProps {
 }
 
 export default function SetupConnectorCard({ card, isActive, hasSignal, isConnected, lastSeenAt, running = false, loading = false, now = new Date(), onOpen }: SetupConnectorCardProps): ReactElement {
+  const t = useTranslations("agents");
+  const tTime = useTranslations("time");
   // Only claude-code/codex have a registration to distinguish "set up" from
   // "running right now", every MCP connector on this page keeps the plain
   // "Connected" wording it always had.
@@ -44,8 +47,10 @@ export default function SetupConnectorCard({ card, isActive, hasSignal, isConnec
     running ? "live" : isConnected ? "connected" : loading ? "unknown" : "disconnected",
     lastSeenAt ?? null,
     now,
+    t,
+    tTime,
   );
-  const ctaLabel = isConnected && isPluginAgent ? "View connection" : card.cta;
+  const ctaLabel = isConnected && isPluginAgent ? t("viewConnection") : card.cta;
   return (
     <button
       className="aci-card"

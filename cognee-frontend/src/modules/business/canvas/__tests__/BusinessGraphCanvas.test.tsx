@@ -3,6 +3,9 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import BusinessGraphCanvas from "@/modules/business/canvas/BusinessGraphCanvas";
 import type BusinessCanvas from "@/modules/business/canvas/BusinessCanvas";
 import { computeBrainState } from "@/modules/business/computeBrainState";
+import { englishTranslator } from "@/i18n/testing";
+
+const t = englishTranslator("graph");
 
 const mockCanvasRender = jest.fn();
 jest.mock("@/modules/business/canvas/BusinessCanvas", () => ({
@@ -20,7 +23,7 @@ jest.mock("@/modules/business/canvas/BusinessCanvas", () => ({
 const brain = computeBrainState([
   { id: "row", type: "DltRow", text: "Table: people\nRow Data:\n  name: Ana Horvat", name: "row" },
   { id: "table", type: "SchemaTable", name: "people" },
-], [{ source: "row", target: "table", relation: "is_row_of" }]);
+], [{ source: "row", target: "table", relation: "is_row_of" }], t);
 
 function props(): ComponentProps<typeof BusinessGraphCanvas> {
   return {

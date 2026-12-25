@@ -1,11 +1,14 @@
 import { act, renderHook } from "@testing-library/react";
 import { computeBrainState } from "@/modules/business/computeBrainState";
 import { useStructuredExplorer } from "@/modules/business/useStructuredExplorer";
+import { englishTranslator } from "@/i18n/testing";
+
+const t = englishTranslator("graph");
 
 const brain = computeBrainState([
   { id: "a", type: "DltRow", text: "Row Data:\n  company: Atlas Labs\n  empty: " },
   { id: "b", type: "DltRow", text: "Row Data:\n  company: Other" },
-], []);
+], [], t);
 
 describe("useStructuredExplorer", () => {
   it("skips building the explorer index when disabled but still returns the view", () => {
@@ -34,7 +37,7 @@ describe("useStructuredExplorer", () => {
     const { result, rerender } = renderHook(({ data }) => useStructuredExplorer(data, "one"), { initialProps: { data: brain } });
     act(() => result.current.setFilter({ column: "company", value: "Atlas Labs" }));
     const key = result.current.filterKey;
-    rerender({ data: computeBrainState([], []) });
+    rerender({ data: computeBrainState([], [], t) });
     expect(result.current.rowIds).toEqual(new Set());
     expect(result.current.filterKey).toBe(key);
   });

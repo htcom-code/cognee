@@ -43,6 +43,7 @@ function Dataset({ dataset }: { dataset: CallDataset }): ReactElement {
 }
 
 function CallRow({ call }: { call: Call }): ReactElement {
+  const tTime = useTranslations("time");
   const t = useTranslations("activity");
   const locale = useLocale();
   return (
@@ -59,7 +60,7 @@ function CallRow({ call }: { call: Call }): ReactElement {
       </td>
       <td>{call.target ?? <span className={styles.quiet}>—</span>}</td>
       <td className={call.success ? undefined : styles.failed}>{call.success ? t("success") : t("failed")}</td>
-      <td className={styles.nowrap}>{formatDuration(call.durationMs / 1000)}</td>
+      <td className={styles.nowrap}>{formatDuration(call.durationMs / 1000, tTime)}</td>
     </tr>
   );
 }

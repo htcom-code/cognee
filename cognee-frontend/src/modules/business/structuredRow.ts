@@ -1,5 +1,6 @@
 import type { BusinessGraphNode } from "./types";
 import { parseRowFields } from "./structuredRowFields";
+import type { Translator } from "@/i18n/types";
 
 const LABEL_COLUMNS = ["name", "full_name", "person", "title", "task", "issue", "product", "customer", "company"];
 const MAX_LABEL_LENGTH = 80;
@@ -47,7 +48,7 @@ function labelFromRowText(text: string): string | undefined {
   return LABEL_COLUMNS.map((column) => values.get(column)).find(Boolean);
 }
 
-export function structuredRowLabel(node: BusinessGraphNode): string {
+export function structuredRowLabel(node: BusinessGraphNode, t: Translator<"graph">): string {
   const label = labelFromRowText(structuredRowContent(node));
   if (label) return label;
   const name = node.originalName ?? node.name;
@@ -56,6 +57,6 @@ export function structuredRowLabel(node: BusinessGraphNode): string {
   if (typeof name === "string" && name.trim() && name.length <= MAX_LABEL_LENGTH &&
       !name.includes("\n") && !/^(Table:|Unnamed\s)/.test(name)) return name;
   const index = node.chunk_index;
-  if (typeof index === "number" && Number.isSafeInteger(index) && index >= 0) return `Row ${index + 1}`;
-  return `Row ${node.id.slice(0, 8)}`;
+  if (typeof index === "number" && Number.isSafeInteger(index) && index >= 0) return t("rowName", { id: index + 1 });
+  return t("rowName", { id: node.id.slice(0, 8) });
 }

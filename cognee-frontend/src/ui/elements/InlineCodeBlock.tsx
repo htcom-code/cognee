@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useState, type ReactElement } from "react";
 
 const COPIED_RESET_MS = 1800;
@@ -14,6 +15,7 @@ interface InlineCodeBlockProps {
 }
 
 export function InlineCodeBlock({ code, toCopy, loading, onCopy }: InlineCodeBlockProps): ReactElement {
+  const t = useTranslations("connectors");
   const [copied, setCopied] = useState(false);
 
   const doCopy = useCallback(() => {
@@ -58,11 +60,11 @@ export function InlineCodeBlock({ code, toCopy, loading, onCopy }: InlineCodeBlo
           flex: 1,
         }}
       >
-        {loading ? "Loading…" : code}
+        {loading ? t("loading") : code}
       </pre>
       <button
         onClick={handleClick}
-        aria-label={copied ? "Copied" : "Copy"}
+        aria-label={copied ? t("copied") : t("copy")}
         style={{
           background: "none",
           border: "none",

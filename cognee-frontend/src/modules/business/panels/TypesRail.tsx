@@ -1,8 +1,10 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Tooltip } from "@mantine/core";
 import type { TypeNode } from "../sceneTypes";
 import { UNTYPED_BUCKET, type ColorEncoding } from "../colorEncoding";
+import { typeLabel } from "@/modules/business/structuredGraph";
 
 // Above this many types, a full card per type stops fitting the panel — see
 // SourcesRail's TOP_SOURCE_CARD_LIMIT for the same reasoning (chips carry the
@@ -26,6 +28,7 @@ interface TypeCardProps {
 }
 
 function TypeCard({ name, count, color, focused, dimmed, onToggleFocus }: TypeCardProps) {
+  const t = useTranslations("graph");
   return (
     <button
       type="button"
@@ -35,10 +38,10 @@ function TypeCard({ name, count, color, focused, dimmed, onToggleFocus }: TypeCa
       } bg-[#1A2438] ${dimmed ? "opacity-25" : ""}`}
     >
       <span className="absolute left-0 top-2 bottom-2 w-[3px] rounded" style={{ background: color }} />
-      <Tooltip label={name} openDelay={200} withinPortal>
-        <div className="truncate font-semibold text-[#E9EEF6]">{name}</div>
+      <Tooltip label={typeLabel(name, t)} openDelay={200} withinPortal>
+        <div className="truncate font-semibold text-[#E9EEF6]">{typeLabel(name, t)}</div>
       </Tooltip>
-      <div className="truncate text-[11px] text-[#7E8CA6]">{count} entities</div>
+      <div className="truncate text-[11px] text-[#7E8CA6]">{t("entityCount", { count })}</div>
     </button>
   );
 }
@@ -53,12 +56,13 @@ interface TypeChipProps {
 }
 
 function TypeChip({ name, count, color, focused, dimmed, onToggleFocus }: TypeChipProps) {
+  const t = useTranslations("graph");
   return (
-    <Tooltip label={name} openDelay={200} withinPortal>
+    <Tooltip label={typeLabel(name, t)} openDelay={200} withinPortal>
       <button
         type="button"
         onClick={() => onToggleFocus(name)}
-        aria-label={name}
+        aria-label={typeLabel(name, t)}
         className={`bv-motion flex h-6 min-w-[24px] items-center justify-center gap-1 rounded-full border px-1.5 text-[10px] text-[#E9EEF6] transition-[transform,opacity,border-color] duration-500 hover:-translate-y-0.5 ${
           focused ? "border-[#E9EEF6]" : "border-[#2A3652]"
         } bg-[#1A2438] ${dimmed ? "opacity-25" : ""}`}
@@ -75,6 +79,7 @@ function TypeChip({ name, count, color, focused, dimmed, onToggleFocus }: TypeCh
 // instead of source. Composes with it: an entity has to pass whichever of
 // the two lenses are active (businessEntityLayer.inLens).
 export default function TypesRail({ typeNodes, encoding, focusTypes, onToggleFocus }: TypesRailProps) {
+  const t = useTranslations("graph");
   const nodes = typeNodes ?? [];
   if (!nodes.length) return null;
 
@@ -89,7 +94,7 @@ export default function TypesRail({ typeNodes, encoding, focusTypes, onToggleFoc
 
   return (
     <div className="p-2.5">
-      <div className="px-1 text-[10px] uppercase tracking-widest text-[#7E8CA6]">types</div>
+      <div className="px-1 text-[10px] uppercase tracking-widest text-[#7E8CA6]">{t("typesTitle")}</div>
       <div className="mt-2 flex flex-col gap-2">
         {cardNodes.map((tn) => (
           <TypeCard

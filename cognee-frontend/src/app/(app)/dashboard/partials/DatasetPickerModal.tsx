@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Modal from "@/ui/elements/Modal/Modal";
 import type { Dataset } from "@/ui/layout/FilterContext";
 
@@ -18,6 +19,7 @@ export function DatasetPickerModal({
   onPick,
   onClose,
 }: DatasetPickerModalProps): React.ReactElement {
+  const t = useTranslations("overview");
   return (
     <Modal isOpen={open} onClose={onClose}>
       <div
@@ -40,10 +42,10 @@ export function DatasetPickerModal({
         }}
       >
         <h2 id="dataset-picker-title" style={{ fontSize: 18, fontWeight: 700, color: "#EDECEA", margin: 0 }}>
-          Upload to which dataset?
+          {t("pickTitle")}
         </h2>
         <p style={{ fontSize: 13, color: "rgba(237,236,234,0.65)", margin: 0 }}>
-          {pendingFiles.length} file{pendingFiles.length !== 1 ? "s" : ""} selected. Choose a dataset to upload to.
+          {t("pickNote", { count: pendingFiles.length })}
         </p>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 4, maxHeight: 300, overflow: "auto" }}>
@@ -86,7 +88,7 @@ export function DatasetPickerModal({
               fontFamily: "inherit",
             }}
           >
-            Cancel
+            {t("cancel")}
           </button>
         </div>
       </div>

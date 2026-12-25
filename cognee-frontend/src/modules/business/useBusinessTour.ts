@@ -1,19 +1,21 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { ZoomTransform } from "d3";
 import type { BusinessCanvasHandle } from "./canvas/BusinessCanvas";
 import type { BrainState } from "./sceneTypes";
+import type { Translator } from "@/i18n/types";
 
 const STEP_DWELL_MS = 5000;
 
-const STEP_TEXTS: Array<(brain: BrainState | null) => string> = [
-  (brain) => (brain
-    ? `this is your business — ${brain.typeNodes.length} kind${brain.typeNodes.length === 1 ? "" : "s"} of things across ${brain.sourceNames.length} source${brain.sourceNames.length === 1 ? "" : "s"} in this graph`
-    : "this is your business — explore your records and their connections"),
-  () => "zoom in, and the people, accounts, and records behind each kind take shape",
-  () => "every line here is a real connection — how one record relates to another",
-  () => "at the deepest level: every record your agents can actually search",
+const STEP_TEXTS: Array<(brain: BrainState | null, t: Translator<"graph">) => string> = [
+  (brain, t) => (brain
+    ? t("overview", { kinds: brain.typeNodes.length, sources: brain.sourceNames.length })
+    : t("tour.start")),
+  (_, t) => t("tour.zoom"),
+  (_, t) => t("tour.connections"),
+  (_, t) => t("tour.records"),
 ];
 
 export interface BusinessTour {
@@ -35,6 +37,7 @@ export function useBusinessTour(
   narrate: (text: string, color?: string) => void,
   brainState: BrainState | null,
 ): BusinessTour {
+  const t = useTranslations("graph");
   const [isPlaying, setIsPlaying] = useState(false);
   const cancelledRef = useRef(false);
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -65,11 +68,11 @@ export function useBusinessTour(
         return;
       }
       canvasRef.current?.goToAltimeterLevel(index);
-      narrate(STEP_TEXTS[index](brainState), "#43D9E8");
+      narrate(STEP_TEXTS[index](brainState, t), "#43D9E8");
       timeoutRef.current = setTimeout(() => runStep(index + 1), STEP_DWELL_MS);
     };
     runStep(0);
-  }, [canvasRef, narrate, brainState]);
+  }, [canvasRef, narrate, brainState, t]);
 
   useEffect(() => () => {
     cancelledRef.current = true;

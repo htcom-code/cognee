@@ -28,6 +28,7 @@ import { trackUploadStarted, trackUploadFailed, trackFilesUploaded, trackProcess
 import { isInsufficientCreditsError } from "@/utils/insufficientCredits";
 import { useLowBalanceUploadWarning } from "@/modules/billing/useLowBalanceUploadWarning";
 import { describeProcessingError } from "./processingErrorMessage";
+import { errorText } from "@/i18n/errorText";
 import { applyCreateBrainTemplate, type CreateBrainTemplateKey } from "./createBrainTemplates";
 import {
   PENDING_DATASET_PREFIX,
@@ -49,6 +50,7 @@ export type { FileEntry, DisplayStatus, Dataset, UseBrainsDataResult } from "./b
 // selection, upload/paste/delete flows, and the create/delete/share modal
 // state. The page component is a pure view over what this returns.
 export function useBrainsData(): UseBrainsDataResult {
+  const tErr = useTranslations("errors");
   const t = useTranslations("datasets.notices");
   const tUpload = useTranslations("upload");
   const { cogniInstance, isInitializing } = useCogniInstance();
@@ -372,7 +374,7 @@ export function useBrainsData(): UseBrainsDataResult {
           );
         } else {
           captureException(error, { datasetId: ds.id, fileCount: files.length, totalBytes, durationMs: ctx.durationMs });
-          setUploadError(errorMessage || tUpload("failed"));
+          setUploadError(errorMessage ? errorText(errorMessage, tErr) : tUpload("failed"));
         }
       },
       onProcessed: async (ctx) => {
@@ -384,7 +386,7 @@ export function useBrainsData(): UseBrainsDataResult {
         const errorMessage = error instanceof Error ? error.message : String(error);
         captureException(error, { datasetId: ds.id, fileCount: files.length, totalBytes, durationMs: ctx.durationMs, stage: "processing" });
         trackProcessingFailed({ datasetId: ds.id, fileCount: files.length, totalBytes, durationMs: ctx.durationMs, errorMessage });
-        const { message, isTimeout } = describeProcessingError(error, tUpload);
+        const { message, isTimeout } = describeProcessingError(error, tUpload, tErr);
         setUploadError(message);
         setCanRetryBuild(!isTimeout);
         // Refresh the doc list anyway — the files are there even though the

@@ -2,6 +2,7 @@
 
 import { useCallback, useState, type ReactElement } from "react";
 import Link from "next/link";
+import { useLocale, useTranslations } from "next-intl";
 import type { SetupConnectorCfg, StepDef } from "@/modules/integrations/types";
 import type { CogneeInstance } from "@/modules/instances/types";
 import {
@@ -39,6 +40,7 @@ const COPY_FEEDBACK_MS = 1500;
 /** Own component (not a render helper) because the "Copied" feedback is
  *  per-row state — a shared boolean would flash every row's button at once. */
 function CopySessionIdButton({ sessionId }: { sessionId: string }): ReactElement {
+  const t = useTranslations("agents");
   const [copied, setCopied] = useState(false);
 
   const handleCopy = useCallback(() => {
@@ -58,10 +60,10 @@ function CopySessionIdButton({ sessionId }: { sessionId: string }): ReactElement
   return (
     <button
       onClick={handleCopy}
-      aria-label="Copy session id"
+      aria-label={t("copyId")}
       style={{ background: "none", border: "none", color: "rgba(237,236,234,0.4)", cursor: "pointer", padding: 2, fontSize: 11, lineHeight: 1, flexShrink: 0 }}
     >
-      {copied ? "Copied" : (
+      {copied ? t("copied") : (
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
         </svg>
@@ -126,8 +128,11 @@ export function ConnectedAgentModal({
   onCopied,
   initialTab = "status",
 }: ConnectedAgentModalProps): ReactElement {
+  const t = useTranslations("agents");
+  const tTime = useTranslations("time");
   const [tab, setTab] = useState<"status" | "setup">(initialTab);
   const [expandedSteps, setExpandedSteps] = useState<ReadonlySet<number>>(() => new Set([steps.length - 1]));
+  const locale = useLocale();
   const now = new Date();
   const channel = AGENT_INTEGRATION_BY_KEY.get(agent)?.channel ?? agent;
 
@@ -140,14 +145,14 @@ export function ConnectedAgentModal({
     });
   const isLive = agentSessions.some(isSessionRunning);
   const lastSeenAt = lastSeenByAgent(connections, sessions)[agent] ?? null;
-  const status = agentStatusText(isLive ? "live" : "connected", lastSeenAt, now);
+  const status = agentStatusText(isLive ? "live" : "connected", lastSeenAt, now, t, tTime);
   const visibleSessions = agentSessions.slice(0, SESSION_LIST_LIMIT);
   const datasets = writesToDatasetsDetailed(agent, connections);
   const datasetRoles = new Set(datasets.map((d) => d.role));
   const rolesDiffer = datasetRoles.size > 1;
   const memoryConnection = latestConnectionForAgent(agent, connections);
-  const memoryLine = memoryConnection ? memoryLineText(memoryConnection.memory_mode, datasets) : null;
-  const writesToFallback = datasets.length > 0 ? `Writes to ${datasets.length === 1 ? "" : `${datasets.length} datasets`}` : null;
+  const memoryLine = memoryConnection ? memoryLineText(memoryConnection.memory_mode, datasets, t) : null;
+  const writesToFallback = datasets.length > 0 ? datasets.length === 1 ? t("writesTo") : t("writesToCount", { count: datasets.length }) : null;
   const headerLine = memoryLine ?? writesToFallback;
   const firstConnectedAt = connectionsTruncated ? null : earliestConnectionAt(agent, connections);
 
@@ -162,20 +167,20 @@ export function ConnectedAgentModal({
         <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "16px 20px", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
           <div style={{ width: 24, height: 24, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>{cfg.icon}</div>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 15, fontWeight: 700, color: "#EDECEA", lineHeight: "20px" }}>{cfg.name} connected</div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: "#EDECEA", lineHeight: "20px" }}>{t("nameConnected", { name: cfg.name })}</div>
             <div style={{ fontSize: 12, color: "#22C55E", marginTop: 1 }}>
-              {status.detail ? capitalize(status.detail) : "Connected"}
+              {status.detail ? capitalize(status.detail) : t("connected")}
             </div>
           </div>
-          <button onClick={onClose} aria-label="Close" style={{ background: "none", border: "none", color: "rgba(237,236,234,0.65)", cursor: "pointer", padding: 4, borderRadius: 0, lineHeight: 1 }}>
+          <button onClick={onClose} aria-label={t("close")} style={{ background: "none", border: "none", color: "rgba(237,236,234,0.65)", cursor: "pointer", padding: 4, borderRadius: 0, lineHeight: 1 }}>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
 
-        <div role="tablist" aria-label={`${cfg.name} connection`} style={{ display: "flex", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
+        <div role="tablist" aria-label={t("nameConnection", { name: cfg.name })} style={{ display: "flex", borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
           {(["status", "setup"] as const).map((item) => (
             <button key={item} type="button" role="tab" id={`agent-${item}-tab`} aria-controls={`agent-${item}-panel`} aria-selected={tab === item} onClick={() => setTab(item)} style={{ flex: 1, padding: "11px 20px", background: "none", border: "none", borderBottom: tab === item ? "2px solid var(--color-cognee-lavender)" : "2px solid transparent", color: tab === item ? "#EDECEA" : "rgba(237,236,234,0.5)", cursor: "pointer", font: "inherit", fontSize: 13 }}>
-              {item === "status" ? "Status" : "Setup"}
+              {t(item === "status" ? "tabStatus" : "tabSetup")}
             </button>
           ))}
         </div>
@@ -184,25 +189,25 @@ export function ConnectedAgentModal({
           <div>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
               <span style={{ fontSize: 12, fontWeight: 600, color: "rgba(237,236,234,0.55)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                Sessions ({agentSessions.length})
+                {t("sessions", { count: agentSessions.length })}
               </span>
               <Link
                 href={`/activity?via=${encodeURIComponent(channel)}`}
                 style={{ fontSize: 12, color: "var(--color-cognee-lavender)", textDecoration: "underline" }}
               >
-                View all sessions →
+                {t("viewSessions")}
               </Link>
             </div>
             {visibleSessions.length === 0 ? (
-              <p style={{ fontSize: 13, color: "rgba(237,236,234,0.45)", margin: 0 }}>No sessions yet.</p>
+              <p style={{ fontSize: 13, color: "rgba(237,236,234,0.45)", margin: 0 }}>{t("noSessions")}</p>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                 {visibleSessions.map((session) => {
                   const running = isSessionRunning(session);
-                  const statusText = sessionStatusLabel(session);
-                  const startedLabel = sessionStartedLabel(session.started_at, now);
-                  const duration = sessionDurationPhrase(session);
-                  const activityLabel = session.last_activity_at ? `last activity ${timeAgo(session.last_activity_at)}` : null;
+                  const statusText = sessionStatusLabel(session, t);
+                  const startedLabel = sessionStartedLabel(session.started_at, now, locale, t);
+                  const duration = sessionDurationPhrase(session, tTime);
+                  const activityLabel = session.last_activity_at ? t("lastActivity", { time: timeAgo(session.last_activity_at, tTime) }) : null;
                   const errors = session.error_count ?? 0;
                   const restParts = [startedLabel, duration, activityLabel].filter((p): p is string => p !== null);
                   return (
@@ -214,7 +219,7 @@ export function ConnectedAgentModal({
                           {restParts.length > 0 && (statusText ? " · " : "") + restParts.join(" · ")}
                           {errors > 0 && (
                             <span style={{ color: "#F87171" }}>
-                              {(statusText || restParts.length > 0) ? " · " : ""}{errors} error{errors === 1 ? "" : "s"}
+                              {(statusText || restParts.length > 0) ? " · " : ""}{t("errors", { count: errors })}
                             </span>
                           )}
                         </span>
@@ -248,7 +253,7 @@ export function ConnectedAgentModal({
               {datasets.length > 0 && (
                 <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: headerLine ? 6 : 0 }}>
                   {datasets.map((dataset) => {
-                    const roleWord = rolesDiffer && dataset.role ? datasetRolePhrase(dataset.role) : null;
+                    const roleWord = rolesDiffer && dataset.role ? datasetRolePhrase(dataset.role, t) : null;
                     return (
                       <span
                         key={dataset.name}
@@ -264,7 +269,7 @@ export function ConnectedAgentModal({
           )}
 
           {firstConnectedAt && (
-            <div style={{ fontSize: 12, color: "rgba(237,236,234,0.5)" }}>First connected {formatClockTime(firstConnectedAt, now)}</div>
+            <div style={{ fontSize: 12, color: "rgba(237,236,234,0.5)" }}>{t("firstConnected", { time: formatClockTime(firstConnectedAt, now, locale) ?? "" })}</div>
           )}
           {/* Newest few remembered exchanges from this agent's most recent
               session — never every session, since that's all the pod
@@ -272,9 +277,9 @@ export function ConnectedAgentModal({
           {detailAgentId && (memoryLoading || memoryFailed || memoryItems.length > 0) && (
             <div>
               <div style={{ fontSize: 12, fontWeight: 600, color: "rgba(237,236,234,0.55)", textTransform: "uppercase", letterSpacing: "0.04em", marginBottom: 8 }}>
-                Recent memory
+                {t("recentMemory")}
               </div>
-              {memoryLoading ? <p style={{ fontSize: 13, color: "rgba(237,236,234,0.45)", margin: 0 }}>Loading recent memory...</p> : memoryFailed ? <p style={{ fontSize: 13, color: "rgba(237,236,234,0.45)", margin: 0 }}>Could not load recent memory</p> : (
+              {memoryLoading ? <p style={{ fontSize: 13, color: "rgba(237,236,234,0.45)", margin: 0 }}>{t("loadingMemory")}</p> : memoryFailed ? <p style={{ fontSize: 13, color: "rgba(237,236,234,0.45)", margin: 0 }}>{t("memoryFailed")}</p> : (
                 <>
                   <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                     {memoryItems.map((entry) => {
@@ -286,7 +291,7 @@ export function ConnectedAgentModal({
                             style={{ fontSize: 13, color: "#EDECEA", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}
                           >
                             {entry.item.question}
-                            {entry.item.time && <span style={{ color: "rgba(237,236,234,0.4)" }}> · {timeAgo(entry.item.time)}</span>}
+                            {entry.item.time && <span style={{ color: "rgba(237,236,234,0.4)" }}> · {timeAgo(entry.item.time, tTime)}</span>}
                           </div>
                         );
                       }
@@ -294,12 +299,12 @@ export function ConnectedAgentModal({
                       return (
                         <div key={entry.item.traceId} style={{ fontSize: 13, color: isError ? "#F87171" : "#EDECEA" }}>
                           {isError ? entry.item.errorMessage || entry.item.label : entry.item.label}
-                          {entry.item.time && <span style={{ color: "rgba(237,236,234,0.4)" }}> · {timeAgo(entry.item.time)}</span>}
+                          {entry.item.time && <span style={{ color: "rgba(237,236,234,0.4)" }}> · {timeAgo(entry.item.time, tTime)}</span>}
                         </div>
                       );
                     })}
                   </div>
-                  <p style={{ fontSize: 11, color: "rgba(237,236,234,0.35)", margin: "6px 0 0" }}>Most recent session only</p>
+                  <p style={{ fontSize: 11, color: "rgba(237,236,234,0.35)", margin: "6px 0 0" }}>{t("recentOnly")}</p>
                 </>
               )}
             </div>

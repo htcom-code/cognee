@@ -57,6 +57,7 @@ import { listOntologies, uploadOntology, deleteOntology, type OntologyMeta } fro
 import ShareDatasetModal from "@/ui/elements/ShareDatasetModal";
 import { describeProcessingError } from "../processingErrorMessage";
 import { v4 as uuid } from "uuid";
+import { errorText } from "@/i18n/errorText";
 
 interface FileEntry {
   id: string;
@@ -130,6 +131,7 @@ function ontologyDeletedNotice(t: Translator<"dataset">, key: string, unassigned
 
 
 export default function DatasetDetailPage({ datasetId }: { datasetId: string }) {
+  const tErr = useTranslations("errors");
   const t = useTranslations("dataset");
   const tUpload = useTranslations("upload");
   const tDatasets = useTranslations("datasets");
@@ -333,7 +335,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       const knownInUse = selectedOntologyKey === key || datasetsAssignedTo(storedAssignments.ontologies, key).length > 0;
       notifications.show(ontologyDeletedNotice(t, key, unassigned, knownInUse));
     } catch (err) {
-      notifications.show({ title: t("notices.deleteFailed"), message: err instanceof Error ? err.message : String(err), color: "red" });
+      notifications.show({ title: t("notices.deleteFailed"), message: errorText(err instanceof Error ? err.message : String(err), tErr), color: "red" });
     } finally {
       setDeletingOntology(false);
     }
@@ -362,7 +364,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       }
     } catch (err) {
       console.error("Generate prompt failed:", err);
-      notifications.show({ title: t("notices.generationFailed"), message: err instanceof Error ? err.message : String(err), color: "red" });
+      notifications.show({ title: t("notices.generationFailed"), message: errorText(err instanceof Error ? err.message : String(err), tErr), color: "red" });
     } finally {
       setInferringPrompt(false);
     }
@@ -391,7 +393,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       setShowPromptEditor(false);
       notifications.show({ title: t("notices.promptDeleted"), message: t("notices.removed", { name }), color: "green", autoClose: 4000 });
     } catch (err) {
-      notifications.show({ title: t("notices.deleteFailed"), message: err instanceof Error ? err.message : String(err), color: "red" });
+      notifications.show({ title: t("notices.deleteFailed"), message: errorText(err instanceof Error ? err.message : String(err), tErr), color: "red" });
     } finally {
       setDeletingPrompt(false);
     }
@@ -442,7 +444,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       setShowUploadOntologyModal(false);
       notifications.show({ title: t("notices.ontologyUploaded"), message: t("notices.ontologyReady", { name: key }), color: "green", autoClose: 4000 });
     } catch (err) {
-      notifications.show({ title: tUpload("failedTitle"), message: err instanceof Error ? err.message : String(err), color: "red" });
+      notifications.show({ title: tUpload("failedTitle"), message: errorText(err instanceof Error ? err.message : String(err), tErr), color: "red" });
       throw err;
     }
   }
@@ -660,7 +662,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
           captureException(error, { datasetId, fileCount: filesArray.length, totalBytes, durationMs: ctx.durationMs });
           notifications.show({
             title: tUpload("failedTitle"),
-            message: errorMessage,
+            message: errorText(errorMessage, tErr),
             color: "red",
           });
         }
@@ -695,7 +697,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
             error_message: errorMessage,
           },
         });
-        const { title, message, isTimeout } = describeProcessingError(error, tUpload);
+        const { title, message, isTimeout } = describeProcessingError(error, tUpload, tErr);
         notifications.show({ title, message, color: isTimeout ? "yellow" : "red" });
       },
     });
@@ -763,7 +765,7 @@ export default function DatasetDetailPage({ datasetId }: { datasetId: string }) 
       refetchStatuses();
     } catch (err) {
       console.error("Re-cognify failed:", err);
-      notifications.show({ title: t("notices.rebuildFailed"), message: err instanceof Error ? err.message : String(err), color: "red" });
+      notifications.show({ title: t("notices.rebuildFailed"), message: errorText(err instanceof Error ? err.message : String(err), tErr), color: "red" });
       onError();
     }
   }

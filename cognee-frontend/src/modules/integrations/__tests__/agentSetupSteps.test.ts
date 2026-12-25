@@ -1,13 +1,17 @@
 import { agentSetupSteps, credentialsCommand, pluginInstallCommands, startCommand } from "../agentSetupSteps";
-import { AGENT_CARDS } from "../agentCards";
+import { agentCards } from "../agentCards";
 import { getSteps } from "@/app/(app)/dashboard/partials/agentConnectionSteps";
+import { englishTranslator } from "@/i18n/testing";
+
+const t = englishTranslator("connectors");
+const CARDS = agentCards(t);
 
 const BASE_URL = "https://t1.aws.cognee.ai";
 const API_KEY = "ck_abc";
 
 describe("agentSetupSteps", () => {
   it.each(["claude-code", "codex"] as const)("gives %s the exact three actions onboarding uses", (agent) => {
-    const steps = agentSetupSteps(agent, { os: "mac", baseUrl: BASE_URL, apiKey: API_KEY });
+    const steps = agentSetupSteps(agent, { os: "mac", baseUrl: BASE_URL, apiKey: API_KEY }, t);
 
     expect(steps.map((s) => s.title)).toEqual([
       "Open Terminal",
@@ -18,7 +22,7 @@ describe("agentSetupSteps", () => {
   });
 
   it("puts credentials and the plugin install in ONE block, copied together", () => {
-    const steps = agentSetupSteps("claude-code", { os: "mac", baseUrl: BASE_URL, apiKey: API_KEY });
+    const steps = agentSetupSteps("claude-code", { os: "mac", baseUrl: BASE_URL, apiKey: API_KEY }, t);
 
     // Split blocks made it ambiguous whether they belonged in the terminal or
     // inside the agent — the whole reason they were combined.
@@ -27,7 +31,7 @@ describe("agentSetupSteps", () => {
   });
 
   it("drops the store-and-recall walkthrough the old wizards carried", () => {
-    const titles = agentSetupSteps("claude-code", { os: "mac", baseUrl: BASE_URL, apiKey: API_KEY })
+    const titles = agentSetupSteps("claude-code", { os: "mac", baseUrl: BASE_URL, apiKey: API_KEY }, t)
       .map((s) => s.title)
       .join(" ");
 
@@ -47,15 +51,15 @@ describe("agentSetupSteps", () => {
 // independent copies of the same instructions, and had already drifted.
 describe("connect instructions are identical across surfaces", () => {
   it.each(["claude-code", "codex"] as const)("%s: integrations wizard matches the shared steps", (agent) => {
-    const card = AGENT_CARDS.find((c) => c.key === agent);
+    const card = CARDS.find((c) => c.key === agent);
     const fromCard = card?.buildSteps(BASE_URL, API_KEY, false, "mac");
 
-    expect(fromCard).toEqual(agentSetupSteps(agent, { os: "mac", baseUrl: BASE_URL, apiKey: API_KEY, loading: false }));
+    expect(fromCard).toEqual(agentSetupSteps(agent, { os: "mac", baseUrl: BASE_URL, apiKey: API_KEY, loading: false }, t));
   });
 
   // CLO-989: claude-code/codex cards on the dashboard panel route straight to
   // AgentSetupModal (which builds their steps from agentSetupSteps via
-  // AGENT_CARDS, already covered by "integrations wizard matches the shared
+  // agentCards, already covered by "integrations wizard matches the shared
   // steps" above) instead of opening this panel's own inline popup — so
   // getSteps no longer builds anything for them. Pinned here rather than
   // silently dropping the assertion, so a future getSteps change that
@@ -66,13 +70,13 @@ describe("connect instructions are identical across surfaces", () => {
       resolvedKey: API_KEY,
       isInitializing: false,
       os: "mac",
-    });
+    }, t);
 
     expect(fromDashboard).toEqual([]);
   });
 
   it.each(["claude-code", "codex"] as const)("%s: the one combined block is credentials then install", (agent) => {
-    const steps = agentSetupSteps(agent, { os: "mac", baseUrl: BASE_URL, apiKey: API_KEY });
+    const steps = agentSetupSteps(agent, { os: "mac", baseUrl: BASE_URL, apiKey: API_KEY }, t);
 
     expect(steps[1].lines).toEqual([credentialsCommand("mac", BASE_URL, API_KEY), ...pluginInstallCommands(agent)]);
   });
@@ -85,7 +89,7 @@ describe("connect instructions are identical across surfaces", () => {
 
 describe("os awareness", () => {
   it("marks exactly the shell-based connectors as os-aware", () => {
-    const osAware = AGENT_CARDS.filter((c) => c.osAware).map((c) => c.key).sort();
+    const osAware = CARDS.filter((c) => c.osAware).map((c) => c.key).sort();
 
     // MCP connectors configure themselves through JSON, so their steps read the
     // same either way and the toggle would be inert.
@@ -93,8 +97,8 @@ describe("os awareness", () => {
   });
 
   it.each(["claude-code", "codex"] as const)("%s produces different commands per os", (agent) => {
-    const mac = agentSetupSteps(agent, { os: "mac", baseUrl: BASE_URL, apiKey: API_KEY });
-    const windows = agentSetupSteps(agent, { os: "windows", baseUrl: BASE_URL, apiKey: API_KEY });
+    const mac = agentSetupSteps(agent, { os: "mac", baseUrl: BASE_URL, apiKey: API_KEY }, t);
+    const windows = agentSetupSteps(agent, { os: "windows", baseUrl: BASE_URL, apiKey: API_KEY }, t);
 
     expect(mac[1].lines).not.toEqual(windows[1].lines);
     expect(windows[0].title).toBe("Open PowerShell");
@@ -109,7 +113,7 @@ describe("the env file is scoped to the plugin agents", () => {
   const shellCards = ["openclaw", "https-api"] as const;
 
   it.each(shellCards)("%s still exports the variables into the shell", (key) => {
-    const card = AGENT_CARDS.find((c) => c.key === key);
+    const card = CARDS.find((c) => c.key === key);
     const first = card?.buildSteps(BASE_URL, API_KEY, false, "mac")[0];
 
     expect(first?.codeToCopy).toBe(`export COGNEE_BASE_URL="${BASE_URL}"\nexport COGNEE_API_KEY="${API_KEY}"`);
@@ -117,14 +121,14 @@ describe("the env file is scoped to the plugin agents", () => {
   });
 
   it.each(shellCards)("%s exports through PowerShell syntax on Windows", (key) => {
-    const card = AGENT_CARDS.find((c) => c.key === key);
+    const card = CARDS.find((c) => c.key === key);
     const first = card?.buildSteps(BASE_URL, API_KEY, false, "windows")[0];
 
     expect(first?.codeToCopy).toBe(`$env:COGNEE_BASE_URL = "${BASE_URL}"\n$env:COGNEE_API_KEY = "${API_KEY}"`);
   });
 
   it.each(["openclaw", "api-mcp"] as const)("%s exports on the dashboard panel too", (key) => {
-    const first = getSteps(key, { baseUrl: BASE_URL, resolvedKey: API_KEY, isInitializing: false, os: "mac" })[0];
+    const first = getSteps(key, { baseUrl: BASE_URL, resolvedKey: API_KEY, isInitializing: false, os: "mac" }, t)[0];
 
     expect(first.codeToCopy).toBe(`export COGNEE_BASE_URL="${BASE_URL}"\nexport COGNEE_API_KEY="${API_KEY}"`);
     expect(first.codeToCopy).not.toContain(".cognee/.env");

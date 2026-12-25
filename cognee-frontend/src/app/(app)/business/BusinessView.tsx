@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { notifications } from "@mantine/notifications";
 import type { CogneeInstance } from "@/modules/instances/types";
@@ -46,6 +47,7 @@ import ScrollFadeContainer from "@/modules/business/panels/ScrollFadeContainer";
 import useSeedDatasetId from "@/modules/business/useSeedDatasetId";
 import { useFilter } from "@/ui/layout/FilterContext";
 import { useEntitySelection } from "@/modules/business/useEntitySelection";
+import { typeLabel } from "@/modules/business/structuredGraph";
 
 // Hidden for now: the explorer is built but not ready to ship in the Business view.
 const SHOW_STRUCTURED_EXPLORER = false;
@@ -61,6 +63,7 @@ interface BusinessViewProps {
 // before this ever mounts (see POD_DEPENDENT_PATHS), the same gate every
 // other pod-backed route uses.
 export default function BusinessView({ cogniInstance }: BusinessViewProps) {
+  const t = useTranslations("graph");
   // Held here because the two hooks below need it in opposite directions:
   // the scene's content layer decides whether to poll for graph growth from
   // it, and the live-updates hook - which is what learns it - needs the
@@ -191,7 +194,7 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
     hasNarratedFirstLoadRef.current = true;
     const brain = scene.brainState;
     narrate(
-      `this is your business — ${brain.typeNodes.length} kind${brain.typeNodes.length === 1 ? "" : "s"} of things across ${brain.sourceNames.length} source${brain.sourceNames.length === 1 ? "" : "s"} in this graph`,
+      t("overview", { kinds: brain.typeNodes.length, sources: brain.sourceNames.length }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene.brainState, scene.layerData]);
@@ -207,7 +210,10 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
       if (first) bySet[first] = (bySet[first] || 0) + 1;
     });
     const src = Object.keys(bySet).sort((a, b) => bySet[b] - bySet[a])[0];
-    const text = `cognify complete — ${newborn.length} new entities joined the model${src ? ` from ${src}` : ""}`;
+    const source = src ? sourceLabel(src, t) : null;
+    const text = source
+      ? t("grownFrom", { count: newborn.length, source })
+      : t("grown", { count: newborn.length });
     narrate(text, "#43D9E8");
     // A real state change gets its own dismissible toast, not just the
     // narration line — that line is shared with passive auto-insight tips
@@ -215,8 +221,10 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
     // was easy to mistake for one of those tips or miss once it faded
     // (COG-6233 UX audit).
     notifications.show({
-      title: "Cognify complete",
-      message: `${newborn.length} new ${newborn.length === 1 ? "entity" : "entities"} joined the model${src ? ` from ${src}` : ""}.`,
+      title: t("grownTitle"),
+      message: source
+        ? t("grownNoteFrom", { count: newborn.length, source })
+        : t("grownNote", { count: newborn.length }),
       color: "teal",
       autoClose: 5000,
     });
@@ -225,14 +233,14 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
     // the instant it happened; this keeps a short history of it.
     constructionLogSeq.current += 1;
     setConstructionLog((prev) => [
-      { id: `growth-${constructionLogSeq.current}`, text: `+${newborn.length} entities${src ? ` · ${src}` : ""}` },
+      { id: `growth-${constructionLogSeq.current}`, text: `+${t("entityCount", { count: newborn.length })}${source ? ` · ${source}` : ""}` },
       ...prev,
     ].slice(0, 30));
     if (src) {
       setFlashedSourceName(src);
       setTimeout(() => setFlashedSourceName((current) => (current === src ? null : current)), 2000);
     }
-  }, [narrate]);
+  }, [narrate, t]);
 
   const qa = useBusinessQaSurface(
     canvasRef,
@@ -348,7 +356,7 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
     // non-null off the governance layer alone, so counting from it while the new
     // dataset's graph is still in flight would report zero of everything.
     if (!scene.layerData[CONTENT_LAYER_ID] || !scene.brainState) return;
-    narrate(computeViewingNarration(pendingViewingDatasetId, governanceIndex, scene.brainState), "#43D9E8");
+    narrate(computeViewingNarration(pendingViewingDatasetId, governanceIndex, scene.brainState, t), "#43D9E8");
     setPendingViewingDatasetId(null);
     // governanceIndex is read but deliberately not a dependency — the gate
     // above (pendingViewingDatasetId matching the now-active dataset) is what
@@ -359,16 +367,16 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
   const clearSourceFocus = useCallback(() => {
     setFocusSets(null);
     setSelectedSourceName(null);
-    narrate("showing everything", "#7E8CA6");
+    narrate(t("showingAll"), "#7E8CA6");
     // Without this, the camera stayed wherever the focus lens had zoomed
     // it — clearing the lens then dumped the WHOLE graph back into that
     // same tight framing instead of recentering to show it properly
     // (COG-6233).
     canvasRef.current?.fit(true);
-  }, [narrate]);
+  }, [narrate, t]);
 
   const selectedSourceDetail = selectedSourceName && scene.brainState
-    ? computeSourceDetail(selectedSourceName, scene.brainState, encoding)
+    ? computeSourceDetail(selectedSourceName, scene.brainState, encoding, t)
     : null;
 
   // "Single point of failure" preview: what would become unreachable if
@@ -380,18 +388,18 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
       if (!scene.brainState) return;
       const result = computeWhatIfRemoval(entityId, scene.brainState.semanticLinks);
       if (!result.orphanedIds.size) {
-        narrate(`removing ${entityName} wouldn't disconnect anything, no single point of failure here`, "#56DB7D");
+        narrate(t("removalSafe", { name: entityName }), "#56DB7D");
         return;
       }
       const startedAt = performance.now();
       setSpotlight({ ids: result.orphanedIds, startedAt, until: startedAt + WHAT_IF_SPOTLIGHT_MS, source: "whatIf" });
       narrate(
-        `removing ${entityName} would split the model into ${result.islandCount} disconnected pieces, ${result.orphanedIds.size} record${result.orphanedIds.size === 1 ? "" : "s"} stranded`,
+        t("removalSplits", { name: entityName, pieces: result.islandCount, count: result.orphanedIds.size }),
         "#F5566B",
       );
       if (flyCamera) requestAnimationFrame(() => canvasRef.current?.focusOnIds(result.orphanedIds));
     },
-    [scene.brainState, setSpotlight, narrate],
+    [scene.brainState, setSpotlight, narrate, t],
   );
 
   return (
@@ -471,7 +479,7 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
           lands at exactly 10+15+4 = 29px — SearchBar (top-[29px]) and
           OperatorsRail's workspace card align to that same line. */}
       <div className="absolute left-2.5 top-2.5 z-10">
-        <div className="mb-1 px-1 text-[10px] leading-[15px] uppercase tracking-widest text-[#7E8CA6]">dataset</div>
+        <div className="mb-1 px-1 text-[10px] leading-[15px] uppercase tracking-widest text-[#7E8CA6]">{t("datasetLabel")}</div>
         {/* The index is already narrowed to the readable set; listState is
             what lets the dropdown say WHY it is empty — still loading, the
             list failed, or this caller may genuinely read nothing. */}
@@ -518,7 +526,7 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
               railTab === "sources" ? "border-[#43D9E8] text-[#E9EEF6]" : "border-transparent text-[#7E8CA6]"
             }`}
           >
-            sources
+            {t("sources")}
             {railTab !== "sources" && focusSets && <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-[#43D9E8]" />}
           </button>
           <button
@@ -528,7 +536,7 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
               railTab === "types" ? "border-[#43D9E8] text-[#E9EEF6]" : "border-transparent text-[#7E8CA6]"
             }`}
           >
-            types
+            {t("typesTitle")}
             {railTab !== "types" && focusTypes && <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-[#43D9E8]" />}
           </button>
         </div>
@@ -554,13 +562,13 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
                 if (!entityCount) {
                   const memberCount = scene.brainState?.setMemberCount[name] ?? 0;
                   narrate(
-                    `${sourceLabel(name)} has no extracted entities yet — ${memberCount} item${memberCount === 1 ? "" : "s"} not shown as a graph`,
+                    t("noEntitiesYet", { source: sourceLabel(name, t), count: memberCount }),
                     "#7E8CA6",
                   );
                   return;
                 }
                 setFocusSets(new Set([name]));
-                narrate(`showing only ${sourceLabel(name)} — ${entityCount} entities · click again for everything`, "#43D9E8");
+                narrate(t("onlySource", { source: sourceLabel(name, t), count: entityCount }), "#43D9E8");
                 // Without this, clicking a source only dimmed everyone else —
                 // invisible if the camera happened to be looking somewhere else
                 // already, which read as the click doing nothing at all.
@@ -582,13 +590,13 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
                 const clearing = Boolean(focusTypes && focusTypes.has(name) && focusTypes.size === 1);
                 if (clearing) {
                   setFocusTypes(null);
-                  narrate("showing everything again", "#7E8CA6");
+                  narrate(t("showingAllAgain"), "#7E8CA6");
                   return;
                 }
                 const typeNode = scene.brainState?.typeNodes.find((tn) => tn.name === name);
                 const count = typeNode?.members.length ?? 0;
                 setFocusTypes(new Set([name]));
-                narrate(`isolating ${count} ${name} node${count === 1 ? "" : "s"} · click again for everything`, "#43D9E8");
+                narrate(t("onlyType", { type: typeLabel(name, t), count }), "#43D9E8");
                 // Mirrors the sources handler above: without this, clicking a
                 // type only dimmed everyone else — invisible if the camera was
                 // looking elsewhere already. Worse here than for sources, since
@@ -618,12 +626,12 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
           <button
             type="button"
             onClick={qa.dismissPendingSearchEvent}
-            aria-label="dismiss"
+            aria-label={t("dismiss")}
             className="absolute right-2 top-1.5 text-[#7E8CA6] hover:text-[#E9EEF6]"
           >
             ✕
           </button>
-          <div className="pr-4 text-[12px] font-semibold text-[#F5A83C]">this graph just answered a question</div>
+          <div className="pr-4 text-[12px] font-semibold text-[#F5A83C]">{t("answered")}</div>
           <div className="mt-0.5 truncate text-[11.5px] text-[#7E8CA6]">
             &ldquo;{truncate(String(qa.pendingSearchEvent.question || ""), 60)}&rdquo;
           </div>
@@ -632,7 +640,7 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
             onClick={qa.playPendingSearchEvent}
             className="mt-1.5 cursor-pointer font-medium text-[#43D9E8] hover:underline"
           >
-            ▶ see what it used
+            ▶ {t("seeUsed")}
           </button>
         </div>
       )}
@@ -666,7 +674,7 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
           onClearPath={selection.clearPath}
           onSimulateRemoval={() => {
             if (!selection.selectedEntity) return;
-            runWhatIfRemoval(selection.selectedEntity.id, String(selection.selectedEntity.name || "this record"), true);
+            runWhatIfRemoval(selection.selectedEntity.id, String(selection.selectedEntity.name || t("thisRecord")), true);
           }}
         />
       ) : (
@@ -692,7 +700,7 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
           stays null forever, which otherwise pinned this "weaving…" overlay
           under the error state below with nothing left to wait for. */}
       {scene.activeDatasetId && (!scene.brainState || scene.isContentLoading) && !contentFailed && (
-        <BusinessLoading label="weaving your business model…" />
+        <BusinessLoading label={t("weavingModel")} />
       )}
       {/* No dataset selected is its own state, not an empty dataset — the
           auto-focus effect above normally picks the first brain, so this only
@@ -702,7 +710,7 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
           activeDatasetId is still null. Which of these messages is owed, and
           when none is, lives in noDatasetStateLabel — see its tests for the
           combinations. */}
-      {noDatasetLabel && <BusinessEmptyState label={noDatasetLabel} />}
+      {noDatasetLabel && <BusinessEmptyState label={t(noDatasetLabel)} />}
       {/* A failed graph fetch must never masquerade as "this dataset is
           empty" — without this branch a /visualize/json 500 rendered the
           cheerful no-content state below. Only when there's genuinely nothing
@@ -710,7 +718,7 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
           through a failed poll tick (see contentFailed), and covering it with
           this overlay blocked every interaction until a later tick succeeded. */}
       {scene.activeDatasetId && contentFailed && !hasGraphContent && (
-        <BusinessEmptyState label="couldn't load this dataset's graph — check your connection and try switching to it again" />
+        <BusinessEmptyState label={t("graphFailed")} />
       )}
       {/* The filament that used to draw a stray line to an empty source's
           territory is gated on this same "no entities, no links" condition
@@ -719,8 +727,8 @@ export default function BusinessView({ cogniInstance }: BusinessViewProps) {
         <BusinessEmptyState
           label={
             scene.brainState.sourceNames.length
-              ? "content ingested, nothing extracted into the graph yet. check back after processing finishes"
-              : "no content in this dataset yet"
+              ? t("nothingExtracted")
+              : t("noContent")
           }
         />
       )}

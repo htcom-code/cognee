@@ -2,6 +2,9 @@ import type { BrainState, SemanticLink, TypeNode } from "../sceneTypes";
 import type { BusinessGraphNode } from "../types";
 import { computeSourceDetail } from "../computeSourceDetail";
 import { createSourceEncoding, createTypeEncoding } from "../colorEncoding";
+import { englishTranslator } from "@/i18n/testing";
+
+const t = englishTranslator("graph");
 
 const noColors = createSourceEncoding({}, () => false);
 
@@ -56,12 +59,12 @@ describe("computeSourceDetail", () => {
       setEntityCount: { crm: 12 },
       setDocCount: { crm: 3 },
     });
-    const detail = computeSourceDetail("crm", brainState, createSourceEncoding({ crm: "#43D9E8" }, () => false));
+    const detail = computeSourceDetail("crm", brainState, createSourceEncoding({ crm: "#43D9E8" }, () => false), t);
     expect(detail).toMatchObject({ name: "crm", displayName: "crm", color: "#43D9E8", entityCount: 12, docCount: 3 });
   });
 
   it("falls back to the neutral gray when a source has no assigned color", () => {
-    const detail = computeSourceDetail("crm", baseBrainState(), noColors);
+    const detail = computeSourceDetail("crm", baseBrainState(), noColors, t);
     expect(detail.color).toBe("#7E8CA6");
   });
 
@@ -70,7 +73,7 @@ describe("computeSourceDetail", () => {
       const brainState = baseBrainState({
         typeNodes: [typeNode("Person", { crm: 3 }), typeNode("Company", { crm: 7 }), typeNode("Deal", { other: 5 })],
       });
-      const detail = computeSourceDetail("crm", brainState, noColors);
+      const detail = computeSourceDetail("crm", brainState, noColors, t);
       expect(detail.typeBreakdown).toEqual([
         { type: "Company", count: 7 },
         { type: "Person", count: 3 },
@@ -79,7 +82,7 @@ describe("computeSourceDetail", () => {
 
     it("caps the breakdown at 5 rows", () => {
       const typeNodes = Array.from({ length: 8 }, (_, i) => typeNode(`Type${i}`, { crm: i + 1 }));
-      const detail = computeSourceDetail("crm", baseBrainState({ typeNodes }), noColors);
+      const detail = computeSourceDetail("crm", baseBrainState({ typeNodes }), noColors, t);
       expect(detail.typeBreakdown.length).toBe(5);
     });
   });
@@ -90,7 +93,7 @@ describe("computeSourceDetail", () => {
         node("d1", { name: "invoice_2024.pdf", belongs_to_set: ["crm"] }),
         node("d2", { name: "unrelated.pdf", belongs_to_set: ["other"] }),
       ];
-      const detail = computeSourceDetail("crm", baseBrainState({ plumbingNodes }), noColors);
+      const detail = computeSourceDetail("crm", baseBrainState({ plumbingNodes }), noColors, t);
       expect(detail.documentNames).toEqual(["invoice_2024.pdf"]);
       expect(detail.documentTotal).toBe(1);
     });
@@ -99,14 +102,14 @@ describe("computeSourceDetail", () => {
       const plumbingNodes = Array.from({ length: 10 }, (_, i) =>
         node(`d${i}`, { name: `doc${i}.pdf`, belongs_to_set: ["crm"] }),
       );
-      const detail = computeSourceDetail("crm", baseBrainState({ plumbingNodes }), noColors);
+      const detail = computeSourceDetail("crm", baseBrainState({ plumbingNodes }), noColors, t);
       expect(detail.documentNames.length).toBe(6);
       expect(detail.documentTotal).toBe(10);
     });
 
     it("excludes plumbing nodes with no name even if they belong to the source", () => {
       const plumbingNodes = [node("d1", { belongs_to_set: ["crm"] })];
-      const detail = computeSourceDetail("crm", baseBrainState({ plumbingNodes }), noColors);
+      const detail = computeSourceDetail("crm", baseBrainState({ plumbingNodes }), noColors, t);
       expect(detail.documentNames).toEqual([]);
     });
   });
@@ -119,7 +122,7 @@ describe("computeSourceDetail", () => {
         c: node("c", { belongs_to_set: ["support"] }),
       };
       const semanticLinks = [link("a", "b", true), link("a", "c", true)];
-      const detail = computeSourceDetail("crm", baseBrainState({ byId, semanticLinks }), noColors);
+      const detail = computeSourceDetail("crm", baseBrainState({ byId, semanticLinks }), noColors, t);
       expect(detail.bridgeCount).toBe(2);
     });
 
@@ -129,7 +132,7 @@ describe("computeSourceDetail", () => {
         b: node("b", { belongs_to_set: ["marketing"] }),
       };
       const semanticLinks = [link("a", "b", false)];
-      const detail = computeSourceDetail("crm", baseBrainState({ byId, semanticLinks }), noColors);
+      const detail = computeSourceDetail("crm", baseBrainState({ byId, semanticLinks }), noColors, t);
       expect(detail.bridgeCount).toBe(0);
     });
 
@@ -139,7 +142,7 @@ describe("computeSourceDetail", () => {
         b: node("b", { belongs_to_set: ["support"] }),
       };
       const semanticLinks = [link("a", "b", true)];
-      const detail = computeSourceDetail("crm", baseBrainState({ byId, semanticLinks }), noColors);
+      const detail = computeSourceDetail("crm", baseBrainState({ byId, semanticLinks }), noColors, t);
       expect(detail.bridgeCount).toBe(0);
     });
 
@@ -149,7 +152,7 @@ describe("computeSourceDetail", () => {
         b: node("b", { belongs_to_set: ["crm", "marketing"] }),
       };
       const semanticLinks = [link("a", "b", true)];
-      const detail = computeSourceDetail("crm", baseBrainState({ byId, semanticLinks }), noColors);
+      const detail = computeSourceDetail("crm", baseBrainState({ byId, semanticLinks }), noColors, t);
       expect(detail.bridgeCount).toBe(1);
     });
   });

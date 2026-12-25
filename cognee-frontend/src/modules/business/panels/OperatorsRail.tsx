@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect } from "react";
 import type { ReadableGovernanceIndex, ReadableListState } from "../useGovernanceIndex";
 import { accessibleDatasetIds, userLabel } from "../useGovernanceIndex";
@@ -42,6 +43,7 @@ const memBadgeBase = "rounded px-1.5 py-0.5";
 export default function OperatorsRail({
   index, listState, onHoverPrincipal, focusedDatasetId, askingPrincipalId, onOpenSessionMemory,
 }: OperatorsRailProps) {
+  const t = useTranslations("graph");
   // Leaving a hovered row (unmount mid-hover: a dataset switch, a governance
   // refetch) fires no mouseleave, so the last reported principal stuck — and
   // with it the sources rail's ACL dim, permanently, with nothing on screen
@@ -88,7 +90,7 @@ export default function OperatorsRail({
   // "7/7" badge next to every single card would be noise, not signal.
   const restrictedReach = (principalId: string): string | null => {
     const reach = accessibleDatasetIds(index, principalId).size;
-    return reach < index.datasets.length ? `${reach}/${index.datasets.length} datasets` : null;
+    return reach < index.datasets.length ? t("reach", { count: `${reach}/${index.datasets.length}` }) : null;
   };
 
   // Access, or why there is none to show yet. Placed where the chip list would
@@ -106,7 +108,7 @@ export default function OperatorsRail({
     }
     return (
       <div className="mt-1.5 text-[9.5px] text-[#7E8CA6]">
-        access · {listState === "loading" ? "loading…" : "unavailable"}
+        {t("access")} · {t(listState === "loading" ? "loading" : "unavailable")}
       </div>
     );
   };
@@ -117,15 +119,15 @@ export default function OperatorsRail({
     // workspace card's mt-1 land the card's top edge at 10+15+4 = 29px, the
     // same line as the BrainSwitcher chip and the search bar.
     <div className="absolute right-0 top-0 bottom-24 w-[196px] overflow-y-auto p-2.5 text-xs text-[#E9EEF6]">
-      <div className="px-1 text-[10px] leading-[15px] uppercase tracking-widest text-[#7E8CA6]">operators</div>
+      <div className="px-1 text-[10px] leading-[15px] uppercase tracking-widest text-[#7E8CA6]">{t("operators")}</div>
       {showTenantCard && index.tenants[0] && (
         <div className="mt-1 rounded-[10px] border border-dashed border-[#2A3652] p-2.5 text-[#7E8CA6]">
-          <div>⌂ {String(index.tenants[0].name || "organization")}</div>
-          <div className="text-[10.5px]">{index.users.length} member{index.users.length === 1 ? "" : "s"}</div>
+          <div>⌂ {String(index.tenants[0].name || t("organization"))}</div>
+          <div className="text-[10.5px]">{t("members", { count: index.users.length })}</div>
         </div>
       )}
       {index.users.map((u) => {
-        const uLabel = userLabel(index, u);
+        const uLabel = userLabel(index, u, t);
         return (
           <div key={u.id} className="ml-4 mt-2">
             <div
@@ -141,9 +143,9 @@ export default function OperatorsRail({
                 <span className="min-w-0 truncate" title={uLabel}>{uLabel}</span>
                 <span
                   className={`${memBadgeBase} ml-auto shrink-0 border border-[#2A3652] text-[#E9EEF6]`}
-                  title="session memory — this user's own conversation history; distilled traces land as session_learnings"
+                  title={t("sessionHint")}
                 >
-                  session
+                  {t("session")}
                 </span>
               </div>
               {!ownsEverything(u.id) && restrictedReach(u.id) && (
@@ -152,7 +154,7 @@ export default function OperatorsRail({
               {!ownsEverything(u.id) && accessBlock(u.id, uLabel)}
             </div>
             {(agentsByOwner[u.id] || []).map((a) => {
-              const aLabel = String(a.name || "agent");
+              const aLabel = String(a.name || t("agent"));
               return (
                 <div
                   key={a.id}
@@ -168,20 +170,20 @@ export default function OperatorsRail({
                     <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-[#F5A83C]" />
                     <span className="min-w-0 truncate" title={aLabel}>{aLabel}</span>
                     <span className="ml-auto shrink-0 rounded bg-[#F5A83C] px-1 py-0.5 text-[8px] font-bold uppercase text-[#0E1526]">
-                      agent
+                      {t("agent")}
                     </span>
                   </div>
                   <div className="mt-1 flex flex-wrap items-center gap-1 text-[#7E8CA6]">
-                    memory:
+                    {t("memory")}
                     <span
                       className={`${memBadgeBase} border border-solid border-[#E9EEF6] text-[#E9EEF6]`}
-                      title="permanent memory — searches its datasets (with_memory)"
+                      title={t("permanentHint")}
                     >
-                      permanent
+                      {t("permanent")}
                     </span>
                     {restrictedReach(a.id) && <span className="ml-auto shrink-0">{restrictedReach(a.id)}</span>}
                   </div>
-                  {!ownsEverything(a.id) && accessBlock(a.id, `${aLabel} (agent)`)}
+                  {!ownsEverything(a.id) && accessBlock(a.id, t("agentName", { name: aLabel }))}
                 </div>
               );
             })}

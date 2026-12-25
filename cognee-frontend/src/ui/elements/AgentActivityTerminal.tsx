@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useState, useRef, useEffect } from "react";
 import ReactMarkdown from "react-markdown";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
@@ -224,6 +225,7 @@ export function AgentActivityTerminal({
   // falls back to firing its own recalls (dashboard demo path).
   onboardingDemo?: OnboardingDemoEntry[] | null;
 }) {
+  const tTime = useTranslations("time");
   const { userMe } = useUser();
   const logRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -843,7 +845,7 @@ export function AgentActivityTerminal({
                     <span style={{ color: "#CBA6F7", fontWeight: 700 }}>{label}</span>
                     {r.dataset_name && <span style={{ color: "#A6E3A1" }}>· {r.dataset_name}</span>}
                     <OutcomeBadge outcome={outcome} />
-                    {r.created_at && <span style={{ color: "#45475A" }}>· {timeAgo(r.created_at)}</span>}
+                    {r.created_at && <span style={{ color: "#45475A" }}>· {timeAgo(r.created_at, tTime)}</span>}
                   </div>
                 );
               }
@@ -864,7 +866,7 @@ export function AgentActivityTerminal({
                     <span style={{ color: statusColor, flexShrink: 0 }}>{statusLabel}</span>
                     {s.error_count > 0 && <span style={{ color: "#F38BA8", flexShrink: 0 }}>{s.error_count} error{s.error_count !== 1 ? "s" : ""}</span>}
                     {(sumTokens(s.tokens_in, s.tokens_out) ?? 0) > 0 && <span style={{ color: "#45475A", flexShrink: 0 }}>{sumTokens(s.tokens_in, s.tokens_out)?.toLocaleString()} tok</span>}
-                    {s.last_activity_at && <span style={{ color: "#45475A", flexShrink: 0 }}>{timeAgo(s.last_activity_at)}</span>}
+                    {s.last_activity_at && <span style={{ color: "#45475A", flexShrink: 0 }}>{timeAgo(s.last_activity_at, tTime)}</span>}
                     <span style={{ flex: 1, height: 1, background: "#2A2A3E", minWidth: 24 }} />
                   </div>
                 );
@@ -935,7 +937,7 @@ export function AgentActivityTerminal({
                     <span style={{ color: "#585B70" }}>{ev.kind === "agentQuery" ? ev.source : "recall"}</span>
                     <span style={{ color: "#A6E3A1", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 360 }}>&ldquo;{query}&rdquo;</span>
                     <OutcomeBadge outcome={outcome} />
-                    <span style={{ color: "#45475A", flexShrink: 0 }}>· {timeAgo(new Date(ts).toISOString())}</span>
+                    <span style={{ color: "#45475A", flexShrink: 0 }}>· {timeAgo(new Date(ts).toISOString(), tTime)}</span>
                   </div>
                   {/* Collapsed: one-line reason (the evidence summary). Expanded: full body. */}
                   {!open && reason && outcome !== "running" && (

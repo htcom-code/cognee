@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useRef, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { notifications } from "@mantine/notifications";
@@ -17,7 +18,7 @@ import {
 import { agentSummary } from "@/app/(app)/dashboard/agentSummary";
 import { dedupeByRunId } from "@/modules/sessions/getSessions";
 import { keyForChannel, lastSeenByAgent, runningAgents } from "@/modules/agents/getAgentConnections";
-import { AGENT_CARDS } from "@/modules/integrations/agentCards";
+import { agentCards } from "@/modules/integrations/agentCards";
 import { AgentSetupModal } from "@/ui/elements/AgentSetupModal";
 import { AgentHoverCard } from "./partials/redesign/AgentHoverCard";
 import { useTenantHourlyCosts } from "@/modules/billing/useTenantHourlyCosts";
@@ -56,6 +57,10 @@ const MAX_COVERAGE_ROWS = 4;
 const DATA_SOURCE_PROVIDERS = DATA_SOURCE_CARDS.map((card) => card.key);
 
 export default function OverviewPage(): React.ReactElement {
+  const t = useTranslations("overview");
+  const tCon = useTranslations("connectors");
+  const tAgents = useTranslations("agents");
+  const tTime = useTranslations("time");
   const { cogniInstance, isInitializing, serviceUrl, apiKey } = useCogniInstance();
   const { tenantReady, podUnreachable, wakeState, wakeStartedAt, tenant, isOwner, currentName } = useTenant();
   const { agents, datasets, selectedAgent, loading: filterLoading, agentsLoading, agentsError } = useFilter();
@@ -121,15 +126,15 @@ export default function OverviewPage(): React.ReactElement {
   useEffect(() => {
     if (!prevWorkspaceReady.current && workspaceReady) {
       notifications.show({
-        title: "Your workspace is ready",
-        message: "All features are now available.",
+        title: t("ready"),
+        message: t("readyNote"),
         color: "teal",
         autoClose: 5000,
       });
       trackEvent({ pageName: "Dashboard", eventName: "workspace_active" });
     }
     prevWorkspaceReady.current = workspaceReady;
-  }, [workspaceReady]);
+  }, [workspaceReady, t]);
 
   // Deliberately NOT `range`. The toggle is visually the Balance card's, but
   // feeding it here re-scoped every consumer of this feed behind the user's
@@ -230,6 +235,7 @@ export default function OverviewPage(): React.ReactElement {
     ...PERSISTENT_AGENT_DEFS,
     ...DYNAMIC_AGENT_DEFS.filter((d) => hasRegistered(sessions, connectedIntegrations, d.name)),
   ];
+  const setupCards = agentCards(tCon);
   const flowAgents: FlowAgent[] = visibleAgentDefs.map((d) => {
     const status = agentStatus(sessions, connectedIntegrations, d.name, loading);
     // Only the two plugin agents have a lastSeenByAgent entry (keyed by
@@ -238,14 +244,14 @@ export default function OverviewPage(): React.ReactElement {
     const integrationKey = keyForChannel(d.name);
     const lastSeenAt = (integrationKey && agentLastSeen[integrationKey]) ?? null;
     if (!integrationKey) {
-      return { name: d.name, logo: d.logo, status, tooltip: agentStatusTooltip(status, lastSeenAt, now) };
+      return { name: d.name, logo: d.logo, status, tooltip: agentStatusTooltip(status, lastSeenAt, now, tAgents, tTime) };
     }
     // The two plugin agents get the interactive hover card instead of a
     // plain tooltip — same agentSummary view model ConnectedAgentModal
     // builds its header from, so the two can't say something different
     // about the same agent.
     const summary = agentSummary(integrationKey, status !== "disconnected" && status !== "unknown", loading, connections, sessions, now, sessionsTruncated);
-    const cfg = AGENT_CARDS.find((c) => c.key === integrationKey);
+    const cfg = setupCards.find((c) => c.key === integrationKey);
     return {
       name: d.name,
       logo: d.logo,
@@ -268,7 +274,7 @@ export default function OverviewPage(): React.ReactElement {
   // built yet live in the Integrations page's notify-me list, not here — the
   // graph never advertises a source nobody can connect.
   const flowSources: FlowSource[] = [
-    { name: "Company Dataset", logo: "company-brain", status: datasets.length > 0 ? "connected" : "disconnected" },
+    { name: t("companyDataset"), logo: "company-brain", status: datasets.length > 0 ? "connected" : "disconnected" },
     ...shownCards.flatMap((card): FlowSource[] => {
       const status = sourceStatuses[card.key];
       // A connector this deployment does not ship draws no node at all: a
@@ -331,7 +337,7 @@ export default function OverviewPage(): React.ReactElement {
         {/* Greeting — standard page-header type (matches every other page). */}
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
           <h1 style={{ ...FONT, margin: 0, fontSize: 20, fontWeight: 300, color: T.text, lineHeight: "28px" }}>
-            {greetingForTime()}{greetingName ? `, ${greetingName}` : ""}
+            {greetingName ? t(`greetingName.${partOfDay()}`, { name: greetingName }) : t(`greeting.${partOfDay()}`)}
           </h1>
           {selectedAgent && (
             <span style={{ ...FONT, background: "var(--color-cognee-lavender-tint-10)", borderRadius: 100, padding: "2px 10px", fontSize: 11, fontWeight: 500, color: T.lavender }}>
@@ -352,7 +358,7 @@ export default function OverviewPage(): React.ReactElement {
 
         {/* Get started — collapsed connection strip */}
         <GetStartedBar
-          subtitle="Connect your AI agents to give them persistent memory"
+          subtitle={t("getStartedNote")}
           connectors={connectedAgentCount}
           connectorsLoading={connectorsLoading}
         >
@@ -374,9 +380,9 @@ export default function OverviewPage(): React.ReactElement {
         {/* Overview header — the range toggle lives in the Balance card, which
             is the only panel whose figures it scopes. */}
         <div>
-          <h2 style={{ ...FONT, margin: 0, fontSize: 19, fontWeight: 600, color: T.text, letterSpacing: "-0.01em" }}>Overview</h2>
+          <h2 style={{ ...FONT, margin: 0, fontSize: 19, fontWeight: 600, color: T.text, letterSpacing: "-0.01em" }}>{t("title")}</h2>
           <p style={{ ...FONT, margin: "5px 0 0", fontSize: 13, color: T.muted }}>
-            Balance, spend, and usage across your workspace
+            {t("subtitle")}
           </p>
         </div>
 
@@ -399,7 +405,7 @@ export default function OverviewPage(): React.ReactElement {
 
         {activeAgentCardKey && (
           <AgentSetupModal
-            cards={AGENT_CARDS}
+            cards={setupCards}
             connectedKeys={connectedIntegrations}
             activeKey={activeAgentCardKey}
             onClose={() => setActiveAgentCardKey(null)}
@@ -460,20 +466,18 @@ export default function OverviewPage(): React.ReactElement {
             to `waitForPodReady` giving up at mount, not to a 500 afterwards. */}
         {telemetryError && (
           <div role="alert" style={{ ...FONT, fontSize: 12, color: T.red }}>
-            Couldn&apos;t load workspace activity, so the panels above may be
-            incomplete or empty. We&apos;ll keep trying in the background.
+            {t("telemetryFailed")}
           </div>
         )}
 
         {!telemetryError && sessionsFailed && (
           <div role="alert" style={{ ...FONT, fontSize: 12, color: T.amber }}>
-            Sessions couldn&apos;t be loaded, so activity from before your workspace
-            started recording operations is missing from these panels.
+            {t("sessionsFailed")}
           </div>
         )}
 
         {dataLoading && (
-          <div style={{ ...FONT, fontSize: 11, color: T.faint }}>refreshing telemetry…</div>
+          <div style={{ ...FONT, fontSize: 11, color: T.faint }}>{t("refreshing")}</div>
         )}
 
         {upload.showUploadDoneModal && (
@@ -490,9 +494,9 @@ export default function OverviewPage(): React.ReactElement {
   );
 }
 
-function greetingForTime(): string {
+function partOfDay(): "morning" | "afternoon" | "evening" {
   const h = new Date().getHours();
-  if (h < 12) return "Good morning";
-  if (h < 18) return "Good afternoon";
-  return "Good evening";
+  if (h < 12) return "morning";
+  if (h < 18) return "afternoon";
+  return "evening";
 }

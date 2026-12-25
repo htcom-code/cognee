@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React from "react";
 import type { PipelineRun, SessionRow } from "@/modules/sessions/getSessions";
 import type { Agent, Dataset } from "@/ui/layout/FilterContext";
@@ -32,14 +33,15 @@ interface ActivityPanelProps {
 }
 
 export function ActivityPanel(_props: ActivityPanelProps): React.ReactElement {
+  const t = useTranslations("cloudOnly");
   return (
-    <AsciiFrame label="Activity" minHeight={260}>
+    <AsciiFrame label={t("features.activity")} minHeight={260}>
       <div style={{ flex: 1, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 10, textAlign: "center", padding: 20 }}>
         <span style={{ ...FONT, fontSize: 14, fontWeight: 500, color: T.text }}>
-          Activity is a Cognee Cloud feature
+          {t("isCloud", { feature: t("features.activity") })}
         </span>
         <span style={{ ...FONT, fontSize: 13, color: T.muted, maxWidth: 320 }}>
-          Build your own dashboard from the API, or use the hosted one in Cognee Cloud.
+          {t("note")}
         </span>
         <a
           href="https://www.cognee.ai"
@@ -47,7 +49,7 @@ export function ActivityPanel(_props: ActivityPanelProps): React.ReactElement {
           rel="noopener noreferrer"
           style={{ ...FONT, marginTop: 4, background: T.lavender, color: "#000000", borderRadius: 8, padding: "8px 20px", fontSize: 13, fontWeight: 600, textDecoration: "none" }}
         >
-          Open Cognee Cloud
+          {t("open")}
         </a>
       </div>
     </AsciiFrame>

@@ -18,7 +18,7 @@ import {
 } from "@/modules/searchHistory/conversations";
 import { readSearchState, updateSearchState, type SearchState } from "@/modules/searchHistory/conversationStore";
 import { useSearchState } from "@/modules/searchHistory/useSearchState";
-import { normalizeResults, type SearchResultItem } from "@/modules/searchHistory/normalizeResults";
+import { NO_RESULTS_TEXT, normalizeResults, type SearchResultItem } from "@/modules/searchHistory/normalizeResults";
 import { readHistoryCache, writeHistoryCache } from "@/modules/searchHistory/historyCache";
 import { readCodeConversations, writeCodeConversations } from "@/modules/searchHistory/codeConversations";
 import { listSearchSessions, getSessionDetail, SEARCH_SESSION_PREFIX } from "@/modules/sessions/getSessions";
@@ -34,6 +34,7 @@ import HistorySkeleton from "./partials/HistorySkeleton";
 import MarkdownContent from "./partials/MarkdownContent";
 import SearchTypeSelector from "./partials/SearchTypeSelector";
 import type en from "@/i18n/messages/en.json";
+import { errorText } from "@/i18n/errorText";
 
 // Conversations ARE backend sessions: the conversation id doubles as the
 // session_id sent with every recall, so the backend records each Q&A and the
@@ -85,6 +86,8 @@ function SendIcon({ active }: { active: boolean }) {
 // ── Main ──
 
 export default function SearchPage() {
+  const tCode = useTranslations("codeSearch");
+  const tErr = useTranslations("errors");
   const t = useTranslations("search");
   const { cogniInstance, isInitializing } = useCogniInstance();
   const { hasAccess, tenantReady } = useTenant();
@@ -349,7 +352,7 @@ export default function SearchPage() {
         // A lookup in the code graph, not a question put to a model: nothing
         // streams, and the pod has no turn to record, so the conversation is
         // kept in this browser instead (codeConversations.ts).
-        const content = await answerCodeQuestion(cogniInstance, query, searchDatasetIds);
+        const content = await answerCodeQuestion(cogniInstance, query, searchDatasetIds, tCode);
         patchAnswer((m) => ({ ...m, content, dataset: effectiveDataset?.name, loading: false, stage: undefined }));
         return;
       }
@@ -383,7 +386,7 @@ export default function SearchPage() {
           conversations: dropMessage(state.conversations, convoId, loadingMsg.id),
         }));
       } else {
-        const content = err instanceof Error ? err.message : t("failed");
+        const content = err instanceof Error ? errorText(err.message, tErr) : t("failed");
         patchAnswer((m) => ({ ...m, content, loading: false, stage: undefined, error: true }));
       }
     } finally {
@@ -583,7 +586,7 @@ export default function SearchPage() {
                             {msg.dataset}
                           </span>
                         )}
-                        <MarkdownContent text={msg.content} />
+                        <MarkdownContent text={msg.content === NO_RESULTS_TEXT ? t("noResults") : msg.content} />
                       </>
                     )}
                   </div>

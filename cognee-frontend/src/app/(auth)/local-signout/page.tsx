@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Button, Flex, Text, Title } from "@mantine/core";
 
@@ -29,6 +30,7 @@ function signOut(): Promise<boolean> {
  * page as if the sign-out had worked.
  */
 export default function LocalSignOutPage() {
+  const t = useTranslations("signOut");
   const [attempt, setAttempt] = useState(1);
   const [failedAttempt, setFailedAttempt] = useState(0);
 
@@ -44,10 +46,10 @@ export default function LocalSignOutPage() {
       <Flex className="flex-1 flex-col items-center justify-center px-6">
         <AuthCard>
           <Title order={2} className="!text-[1.75rem] !font-light !text-[#EDECEA]">
-            Sign-out failed
+            {t("title")}
           </Title>
           <Text role="alert" size="sm" className="!text-center" style={{ color: "#FCA5A5" }}>
-            You are still signed in: the backend at {getLocalApiUrl()} did not confirm the sign-out.
+            {t("stillSignedIn", { url: getLocalApiUrl() })}
           </Text>
           <Button
             loading={failedAttempt < attempt}
@@ -55,7 +57,7 @@ export default function LocalSignOutPage() {
             h="3rem"
             className="!w-full !rounded-full !bg-[#BC9BFF] !text-[#1e1e1c] hover:!bg-[#A87CFF] !transition-colors !border-none"
           >
-            <Text size="sm" fw={500}>Try again</Text>
+            <Text size="sm" fw={500}>{t("tryAgain")}</Text>
           </Button>
         </AuthCard>
       </Flex>

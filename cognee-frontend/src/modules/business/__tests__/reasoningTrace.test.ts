@@ -1,5 +1,8 @@
 import type { BusinessEntity, SemanticLink } from "../sceneTypes";
 import { buildReasoningTrace } from "../reasoningTrace";
+import { englishTranslator } from "@/i18n/testing";
+
+const t = englishTranslator("graph");
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -20,24 +23,24 @@ function entityById(...entities: BusinessEntity[]): Record<string, BusinessEntit
 describe("buildReasoningTrace", () => {
   describe("guard clauses", () => {
     it("returns an empty trace for an empty id set", () => {
-      const steps = buildReasoningTrace(new Set(), [], {});
+      const steps = buildReasoningTrace(new Set(), [], {}, t);
       expect(steps).toEqual([]);
     });
   });
 
   describe("single id", () => {
     it("returns one step narrating the sole id by name", () => {
-      const steps = buildReasoningTrace(new Set(["A"]), [], entityById(entity("A", { name: "Acme Robotics" })));
+      const steps = buildReasoningTrace(new Set(["A"]), [], entityById(entity("A", { name: "Acme Robotics" })), t);
       expect(steps).toEqual([{ id: "A", narration: "following the trail: Acme Robotics" }]);
     });
 
     it("falls back to type when the entity has no name", () => {
-      const steps = buildReasoningTrace(new Set(["A"]), [], entityById(entity("A", { type: "Organization" })));
+      const steps = buildReasoningTrace(new Set(["A"]), [], entityById(entity("A", { type: "Organization" })), t);
       expect(steps[0].narration).toBe("following the trail: Organization");
     });
 
     it("falls back to a generic label when the entity has neither name nor type", () => {
-      const steps = buildReasoningTrace(new Set(["A"]), [], {});
+      const steps = buildReasoningTrace(new Set(["A"]), [], {}, t);
       expect(steps[0].narration).toBe("following the trail: an unnamed record");
     });
   });
@@ -47,7 +50,7 @@ describe("buildReasoningTrace", () => {
       // B is the hub (2 edges within the id set); A and C each have 1.
       const links = [link("A", "B"), link("B", "C")];
       const ids = entityById(entity("A", { name: "A" }), entity("B", { name: "B" }), entity("C", { name: "C" }));
-      const steps = buildReasoningTrace(new Set(["A", "B", "C"]), links, ids);
+      const steps = buildReasoningTrace(new Set(["A", "B", "C"]), links, ids, t);
       expect(steps[0].id).toBe("B");
     });
   });
@@ -58,7 +61,7 @@ describe("buildReasoningTrace", () => {
       // because A is the only degree-1 endpoint tied for root with C, and ties
       // resolve to whichever the reduce sees first — assert on reachability/order instead.
       const links = [link("A", "B"), link("B", "C")];
-      const steps = buildReasoningTrace(new Set(["C", "B", "A"]), links, {});
+      const steps = buildReasoningTrace(new Set(["C", "B", "A"]), links, {}, t);
       const order = steps.map((s) => s.id);
       // B must come immediately before or after each of its neighbors in a valid walk;
       // since B is the unique hub (degree 2) it must be visited before both leaves.
@@ -71,14 +74,14 @@ describe("buildReasoningTrace", () => {
       const steps = buildReasoningTrace(
         new Set(["A", "B"]),
         links,
-        entityById(entity("A", { name: "Elena Cruz" }), entity("B", { name: "Meridian Dynamics" })),
+        entityById(entity("A", { name: "Elena Cruz" }), entity("B", { name: "Meridian Dynamics" })), t,
       );
       expect(steps[1].narration).toBe("→ works_at → Meridian Dynamics");
     });
 
     it("omits the relation arrow label when the connecting edge has none", () => {
       const links = [link("A", "B")];
-      const steps = buildReasoningTrace(new Set(["A", "B"]), links, entityById(entity("B", { name: "B" })));
+      const steps = buildReasoningTrace(new Set(["A", "B"]), links, entityById(entity("B", { name: "B" })), t);
       expect(steps[1].narration).toBe("→ B");
     });
   });
@@ -86,13 +89,13 @@ describe("buildReasoningTrace", () => {
   describe("disconnected ids", () => {
     it("still appends an id with no edge into the walked component, as a trailing step", () => {
       const links = [link("A", "B")];
-      const steps = buildReasoningTrace(new Set(["A", "B", "ISOLATED"]), links, {});
+      const steps = buildReasoningTrace(new Set(["A", "B", "ISOLATED"]), links, {}, t);
       expect(steps.map((s) => s.id)).toContain("ISOLATED");
     });
 
     it("ignores edges where the other endpoint is outside the id set", () => {
       const links = [link("A", "B"), link("B", "OUTSIDE")];
-      const steps = buildReasoningTrace(new Set(["A", "B"]), links, {});
+      const steps = buildReasoningTrace(new Set(["A", "B"]), links, {}, t);
       expect(steps.map((s) => s.id)).toEqual(expect.arrayContaining(["A", "B"]));
       expect(steps.map((s) => s.id)).not.toContain("OUTSIDE");
     });
@@ -102,7 +105,7 @@ describe("buildReasoningTrace", () => {
     it("caps the walk at 8 steps even when more ids contributed to the answer", () => {
       const ids = Array.from({ length: 12 }, (_, i) => `n${i}`);
       const links = ids.slice(0, -1).map((id, i) => link(id, ids[i + 1]));
-      const steps = buildReasoningTrace(new Set(ids), links, {});
+      const steps = buildReasoningTrace(new Set(ids), links, {}, t);
       expect(steps.length).toBe(8);
     });
   });
