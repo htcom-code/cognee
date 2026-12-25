@@ -6,12 +6,14 @@ import {
   InsufficientCreditsProcessingError,
 } from "@/modules/datasets/pollDatasetStatus";
 
+const tErr = englishTranslator("errors");
+
 describe("describeProcessingError", () => {
   describe("when the error is a DatasetProcessingTimeoutError", () => {
     it("returns isTimeout true and a 'still building' message", () => {
       const error = new DatasetProcessingTimeoutError("dataset-1", 600000);
 
-      const result = describeProcessingError(error, englishTranslator("upload"));
+      const result = describeProcessingError(error, englishTranslator("upload"), tErr);
 
       expect(result.isTimeout).toBe(true);
       expect(result.title).toBe("Still building");
@@ -23,7 +25,7 @@ describe("describeProcessingError", () => {
     it("returns isTimeout false and includes the error message", () => {
       const error = new DatasetProcessingError("dataset-1", "DATASET_PROCESSING_ERRORED");
 
-      const result = describeProcessingError(error, englishTranslator("upload"));
+      const result = describeProcessingError(error, englishTranslator("upload"), tErr);
 
       expect(result.isTimeout).toBe(false);
       expect(result.title).toBe("Knowledge graph build failed");
@@ -35,7 +37,7 @@ describe("describeProcessingError", () => {
     it("explains the budget stop instead of a generic failure", () => {
       const error = new InsufficientCreditsProcessingError("dataset-1", "DATASET_PROCESSING_ERRORED");
 
-      const result = describeProcessingError(error, englishTranslator("upload"));
+      const result = describeProcessingError(error, englishTranslator("upload"), tErr);
 
       expect(result.isInsufficientCredits).toBe(true);
       expect(result.isTimeout).toBe(false);
@@ -46,7 +48,7 @@ describe("describeProcessingError", () => {
 
   describe("when the error is not an Error instance", () => {
     it("stringifies the value into the message", () => {
-      const result = describeProcessingError("network down", englishTranslator("upload"));
+      const result = describeProcessingError("network down", englishTranslator("upload"), tErr);
 
       expect(result.isTimeout).toBe(false);
       expect(result.message).toContain("network down");

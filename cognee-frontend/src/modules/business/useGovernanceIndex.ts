@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import type { BusinessGraphNode, VisualizationPayload } from "./types";
+import type { Translator } from "@/i18n/types";
 
 export interface AccessSlot {
   owns: boolean;
@@ -147,8 +148,8 @@ export function accessibleDatasetIds(index: GovernanceIndex, principalId: string
   return new Set(Object.keys(index.access[principalId] || {}));
 }
 
-export function permissionCode(slot: AccessSlot): string {
-  if (slot.owns) return "owner";
+export function permissionCode(slot: AccessSlot, t: Translator<"graph">): string {
+  if (slot.owns) return t("owner");
   const p = slot.perms;
   const code = (p.has("read") ? "R" : "") + (p.has("write") ? "W" : "") +
     (p.has("share") ? "S" : "") + (p.has("delete") ? "D" : "");
@@ -165,15 +166,15 @@ export function permissionCode(slot: AccessSlot): string {
 // fragment. Distinct from a real display name ("Jane Doe") or email.
 const RAW_PRINCIPAL_ID_RE = /^\w+:[0-9a-f-]+$/i;
 
-export function userLabel(index: GovernanceIndex, user: BusinessGraphNode): string {
-  if (index.users.length === 1) return "you";
+export function userLabel(index: GovernanceIndex, user: BusinessGraphNode, t: Translator<"graph">): string {
+  if (index.users.length === 1) return t("you");
   const name = String(user.name || "");
   // Only the raw-id case has nothing real to show — fall back to a stable
   // "member N" (by position in the users list) rather than echoing an
   // internal id. Anything else (a full email, a display name) is shown as-is.
   if (!name || RAW_PRINCIPAL_ID_RE.test(name)) {
     const position = index.users.findIndex((u) => u.id === user.id);
-    return `member ${position + 1}`;
+    return t("memberName", { position: position + 1 });
   }
   return name;
 }

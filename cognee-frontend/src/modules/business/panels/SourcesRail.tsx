@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Tooltip } from "@mantine/core";
 import { sourceLabel, sourceTooltipLabel } from "../computeBrainState";
 import type { BrainState } from "../sceneTypes";
@@ -57,6 +58,7 @@ interface SourceCardProps {
 function SourceCard({
   name, brainState, encoding, focused, dimmed, flashSourceName, registerCardRef, onToggleFocus,
 }: SourceCardProps) {
+  const t = useTranslations("graph");
   const entities = brainState.setEntityCount[name] ?? 0;
   const docs = brainState.setDocCount[name] ?? 0;
   const members = brainState.setMemberCount[name] ?? 0;
@@ -84,18 +86,18 @@ function SourceCard({
           sourceTooltipLabel, not sourceLabel: labelling it with the same
           string the card already displays made the hover a no-op and left
           the raw source name unreachable. */}
-      <Tooltip label={sourceTooltipLabel(name)} openDelay={200} withinPortal>
-        <div className="truncate font-semibold text-[#E9EEF6]">{sourceLabel(name)}</div>
+      <Tooltip label={sourceTooltipLabel(name, t)} openDelay={200} withinPortal>
+        <div className="truncate font-semibold text-[#E9EEF6]">{sourceLabel(name, t)}</div>
       </Tooltip>
       <div
         className="truncate text-[11px] text-[#7E8CA6]"
-        title="entities = concepts extracted from this source; items = source documents/records ingested"
+        title={t("countsHint")}
       >
         {entities
-          ? `${entities} entities · ${docs} item${docs === 1 ? "" : "s"}`
+          ? `${t("entityCount", { count: entities })} · ${t("items", { count: docs })}`
           : members
-            ? `${members} item${members === 1 ? "" : "s"}`
-            : "weaving…"}
+            ? t("items", { count: members })
+            : t("weaving")}
       </div>
     </button>
   );
@@ -115,8 +117,9 @@ interface SourceChipProps {
 // (businessFilaments.ts) only threads a line to sources it has a card ref
 // for, so a chip's source simply never gets one, not just a hidden one.
 function SourceChip({ name, count, color, focused, dimmed, onToggleFocus }: SourceChipProps) {
+  const t = useTranslations("graph");
   return (
-    <Tooltip label={sourceTooltipLabel(name)} openDelay={200} withinPortal>
+    <Tooltip label={sourceTooltipLabel(name, t)} openDelay={200} withinPortal>
       <button
         type="button"
         onClick={() => onToggleFocus(name)}
@@ -124,7 +127,7 @@ function SourceChip({ name, count, color, focused, dimmed, onToggleFocus }: Sour
            nothing else — Mantine's Tooltip renders into a portal and supplies
            no accessible name, so without this the control is announced as an
            unlabelled button. */
-        aria-label={sourceLabel(name)}
+        aria-label={sourceLabel(name, t)}
         className={`bv-motion flex h-6 min-w-[24px] items-center justify-center gap-1 rounded-full border px-1.5 text-[10px] text-[#E9EEF6] transition-[transform,opacity,border-color] duration-500 hover:-translate-y-0.5 ${
           focused ? "border-[#E9EEF6]" : "border-[#2A3652]"
         } bg-[#1A2438] ${dimmed ? "opacity-25" : ""}`}
@@ -143,6 +146,7 @@ function SourceChip({ name, count, color, focused, dimmed, onToggleFocus }: Sour
 export default function SourcesRail({
   brainState, encoding, focusSets, onToggleFocus, registerCardRef, flashSourceName, reachableByHoveredPrincipal = true,
 }: SourcesRailProps) {
+  const t = useTranslations("graph");
   if (!brainState || !brainState.sourceNames.length) return null;
   const { sourceNames } = brainState;
 
@@ -164,7 +168,7 @@ export default function SourcesRail({
 
   return (
     <div className="p-2.5">
-      <div className="px-1 text-[10px] uppercase tracking-widest text-[#7E8CA6]">sources</div>
+      <div className="px-1 text-[10px] uppercase tracking-widest text-[#7E8CA6]">{t("sources")}</div>
       <div className="mt-2 flex flex-col gap-2">
         {cardNames.map((name) => (
           <SourceCard

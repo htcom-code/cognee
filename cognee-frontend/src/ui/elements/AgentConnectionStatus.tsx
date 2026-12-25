@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, type ReactElement } from "react";
 import type { CogneeInstance } from "@/modules/instances/types";
 import { agentDisplayName } from "@/modules/agents/getAgentConnections";
@@ -43,6 +44,8 @@ export function AgentConnectionStatus({
   track?: (params: TrackEventParams) => void;
   onConnectedChange?: (connected: boolean) => void;
 }): ReactElement {
+  const t = useTranslations("agents");
+  const tTime = useTranslations("time");
   const name = agentDisplayName(agent);
   const state = useAgentConnectionState(agent, cogniInstance, true);
 
@@ -80,33 +83,32 @@ export function AgentConnectionStatus({
     <div role="status" aria-live="polite" style={{ marginTop: 12, fontSize: 13, lineHeight: 1.6 }}>
       {state.connectedVia ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-          <span style={{ color: GREEN }}>✓ Connected</span>
-          {state.firstMemorySaved && <span style={{ color: GREEN }}>✓ First memory saved</span>}
+          <span style={{ color: GREEN }}>✓ {t("connected")}</span>
+          {state.firstMemorySaved && <span style={{ color: GREEN }}>✓ {t("firstMemory")}</span>}
           {state.running ? (
             <span style={{ color: MUTED }}>
-              Running{state.lastSeenAt && `, last activity ${timeAgo(state.lastSeenAt)}`}
+              {t("sessionRunning")}{state.lastSeenAt && `, ${t("lastActivity", { time: timeAgo(state.lastSeenAt, tTime) })}`}
             </span>
           ) : (
-            state.lastSeenAt && <span style={{ color: MUTED }}>Last seen {timeAgo(state.lastSeenAt)}</span>
+            state.lastSeenAt && <span style={{ color: MUTED }}>{t("lastSeenStart", { time: timeAgo(state.lastSeenAt, tTime) })}</span>
           )}
         </div>
       ) : state.expired ? (
         <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
-          <span style={{ color: TEXT }}>Not seeing {name} yet</span>
+          <span style={{ color: TEXT }}>{t("notSeen", { name })}</span>
           <span style={{ color: MUTED }}>
-            Common causes: {name} was not restarted after installing the plugin, or the base URL / API key in
-            ~/.cognee/.env is wrong.
+            {t("notSeenCauses", { name })}
           </span>
           <button
             type="button"
             onClick={state.retry}
             style={{ marginTop: 4, padding: 0, background: "none", border: "none", color: TEXT, textDecoration: "underline", cursor: "pointer", font: "inherit" }}
           >
-            Check again
+            {t("checkAgain")}
           </button>
         </div>
       ) : (
-        <span style={{ color: MUTED }}>Waiting for {name} to start...</span>
+        <span style={{ color: MUTED }}>{t("waiting", { name })}</span>
       )}
     </div>
   );

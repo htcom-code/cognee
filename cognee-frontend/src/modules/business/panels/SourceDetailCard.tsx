@@ -1,6 +1,8 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { SourceDetail } from "../computeSourceDetail";
+import { typeLabel } from "@/modules/business/structuredGraph";
 
 interface SourceDetailCardProps {
   detail: SourceDetail | null;
@@ -13,6 +15,7 @@ interface SourceDetailCardProps {
 // the same right-side slot NodePanel uses — BusinessView renders at most
 // one of the two, entity selection taking priority.
 export default function SourceDetailCard({ detail, onClose }: SourceDetailCardProps) {
+  const t = useTranslations("graph");
   if (!detail) return null;
 
   return (
@@ -27,19 +30,19 @@ export default function SourceDetailCard({ detail, onClose }: SourceDetailCardPr
         </button>
       </div>
       <div className="mt-1 text-xs text-[#7E8CA6]">
-        {detail.entityCount} entities · {detail.docCount} document{detail.docCount === 1 ? "" : "s"}
+        {t("entityCount", { count: detail.entityCount })} · {t("documents", { count: detail.docCount })}
         {detail.bridgeCount
-          ? ` · bridges to ${detail.bridgeCount} other source${detail.bridgeCount === 1 ? "" : "s"}`
+          ? ` · ${t("bridges", { count: detail.bridgeCount })}`
           : ""}
       </div>
 
       {detail.typeBreakdown.length > 0 && (
         <>
-          <div className="mt-3 text-xs uppercase tracking-wide text-[#7E8CA6]">kinds of things</div>
+          <div className="mt-3 text-xs uppercase tracking-wide text-[#7E8CA6]">{t("kinds")}</div>
           <ul className="mt-1 flex flex-col gap-1">
             {detail.typeBreakdown.map((row) => (
               <li key={row.type} className="flex items-center justify-between gap-2 text-xs">
-                <span className="truncate">{row.type}</span>
+                <span className="truncate">{typeLabel(row.type, t)}</span>
                 <span className="shrink-0 text-[#7E8CA6]">{row.count}</span>
               </li>
             ))}
@@ -50,9 +53,9 @@ export default function SourceDetailCard({ detail, onClose }: SourceDetailCardPr
       {detail.documentNames.length > 0 && (
         <>
           <div className="mt-3 text-xs uppercase tracking-wide text-[#7E8CA6]">
-            records
+            {t("recordsTitle")}
             {detail.documentTotal > detail.documentNames.length
-              ? ` (${detail.documentNames.length} of ${detail.documentTotal})`
+              ? ` (${t("someOf", { shown: detail.documentNames.length, total: detail.documentTotal })})`
               : ""}
           </div>
           <ul className="mt-1 flex flex-col gap-1">

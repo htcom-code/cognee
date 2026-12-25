@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { withBasePath } from "@/utils/withBasePath";
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -9,7 +10,7 @@ import type { AgentIntegrationKey } from "@/modules/agents/getAgentConnections";
 import Modal from "@/ui/elements/Modal/Modal";
 import { OsToggle } from "@/ui/elements/OsToggle";
 import { useOsPreference } from "@/ui/layout/OsPreferenceContext";
-import { CARDS_CFG, getSteps } from "./agentConnectionSteps";
+import { cardsCfg, getSteps } from "./agentConnectionSteps";
 import type { AciAgentKey } from "./agentConnectionSteps";
 import { AciCard } from "./AciCard";
 import { AciStepRow } from "./AciStepRow";
@@ -49,6 +50,8 @@ export function AgentConnectionSection({
   runningAgents,
   connectionsLoading = false,
 }: AgentConnectionSectionProps): React.ReactElement {
+  const t = useTranslations("overview");
+  const tCon = useTranslations("connectors");
   const router = useRouter();
   const { os } = useOsPreference();
   const [activeKey, setActiveKey] = useState<AciAgentKey | null>(null);
@@ -84,8 +87,9 @@ export function AgentConnectionSection({
   }
 
   const popupOpen = activeKey !== null && activeKey !== "upload";
-  const activeCfg = CARDS_CFG.find((c) => c.key === activeKey);
-  const activeSteps = activeKey ? getSteps(activeKey, stepOpts) : [];
+  const cards = cardsCfg(t);
+  const activeCfg = cards.find((c) => c.key === activeKey);
+  const activeSteps = activeKey ? getSteps(activeKey, stepOpts, tCon) : [];
   const currentStep = activeKey ? (stepIndexMap[activeKey] ?? 0) : 0;
 
   // claude-code/codex never reach this popup (handleCardClick routes them to
@@ -125,12 +129,12 @@ export function AgentConnectionSection({
             <img src={logoSrc} alt={activeCfg.name} style={{ width: 24, height: 24, objectFit: "contain", flexShrink: 0 }} />
           )}
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div id="aci-popup-title" style={{ fontSize: 15, fontWeight: 700, color: "#EDECEA", lineHeight: "20px" }}>Connect {activeCfg.name}</div>
-            <div style={{ fontSize: 12, color: "rgba(237,236,234,0.45)", marginTop: 1 }}>Step {currentStep + 1} of {activeSteps.length}</div>
+            <div id="aci-popup-title" style={{ fontSize: 15, fontWeight: 700, color: "#EDECEA", lineHeight: "20px" }}>{t("connectName", { name: activeCfg.name })}</div>
+            <div style={{ fontSize: 12, color: "rgba(237,236,234,0.45)", marginTop: 1 }}>{t("stepOf", { step: currentStep + 1, total: activeSteps.length })}</div>
           </div>
           <button
             onClick={() => setActiveKey(null)}
-            aria-label="Close"
+            aria-label={t("close")}
             style={{ background: "none", border: "none", color: "rgba(237,236,234,0.65)", cursor: "pointer", padding: 4, borderRadius: 0, lineHeight: 1, flexShrink: 0 }}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -180,7 +184,7 @@ export function AgentConnectionSection({
       `}</style>
 
       <div className="aci-card-row">
-        {CARDS_CFG.map((card) => (
+        {cards.map((card) => (
           <AciCard
             key={card.key}
             card={card}

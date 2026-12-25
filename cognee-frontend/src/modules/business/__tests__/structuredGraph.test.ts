@@ -3,6 +3,9 @@ import { computeNeighborIds } from "@/modules/business/canvas/businessGraphFocus
 import { normalizeStructuredNodes } from "@/modules/business/structuredGraph";
 import { computeSourceDetail } from "@/modules/business/computeSourceDetail";
 import type { BusinessGraphLink, BusinessGraphNode } from "@/modules/business/types";
+import { englishTranslator } from "@/i18n/testing";
+
+const t = englishTranslator("graph");
 
 // Shapes returned by SDK preprocess(): DltRow uses chunk, while tables and
 // optional shared cell values use schema. No LLM entity is present.
@@ -18,7 +21,7 @@ const csvLinks: BusinessGraphLink[] = [
 
 describe("structured graphs in the business scene", () => {
   it("displays a CSV-only graph with its row links, source and type filters", () => {
-    const state = computeBrainState(csvNodes, csvLinks);
+    const state = computeBrainState(csvNodes, csvLinks, t);
 
     expect(state.entities.map((node) => node.id)).toEqual(["table", "ana", "luka"]);
     expect(state.graphLinks.map((link) => [link._sid, link._tid, link.relation])).toEqual([
@@ -38,13 +41,13 @@ describe("structured graphs in the business scene", () => {
     ["SchemaRelationship", "Table relationship"], ["DatabaseSchema", "Database schema"],
     ["TableType", "Table type"], ["ColumnValue", "Column value"], ["DltColumn", "Column value"],
   ])("types every documented structured node: %s", (type, bucket) => {
-    const state = computeBrainState([{ id: "n", type, stage: "schema", name: "x" }], []);
+    const state = computeBrainState([{ id: "n", type, stage: "schema", name: "x" }], [], t);
     expect(state.entityType.n).toBe(bucket);
     expect(state.plumbingNodes).toEqual([]);
   });
 
   it("counts promoted structured nodes as entities and members of their source", () => {
-    const state = computeBrainState(csvNodes.map((node) => ({ ...node, belongs_to_set: ["csv"] })), csvLinks);
+    const state = computeBrainState(csvNodes.map((node) => ({ ...node, belongs_to_set: ["csv"] })), csvLinks, t);
     expect(state.setEntityCount).toEqual({ csv: 3 });
     expect(state.setMemberCount).toEqual({ csv: 3 });
     expect(state.plumbingEntityId).toEqual({});
@@ -58,7 +61,7 @@ describe("structured graphs in the business scene", () => {
       ...csvLinks,
       { source: "ana", target: "atlas", relation: "company", edge_class: "semantic" },
       { source: "luka", target: "atlas", relation: "company", edge_class: "semantic" },
-    ]);
+    ], t);
 
     expect(state.entityType.atlas).toBe("Column value");
     expect(computeNeighborIds(state.graphLinks, "atlas")).toEqual(new Set(["atlas", "ana", "luka"]));
@@ -73,7 +76,7 @@ describe("structured graphs in the business scene", () => {
       ...csvLinks,
       { source: "table", target: "fk", relation: "has_relationship", edge_class: "structural" },
       { source: "ana", target: "luka", relation: "manager", edge_class: "semantic" },
-    ]);
+    ], t);
 
     expect(state.graphLinks.map((link) => link.relation)).toEqual([
       "is_row_of", "is_row_of", "has_relationship", "manager",
@@ -93,7 +96,7 @@ describe("structured graphs in the business scene", () => {
       { source: "chunk", target: "person", relation: "contains", edge_class: "structural" },
       { source: "code", target: "person", relation: "mentions", edge_class: "semantic" },
       { source: "person", target: "ana", relation: "is_part_of", edge_class: "structural" },
-    ]);
+    ], t);
 
     expect(state.entities.map((node) => node.id)).toEqual(["table", "ana", "luka", "person", "code"]);
     // The structural edge between a row and an ordinary entity is drawn too,
@@ -108,13 +111,13 @@ describe("structured graphs in the business scene", () => {
   });
 
   it("keeps an isolated row visible and ignores dangling edges in a bounded graph read", () => {
-    const state = computeBrainState([csvNodes[1]], csvLinks);
+    const state = computeBrainState([csvNodes[1]], csvLinks, t);
     expect(state.entities.map((node) => node.id)).toEqual(["ana"]);
     expect(state.graphLinks).toEqual([]);
   });
 
   it("keeps a genuinely empty graph empty", () => {
-    const state = computeBrainState([], []);
+    const state = computeBrainState([], [], t);
     expect(state.entities).toEqual([]);
     expect(state.graphLinks).toEqual([]);
   });
@@ -124,7 +127,7 @@ describe("structured graphs in the business scene", () => {
       id: "row", type: "TableRow", stage: "schema", name: "Ana", properties: "person Ana",
       belongs_to_set: ["crm"],
     });
-    const state = computeBrainState([original], []);
+    const state = computeBrainState([original], [], t);
     expect(original.stage).toBe("schema");
     expect(state.byId.row).toEqual({ ...original, stage: "entity", originalName: "Ana" });
     expect(state.sourceNames).toEqual(["crm"]);
@@ -138,8 +141,8 @@ describe("structured graphs in the business scene", () => {
       { id: "missing", stage: "schema" },
       { id: "unknown", type: "toString", stage: "other" },
     ];
-    expect(normalizeStructuredNodes(nodes)).toEqual(nodes);
-    expect(computeBrainState(nodes, []).entities).toEqual([]);
+    expect(normalizeStructuredNodes(nodes, t)).toEqual(nodes);
+    expect(computeBrainState(nodes, [], t).entities).toEqual([]);
   });
 
   it("excludes tabular connectivity from hubs and source bridges while retaining real relationships", () => {
@@ -152,11 +155,11 @@ describe("structured graphs in the business scene", () => {
       ...csvLinks,
       { source: "a", target: "b", edge_class: "semantic", relation: "knows" },
       { source: "a", target: "c", edge_class: "semantic", relation: "knows" },
-    ]);
+    ], t);
     expect(state.graphLinks).toHaveLength(4);
     expect(state.semanticLinks).toHaveLength(2);
     expect(state.hub).toEqual({ entityId: "a", name: "Alice", degree: 2, sourceCount: 2 });
-    expect(computeSourceDetail("csv", state, state.encodings.source).bridgeCount).toBe(0);
-    expect(computeSourceDetail("crm", state, state.encodings.source).bridgeCount).toBe(1);
+    expect(computeSourceDetail("csv", state, state.encodings.source, t).bridgeCount).toBe(0);
+    expect(computeSourceDetail("crm", state, state.encodings.source, t).bridgeCount).toBe(1);
   });
 });

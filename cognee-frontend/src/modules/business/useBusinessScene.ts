@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import type { CogneeInstance } from "@/modules/instances/types";
 import governanceLayer from "./layers/governanceLayer";
@@ -71,6 +72,7 @@ export function useBusinessScene(
   cogniInstance: CogneeInstance,
   { graphPushActive }: BusinessSceneOptions,
 ): BusinessScene {
+  const t = useTranslations("graph");
   const [activeDatasetId, setActiveDatasetId] = useState<string | null>(null);
   const ctx: BusinessLayerContext = { cogniInstance, activeDatasetId, graphPushActive };
 
@@ -86,8 +88,8 @@ export function useBusinessScene(
     const payloads = Object.values(layerData).filter((d): d is VisualizationPayload => d !== null);
     if (!payloads.length) return null;
     const { nodes, links, colorsMap } = mergeLayers(payloads);
-    return computeBrainState(nodes, links, colorsMap);
-  }, [layerData]);
+    return computeBrainState(nodes, links, t, colorsMap);
+  }, [layerData, t]);
 
   return {
     brainState,

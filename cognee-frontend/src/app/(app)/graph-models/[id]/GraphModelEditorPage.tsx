@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useReducer, useState } from "react";
 import { notifications } from "@mantine/notifications";
 import { useRouter } from "next/navigation";
@@ -20,17 +21,13 @@ import { TrackPageView, trackEvent } from "@/modules/analytics";
 
 import AddEntityModal from "./components/AddEntityModal";
 import SchemaGraphPreview from "./components/SchemaGraphPreview";
+import { errorText } from "@/i18n/errorText";
 
 interface GraphModelEditorPageProps {
   modelId: string;
 }
 
 type LoadStatus = "loading" | "ready" | "notFound" | "failed";
-
-const LOAD_PROBLEM: Record<"notFound" | "failed", string> = {
-  notFound: "This model could not be found.",
-  failed: "Could not load this model. Please try again.",
-};
 
 function fileNameOf(row: DatasetDataRow): string {
   if (typeof row.name === "string" && row.name) return connectorRepository({ name: row.name, label: row.label }) ?? row.name;
@@ -39,13 +36,15 @@ function fileNameOf(row: DatasetDataRow): string {
 }
 
 export default function GraphModelEditorPage({ modelId }: GraphModelEditorPageProps) {
+  const t = useTranslations("graphModel");
+  const tErr = useTranslations("errors");
   const router = useRouter();
   const { cogniInstance } = useCogniInstance();
   const { datasets: contextDatasets } = useFilter();
   const isMounted = useIsMounted();
 
   // ── Model metadata ──────────────────────────────────────────────────────────
-  const [modelName, setModelName] = useState("Untitled Model");
+  const [modelName, setModelName] = useState(t("untitled"));
   const [savedModelId, setSavedModelId] = useState<string>(modelId);
   const [isDirty, setIsDirty] = useState(false);
   const [loadStatus, setLoadStatus] = useState<LoadStatus>(modelId === "new" ? "ready" : "loading");
@@ -178,7 +177,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
   // ── Save to backend config ──────────────────────────────────────────────────
   async function handleSave() {
     if (!cogniInstance) {
-      notifications.show({ title: "Not connected", message: "Connect to a Cognee instance to save.", color: "yellow" });
+      notifications.show({ title: t("notConnected"), message: t("connectToSave"), color: "yellow" });
       return;
     }
 
@@ -189,10 +188,10 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
       await saveGraphModel(cogniInstance, { id: savedModelId, name: modelName, schema }, new Date().toISOString());
       setIsDirty(false);
       trackEvent({ pageName: "Graph Model Editor", eventName: "model_saved", additionalProperties: { model_id: savedModelId, model_name: modelName, entity_count: String(schema.entities.length) } });
-      notifications.show({ title: "Saved", message: `"${modelName}" saved.`, color: "green" });
+      notifications.show({ title: t("saved"), message: t("savedNote", { name: modelName }), color: "green" });
     } catch (err) {
       console.error("Save failed:", err);
-      notifications.show({ title: "Save failed", message: err instanceof Error ? err.message : String(err), color: "red" });
+      notifications.show({ title: t("saveFailed"), message: errorText(err instanceof Error ? err.message : String(err), tErr), color: "red" });
     } finally {
       setIsSaving(false);
     }
@@ -201,7 +200,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
   // ── Regenerate schema via LLM ───────────────────────────────────────────────
   async function openRegenerateModal() {
     if (!cogniInstance) {
-      notifications.show({ title: "Not connected", message: "Connect to a Cognee instance first.", color: "yellow" });
+      notifications.show({ title: t("notConnected"), message: t("connectFirst"), color: "yellow" });
       return;
     }
     setShowRegenerateModal(true);
@@ -265,7 +264,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
         } catch (err) {
           lastError = err;
           if (attempt < MAX_ATTEMPTS) {
-            notifications.show({ title: "Retrying...", message: `Attempt ${attempt} failed, trying again (${attempt}/${MAX_ATTEMPTS})`, color: "yellow", autoClose: 3000 });
+            notifications.show({ title: t("retrying"), message: t("retryingNote", { attempt, max: MAX_ATTEMPTS }), color: "yellow", autoClose: 3000 });
           }
         }
       }
@@ -275,11 +274,11 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
         const newSchema = mapInferredSchema(result.graphSchema);
         dispatch({ type: "SET_SCHEMA", schema: newSchema });
         setIsDirty(true);
-        notifications.show({ title: "Schema regenerated", message: `Detected ${newSchema.entities.length} entity types from ${selectedFileEntries.length} file${selectedFileEntries.length !== 1 ? "s" : ""}.`, color: "green", autoClose: 4000 });
+        notifications.show({ title: t("regenerated"), message: t("regeneratedNote", { types: newSchema.entities.length, files: selectedFileEntries.length }), color: "green", autoClose: 4000 });
       }
     } catch (err) {
       console.error("Regenerate failed:", err);
-      notifications.show({ title: "Regeneration failed", message: err instanceof Error ? err.message : String(err), color: "red" });
+      notifications.show({ title: t("regenerateFailed"), message: errorText(err instanceof Error ? err.message : String(err), tErr), color: "red" });
     } finally {
       setIsRegenerating(false);
     }
@@ -299,18 +298,18 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
   const selectedEntity = schema.entities.find((e) => e._id === selectedEntityId) ?? null;
 
   if (loadStatus === "loading") {
-    return <p role="status" style={{ padding: "2rem", color: "rgba(237,236,234,0.55)" }}>Loading model…</p>;
+    return <p role="status" style={{ padding: "2rem", color: "rgba(237,236,234,0.55)" }}>{t("loading")}</p>;
   }
 
   if (loadStatus !== "ready") {
     return (
       <div role="alert" style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "1rem", padding: "3rem", color: "rgba(237,236,234,0.8)" }}>
-        <p style={{ margin: 0 }}>{LOAD_PROBLEM[loadStatus]}</p>
+        <p style={{ margin: 0 }}>{t(loadStatus)}</p>
         <div style={{ display: "flex", gap: "1.5rem" }}>
           <button type="button" onClick={() => setLoadAttempt((n) => n + 1)} className="cursor-pointer underline" style={{ background: "none", border: "none", color: "inherit", fontFamily: "inherit" }}>
-            Try again
+            {t("tryAgain")}
           </button>
-          <Link href="/datasets" className="underline">Back to datasets</Link>
+          <Link href="/datasets" className="underline">{t("back")}</Link>
         </div>
       </div>
     );
@@ -326,12 +325,12 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
           {/* Back button */}
           <button
             onClick={() => {
-              if (isDirty && !window.confirm("You have unsaved changes. Leave anyway?")) return;
+              if (isDirty && !window.confirm(t("leave"))) return;
               router.push(assignedDatasetIds.length > 0 ? `/datasets/${assignedDatasetIds[0]}` : "/datasets");
             }}
             className="cursor-pointer hover:bg-white/10"
             style={{ background: "none", border: "none", padding: "2px 6px", borderRadius: 4, fontSize: 16, color: "rgba(237,236,234,0.55)", fontFamily: "inherit" }}
-            title="Back to models"
+            title={t("backToModels")}
           >
             &larr;
           </button>
@@ -348,7 +347,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
           ) : (
             <span
               onDoubleClick={() => setEditingName(true)}
-              title="Double-click to rename"
+              title={t("rename")}
               style={{ fontSize: "0.875rem", fontWeight: 700, color: "#EDECEA", cursor: "default" }}
             >
               {modelName}
@@ -356,12 +355,12 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
           )}
           <span style={{ color: "rgba(237,236,234,0.35)", fontSize: "0.6875rem" }}>·</span>
           <span style={{ color: "#BC9BFF", fontSize: "0.6875rem" }}>
-            {entityCount} type{entityCount !== 1 ? "s" : ""}, {relationCount} relationship{relationCount !== 1 ? "s" : ""}
+            {t("counts", { types: entityCount, relations: relationCount })}
           </span>
           {isDirty && (
             <>
               <span style={{ color: "rgba(237,236,234,0.35)", fontSize: "0.6875rem" }}>·</span>
-              <span style={{ color: "#FBBF24", fontSize: "0.6875rem" }}>Unsaved</span>
+              <span style={{ color: "#FBBF24", fontSize: "0.6875rem" }}>{t("unsaved")}</span>
             </>
           )}
         </div>
@@ -369,18 +368,18 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
           <button
             onClick={async () => {
               if (!cogniInstance) return;
-              if (!window.confirm(`Delete "${modelName}"? This cannot be undone.`)) return;
+              if (!window.confirm(t("deleteQuestion", { name: modelName }))) return;
               try {
                 await deleteGraphModel(cogniInstance, savedModelId);
-                notifications.show({ title: "Deleted", message: `"${modelName}" has been deleted.`, color: "green", autoClose: 4000 });
+                notifications.show({ title: t("deleted"), message: t("deletedNote", { name: modelName }), color: "green", autoClose: 4000 });
                 if (isMounted()) router.push(assignedDatasetIds.length > 0 ? `/datasets/${assignedDatasetIds[0]}` : "/datasets");
               } catch (err) {
-                notifications.show({ title: "Delete failed", message: err instanceof Error ? err.message : String(err), color: "red" });
+                notifications.show({ title: t("deleteFailed"), message: errorText(err instanceof Error ? err.message : String(err), tErr), color: "red" });
               }
             }}
             className="cursor-pointer hover:opacity-100"
             style={{ display: "flex", alignItems: "center", justifyContent: "center", background: "none", borderRadius: "0.375rem", border: "1px solid rgba(239,68,68,0.4)", paddingBlock: "0.4375rem", paddingInline: "0.625rem", opacity: 0.7, transition: "opacity 150ms" }}
-            title="Delete graph model"
+            title={t("deleteModel")}
           >
             <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 4h10M6 4V3h4v1M5 4v8.5a.5.5 0 00.5.5h5a.5.5 0 00.5-.5V4" stroke="#EF4444" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
@@ -394,7 +393,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
               <path d="M1.5 8a6.5 6.5 0 0111.48-4.16M14.5 8a6.5 6.5 0 01-11.48 4.16" stroke="#BC9BFF" strokeWidth="1.3" strokeLinecap="round" />
               <path d="M13 1v3h-3M3 15v-3h3" stroke="#BC9BFF" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            {isRegenerating ? "Regenerating..." : "Regenerate"}
+            {isRegenerating ? t("regenerating") : t("regenerate")}
           </button>
           <button
             onClick={handleSave}
@@ -402,7 +401,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
             className="cursor-pointer"
             style={{ background: "#6510F4", borderRadius: "0.375rem", border: "none", paddingBlock: "0.4375rem", paddingInline: "1.25rem", color: "#fff", fontSize: "0.8125rem", fontWeight: 500, lineHeight: "20px" }}
           >
-            {isSaving ? "Saving..." : "Save"}
+            {isSaving ? t("saving") : t("save")}
           </button>
         </div>
       </div>
@@ -426,14 +425,14 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
               style={{ display: "flex", alignItems: "center", gap: "0.375rem", background: "rgba(15,15,15,0.85)", backdropFilter: "blur(12px)", border: "1px solid rgba(255,255,255,0.12)", borderRadius: "0.375rem", paddingBlock: "0.375rem", paddingInline: "0.625rem", fontSize: "0.6875rem", fontWeight: 500, color: "#EDECEA" }}
             >
               <span style={{ color: "#BC9BFF", fontSize: "1rem", lineHeight: "20px" }}>+</span>
-              Add entity type
+              {t("addType")}
             </button>
           </div>
 
           {/* Bottom hint bar */}
           <div style={{ position: "absolute", bottom: 12, left: "50%", transform: "translateX(-50%)", background: "rgba(15,15,15,0.85)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: "0.375rem", paddingBlock: "0.375rem", paddingInline: "0.75rem", zIndex: 10 }}>
             <span style={{ color: "rgba(237,236,234,0.7)", fontSize: "0.6875rem", lineHeight: "20px", whiteSpace: "nowrap" }}>
-              Click a type to edit · Drag to reposition
+              {t("hint")}
             </span>
           </div>
         </div>
@@ -458,7 +457,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
 
               {/* Name field */}
               <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-                <span style={{ color: "rgba(237,236,234,0.45)", fontSize: "0.625rem", fontWeight: 700, lineHeight: "20px" }}>NAME</span>
+                <span style={{ color: "rgba(237,236,234,0.45)", fontSize: "0.625rem", fontWeight: 700, lineHeight: "20px" }}>{t("name")}</span>
                 <input
                   type="text"
                   value={selectedEntity.name}
@@ -469,12 +468,12 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
 
               {/* Description field */}
               <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-                <span style={{ color: "rgba(237,236,234,0.45)", fontSize: "0.625rem", fontWeight: 700, lineHeight: "20px" }}>DESCRIPTION</span>
+                <span style={{ color: "rgba(237,236,234,0.45)", fontSize: "0.625rem", fontWeight: 700, lineHeight: "20px" }}>{t("description")}</span>
                 <input
                   type="text"
                   value={selectedEntity.description ?? ""}
                   onChange={(e) => dirtyDispatch({ type: "UPDATE_ENTITY", entityId: selectedEntity._id, updates: { description: e.target.value } })}
-                  placeholder="Describe this entity type..."
+                  placeholder={t("describe")}
                   style={{ border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.06)", borderRadius: "0.375rem", padding: "0.4375rem 0.625rem", fontSize: 14, fontFamily: "inherit", color: "#EDECEA", outline: "none" }}
                 />
               </div>
@@ -482,7 +481,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
               {/* Fields */}
               <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
                 <span style={{ color: "rgba(237,236,234,0.45)", fontSize: "0.625rem", fontWeight: 700, lineHeight: "20px" }}>
-                  FIELDS ({selectedEntity.fields.length})
+                  {t("fields", { count: selectedEntity.fields.length })}
                 </span>
                 {selectedEntity.fields.map((field) => (
                   <div key={field._id} style={{ display: "flex", alignItems: "center", gap: "0.375rem", background: "rgba(255,255,255,0.06)", borderRadius: "0.25rem", padding: "0.375rem 0.5rem" }}>
@@ -500,7 +499,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
                       onClick={() => dirtyDispatch({ type: "DELETE_FIELD", entityId: selectedEntity._id, fieldId: field._id })}
                       className="cursor-pointer hover:opacity-100"
                       style={{ background: "none", border: "none", padding: 0, opacity: 0.3, transition: "opacity 150ms", flexShrink: 0, lineHeight: 1 }}
-                      title="Remove field"
+                      title={t("removeField")}
                     >
                       <svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M2 2l6 6M8 2l-6 6" stroke="#EF4444" strokeWidth="1.3" strokeLinecap="round" /></svg>
                     </button>
@@ -514,7 +513,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
                       type="text"
                       value={newFieldName}
                       onChange={(e) => setNewFieldName(e.target.value)}
-                      placeholder="Field name"
+                      placeholder={t("fieldName")}
                       autoFocus
                       style={{ border: "1px solid rgba(255,255,255,0.12)", background: "rgba(255,255,255,0.06)", color: "#EDECEA", borderRadius: "0.25rem", padding: "0.3rem 0.5rem", fontSize: "0.75rem", fontFamily: "inherit", outline: "none" }}
                     />
@@ -523,11 +522,11 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
                       onChange={(e) => setNewFieldType(e.target.value as typeof newFieldType)}
                       style={{ border: "1px solid rgba(255,255,255,0.12)", borderRadius: "0.25rem", padding: "0.3rem 0.5rem", fontSize: "0.75rem", fontFamily: "inherit", outline: "none", background: "rgba(255,255,255,0.06)", color: "#EDECEA" }}
                     >
-                      <option value="string">String</option>
-                      <option value="number">Number</option>
-                      <option value="boolean">Boolean</option>
-                      <option value="date">Date</option>
-                      <option value="relation">Relation →</option>
+                      <option value="string">{t("types.string")}</option>
+                      <option value="number">{t("types.number")}</option>
+                      <option value="boolean">{t("types.boolean")}</option>
+                      <option value="date">{t("types.date")}</option>
+                      <option value="relation">{t("types.relation")}</option>
                     </select>
                     {newFieldType === "relation" && (
                       <select
@@ -535,7 +534,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
                         onChange={(e) => setNewFieldTarget(e.target.value)}
                         style={{ border: "1px solid rgba(255,255,255,0.12)", borderRadius: "0.25rem", padding: "0.3rem 0.5rem", fontSize: "0.75rem", fontFamily: "inherit", outline: "none", background: "rgba(255,255,255,0.06)", color: "#EDECEA" }}
                       >
-                        <option value="">Select target entity...</option>
+                        <option value="">{t("selectTarget")}</option>
                         {schema.entities.map((e) => (
                           <option key={e._id} value={e.name}>{e.name}</option>
                         ))}
@@ -547,7 +546,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
                         className="cursor-pointer"
                         style={{ flex: 1, background: "none", border: "1px solid rgba(255,255,255,0.15)", borderRadius: "0.25rem", padding: "0.25rem", fontSize: "0.6875rem", color: "rgba(237,236,234,0.7)", fontFamily: "inherit" }}
                       >
-                        Cancel
+                        {t("cancel")}
                       </button>
                       <button
                         onClick={() => {
@@ -563,7 +562,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
                         className="cursor-pointer"
                         style={{ flex: 1, background: "#6510F4", border: "none", borderRadius: "0.25rem", padding: "0.25rem", fontSize: "0.6875rem", color: "#fff", fontWeight: 500, fontFamily: "inherit" }}
                       >
-                        Add
+                        {t("add")}
                       </button>
                     </div>
                   </div>
@@ -573,7 +572,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
                     className="cursor-pointer hover:bg-white/10"
                     style={{ display: "flex", alignItems: "center", gap: "0.25rem", background: "none", border: "1px dashed rgba(255,255,255,0.2)", borderRadius: "0.25rem", padding: "0.375rem 0.5rem", fontSize: "0.6875rem", color: "#BC9BFF", fontWeight: 500, fontFamily: "inherit" }}
                   >
-                    <span style={{ fontSize: "0.875rem", lineHeight: 1 }}>+</span> Add field
+                    <span style={{ fontSize: "0.875rem", lineHeight: 1 }}>+</span> {t("addField")}
                   </button>
                 )}
               </div>
@@ -584,7 +583,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
                 if (relations.length === 0) return null;
                 return (
                   <div style={{ display: "flex", flexDirection: "column", gap: "0.375rem" }}>
-                    <span style={{ color: "rgba(237,236,234,0.45)", fontSize: "0.625rem", fontWeight: 700, lineHeight: "20px" }}>RELATIONSHIPS</span>
+                    <span style={{ color: "rgba(237,236,234,0.45)", fontSize: "0.625rem", fontWeight: 700, lineHeight: "20px" }}>{t("relationships")}</span>
                     {relations.map((field) => (
                       <div key={field._id} style={{ display: "flex", alignItems: "center", gap: "0.375rem", background: "rgba(255,255,255,0.06)", borderRadius: "0.25rem", padding: "0.375rem 0.5rem" }}>
                         <span style={{ color: "#BC9BFF", fontFamily: 'ui-monospace, Menlo, Monaco, "Cascadia Mono", "Segoe UI Mono", "Roboto Mono", monospace', fontSize: "0.6875rem" }}>
@@ -606,7 +605,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
                   className="cursor-pointer hover:bg-red-500/10"
                   style={{ flex: 1, background: "transparent", border: "1px solid rgba(239,68,68,0.5)", borderRadius: "0.375rem", padding: "0.4375rem", color: "#EF4444", fontSize: "0.6875rem", fontFamily: "inherit" }}
                 >
-                  Delete type
+                  {t("deleteType")}
                 </button>
                 <button
                   onClick={handleSave}
@@ -614,7 +613,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
                   className="cursor-pointer"
                   style={{ flex: 1, background: "#6510F4", border: "none", borderRadius: "0.375rem", padding: "0.4375rem", color: "#fff", fontSize: "0.6875rem", fontWeight: 500, fontFamily: "inherit" }}
                 >
-                  Save changes
+                  {t("saveChanges")}
                 </button>
               </div>
             </div>
@@ -638,27 +637,27 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
       {showRegenerateModal && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.3)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)", zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center" }} onClick={() => setShowRegenerateModal(false)}>
           <div onClick={(e) => e.stopPropagation()} style={{ background: "rgba(15,15,15,0.92)", backdropFilter: "blur(16px)", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12, padding: 24, width: 480, maxHeight: "80vh", display: "flex", flexDirection: "column", gap: 16, boxShadow: "0 20px 60px rgba(0,0,0,0.6)" }}>
-            <h2 style={{ fontSize: 18, fontWeight: 700, color: "#EDECEA", margin: 0 }}>Regenerate Schema</h2>
+            <h2 style={{ fontSize: 18, fontWeight: 700, color: "#EDECEA", margin: 0 }}>{t("regenerateTitle")}</h2>
             <p style={{ fontSize: 13, color: "rgba(237,236,234,0.55)", margin: 0, lineHeight: "20px" }}>
-              Select a dataset and files to analyze. Cognee will infer entity types and relationships from the selected files.
+              {t("regenerateNote")}
             </p>
 
             {schema.entities.length > 0 && (
               <div style={{ display: "flex", alignItems: "flex-start", gap: 8, background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.35)", borderRadius: 8, padding: "10px 12px" }}>
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" style={{ flexShrink: 0, marginTop: 1 }}><path d="M8 1L1 14h14L8 1z" fill="rgba(239,68,68,0.25)" stroke="#EF4444" strokeWidth="1" /><text x="8" y="12" textAnchor="middle" fontSize="9" fontWeight="700" fill="#FCA5A5">!</text></svg>
-                <span style={{ fontSize: 13, color: "#FCA5A5", lineHeight: "20px" }}>This will overwrite your existing graph model. The current schema will be replaced entirely.</span>
+                <span style={{ fontSize: 13, color: "#FCA5A5", lineHeight: "20px" }}>{t("overwrite")}</span>
               </div>
             )}
 
             {/* Dataset selector */}
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-              <label style={{ fontSize: 12, fontWeight: 700, color: "rgba(237,236,234,0.45)", textTransform: "uppercase", letterSpacing: 0.3 }}>Dataset</label>
+              <label style={{ fontSize: 12, fontWeight: 700, color: "rgba(237,236,234,0.45)", textTransform: "uppercase", letterSpacing: 0.3 }}>{t("dataset")}</label>
               <select
                 value={regenSelectedDataset ?? ""}
                 onChange={(e) => e.target.value && handleRegenDatasetSelect(e.target.value)}
                 style={{ border: "1px solid rgba(255,255,255,0.12)", borderRadius: 8, padding: "8px 12px", fontSize: 14, fontFamily: "inherit", color: "#EDECEA", outline: "none", background: "rgba(255,255,255,0.06)" }}
               >
-                <option value="">Select a dataset...</option>
+                <option value="">{t("selectDataset")}</option>
                 {regenDatasets.map((d) => (
                   <option key={d.id} value={d.id}>{d.name}</option>
                 ))}
@@ -670,7 +669,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
               <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                   <label style={{ fontSize: 12, fontWeight: 700, color: "rgba(237,236,234,0.45)", textTransform: "uppercase", letterSpacing: 0.3 }}>
-                    Files {!regenLoadingFiles && regenFiles.length > 0 && `(${regenSelectedFiles.size}/${regenFiles.length})`}
+                    {t("files")} {!regenLoadingFiles && regenFiles.length > 0 && `(${regenSelectedFiles.size}/${regenFiles.length})`}
                   </label>
                   {regenFiles.length > 0 && (
                     <button
@@ -678,19 +677,19 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
                       className="cursor-pointer"
                       style={{ background: "none", border: "none", fontSize: 11, color: "#6510F4", fontWeight: 500, fontFamily: "inherit", padding: 0 }}
                     >
-                      {regenSelectedFiles.size === regenFiles.length ? "Deselect loaded files" : "Select loaded files"}
+                      {regenSelectedFiles.size === regenFiles.length ? t("deselectFiles") : t("selectFiles")}
                     </button>
                   )}
                 </div>
                 {regenLoadingFiles && regenFiles.length === 0 ? (
-                  <div style={{ padding: "12px 0", textAlign: "center", fontSize: 13, color: "rgba(237,236,234,0.55)" }}>Loading files...</div>
+                  <div style={{ padding: "12px 0", textAlign: "center", fontSize: 13, color: "rgba(237,236,234,0.55)" }}>{t("loadingFiles")}</div>
                 ) : regenFilesError && regenFiles.length === 0 ? (
                   <div role="alert" style={{ padding: "12px 0", textAlign: "center", fontSize: 13, color: "#F87171" }}>
-                    Couldn&rsquo;t load files.{" "}
-                    <button onClick={loadMoreRegenFiles} className="cursor-pointer underline" style={{ background: "none", border: "none", color: "inherit", fontFamily: "inherit", fontSize: "inherit", padding: 0 }}>Try again</button>
+                    {t("filesFailed")}{" "}
+                    <button onClick={loadMoreRegenFiles} className="cursor-pointer underline" style={{ background: "none", border: "none", color: "inherit", fontFamily: "inherit", fontSize: "inherit", padding: 0 }}>{t("tryAgain")}</button>
                   </div>
                 ) : regenFiles.length === 0 ? (
-                  <div style={{ padding: "12px 0", textAlign: "center", fontSize: 13, color: "rgba(237,236,234,0.55)" }}>No files in this dataset</div>
+                  <div style={{ padding: "12px 0", textAlign: "center", fontSize: 13, color: "rgba(237,236,234,0.55)" }}>{t("noFiles")}</div>
                 ) : (
                   <>
                   <div style={{ border: "1px solid rgba(255,255,255,0.12)", borderRadius: 8, maxHeight: 220, overflowY: "auto" }}>
@@ -719,7 +718,7 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
                       className="cursor-pointer"
                       style={{ background: "none", border: "none", fontSize: 12, color: regenFilesError ? "#F87171" : "#6510F4", fontWeight: 500, fontFamily: "inherit", padding: "4px 0", alignSelf: "flex-start" }}
                     >
-                      {regenLoadingFiles ? "Loading..." : regenFilesError ? "Couldn’t load more files. Try again" : "Load more files"}
+                      {regenLoadingFiles ? t("loadingMore") : regenFilesError ? t("moreFailed") : t("loadMore")}
                     </button>
                   )}
                   </>
@@ -729,14 +728,14 @@ export default function GraphModelEditorPage({ modelId }: GraphModelEditorPagePr
 
             {/* Actions */}
             <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 4 }}>
-              <button onClick={() => setShowRegenerateModal(false)} className="cursor-pointer" style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.15)", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, color: "rgba(237,236,234,0.8)", fontFamily: "inherit" }}>Cancel</button>
+              <button onClick={() => setShowRegenerateModal(false)} className="cursor-pointer" style={{ background: "transparent", border: "1px solid rgba(255,255,255,0.15)", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, color: "rgba(237,236,234,0.8)", fontFamily: "inherit" }}>{t("cancel")}</button>
               <button
                 onClick={handleRegenerate}
                 disabled={regenSelectedFiles.size === 0}
                 className="cursor-pointer"
                 style={{ background: "#6510F4", border: "none", borderRadius: 8, padding: "8px 16px", fontSize: 13, fontWeight: 500, color: "#fff", fontFamily: "inherit", opacity: regenSelectedFiles.size === 0 ? 0.5 : 1 }}
               >
-                Regenerate from {regenSelectedFiles.size} file{regenSelectedFiles.size !== 1 ? "s" : ""}
+                {t("regenerateFrom", { count: regenSelectedFiles.size })}
               </button>
             </div>
           </div>

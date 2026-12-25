@@ -1,8 +1,4 @@
-import noDatasetStateLabel, {
-  NO_DATASET_SELECTED,
-  WORKSPACE_UNREADABLE,
-  type NoDatasetState,
-} from "../noDatasetStateLabel";
+import noDatasetStateLabel, { type NoDatasetState } from "../noDatasetStateLabel";
 
 function state(overrides: Partial<NoDatasetState> = {}): NoDatasetState {
   return {
@@ -17,7 +13,7 @@ function state(overrides: Partial<NoDatasetState> = {}): NoDatasetState {
 
 describe("noDatasetStateLabel", () => {
   it("tells a caller with no readable datasets to create one", () => {
-    expect(noDatasetStateLabel(state())).toBe(NO_DATASET_SELECTED);
+    expect(noDatasetStateLabel(state())).toBe("noDatasetSelected");
   });
 
   it("says nothing while a dataset is on screen", () => {
@@ -38,17 +34,17 @@ describe("noDatasetStateLabel", () => {
     // The regression this file exists for: the gate that silenced the message
     // during loading silenced it for a FAILED list too, leaving a first visit
     // with an empty provenance graph staring at nothing at all.
-    expect(noDatasetStateLabel(state({ listState: "unavailable" }))).toBe(WORKSPACE_UNREADABLE);
+    expect(noDatasetStateLabel(state({ listState: "unavailable" }))).toBe("workspaceUnreadable");
   });
 
   it("blames the fetch when the provenance graph failed", () => {
-    expect(noDatasetStateLabel(state({ governanceFailed: true }))).toBe(WORKSPACE_UNREADABLE);
+    expect(noDatasetStateLabel(state({ governanceFailed: true }))).toBe("workspaceUnreadable");
   });
 
   it("prefers the failure message when the list is empty because the fetch failed", () => {
     expect(
       noDatasetStateLabel(state({ listState: "unavailable", governanceFailed: true })),
-    ).toBe(WORKSPACE_UNREADABLE);
+    ).toBe("workspaceUnreadable");
   });
 
   it("says nothing when the caller has datasets but auto-focus has not run yet", () => {

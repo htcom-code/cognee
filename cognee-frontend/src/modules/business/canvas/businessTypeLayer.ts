@@ -3,6 +3,8 @@ import type { TypeNode, TypeLink } from "../sceneTypes";
 import type { ColorEncoding } from "../colorEncoding";
 import { quadraticPoint } from "./businessCanvasHelpers";
 import { truncate } from "../textUtils";
+import type { Translator } from "@/i18n/types";
+import { typeLabel } from "@/modules/business/structuredGraph";
 
 // A type name derives from an is_a/instance_of link target, itself
 // pipeline/LLM-produced text with no length guarantee — without a cap it
@@ -96,6 +98,7 @@ export function drawTypeModelLayer(
   focusSets: Set<string> | null,
   focusTypes: Set<string> | null,
   transformK: number,
+  tGraph: Translator<"graph">,
 ): void {
   // layoutTypeNodes already filtered each node's _visible members against
   // BOTH lenses — this only needs to know whether either is active, to
@@ -133,10 +136,10 @@ export function drawTypeModelLayer(
     const nameSize = worldSize(15, transformK);
     const recordSize = worldSize(11, transformK);
     ctx.font = `700 ${nameSize}px 'TWKLausanne', sans-serif`;
-    const nameWidth = ctx.measureText(truncate(tn.name, TYPE_LABEL_MAX_CHARS)).width;
+    const nameWidth = ctx.measureText(truncate(typeLabel(tn.name, tGraph), TYPE_LABEL_MAX_CHARS)).width;
     ctx.font = `500 ${recordSize}px 'TWKLausanne', sans-serif`;
     const shown = tn._visible?.length || tn.members.length;
-    const recordWidth = ctx.measureText(`${shown} ${shown === 1 ? "record" : "records"}`).width;
+    const recordWidth = ctx.measureText(tGraph("records", { count: shown })).width;
     const w = Math.max(nameWidth, recordWidth, 70);
     const h = nameSize + recordSize + 14;
     if (claim(tn.x, tn.y + r + h - 8, w, h)) labeledTypeNames.add(tn.name);
@@ -223,11 +226,11 @@ export function drawTypeModelLayer(
       const recordSize = worldSize(11, transformK);
       ctx.font = `700 ${nameSize}px 'TWKLausanne', sans-serif`;
       ctx.fillStyle = `rgba(233,238,246,${typeAlpha})`;
-      ctx.fillText(truncate(tn.name, TYPE_LABEL_MAX_CHARS), tn.x, tn.y + r + nameSize + 2);
+      ctx.fillText(truncate(typeLabel(tn.name, tGraph), TYPE_LABEL_MAX_CHARS), tn.x, tn.y + r + nameSize + 2);
       ctx.font = `500 ${recordSize}px 'TWKLausanne', sans-serif`;
       ctx.fillStyle = `rgba(126,140,166,${typeAlpha})`;
       const shown = tn._visible?.length || tn.members.length;
-      ctx.fillText(`${shown} ${shown === 1 ? "record" : "records"}`, tn.x, tn.y + r + nameSize + recordSize + 6);
+      ctx.fillText(tGraph("records", { count: shown }), tn.x, tn.y + r + nameSize + recordSize + 6);
     }
     ctx.globalAlpha = 1;
   });

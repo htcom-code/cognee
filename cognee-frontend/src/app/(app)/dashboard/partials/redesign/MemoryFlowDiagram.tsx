@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React from "react";
 import { FONT, T } from "./mono";
 
@@ -34,6 +35,7 @@ interface MemoryFlowDiagramProps {
 const DOT = { width: 8, height: 8, borderRadius: "50%", background: T.frameStrong } as const;
 
 export function MemoryFlowDiagram(_props: MemoryFlowDiagramProps): React.ReactElement {
+  const t = useTranslations("cloudOnly");
   return (
     <div style={{ position: "relative" }}>
       <div
@@ -75,10 +77,10 @@ export function MemoryFlowDiagram(_props: MemoryFlowDiagramProps): React.ReactEl
         }}
       >
         <span style={{ ...FONT, fontSize: 14, fontWeight: 500, color: T.text }}>
-          Live memory graph is a Cognee Cloud feature
+          {t("isCloud", { feature: t("features.liveGraph") })}
         </span>
         <span style={{ ...FONT, fontSize: 13, color: T.muted, maxWidth: 360 }}>
-          Build your own dashboard from the API, or use the hosted one in Cognee Cloud.
+          {t("note")}
         </span>
         <a
           href="https://www.cognee.ai"
@@ -96,7 +98,7 @@ export function MemoryFlowDiagram(_props: MemoryFlowDiagramProps): React.ReactEl
             textDecoration: "none",
           }}
         >
-          Open Cognee Cloud
+          {t("open")}
         </a>
       </div>
     </div>

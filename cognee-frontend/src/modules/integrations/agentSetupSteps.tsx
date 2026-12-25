@@ -6,6 +6,7 @@ import {
   CODEX_PLUGIN_INSTALL,
 } from "@/data/prompts";
 import type { ReactNode } from "react";
+import type { Translator } from "@/i18n/types";
 import { StatusLineScreenshot } from "@/ui/elements/AgentSetupBlocks";
 import { writeCogneeEnvFile, homePath, COGNEE_ENV_FILE_POSIX } from "@/utils/osCommands";
 import type { PreferredOs } from "@/ui/layout/OsPreferenceContext";
@@ -50,8 +51,8 @@ export function credentialsPath(os: PreferredOs): string {
 }
 
 /** What the shell is called on this OS — the wizards say where to run things. */
-export function terminalName(os: PreferredOs): string {
-  return os === "windows" ? "PowerShell" : "Terminal";
+export function terminalName(os: PreferredOs, t: Translator<"connectors">): string {
+  return os === "windows" ? "PowerShell" : t("terminal");
 }
 
 export interface AgentSetupStep {
@@ -66,8 +67,8 @@ export interface AgentSetupStep {
 }
 
 /** The header line every surface shows above the steps. */
-export function setupIntro(agent: PluginAgent, os: PreferredOs): string {
-  return `Run this setup in your ${terminalName(os)} — not inside ${agentName(agent)}.`;
+export function setupIntro(agent: PluginAgent, os: PreferredOs, t: Translator<"connectors">): string {
+  return t("setupIntro", { terminal: terminalName(os, t), agent: agentName(agent) });
 }
 
 /**
@@ -86,27 +87,27 @@ export function agentSetupSteps(agent: PluginAgent, opts: {
   baseUrl: string;
   apiKey: string;
   loading?: boolean;
-}): AgentSetupStep[] {
+}, t: Translator<"connectors">): AgentSetupStep[] {
   const { os, baseUrl, apiKey, loading = false } = opts;
   const name = agentName(agent);
 
   return [
     {
-      title: `Open ${terminalName(os)}`,
+      title: t("open", { name: terminalName(os, t) }),
       description: "",
     },
     {
-      title: "Copy and run",
-      description: "Saves your credentials and installs the Cognee plugin.",
+      title: t("copyRun"),
+      description: t("copyRunNote"),
       lines: [credentialsCommand(os, baseUrl, apiKey), ...pluginInstallCommands(agent)],
-      copyLabel: "Copy all",
+      copyLabel: t("copyAll"),
       loading,
     },
     {
-      title: `Start ${name}`,
+      title: t("start", { name }),
       description: agent === "claude-code"
-        ? "You should now see Cognee in your status bar."
-        : "Memory connects automatically from here.",
+        ? t("statusBar")
+        : t("autoConnect"),
       lines: [startCommand(agent)],
       // Claude Code only: the screenshot is a Claude Code window, and Codex's
       // status line is not currently active.

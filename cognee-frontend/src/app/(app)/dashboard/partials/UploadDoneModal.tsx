@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Modal from "@/ui/elements/Modal/Modal";
 
 interface UploadDoneModalProps {
@@ -10,16 +11,14 @@ interface UploadDoneModalProps {
 }
 
 interface ActionRow {
-  label: string;
-  sublabel: string;
+  key: "search" | "explore";
   path: string;
   icon: React.ReactElement;
 }
 
 const ACTION_ROWS: ActionRow[] = [
   {
-    label: "Search your data",
-    sublabel: "Ask questions about your knowledge graph",
+    key: "search",
     path: "/search",
     icon: (
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-cognee-lavender-tint-60)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -28,8 +27,7 @@ const ACTION_ROWS: ActionRow[] = [
     ),
   },
   {
-    label: "Explore the knowledge graph",
-    sublabel: "Open the full graph visualization",
+    key: "explore",
     path: "/knowledge-graph",
     icon: (
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--color-cognee-lavender-tint-60)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -45,6 +43,7 @@ export function UploadDoneModal({
   onClose,
   onNavigate,
 }: UploadDoneModalProps): React.ReactElement {
+  const t = useTranslations("uploadDone");
   return (
     <Modal isOpen onClose={onClose}>
       <div
@@ -74,8 +73,8 @@ export function UploadDoneModal({
             </svg>
           </div>
           <div>
-            <h2 id="upload-done-title" style={{ fontSize: 17, fontWeight: 700, color: "#EDECEA", margin: 0 }}>Knowledge graph built</h2>
-            <p style={{ fontSize: 13, color: "rgba(237,236,234,0.65)", margin: 0 }}>&ldquo;{datasetName}&rdquo; is now searchable.</p>
+            <h2 id="upload-done-title" style={{ fontSize: 17, fontWeight: 700, color: "#EDECEA", margin: 0 }}>{t("title")}</h2>
+            <p style={{ fontSize: 13, color: "rgba(237,236,234,0.65)", margin: 0 }}>{t("searchable", { name: datasetName })}</p>
           </div>
         </div>
 
@@ -99,8 +98,8 @@ export function UploadDoneModal({
             >
               {row.icon}
               <div>
-                <div style={{ fontSize: 14, fontWeight: 500, color: "#EDECEA" }}>{row.label}</div>
-                <div style={{ fontSize: 12, color: "rgba(237,236,234,0.65)" }}>{row.sublabel}</div>
+                <div style={{ fontSize: 14, fontWeight: 500, color: "#EDECEA" }}>{t(row.key)}</div>
+                <div style={{ fontSize: 12, color: "rgba(237,236,234,0.65)" }}>{t(`${row.key}Note`)}</div>
               </div>
             </button>
           ))}
@@ -125,8 +124,8 @@ export function UploadDoneModal({
               <line x1="8.5" y1="7.5" x2="10.5" y2="16" /><line x1="15.5" y1="7.5" x2="13.5" y2="16" />
             </svg>
             <div>
-              <div style={{ fontSize: 14, fontWeight: 500, color: "#EDECEA" }}>Inspect the knowledge graph</div>
-              <div style={{ fontSize: 12, color: "rgba(237,236,234,0.65)" }}>View entities and relationships</div>
+              <div style={{ fontSize: 14, fontWeight: 500, color: "#EDECEA" }}>{t("inspect")}</div>
+              <div style={{ fontSize: 12, color: "rgba(237,236,234,0.65)" }}>{t("inspectNote")}</div>
             </div>
           </button>
         </div>
@@ -146,7 +145,7 @@ export function UploadDoneModal({
             alignSelf: "flex-end",
           }}
         >
-          Stay here
+          {t("stay")}
         </button>
       </div>
     </Modal>

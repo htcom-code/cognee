@@ -39,11 +39,11 @@ export function displayVersion(raw: string | null | undefined): string | null {
 }
 
 /** "2026-10-01T13:52:19Z" → "Oct 1, 2026". A release is a day, not a minute. */
-export function formatReleaseDate(iso: string | null | undefined): string {
+export function formatReleaseDate(iso: string | null | undefined, locale = "en-US"): string {
   if (!iso) return "—";
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  return date.toLocaleDateString(locale, { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 }
 
 /** The newest release that actually has notes; the menu shows nothing older. */

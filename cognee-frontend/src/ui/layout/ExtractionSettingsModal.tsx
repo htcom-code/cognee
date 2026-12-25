@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
@@ -108,6 +109,7 @@ function ToggleField({
 }
 
 export default function ExtractionSettingsModal({ onClose }: Props) {
+  const t = useTranslations("extraction");
   const { cogniInstance } = useCogniInstance();
   const [values, setValues] = useState<PipelineSettings>(getPipelineSettingsFromStorage);
   const [saved, setSaved] = useState<PipelineSettings>(getPipelineSettingsFromStorage);
@@ -147,7 +149,7 @@ export default function ExtractionSettingsModal({ onClose }: Props) {
       setSaved(values);
       onClose();
     } catch {
-      setError("Failed to save settings. Please try again.");
+      setError(t("saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -182,10 +184,10 @@ export default function ExtractionSettingsModal({ onClose }: Props) {
         {/* Header */}
         <div style={{ marginBottom: 20 }}>
           <h2 style={{ fontSize: 16, fontWeight: 700, color: "#EDECEA", margin: 0 }}>
-            Extraction Settings
+            {t("title")}
           </h2>
           <p style={{ fontSize: 13, color: "rgba(237,236,234,0.55)", margin: "4px 0 0" }}>
-            Default parameters for knowledge extraction and search
+            {t("subtitle")}
           </p>
         </div>
 
@@ -195,29 +197,29 @@ export default function ExtractionSettingsModal({ onClose }: Props) {
         {/* Fields */}
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <SelectField
-            label="Chunk Size"
-            description="Characters per document chunk during ingestion"
+            label={t("chunkSize")}
+            description={t("chunkSizeNote")}
             value={values.chunkSize}
             options={CHUNK_SIZE_OPTIONS}
             onChange={(v) => setValues((s) => ({ ...s, chunkSize: v }))}
           />
           <SelectField
-            label="Chunks Per Batch"
-            description="Chunks processed in parallel during cognification"
+            label={t("chunksPerBatch")}
+            description={t("chunksPerBatchNote")}
             value={values.chunksPerBatch}
             options={CHUNKS_PER_BATCH_OPTIONS}
             onChange={(v) => setValues((s) => ({ ...s, chunksPerBatch: v }))}
           />
           <SelectField
-            label="Top-K Results"
-            description="Maximum results returned per search query"
+            label={t("topK")}
+            description={t("topKNote")}
             value={values.topK}
             options={TOP_K_OPTIONS}
             onChange={(v) => setValues((s) => ({ ...s, topK: v }))}
           />
           <ToggleField
-            label="Source references"
-            description="Attach citations and provenance links to recall answers"
+            label={t("references")}
+            description={t("referencesNote")}
             checked={values.includeReferences}
             onChange={(v) => setValues((s) => ({ ...s, includeReferences: v }))}
           />
@@ -250,7 +252,7 @@ export default function ExtractionSettingsModal({ onClose }: Props) {
               marginRight: "auto",
             }}
           >
-            Reset
+            {t("reset")}
           </button>
           <button
             onClick={handleSave}
@@ -269,7 +271,7 @@ export default function ExtractionSettingsModal({ onClose }: Props) {
               transition: "background 0.15s",
             }}
           >
-            {saving ? "Saving…" : "Save"}
+            {saving ? t("saving") : t("save")}
           </button>
         </div>
       </div>

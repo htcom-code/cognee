@@ -1,5 +1,8 @@
 import { computeBrainState } from "@/modules/business/computeBrainState";
 import { projectStructuredRows } from "@/modules/business/projectStructuredRows";
+import { englishTranslator } from "@/i18n/testing";
+
+const t = englishTranslator("graph");
 
 function graph() {
   return computeBrainState([
@@ -14,7 +17,7 @@ function graph() {
     { source: "a", target: "cell", relation: "has_company" },
     { source: "c", target: "cell", relation: "has_company" },
     { source: "a", target: "b", relation: "knows" },
-  ]);
+  ], t);
 }
 
 describe("projectStructuredRows", () => {

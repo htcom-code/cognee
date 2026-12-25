@@ -1,4 +1,5 @@
 import type { BusinessEntity, SemanticLink } from "./sceneTypes";
+import type { Translator } from "@/i18n/types";
 
 export interface ReasoningStep {
   id: string;
@@ -17,8 +18,8 @@ function pickRoot(idList: string[], degree: Map<string, number>): string {
   );
 }
 
-function nameOf(id: string, entityById: Record<string, BusinessEntity>): string {
-  return entityById[id]?.name || entityById[id]?.type || "an unnamed record";
+function nameOf(id: string, entityById: Record<string, BusinessEntity>, t: Translator<"graph">): string {
+  return entityById[id]?.name || entityById[id]?.type || t("unnamedRecord");
 }
 
 interface AdjacentNode {
@@ -44,9 +45,9 @@ function buildInducedAdjacency(
   return { adjacency, degree };
 }
 
-function narrationFor(step: AdjacentNode, index: number, entityById: Record<string, BusinessEntity>): string {
-  const name = nameOf(step.id, entityById);
-  if (index === 0) return `following the trail: ${name}`;
+function narrationFor(step: AdjacentNode, index: number, entityById: Record<string, BusinessEntity>, t: Translator<"graph">): string {
+  const name = nameOf(step.id, entityById, t);
+  if (index === 0) return t("trail", { name });
   return step.relation ? `→ ${step.relation} → ${name}` : `→ ${name}`;
 }
 
@@ -60,6 +61,7 @@ export function buildReasoningTrace(
   ids: Set<string>,
   semanticLinks: SemanticLink[],
   entityById: Record<string, BusinessEntity>,
+  t: Translator<"graph">,
 ): ReasoningStep[] {
   const idList = Array.from(ids);
   if (!idList.length) return [];
@@ -85,5 +87,5 @@ export function buildReasoningTrace(
 
   return order
     .slice(0, MAX_TRACE_STEPS)
-    .map((step, index) => ({ id: step.id, narration: narrationFor(step, index, entityById) }));
+    .map((step, index) => ({ id: step.id, narration: narrationFor(step, index, entityById, t) }));
 }

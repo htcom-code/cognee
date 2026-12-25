@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations, useLocale } from "next-intl";
 import React from "react";
 import { TrackPageView } from "@/modules/analytics";
 import { AsciiFrame } from "@/app/(app)/dashboard/partials/redesign/AsciiFrame";
@@ -27,20 +28,22 @@ function Section({ title, items }: { title: string; items: string[] }): React.Re
 }
 
 export function ReleaseCard({ release }: { release: Release }): React.ReactElement {
+  const t = useTranslations("releases");
+  const locale = useLocale();
   return (
-    <AsciiFrame label={displayVersion(release.version) ?? release.version} meta={formatReleaseDate(release.releasedAt)} style={{ marginBottom: 16 }}>
+    <AsciiFrame label={displayVersion(release.version) ?? release.version} meta={formatReleaseDate(release.releasedAt, locale)} style={{ marginBottom: 16 }}>
       <div style={{ padding: "14px 16px 16px" }}>
         {release.hasNotes ? (
           <>
             {release.summary && <p style={{ ...NOTE, color: T.text, marginBottom: 4 }}>{release.summary}</p>}
-            <Section title="Highlights" items={release.highlights} />
-            <Section title="Fixes" items={release.fixes} />
+            <Section title={t("highlights")} items={release.highlights} />
+            <Section title={t("fixes")} items={release.fixes} />
             {release.highlights.length === 0 && release.fixes.length === 0 && (
-              <p style={NOTE}>No user-visible changes in this release.</p>
+              <p style={NOTE}>{t("noChanges")}</p>
             )}
           </>
         ) : (
-          <p style={NOTE}>No release notes were recorded for this version.</p>
+          <p style={NOTE}>{t("noNotes")}</p>
         )}
       </div>
     </AsciiFrame>
@@ -48,23 +51,24 @@ export function ReleaseCard({ release }: { release: Release }): React.ReactEleme
 }
 
 export default function ReleasesPage(): React.ReactElement {
+  const t = useTranslations("releases");
   const { data, isLoading, isError } = useReleases();
   const running = displayVersion(data?.runningVersion);
 
   let body: React.ReactNode;
   if (isLoading) {
-    body = <p style={NOTE}>Loading release notes…</p>;
+    body = <p style={NOTE}>{t("loading")}</p>;
   } else if (isError || !data) {
-    body = <p style={NOTE}>Release notes could not be loaded. Try again in a moment.</p>;
+    body = <p style={NOTE}>{t("failed")}</p>;
   } else if (!data.available) {
-    body = <p style={NOTE}>Release notes are not available in this environment.</p>;
+    body = <p style={NOTE}>{t("unavailable")}</p>;
   } else if (data.releases.length === 0) {
-    body = <p style={NOTE}>No releases recorded yet.</p>;
+    body = <p style={NOTE}>{t("empty")}</p>;
   } else {
     body = (
       <>
         {data.stale && (
-          <p style={{ ...NOTE, color: T.amber, marginBottom: 16 }}>Showing the last copy that could be loaded; newer notes may be missing.</p>
+          <p style={{ ...NOTE, color: T.amber, marginBottom: 16 }}>{t("stale")}</p>
         )}
         {data.releases.map((release) => (
           <ReleaseCard key={release.version} release={release} />
@@ -77,9 +81,9 @@ export default function ReleasesPage(): React.ReactElement {
     <div style={{ ...FONT, maxWidth: 760, margin: "0 auto", padding: "32px 16px 64px", color: T.text }}>
       <TrackPageView page="Release notes" />
       <div style={LABEL}>Cloud</div>
-      <h1 style={{ fontSize: 24, fontWeight: 600, margin: "6px 0 4px" }}>Release notes</h1>
+      <h1 style={{ fontSize: 24, fontWeight: 600, margin: "6px 0 4px" }}>{t("title")}</h1>
       <p style={{ ...NOTE, marginBottom: 24 }}>
-        {running ? `This workspace runs Cloud ${running}.` : "What changed in Cloud, release by release."}
+        {running ? t("running", { version: running }) : t("intro")}
       </p>
       {body}
     </div>

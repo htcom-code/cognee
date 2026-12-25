@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { withBasePath } from "@/utils/withBasePath";
 import { useEffect, useMemo, useState } from "react";
 import { NO_TEAM_ID, Tenant } from "./types";
@@ -10,8 +11,10 @@ import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
 import { getMyTeams } from "@/modules/permissions/teams";
 import { UserContext, useUser } from "@/modules/users/UserContext";
 import refreshLocalSession from "@/modules/users/refreshLocalSession";
+import { errorText } from "@/i18n/errorText";
 
 export function LocalProvider({ children }: { children: React.ReactNode }) {
+  const tErr = useTranslations("errors");
   const localApiUrl = getLocalApiUrl();
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [isOwner, setIsOwner] = useState(false);
@@ -96,7 +99,7 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
 
   if (error && !isInitializing) {
     return (
-      <ErrorScreen message={error} />
+      <ErrorScreen message={errorText(error, tErr)} />
     );
   }
 
@@ -128,6 +131,7 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
 }
 
 function ErrorScreen({ message }: { message: string }) {
+  const tErr = useTranslations("errors");
   return (
     <div style={{
       display: "flex",
@@ -147,7 +151,7 @@ function ErrorScreen({ message }: { message: string }) {
         boxShadow: "0 4px 12px rgba(0, 0, 0, 0.08)",
       }}>
         <h2 style={{ margin: "0 0 0.75rem", fontSize: "1.25rem", fontWeight: 700, color: tokens.textDark }}>
-          Connection Error
+          {tErr("connection")}
         </h2>
         <p style={{ margin: "0 0 1.5rem", fontSize: "0.875rem", color: tokens.textSecondary }}>
           {message}
@@ -164,7 +168,7 @@ function ErrorScreen({ message }: { message: string }) {
             fontWeight: 500,
           }}
         >
-          Try again
+          {tErr("tryAgain")}
         </button>
       </div>
     </div>

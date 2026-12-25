@@ -1,12 +1,14 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { BusinessEntity } from "../sceneTypes";
 import type { SessionEvent } from "../types";
 import { setsOf } from "../computeBrainState";
 import { codeDisplayName } from "../codeGraph";
 import { truncate } from "../textUtils";
-import { structuredTypeName } from "@/modules/business/structuredGraph";
+import { structuredTypeName, typeLabel } from "@/modules/business/structuredGraph";
 import StructuredRowDetails from "./StructuredRowDetails";
+import { sourceLabel, isSessionSetName } from "@/modules/business/computeBrainState";
 
 interface NodePanelProps {
   entity: BusinessEntity | null;
@@ -34,6 +36,7 @@ interface NodePanelProps {
 export default function NodePanel({
   entity, docCount, connectionCount, events, onClose, pathTargetName, pathHops, onClearPath, onSimulateRemoval,
 }: NodePanelProps) {
+  const t = useTranslations("graph");
   if (!entity) return null;
   const sets = setsOf(entity);
   const usedIn = events.filter((e) => e.node_ids?.includes(entity.id));
@@ -60,22 +63,22 @@ export default function NodePanel({
         </button>
       </div>
       <div className="mt-1 text-xs text-[#7E8CA6]">
-        {structuredType || entity.type || ""}
-        {sets.length ? ` · from ${sets.join(", ")}` : ""}
-        {docCount ? ` · seen in ${docCount} places` : ""}
-        {connectionCount ? ` · ${connectionCount} connection${connectionCount === 1 ? "" : "s"}` : ""}
+        {typeLabel(structuredType || entity.type || "", t)}
+        {sets.length ? ` · ${t("from", { sources: sets.map((set) => (isSessionSetName(set) ? set : sourceLabel(set, t))).join(", ") })}` : ""}
+        {docCount ? ` · ${t("seenIn", { count: docCount })}` : ""}
+        {connectionCount ? ` · ${t("connections", { count: connectionCount })}` : ""}
       </div>
       {/* The shortest-path trace — new in this port, see useShortestPath. */}
       {pathTargetName && pathHops !== null ? (
         <div className="mt-2 flex items-center justify-between rounded-[8px] border border-[#56DB7D] bg-[rgba(86,219,125,0.08)] px-2 py-1.5 text-[11px] text-[#56DB7D]">
-          <span>path to {pathTargetName} — {pathHops} hop{pathHops === 1 ? "" : "s"}</span>
+          <span>{t("pathTo", { name: pathTargetName, hops: pathHops })}</span>
           <button type="button" onClick={onClearPath} className="text-[#56DB7D] hover:text-[#E9EEF6]">
             ✕
           </button>
         </div>
       ) : (
         <div className="mt-2 text-[10.5px] text-[#7E8CA6]">
-          shift+click another record to trace the path between them
+          {t("tracePath")}
         </div>
       )}
       <StructuredRowDetails node={entity} />
@@ -85,11 +88,11 @@ export default function NodePanel({
           onClick={onSimulateRemoval}
           className="mt-2 w-full cursor-pointer rounded-[8px] border border-[#2A3652] px-2 py-1.5 text-left text-[11px] text-[#7E8CA6] transition-colors hover:border-[#F5566B] hover:text-[#F5566B]"
         >
-          ⚠ what breaks without this record?
+          {t("whatBreaks")}
         </button>
       )}
       <div className="mt-3 text-xs uppercase tracking-wide text-[#7E8CA6]">
-        Used in {usedIn.length} answer{usedIn.length === 1 ? "" : "s"}
+        {t("usedIn", { count: usedIn.length })}
       </div>
       {usedIn.length > 0 && (
         <ul className="mt-1 flex flex-col gap-2">

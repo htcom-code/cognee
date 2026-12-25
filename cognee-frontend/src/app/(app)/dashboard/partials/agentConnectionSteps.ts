@@ -3,6 +3,7 @@ import { openclawSkillInstall, genericSkillInstall } from "@/data/prompts";
 import { terminalName } from "@/modules/integrations/agentSetupSteps";
 import { curlBin, exportEnvVar, homePath } from "@/utils/osCommands";
 import type { PreferredOs } from "@/ui/layout/OsPreferenceContext";
+import type { Translator } from "@/i18n/types";
 
 export interface AciStepDef {
   title: string;
@@ -33,12 +34,12 @@ export interface AciCardConfig {
   width: number;
 }
 
-export const CARDS_CFG: AciCardConfig[] = [
-  { key: "claude-code", name: "Claude Code",   description: "Memory for every project",     width: 248 },
-  { key: "codex",       name: "Codex",         description: "Wire Codex to your graph",     width: 248 },
-  { key: "openclaw",    name: "Openclaw",       description: "Connect via AGENTS.md",         width: 248 },
-  { key: "api-mcp",     name: "API / MCP",      description: "Via REST API or MCP",         width: 228 },
-  { key: "upload",      name: "Company Dataset",  description: "Upload docs to build memory",   width: 268 },
+export const cardsCfg = (t: Translator<"overview">): AciCardConfig[] => [
+  { key: "claude-code", name: "Claude Code",   description: t("cards.claudeCode"),     width: 248 },
+  { key: "codex",       name: "Codex",         description: t("cards.codex"),     width: 248 },
+  { key: "openclaw",    name: "Openclaw",       description: t("cards.openclaw"),         width: 248 },
+  { key: "api-mcp",     name: "API / MCP",      description: t("cards.api"),         width: 228 },
+  { key: "upload",      name: t("companyDataset"),  description: t("cards.upload"),   width: 268 },
 ];
 
 interface StepOptions {
@@ -48,7 +49,7 @@ interface StepOptions {
   os: PreferredOs;
 }
 
-export function getSteps(key: AciAgentKey, opts: StepOptions): AciStepDef[] {
+export function getSteps(key: AciAgentKey, opts: StepOptions, t: Translator<"connectors">): AciStepDef[] {
   const { baseUrl, resolvedKey, isInitializing, os } = opts;
 
   // Shell exports, not the ~/.cognee/.env file — only the Claude Code and Codex
@@ -59,8 +60,8 @@ export function getSteps(key: AciAgentKey, opts: StepOptions): AciStepDef[] {
   // "X-Api-Key: $COGNEE_API_KEY", so they need the variables in the shell's
   // own environment (CLO-532).
   const credStep: AciStepDef = {
-    title: "Set your API credentials",
-    description: `Run these in the ${terminalName(os)} you will start your agent from — they apply to that session. Add them to your shell profile to keep them across terminals.`,
+    title: t("credentials"),
+    description: t("credentialsNote", { terminal: terminalName(os, t) }),
     code: exportEnvVar(os, "COGNEE_BASE_URL", baseUrl),
     codeToCopy: `${exportEnvVar(os, "COGNEE_BASE_URL", baseUrl)}\n${exportEnvVar(os, "COGNEE_API_KEY", resolvedKey)}`,
     loading: isInitializing,
@@ -69,22 +70,22 @@ export function getSteps(key: AciAgentKey, opts: StepOptions): AciStepDef[] {
   if (key === "openclaw") return [
     credStep,
     {
-      title: "Install the Cognee skill",
-      description: "Click below to copy the install command to your clipboard, then paste and run it in your local terminal. Nothing is sent to our servers — the skill file is written on your own machine.",
+      title: t("installSkill"),
+      description: t("installSkillNote"),
       skillPath: homePath(os, "/.openclaw/skills/cognee/SKILL.md"),
       skillContent: openclawSkillInstall(os),
     },
     {
-      title: "Test the connection",
-      description: `Open Openclaw in your project and ask: "What do you know from cognee?" — if it responds with knowledge from your dataset, you're connected.`,
+      title: t("test"),
+      description: t("testOpenclaw"),
     },
   ];
 
   if (key === "api-mcp") return [
     credStep,
     {
-      title: "Query the REST API",
-      description: "Send a recall query to your Cognee endpoint from any HTTP client or language.",
+      title: t("queryApi"),
+      description: t("queryApiNote"),
       code: `${curlBin(os)} -X POST ${baseUrl}/api/v1/recall`,
       codeToCopy: os === "windows"
         ? `${curlBin(os)} -X POST ${baseUrl}/api/v1/recall -H "X-Api-Key: ${resolvedKey}" -H "Content-Type: application/json" -d '{"query": "What are the main entities?"}'`
@@ -92,14 +93,14 @@ export function getSteps(key: AciAgentKey, opts: StepOptions): AciStepDef[] {
       loading: isInitializing,
     },
     {
-      title: "Or install the Cognee skill",
-      description: "Prefer skills? Run this command from your project root to create the skill file, then point your agent at it. The skill teaches your agent to call the Cognee API using the credentials from step 1.",
+      title: t("orSkill"),
+      description: t("orSkillNote"),
       code: "skills/cognee/SKILL.md",
       codeToCopy: genericSkillInstall(os),
     },
     {
-      title: "Test the connection",
-      description: `Ask your agent: "What do you know from cognee?" — Cognee's memory should respond with knowledge from your dataset.`,
+      title: t("test"),
+      description: t("testAgent"),
     },
   ];
 

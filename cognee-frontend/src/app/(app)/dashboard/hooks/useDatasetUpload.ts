@@ -13,6 +13,7 @@ import createDataset from "@/modules/datasets/createDataset";
 import { describeProcessingError } from "@/app/(app)/datasets/processingErrorMessage";
 import { loadGraphModelsConfig } from "@/modules/configuration/userConfiguration";
 import buildCognifyOptions from "@/modules/configuration/buildCognifyOptions";
+import { errorText } from "@/i18n/errorText";
 
 export interface UploadDoneState {
   datasetName: string;
@@ -32,6 +33,7 @@ export interface DatasetUploadState {
 }
 
 export function useDatasetUpload(): DatasetUploadState {
+  const tErr = useTranslations("errors");
   const tUpload = useTranslations("upload");
   const { cogniInstance } = useCogniInstance();
   const { datasets, setSelectedDataset, refreshDatasets } = useFilter();
@@ -47,8 +49,8 @@ export function useDatasetUpload(): DatasetUploadState {
     const showUploadFailed = (error: unknown): void => {
       console.error("Dashboard upload failed:", error);
       notifications.show({
-        title: "Upload failed",
-        message: error instanceof Error ? error.message : String(error),
+        title: tUpload("failedTitle"),
+        message: errorText(error instanceof Error ? error.message : String(error), tErr),
         color: "red",
       });
     };
@@ -70,8 +72,8 @@ export function useDatasetUpload(): DatasetUploadState {
       options,
       onLimitExceeded: (selected) =>
         notifications.show({
-          title: "Too many files",
-          message: `You selected ${selected.length} files. Please upload ${MAX_FILES_PER_UPLOAD} or fewer at a time.`,
+          title: tUpload("tooManyTitle"),
+          message: tUpload("tooMany", { count: selected.length, max: MAX_FILES_PER_UPLOAD }),
           color: "red",
         }),
       onUploadError: showUploadFailed,
@@ -86,8 +88,8 @@ export function useDatasetUpload(): DatasetUploadState {
           },
         });
         notifications.show({
-          title: `Files uploaded to "${ds.name}"`,
-          message: `${files.length} file(s) added. Cognify running.`,
+          title: tUpload("uploadedTitle", { name: ds.name }),
+          message: tUpload("uploaded", { count: files.length }),
           color: "blue",
           autoClose: 5000,
         });
@@ -99,7 +101,7 @@ export function useDatasetUpload(): DatasetUploadState {
       onProcessingError: (error) => {
         console.error("Dataset processing failed:", error);
         refreshDatasets();
-        const { title, message, isTimeout } = describeProcessingError(error, tUpload);
+        const { title, message, isTimeout } = describeProcessingError(error, tUpload, tErr);
         notifications.show({ title, message, color: isTimeout ? "yellow" : "red" });
       },
     });

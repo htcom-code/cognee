@@ -6,6 +6,9 @@ import describeTextBlob, {
   needsContentRead,
   textBlobLabel,
 } from "../describeTextBlob";
+import { englishTranslator } from "@/i18n/testing";
+
+const t = englishTranslator("dataset");
 
 describe("isTextBlobName", () => {
   it("matches a hashed text blob, with or without the extension", () => {
@@ -52,17 +55,17 @@ describe("describeTextBlob", () => {
 
 describe("textBlobLabel", () => {
   it("names a memory by its session", () => {
-    expect(textBlobLabel({ kind: "memory", sessionId: "abc-123" })).toBe("Memory · abc-123");
+    expect(textBlobLabel({ kind: "memory", sessionId: "abc-123" }, t)).toBe("Memory · abc-123");
   });
 
   it("falls back to 'Text' while unread, on a failed read, and with no title", () => {
-    expect(textBlobLabel(undefined)).toBe("Text");
-    expect(textBlobLabel(null)).toBe("Text");
-    expect(textBlobLabel({ kind: "text", title: "" })).toBe("Text");
+    expect(textBlobLabel(undefined, t)).toBe("Text");
+    expect(textBlobLabel(null, t)).toBe("Text");
+    expect(textBlobLabel({ kind: "text", title: "" }, t)).toBe("Text");
   });
 
   it("uses the derived title when there is one", () => {
-    expect(textBlobLabel({ kind: "text", title: "Q3 roadmap" })).toBe("Q3 roadmap");
+    expect(textBlobLabel({ kind: "text", title: "Q3 roadmap" }, t)).toBe("Q3 roadmap");
   });
 });
 

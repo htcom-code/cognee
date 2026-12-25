@@ -1,6 +1,7 @@
 import type { BrainState } from "./sceneTypes";
 import type { ColorEncoding } from "./colorEncoding";
 import { setsOf, sourceLabel } from "./computeBrainState";
+import type { Translator } from "@/i18n/types";
 
 export interface SourceTypeBreakdownEntry {
   type: string;
@@ -58,11 +59,11 @@ function countBridges(name: string, brainState: BrainState): number {
 // plumbing layer), and how many other sources this one bridges into (the
 // hub metric's own _bridge flag, aggregated per source). All derived from
 // BrainState the canvas already computed — no extra fetch.
-export function computeSourceDetail(name: string, brainState: BrainState, encoding: ColorEncoding): SourceDetail {
+export function computeSourceDetail(name: string, brainState: BrainState, encoding: ColorEncoding, t: Translator<"graph">): SourceDetail {
   const { names, total } = buildDocumentNames(name, brainState);
   return {
     name,
-    displayName: sourceLabel(name),
+    displayName: sourceLabel(name, t),
     color: encoding.sourceColor(name),
     entityCount: brainState.setEntityCount[name] || 0,
     docCount: brainState.setDocCount[name] || 0,

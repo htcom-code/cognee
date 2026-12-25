@@ -4,6 +4,9 @@ import type { GovernanceIndex, ReadableGovernanceIndex } from "../useGovernanceI
 import { narrowToReadable } from "../useGovernanceIndex";
 import type { BusinessGraphNode } from "../types";
 import type { BrainState } from "../sceneTypes";
+import { englishTranslator } from "@/i18n/testing";
+
+const t = englishTranslator("graph");
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -14,7 +17,7 @@ function entityNode(id: string, sets: string[]): BusinessGraphNode {
 // The real thing the canvas renders, built the same way useBusinessScene
 // builds it — so these counts are exactly what's on screen.
 function brainStateOf(nodes: BusinessGraphNode[]): BrainState {
-  return computeBrainState(nodes, []);
+  return computeBrainState(nodes, [], t);
 }
 
 // Built the way the view builds it: through narrowToReadable, so these cases
@@ -52,7 +55,7 @@ describe("computeViewingNarration", () => {
       entityNode("e3", ["docs"]),
     ]);
 
-    const line = computeViewingNarration("ds-1", indexWithDataset("ds-1", "Sales", ["u1"]), brainState);
+    const line = computeViewingNarration("ds-1", indexWithDataset("ds-1", "Sales", ["u1"]), brainState, t);
 
     expect(line).toContain("2 sources · 3 entities below");
   });
@@ -60,13 +63,13 @@ describe("computeViewingNarration", () => {
   it("singularizes a lone source", () => {
     const brainState = brainStateOf([entityNode("e1", ["slack"])]);
 
-    const line = computeViewingNarration("ds-1", indexWithDataset("ds-1", "Sales", ["u1"]), brainState);
+    const line = computeViewingNarration("ds-1", indexWithDataset("ds-1", "Sales", ["u1"]), brainState, t);
 
     expect(line).toContain("1 source · 1 entities below");
   });
 
   it("reports zero entities for a dataset whose content produced no graph yet", () => {
-    const line = computeViewingNarration("ds-1", indexWithDataset("ds-1", "Sales", ["u1"]), brainStateOf([]));
+    const line = computeViewingNarration("ds-1", indexWithDataset("ds-1", "Sales", ["u1"]), brainStateOf([]), t);
 
     expect(line).toContain("0 sources · 0 entities below");
   });
@@ -75,7 +78,7 @@ describe("computeViewingNarration", () => {
     const line = computeViewingNarration(
       "ds-1",
       indexWithDataset("ds-1", "Sales", ["u1"]),
-      brainStateOf([entityNode("e1", ["slack"])]),
+      brainStateOf([entityNode("e1", ["slack"])]), t,
     );
 
     expect(line).toBe("Sales — personal dataset shared by you (owner) · 1 source · 1 entities below");
@@ -85,7 +88,7 @@ describe("computeViewingNarration", () => {
     const line = computeViewingNarration(
       "ds-1",
       indexWithDataset("ds-1", "Sales", ["u1", "u2"]),
-      brainStateOf([entityNode("e1", ["slack"])]),
+      brainStateOf([entityNode("e1", ["slack"])]), t,
     );
 
     expect(line).toContain("team dataset shared by u1@topoteretes.com (owner), u2@topoteretes.com");
@@ -96,7 +99,7 @@ describe("computeViewingNarration", () => {
       tenants: [], users: [], agents: [], datasets: [], datasetById: {}, access: {}, agentOwnerId: {},
     } satisfies GovernanceIndex, []);
 
-    const line = computeViewingNarration("ds-unknown", emptyIndex, brainStateOf([entityNode("e1", ["slack"])]));
+    const line = computeViewingNarration("ds-unknown", emptyIndex, brainStateOf([entityNode("e1", ["slack"])]), t);
 
     expect(line).toBe("dataset — personal dataset shared by this workspace · 1 source · 1 entities below");
   });

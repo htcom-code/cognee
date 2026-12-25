@@ -3,6 +3,7 @@ import {
   DatasetProcessingTimeoutError,
   InsufficientCreditsProcessingError,
 } from "@/modules/datasets/pollDatasetStatus";
+import { errorText } from "@/i18n/errorText";
 
 export interface ProcessingErrorPresentation {
   title: string;
@@ -26,7 +27,11 @@ export const INSUFFICIENT_CREDITS_PROCESSING_MESSAGE =
 // (useDatasetStatuses) keeps checking independently of this one-off upload
 // poll, so this must read as "still working", not "failed", and must not
 // offer a build retry (which would kick off a redundant second build).
-export function describeProcessingError(error: unknown, t: Translator<"upload">): ProcessingErrorPresentation {
+export function describeProcessingError(
+  error: unknown,
+  t: Translator<"upload">,
+  tErr: Translator<"errors">,
+): ProcessingErrorPresentation {
   if (error instanceof DatasetProcessingTimeoutError) {
     return {
       title: t("stillBuildingTitle"),
@@ -46,7 +51,7 @@ export function describeProcessingError(error: unknown, t: Translator<"upload">)
   const errorMessage = error instanceof Error ? error.message : String(error);
   return {
     title: t("buildFailedTitle"),
-    message: t("buildFailed", { error: errorMessage }),
+    message: t("buildFailed", { error: errorText(errorMessage, tErr) }),
     isTimeout: false,
     isInsufficientCredits: false,
   };

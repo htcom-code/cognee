@@ -1,6 +1,7 @@
 import type { BrainState } from "./sceneTypes";
 import type { ReadableGovernanceIndex } from "./useGovernanceIndex";
 import { userLabel } from "./useGovernanceIndex";
+import type { Translator } from "@/i18n/types";
 
 // focusKnowledge (customer_tutorial.html:6255-6267) branches three ways —
 // "external, has read access", "external, no read access", and "primary"
@@ -20,15 +21,16 @@ export function computeViewingNarration(
   datasetId: string,
   index: ReadableGovernanceIndex,
   brainState: BrainState,
+  t: Translator<"graph">,
 ): string {
   const dataset = index.datasetById[datasetId];
-  const name = String(dataset?.name || "dataset");
+  const name = String(dataset?.name || t("datasetFallback"));
   const holders = index.users
     .filter((u) => (index.access[u.id] || {})[datasetId])
-    .map((u) => userLabel(index, u) + (index.access[u.id]?.[datasetId]?.owns ? " (owner)" : ""));
-  const kind = holders.length > 1 ? "team" : "personal";
-  const who = holders.join(", ") || "this workspace";
+    .map((u) => index.access[u.id]?.[datasetId]?.owns ? t("holderOwner", { name: userLabel(index, u, t) }) : userLabel(index, u, t));
+  const kind = t(holders.length > 1 ? "team" : "personal");
+  const who = holders.join(", ") || t("thisWorkspace");
   const sourceCount = brainState.sourceNames.length;
   const entityCount = brainState.entities.length;
-  return `${name} — ${kind} dataset shared by ${who} · ${sourceCount} source${sourceCount === 1 ? "" : "s"} · ${entityCount} entities below`;
+  return t("viewing", { name, kind, who, sources: sourceCount, entities: entityCount });
 }

@@ -4,6 +4,9 @@ import {
   stashOAuthOutcome,
   takeOAuthOutcome,
 } from "../oauthOutcome";
+import { englishTranslator } from "@/i18n/testing";
+
+const t = englishTranslator("oauth");
 
 const STORAGE_KEY = "cognee-oauth-outcome";
 
@@ -15,11 +18,11 @@ describe("oauthOutcome", () => {
 
   describe("the framework's own outcomes", () => {
     it("says an unconfigured connector cannot be retried into working", () => {
-      expect(describeOAuthFailure("error_not_configured", "GitHub")).toContain("not switched on");
+      expect(describeOAuthFailure("error_not_configured", "GitHub", t)).toContain("not switched on");
     });
 
     it("names lost ownership as the reason, not a generic failure", () => {
-      expect(describeOAuthFailure("error_not_authorized", "GitHub")).toContain("no longer the owner");
+      expect(describeOAuthFailure("error_not_authorized", "GitHub", t)).toContain("no longer the owner");
     });
   });
 
@@ -143,36 +146,36 @@ describe("oauthOutcome", () => {
 
   describe("describeOAuthFailure", () => {
     it("says the workspace is taken, and that it must be freed elsewhere", () => {
-      const message = describeOAuthFailure("error_already_connected", "Slack");
+      const message = describeOAuthFailure("error_already_connected", "Slack", t);
       expect(message).toContain("already connected");
       expect(message).toContain("disconnect it there first");
     });
 
     it("does not invite a retry for a conflict no retry can fix", () => {
-      expect(describeOAuthFailure("error_already_connected", "Slack")).not.toMatch(/try again/i);
+      expect(describeOAuthFailure("error_already_connected", "Slack", t)).not.toMatch(/try again/i);
     });
 
     it("says the link expired, and to start again", () => {
-      const message = describeOAuthFailure("error_invalid_state", "Slack");
+      const message = describeOAuthFailure("error_invalid_state", "Slack", t);
       expect(message).toContain("expired");
     });
 
     it("invites a retry when retrying can plausibly work", () => {
-      expect(describeOAuthFailure("error_exchange_failed", "Slack")).toMatch(/try once more/i);
+      expect(describeOAuthFailure("error_exchange_failed", "Slack", t)).toMatch(/try once more/i);
     });
 
     it("does not call a deliberate cancel an error", () => {
-      const message = describeOAuthFailure("cancelled", "Slack");
+      const message = describeOAuthFailure("cancelled", "Slack", t);
       expect(message).toContain("cancelled");
       expect(message).not.toMatch(/failed|error/i);
     });
 
     it("names the provider it is talking about", () => {
-      expect(describeOAuthFailure("error_exchange_failed", "Notion")).toContain("Notion");
+      expect(describeOAuthFailure("error_exchange_failed", "Notion", t)).toContain("Notion");
     });
 
     it("stays reportable for an outcome the backend adds later", () => {
-      const message = describeOAuthFailure("error_brand_new", "Slack");
+      const message = describeOAuthFailure("error_brand_new", "Slack", t);
       expect(message).toContain("error_brand_new");
     });
   });

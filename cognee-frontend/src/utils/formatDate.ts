@@ -1,3 +1,5 @@
+import type { Translator } from "@/i18n/types";
+
 // Server returns some timestamps as naive ISO (no timezone designator), but
 // they are actually UTC. Appending "Z" forces JS to parse them as UTC instead
 // of local — without this, CEST users see everything offset by 2 hours.
@@ -33,8 +35,8 @@ export function formatRelativeTime(iso?: string | null): string {
   return d.toLocaleString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-const CLOCK_TIME_FORMAT = new Intl.DateTimeFormat("en-US", { hour: "2-digit", minute: "2-digit" });
-const CLOCK_DATE_TIME_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const CLOCK_TIME: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit" };
+const CLOCK_DATE_TIME: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", ...CLOCK_TIME };
 
 /**
  * "1:27 PM" for a timestamp from today, "Sep 30, 1:27 PM" otherwise — the one
@@ -44,12 +46,12 @@ const CLOCK_DATE_TIME_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short"
  * hour style (13:27 vs 1:27 PM) for what was the same instant. Null when
  * `iso` is missing or fails to parse, same as `formatDate`.
  */
-export function formatClockTime(iso: string | null, now: Date): string | null {
+export function formatClockTime(iso: string | null, now: Date, locale = "en-US"): string | null {
   if (!iso) return null;
   const d = parseServerIso(iso);
   if (Number.isNaN(d.getTime())) return null;
   const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-  return (sameDay ? CLOCK_TIME_FORMAT : CLOCK_DATE_TIME_FORMAT).format(d);
+  return d.toLocaleString(locale, sameDay ? CLOCK_TIME : CLOCK_DATE_TIME);
 }
 
 export function durationSeconds(s: { started_at: string | null; ended_at: string | null; last_activity_at: string | null }): number {
@@ -60,9 +62,9 @@ export function durationSeconds(s: { started_at: string | null; ended_at: string
   return Math.max(0, (new Date(endIso).getTime() - start) / 1000);
 }
 
-export function formatDuration(sec: number): string {
-  if (sec < 1) return `${sec.toFixed(1)}s`;
-  if (sec < 60) return `${Math.round(sec)}s`;
-  if (sec < 3600) return `${Math.floor(sec / 60)}m ${Math.round(sec % 60)}s`;
-  return `${Math.floor(sec / 3600)}h ${Math.floor((sec % 3600) / 60)}m`;
+export function formatDuration(sec: number, t: Translator<"time">): string {
+  if (sec < 1) return t("seconds", { n: sec.toFixed(1) });
+  if (sec < 60) return t("seconds", { n: Math.round(sec) });
+  if (sec < 3600) return t("minutesSeconds", { m: Math.floor(sec / 60), s: Math.round(sec % 60) });
+  return t("hoursMinutes", { h: Math.floor(sec / 3600), m: Math.floor((sec % 3600) / 60) });
 }

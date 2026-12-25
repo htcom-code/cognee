@@ -74,6 +74,10 @@ const ROUTE_LABELS: Record<string, keyof typeof en["header"]["pages"]> = {
   "/memory-gap-analysis": "memoryCoverage",
   "/analytics": "analytics",
   "/activity": "activity",
+  "/skills": "skills",
+  "/releases": "releases",
+  "/connections": "connections",
+  "/graph-models": "graphModels",
 };
 
 // ── TopBar ──
@@ -135,7 +139,7 @@ export default function TopBar() {
           trigger={
             <div className="flex items-center" style={{ gap: 6 }}>
               <WorkspaceBadge initial={workspace.initial} color={workspace.color} size={20} state={triggerBadgeState} />
-              <span style={{ fontSize: 14, fontWeight: 500, color: "#EDECEA", flexShrink: 0 }}>{workspace.name}</span>
+              <span style={{ fontSize: 14, fontWeight: 500, color: "#EDECEA", flexShrink: 0 }}>{workspace.id === "personal" ? t("personalWorkspace") : workspace.name}</span>
               <Chevron />
             </div>
           }
@@ -172,7 +176,7 @@ export default function TopBar() {
                   state={blocked ? "blocked" : isWaking ? "waking" : (asleep || wakeFailed) ? "asleep" : "active"}
                 />
                 <div style={{ display: "flex", flexDirection: "column" }}>
-                  <span style={{ fontSize: 13, fontWeight: workspace.id === ws.id ? 500 : 400, color: blocked ? "#71717A" : workspace.id === ws.id ? "rgba(188,155,255,0.60)" : "#EDECEA" }}>{ws.name}</span>
+                  <span style={{ fontSize: 13, fontWeight: workspace.id === ws.id ? 500 : 400, color: blocked ? "#71717A" : workspace.id === ws.id ? "rgba(188,155,255,0.60)" : "#EDECEA" }}>{ws.id === "personal" ? t("personalWorkspace") : ws.name}</span>
                   {blocked && <span style={{ fontSize: 10, color: "rgba(237,236,234,0.55)" }}>No active subscription</span>}
                   {(asleep || isWaking || wakeFailed) && (
                     <span style={{ fontSize: 10, color: "rgba(237,236,234,0.55)" }}>

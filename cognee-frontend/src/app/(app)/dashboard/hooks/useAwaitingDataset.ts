@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { notifications } from "@mantine/notifications";
@@ -21,6 +22,7 @@ import { getAwaitingDataset, clearAwaitingDataset } from "@/utils/browserStorage
  * starting (cogniInstance null) when this hook first runs.
  */
 export function useAwaitingDataset(): boolean {
+  const t = useTranslations("upload");
   const { cogniInstance } = useCogniInstance();
   const { tenant } = useTenant();
   const queryClient = useQueryClient();
@@ -65,13 +67,13 @@ export function useAwaitingDataset(): boolean {
         if (!cancelled && !gaveUpEarly) {
           notifications.show({
             color: "red",
-            title: err instanceof InsufficientCreditsProcessingError ? "Out of LLM budget" : "Dataset processing failed",
+            title: err instanceof InsufficientCreditsProcessingError ? "Out of LLM budget" : t("processingFailedTitle"),
             message:
               err instanceof InsufficientCreditsProcessingError
                 ? INSUFFICIENT_CREDITS_PROCESSING_MESSAGE
                 : err instanceof DatasetProcessingError
-                ? "Your dataset could not be processed. Try uploading it again."
-                : "We could not confirm your dataset finished processing. Check the Datasets page for its status.",
+                ? t("processingFailed")
+                : t("processingUnknown"),
           });
         }
         clear();
@@ -81,7 +83,7 @@ export function useAwaitingDataset(): boolean {
       cancelled = true;
       clearTimeout(safetyTimeout);
     };
-  }, [cogniInstance, tenant?.tenant_id, queryClient]);
+  }, [cogniInstance, tenant?.tenant_id, queryClient, t]);
 
   return awaiting;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, type UIEvent } from "react";
 import { Menu } from "@mantine/core";
 import type { BrainsSummaryPayload } from "../types";
@@ -68,6 +69,7 @@ function holderCount(index: GovernanceIndex, datasetId: string): number {
 export default function BrainSwitcher({
   brains, index, listState, activeDatasetId, onSelect, hoveredPrincipalId,
 }: BrainSwitcherProps) {
+  const t = useTranslations("graph");
   // Controlled instead of relying on Mantine's own outside-click close:
   // d3-zoom's mousedown handler on the graph canvas stops propagation, so
   // Mantine's bubble-phase document listener never fires for clicks on the
@@ -111,19 +113,19 @@ export default function BrainSwitcher({
   // leaked. So the chip says what is happening and names nothing; the name
   // appears the moment the readable list vouches for it.
   const activeName = activeDataset
-    ? String(activeDataset.name || "dataset")
+    ? String(activeDataset.name || t("datasetFallback"))
     : !activeDatasetId
-      ? "select a dataset"
+      ? t("selectDataset")
       : listState === "loading"
-        ? "opening…"
-        : "current dataset";
+        ? t("opening")
+        : t("currentDataset");
   // Said in the dropdown rather than on the chip: the chip already reads
   // "select a dataset", and the reason belongs where the empty list is.
   const emptyNote = listState === "loading"
-    ? "loading your datasets…"
+    ? t("loadingDatasets")
     : listState === "unavailable"
-      ? "couldn't load your datasets — reload to try again"
-      : "no datasets you can read";
+      ? t("datasetsFailed")
+      : t("noReadable");
 
   const row = (datasetId: string, name: string, isTeam: boolean) => {
     const dimmed = reachable ? !reachable.has(datasetId) : false;
@@ -150,14 +152,14 @@ export default function BrainSwitcher({
             {name}
           </span>
           <span className="shrink-0 rounded border border-[#2A3652] px-1 text-[8.5px] uppercase text-[#7E8CA6]">
-            {isTeam ? "team" : "personal"}
+            {isTeam ? t("team") : t("personal")}
           </span>
         </div>
         {notCognified ? (
-          <div className={`truncate text-[10.5px] text-[#7E8CA6] ${dimmed ? "opacity-25" : ""}`}>not cognified yet</div>
+          <div className={`truncate text-[10.5px] text-[#7E8CA6] ${dimmed ? "opacity-25" : ""}`}>{t("notCognified")}</div>
         ) : (
           sourceNames.length > 0 && (
-            <div className={`truncate text-[10.5px] text-[#7E8CA6] ${dimmed ? "opacity-25" : ""}`}>{sourceNames.map(sourceLabel).join(" · ")}</div>
+            <div className={`truncate text-[10.5px] text-[#7E8CA6] ${dimmed ? "opacity-25" : ""}`}>{sourceNames.map((source) => sourceLabel(source, t)).join(" · ")}</div>
           )
         )}
       </Menu.Item>
@@ -186,14 +188,14 @@ export default function BrainSwitcher({
       >
         {team.length > 0 && (
           <>
-            <Menu.Label style={SECTION_LABEL_STYLE}>team</Menu.Label>
-            {team.map((d) => row(d.id, String(d.name || "dataset"), true))}
+            <Menu.Label style={SECTION_LABEL_STYLE}>{t("team")}</Menu.Label>
+            {team.map((d) => row(d.id, String(d.name || t("datasetFallback")), true))}
           </>
         )}
         {personal.length > 0 && (
           <>
-            <Menu.Label style={SECTION_LABEL_STYLE}>personal</Menu.Label>
-            {personal.map((d) => row(d.id, String(d.name || "dataset"), false))}
+            <Menu.Label style={SECTION_LABEL_STYLE}>{t("personal")}</Menu.Label>
+            {personal.map((d) => row(d.id, String(d.name || t("datasetFallback")), false))}
           </>
         )}
         {datasets.length === 0 && (

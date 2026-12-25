@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { ReactElement } from "react";
 import classNames from "classnames";
 import SkeletonBar from "@/ui/elements/SkeletonBar";
@@ -10,24 +11,24 @@ export type SdkSourceStatus = "connected" | "needs_attention" | "disconnected" |
 const PILL = "flex shrink-0 items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold";
 const CHIP = "inline-flex items-center self-start rounded-lg px-3.5 py-1.5 text-[13px] font-semibold";
 
-const STATUS: Record<SdkSourceStatus, { label: string; pill: string; border: string }> = {
+const STATUS: Record<SdkSourceStatus, { label: "connected" | "syncIssue" | "notConnected" | "unknown"; pill: string; border: string }> = {
   connected: {
-    label: "Connected",
+    label: "connected",
     pill: "bg-[var(--color-cognee-success,#22C55E)]/15 text-[var(--color-cognee-success,#22C55E)]",
     border: "border-[var(--color-cognee-success,#22C55E)]/30",
   },
   needs_attention: {
-    label: "Sync issue",
+    label: "syncIssue",
     pill: "bg-[var(--color-cognee-warning,#F59E0B)]/15 text-[var(--color-cognee-warning,#F59E0B)]",
     border: "border-[var(--color-cognee-warning,#F59E0B)]/40",
   },
   disconnected: {
-    label: "Not connected",
+    label: "notConnected",
     pill: "bg-[var(--color-cognee-danger,#EF4444)]/15 text-[var(--color-cognee-danger-fg,#FF8A8A)]",
     border: "border-white/10",
   },
   unavailable: {
-    label: "Status unknown",
+    label: "unknown",
     pill: "bg-white/[0.06] font-medium text-[var(--color-cognee-fg,#EDECEA)]/55",
     border: "border-white/10",
   },
@@ -52,12 +53,13 @@ interface SdkSourceCardProps {
 export default function SdkSourceCard({
   name, description, logo, initials, color, status, healthText, actionLabel, onAction,
 }: SdkSourceCardProps): ReactElement {
+  const t = useTranslations("integrations");
   const look = status ? STATUS[status] : undefined;
   return (
     <button
       type="button"
       onClick={onAction}
-      aria-label={`${actionLabel} ${name}`}
+      aria-label={t("source.actionLabel", { action: actionLabel, name })}
       className={classNames(
         "flex cursor-pointer flex-col gap-3 rounded-xl border bg-white/[0.06] p-4 text-left backdrop-blur-md transition-colors hover:border-white/[0.18] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cognee-lavender/70",
         look?.border ?? "border-white/10",
@@ -68,13 +70,13 @@ export default function SdkSourceCard({
           <ConnectorLogo logo={logo} initials={initials} color={color} size={40} />
           <span className="truncate text-[16px] font-medium text-[var(--color-cognee-fg,#EDECEA)]">{name}</span>
         </div>
-        {look ? <span className={classNames(PILL, look.pill)}>{look.label}</span> : <SkeletonBar width={78} height={17} />}
+        {look ? <span className={classNames(PILL, look.pill)}>{t(`source.${look.label}`)}</span> : <SkeletonBar width={78} height={17} />}
       </div>
       <p className="m-0 text-[13px] text-[var(--color-cognee-fg,#EDECEA)]/55">{description}</p>
       {status === "connected" || status === "needs_attention" ? (
         <p className="m-0 text-[12px] text-[var(--color-cognee-fg,#EDECEA)]/55">{healthText}</p>
       ) : null}
-      {status === "unavailable" && <p className="m-0 text-[12px] text-[var(--color-cognee-fg,#EDECEA)]/55">Couldn&apos;t read the connection status.</p>}
+      {status === "unavailable" && <p className="m-0 text-[12px] text-[var(--color-cognee-fg,#EDECEA)]/55">{t("source.statusFailed")}</p>}
       <span className={classNames(CHIP, status === "connected" ? "border border-white/[0.18] bg-white/[0.06] text-[var(--color-cognee-fg,#EDECEA)]" : "bg-cognee-purple text-white")}>
         {actionLabel}
       </span>

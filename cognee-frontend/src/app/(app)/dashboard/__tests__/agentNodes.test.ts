@@ -9,6 +9,10 @@ import {
 } from "@/app/(app)/dashboard/agentNodes";
 import { AGENT_CHANNEL_NAMES } from "@/modules/sessions/getSessions";
 import type { SessionRow } from "@/modules/sessions/getSessions";
+import { englishTranslator } from "@/i18n/testing";
+
+const t = englishTranslator("agents");
+const tTime = englishTranslator("time");
 
 function session(sessionId: string, status = "completed"): SessionRow {
   return {
@@ -145,28 +149,28 @@ describe("agentStatusTooltip", () => {
   });
 
   it("reads 'Live, running' for a live node with no last-seen time, never claiming 'now' without one", () => {
-    expect(agentStatusTooltip("live", null, NOW)).toBe("Live, running");
+    expect(agentStatusTooltip("live", null, NOW, t, tTime)).toBe("Live, running");
   });
 
   it("reads 'Connected, last seen X ago' for a connected node with a known last-seen time", () => {
-    expect(agentStatusTooltip("connected", "2026-09-29T18:00:00.000Z", NOW)).toBe("Connected, last seen 6h ago");
+    expect(agentStatusTooltip("connected", "2026-09-29T18:00:00.000Z", NOW, t, tTime)).toBe("Connected, last seen 6h ago");
   });
 
   it("reads bare 'Connected' for a connected node with no last-seen time (registry only)", () => {
-    expect(agentStatusTooltip("connected", null, NOW)).toBe("Connected");
+    expect(agentStatusTooltip("connected", null, NOW, t, tTime)).toBe("Connected");
   });
 
   it("reads 'Not connected yet' for a disconnected node", () => {
-    expect(agentStatusTooltip("disconnected", null, NOW)).toBe("Not connected yet");
+    expect(agentStatusTooltip("disconnected", null, NOW, t, tTime)).toBe("Not connected yet");
   });
 
   it("reads 'Checking…' for an unknown node, not a confident Not connected", () => {
-    expect(agentStatusTooltip("unknown", null, NOW)).toBe("Checking…");
+    expect(agentStatusTooltip("unknown", null, NOW, t, tTime)).toBe("Checking…");
   });
 
   it("shares its wording with agentStatusText rather than deriving its own copy", () => {
-    const { badge, detail } = agentStatusText("connected", "2026-09-29T18:00:00.000Z", NOW);
-    expect(agentStatusTooltip("connected", "2026-09-29T18:00:00.000Z", NOW)).toBe(`${badge}, ${detail}`);
+    const { badge, detail } = agentStatusText("connected", "2026-09-29T18:00:00.000Z", NOW, t, tTime);
+    expect(agentStatusTooltip("connected", "2026-09-29T18:00:00.000Z", NOW, t, tTime)).toBe(`${badge}, ${detail}`);
   });
 });
 
@@ -187,33 +191,33 @@ describe("agentStatusText live freshness", () => {
   it("reads 'active now' when the last activity is within the threshold", () => {
     const lastSeenAt = new Date(NOW.getTime() - ACTIVE_NOW_MS).toISOString();
 
-    expect(agentStatusText("live", lastSeenAt, NOW).detail).toBe("active now");
+    expect(agentStatusText("live", lastSeenAt, NOW, t, tTime).detail).toBe("active now");
   });
 
   it("reads 'running · last activity X ago' the instant the last activity crosses the threshold", () => {
     const lastSeenAt = new Date(NOW.getTime() - ACTIVE_NOW_MS - 1).toISOString();
 
-    expect(agentStatusText("live", lastSeenAt, NOW).detail).toBe("running · last activity 2m ago");
+    expect(agentStatusText("live", lastSeenAt, NOW, t, tTime).detail).toBe("running · last activity 2m ago");
   });
 
   it("does not claim 'active now' off a session whose effective_status is still running but has been quiet for 24 minutes", () => {
     const lastSeenAt = new Date(NOW.getTime() - 24 * 60 * 1000).toISOString();
 
-    expect(agentStatusText("live", lastSeenAt, NOW).detail).toBe("running · last activity 24m ago");
+    expect(agentStatusText("live", lastSeenAt, NOW, t, tTime).detail).toBe("running · last activity 24m ago");
   });
 
   it("reads just 'running' with no last-seen time at all: 'now' needs a fresh timestamp behind it", () => {
-    expect(agentStatusText("live", null, NOW).detail).toBe("running");
+    expect(agentStatusText("live", null, NOW, t, tTime).detail).toBe("running");
   });
 
   it("reads just 'running' off an unparseable last-seen value, claiming neither fresh nor stale", () => {
-    expect(agentStatusText("live", "not-a-date", NOW).detail).toBe("running");
+    expect(agentStatusText("live", "not-a-date", NOW, t, tTime).detail).toBe("running");
   });
 
   it("keeps the Live badge in both the fresh and stale case", () => {
     const stale = new Date(NOW.getTime() - ACTIVE_NOW_MS - 1).toISOString();
 
-    expect(agentStatusText("live", stale, NOW).badge).toBe("Live");
+    expect(agentStatusText("live", stale, NOW, t, tTime).badge).toBe("Live");
   });
 });
 

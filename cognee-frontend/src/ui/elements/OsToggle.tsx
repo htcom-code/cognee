@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { SegmentedControl } from "@mantine/core";
 import { PreferredOs, useOsPreference } from "@/ui/layout/OsPreferenceContext";
 
@@ -18,12 +19,13 @@ function label(text: string, active: boolean): React.ReactNode {
 }
 
 export function OsToggle(): React.JSX.Element {
+  const t = useTranslations("connectors");
   const { os, setOs } = useOsPreference();
 
   return (
     <SegmentedControl
       size="xs"
-      aria-label="Operating system"
+      aria-label={t("os")}
       color={ACCENT_PURPLE}
       // Square, like every other surface in onboarding and the dashboard cards.
       radius={0}

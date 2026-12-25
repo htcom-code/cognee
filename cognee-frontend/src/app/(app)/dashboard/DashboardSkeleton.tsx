@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, useEffect } from "react";
 import SkeletonBar from "@/ui/elements/SkeletonBar";
 
@@ -52,6 +53,7 @@ function ConnectionCard() {
 // A workspace being woken gets WorkspaceWaking instead — this skeleton and its
 // brand-new-account escalation are both wrong for one that already exists.
 export default function DashboardSkeleton() {
+  const t = useTranslations("overview");
   // Escalates the message so a genuinely slow (but not yet podUnreachable) pod
   // doesn't sit silently under the same "usually under a minute" text well past
   // when that stops being true.
@@ -79,8 +81,8 @@ export default function DashboardSkeleton() {
             copy talk over each other. */}
         <p style={{ margin: 0, fontSize: 13, color: "rgba(237,236,234,0.5)" }}>
           {takingLonger
-            ? "Still going — this can take a couple of minutes on a brand-new account."
-            : "Your workspace is being set up — usually takes under a minute."}
+            ? t("settingUpLong")
+            : t("settingUp")}
         </p>
 
         {/* Greeting */}
@@ -96,8 +98,8 @@ export default function DashboardSkeleton() {
         {/* Get started */}
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div>
-            <div style={{ fontSize: 18, fontWeight: 700, color: "#EDECEA", lineHeight: "24px" }}>Get started</div>
-            <div style={{ fontSize: 13, color: "rgba(237,236,234,0.65)", marginTop: 3 }}>Connect your AI agents to give them persistent memory</div>
+            <div style={{ fontSize: 18, fontWeight: 700, color: "#EDECEA", lineHeight: "24px" }}>{t("getStarted")}</div>
+            <div style={{ fontSize: 13, color: "rgba(237,236,234,0.65)", marginTop: 3 }}>{t("getStartedNote")}</div>
           </div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))", gap: 12 }}>
             {Array.from({ length: 4 }).map((_, i) => (
@@ -109,8 +111,8 @@ export default function DashboardSkeleton() {
         {/* Memory Activity */}
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "#EDECEA", letterSpacing: "-0.01em", lineHeight: "24px" }}>Memory Activity</h2>
-            <p style={{ margin: "3px 0 0", fontSize: 13, color: "rgba(237,236,234,0.55)" }}>A live log of every search against your memory — by your agents and by you.</p>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: "#EDECEA", letterSpacing: "-0.01em", lineHeight: "24px" }}>{t("memoryActivity")}</h2>
+            <p style={{ margin: "3px 0 0", fontSize: 13, color: "rgba(237,236,234,0.55)" }}>{t("memoryActivityNote")}</p>
           </div>
           <div
             style={{

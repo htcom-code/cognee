@@ -7,6 +7,9 @@ jest.mock("@/modules/datasets/searchCode", () => ({
 import { answerCodeQuestion, formatCodeResults, formatFileContents } from "../codeSearch";
 import { codeIntentFor } from "../codeIntent";
 import type { CogneeInstance } from "@/modules/instances/types";
+import { englishTranslator } from "@/i18n/testing";
+
+const t = englishTranslator("codeSearch");
 
 const instance = { name: "test", instanceId: "tenant-1", fetch: jest.fn() } as unknown as CogneeInstance;
 
@@ -37,7 +40,7 @@ describe("formatCodeResults", () => {
           { id: "2", kind: "module", name: "net.retry", path: "src/net/retry.py" },
         ],
       }],
-      lookup,
+      lookup, t,
     );
 
     expect(text).toContain("**2 matches for `retry`**");
@@ -47,7 +50,7 @@ describe("formatCodeResults", () => {
 
   it("says how many there are when it shows only the first page", () => {
     const facts = [{ id: "1", kind: "symbol", name: "retry" }];
-    expect(formatCodeResults([{ operation: "query_facts", total: 312, facts }], lookup)).toContain(
+    expect(formatCodeResults([{ operation: "query_facts", total: 312, facts }], lookup, t)).toContain(
       "**312 matches for `retry`**, showing the first 1",
     );
   });
@@ -55,14 +58,14 @@ describe("formatCodeResults", () => {
   // An empty list is the pod's whole answer to a sentence. Returned bare it
   // reads as an empty workspace; what it means is "that is not a name".
   it("explains a miss instead of reporting an empty workspace", () => {
-    const text = formatCodeResults([{ operation: "query_facts", total: 0, facts: [] }], codeIntentFor("where is the flux capacitor"));
+    const text = formatCodeResults([{ operation: "query_facts", total: 0, facts: [] }], codeIntentFor("where is the flux capacitor"), t);
 
     expect(text).toContain("No symbol, file or module name contains `capacitor`.");
     expect(text).toMatch(/matches names rather than answering questions/);
   });
 
   it("names the kind when a listing comes back empty", () => {
-    expect(formatCodeResults([{ operation: "query_facts", total: 0, facts: [] }], codeIntentFor("List the API routes"))).toBe(
+    expect(formatCodeResults([{ operation: "query_facts", total: 0, facts: [] }], codeIntentFor("List the API routes"), t)).toBe(
       "This dataset's code graph has no route entries.",
     );
   });
@@ -80,7 +83,7 @@ describe("formatCodeResults", () => {
         edges: [{ source: "api", target: "billing", type: "imports", count: 3 }],
         stats: { nodes_total: 3, truncated: false },
       }],
-      codeIntentFor("get the architecture"),
+      codeIntentFor("get the architecture"), t,
     );
 
     expect(text).toContain("**Architecture of `acme/shop`** — 3 components");
@@ -92,7 +95,7 @@ describe("formatCodeResults", () => {
   it("says so when the overview was cut short", () => {
     const text = formatCodeResults(
       [{ operation: "architecture", nodes: [{ id: "1", kind: "module", name: "api" }], stats: { nodes_total: 400, truncated: true } }],
-      codeIntentFor("get the architecture"),
+      codeIntentFor("get the architecture"), t,
     );
     expect(text).toContain("400 components, showing 1 of 400");
   });
@@ -104,7 +107,7 @@ describe("formatCodeResults", () => {
         total: 2,
         facts: [{ id: "1", kind: "module", name: "api" }, { id: "2", kind: "storage", name: "orders" }],
       }],
-      codeIntentFor("get the architecture"),
+      codeIntentFor("get the architecture"), t,
     );
 
     expect(text).toContain("**Structure of this codebase** — 2 entries");
@@ -119,7 +122,7 @@ describe("formatCodeResults", () => {
         { operation: "query_facts", total: 0, facts: [] },
         { operation: "query_facts", total: 1, facts: [{ id: "1", kind: "symbol", name: "retry" }] },
       ],
-      lookup,
+      lookup, t,
     );
 
     expect(text).toContain("**1 match for `retry`**");
@@ -128,7 +131,7 @@ describe("formatCodeResults", () => {
 
   it("reports the miss once when no dataset matched", () => {
     const miss = { operation: "query_facts" as const, total: 0, facts: [] };
-    const text = formatCodeResults([miss, miss, miss], lookup);
+    const text = formatCodeResults([miss, miss, miss], lookup, t);
 
     expect(text.match(/No symbol, file or module name contains/g)).toHaveLength(1);
   });
@@ -137,7 +140,7 @@ describe("formatCodeResults", () => {
     ["no payload at all", []],
     ["an overview of nothing", [{ operation: "architecture" as const, nodes: [] }]],
   ])("points at the dataset when there is %s", (_case, results) => {
-    expect(formatCodeResults(results, codeIntentFor("get the architecture"))).toMatch(
+    expect(formatCodeResults(results, codeIntentFor("get the architecture"), t)).toMatch(
       /Code search works on datasets built from a repository/,
     );
   });
@@ -147,7 +150,7 @@ describe("answerCodeQuestion", () => {
   it("sends the operation the text was read as, for the dataset in scope", async () => {
     mockSearchCode.mockResolvedValue([{ operation: "query_facts", total: 0, facts: [] }]);
 
-    await answerCodeQuestion(instance, "where is the retry handled", ["ds-1"]);
+    await answerCodeQuestion(instance, "where is the retry handled", ["ds-1"], t);
 
     expect(mockSearchCode).toHaveBeenCalledTimes(1);
     expect(mockSearchCode).toHaveBeenCalledWith(instance, {
@@ -164,7 +167,7 @@ describe("answerCodeQuestion", () => {
       .mockRejectedValueOnce(new Error("Unsupported CODE operation 'architecture'; expected one of explore, find_path, impact_analysis, query_facts, traverse."))
       .mockResolvedValueOnce([{ operation: "query_facts", total: 1, facts: [{ id: "1", kind: "module", name: "api" }] }]);
 
-    const answer = await answerCodeQuestion(instance, "get the architecture", ["ds-1"]);
+    const answer = await answerCodeQuestion(instance, "get the architecture", ["ds-1"], t);
 
     expect(sentCodeQuery(0)).toEqual({ operation: "architecture" });
     expect(sentCodeQuery(1)).toEqual(STRUCTURAL_FALLBACK);
@@ -174,14 +177,14 @@ describe("answerCodeQuestion", () => {
   it("does not retry a failure that is not about the operation", async () => {
     mockSearchCode.mockRejectedValue(new Error("Dataset not found."));
 
-    await expect(answerCodeQuestion(instance, "get the architecture", ["ds-1"])).rejects.toThrow("Dataset not found.");
+    await expect(answerCodeQuestion(instance, "get the architecture", ["ds-1"], t)).rejects.toThrow("Dataset not found.");
     expect(mockSearchCode).toHaveBeenCalledTimes(1);
   });
 
   it("does not retry a lookup, which has nothing older to fall back to", async () => {
     mockSearchCode.mockRejectedValue(new Error("Unsupported CODE operation 'query_facts'"));
 
-    await expect(answerCodeQuestion(instance, "retry", ["ds-1"])).rejects.toThrow(/Unsupported CODE operation/);
+    await expect(answerCodeQuestion(instance, "retry", ["ds-1"], t)).rejects.toThrow(/Unsupported CODE operation/);
     expect(mockSearchCode).toHaveBeenCalledTimes(1);
   });
 });
@@ -225,7 +228,7 @@ function facts(list: object[]): unknown[] {
 
 describe("formatFileContents", () => {
   it("lists what the file defines, in source order, by the names used inside it", () => {
-    const text = formatFileContents(FILE, [FILE_REF, COMPONENT, PROPS], 3);
+    const text = formatFileContents(FILE, [FILE_REF, COMPONENT, PROPS], 3, t);
 
     expect(text).toContain(`**\`${FILE}\`** — typescript — 2 entries`);
     expect(text).toContain(
@@ -239,7 +242,7 @@ describe("formatFileContents", () => {
   // The file's own node is the heading, and "part of this module" is true of
   // everything in it.
   it("leaves out the file itself and the containment edges", () => {
-    const text = formatFileContents(FILE, [FILE_REF, COMPONENT], 2);
+    const text = formatFileContents(FILE, [FILE_REF, COMPONENT], 2, t);
 
     expect(text).not.toContain("file_ref");
     expect(text).not.toContain("part_of");
@@ -248,15 +251,15 @@ describe("formatFileContents", () => {
   it("caps the targets of one relation", () => {
     const busy = { ...COMPONENT, relations: Array.from({ length: 9 }, (_, i) => ({ type: "calls", target: `f${i}` })) };
 
-    expect(formatFileContents(FILE, [busy], 1)).toContain("calls `f0`, `f1`, `f2`, `f3`, `f4`, `f5` +3 more");
+    expect(formatFileContents(FILE, [busy], 1, t)).toContain("calls `f0`, `f1`, `f2`, `f3`, `f4`, `f5` +3 more");
   });
 
   it("says when it shows only part of a large file", () => {
-    expect(formatFileContents(FILE, [FILE_REF, COMPONENT], 250)).toContain("1 entry, showing the first 2");
+    expect(formatFileContents(FILE, [FILE_REF, COMPONENT], 250, t)).toContain("1 entry, showing the first 2");
   });
 
   it("says so when the graph holds the file but nothing from inside it", () => {
-    expect(formatFileContents(FILE, [FILE_REF], 1)).toMatch(/nothing was extracted from it/);
+    expect(formatFileContents(FILE, [FILE_REF], 1, t)).toMatch(/nothing was extracted from it/);
   });
 });
 
@@ -266,7 +269,7 @@ describe("answerCodeQuestion on a file", () => {
   it("asks for everything in the file by its path, in one request when the path matches", async () => {
     mockSearchCode.mockResolvedValueOnce(facts([FILE_REF, COMPONENT]));
 
-    const answer = await answerCodeQuestion(instance, QUESTION_TEXT, ["ds-1"]);
+    const answer = await answerCodeQuestion(instance, QUESTION_TEXT, ["ds-1"], t);
 
     expect(mockSearchCode).toHaveBeenCalledTimes(1);
     expect(mockSearchCode).toHaveBeenCalledWith(instance, {
@@ -285,7 +288,7 @@ describe("answerCodeQuestion on a file", () => {
       .mockResolvedValueOnce(facts([FILE_REF]))
       .mockResolvedValueOnce(facts([FILE_REF, COMPONENT]));
 
-    const answer = await answerCodeQuestion(instance, "AddPaymentMethodModal.tsx", ["ds-1"]);
+    const answer = await answerCodeQuestion(instance, "AddPaymentMethodModal.tsx", ["ds-1"], t);
 
     expect(sentCodeQuery(0)).toEqual({ operation: "query_facts", file: "AddPaymentMethodModal.tsx", limit: 200 });
     expect(sentCodeQuery(1)).toEqual({ operation: "query_facts", name: "AddPaymentMethodModal.tsx", kinds: ["file_ref"], limit: 10 });
@@ -301,7 +304,7 @@ describe("answerCodeQuestion on a file", () => {
         { id: "b", kind: "file_ref", name: "b/helper.py", file: "b/helper.py" },
       ]));
 
-    const answer = await answerCodeQuestion(instance, "helper.py", ["ds-1"]);
+    const answer = await answerCodeQuestion(instance, "helper.py", ["ds-1"], t);
 
     expect(mockSearchCode).toHaveBeenCalledTimes(2);
     expect(answer).toContain("**Several files match `helper.py`** — ask about one by its full path:");
@@ -311,7 +314,7 @@ describe("answerCodeQuestion on a file", () => {
   it("says so when no file matches", async () => {
     mockSearchCode.mockResolvedValue(facts([]));
 
-    const answer = await answerCodeQuestion(instance, "missing.ts", ["ds-1"]);
+    const answer = await answerCodeQuestion(instance, "missing.ts", ["ds-1"], t);
 
     expect(mockSearchCode).toHaveBeenCalledTimes(2);
     expect(answer).toBe("No file in this dataset's code graph matches `missing.ts`.");

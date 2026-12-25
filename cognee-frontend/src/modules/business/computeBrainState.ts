@@ -10,6 +10,7 @@ import { groupStructuredSources } from "./structuredSources";
 import { assignTypeColors, createSourceEncoding, createTypeEncoding } from "./colorEncoding";
 import { resolveLayoutGroups } from "./layoutGroups";
 import { buildLayoutAnchors } from "./layoutAnchors";
+import type { Translator } from "@/i18n/types";
 
 // A synthetic source for content ingested with no node_set at all — the
 // product's own manual-upload path (rememberData.ts) never sends node_set,
@@ -44,11 +45,10 @@ export function isSessionSetName(name: string): boolean {
   return SESSION_SET_RE.test(name);
 }
 
-const SESSION_SET_BASE_LABELS: Record<string, string> = {
-  session_learnings: "session learnings",
-  user_sessions_from_cache: "user sessions",
-  agent_trace_feedbacks: "agent feedback",
-};
+const SESSION_SET_BASES = ["session_learnings", "user_sessions_from_cache", "agent_trace_feedbacks"] as const;
+
+// The names structuredSources gives a file or table that has no source of its own.
+const TABULAR_SOURCE_RE = /^(File|Table): ([\s\S]*)$/;
 
 // A session set's raw name is machine-assembled — base, agent, then a full
 // UUID ("session_learnings:claude_d868a78b-8dff-…") — and reads as noise in
@@ -56,18 +56,23 @@ const SESSION_SET_BASE_LABELS: Record<string, string> = {
 // learnings · claude · d868a7"): base label, agent, and just enough of the
 // id to tell two of the same agent's sessions apart. The RAW name stays the
 // key everywhere (focus lens, anchors, colors all key by it) — this is
-// display only. Non-session sources pass through untouched.
-export function sourceLabel(name: string): string {
-  const base = Object.keys(SESSION_SET_BASE_LABELS).find((k) => name.startsWith(k));
+// display only. UNCATEGORIZED_SOURCE is ours too, so it has a text; other
+// sources pass through untouched.
+export function sourceLabel(name: string, t: Translator<"graph">): string {
+  if (name === UNCATEGORIZED_SOURCE) return t("uncategorized");
+  const tabular = TABULAR_SOURCE_RE.exec(name);
+  if (tabular) return t(tabular[1] === "File" ? "fileSource" : "tableSource", { name: tabular[2] });
+  const base = SESSION_SET_BASES.find((k) => name.startsWith(k));
   if (!base) return name;
+  const baseLabel = t(`sessionSets.${base}`);
   const rest = name.slice(base.length).replace(/^[:_\-\s]+/, "");
-  if (!rest) return SESSION_SET_BASE_LABELS[base];
+  if (!rest) return baseLabel;
   const agent = rest.split(/[:_]/)[0];
   const id = rest.slice(agent.length).replace(/^[:_\-\s]+/, "").replace(/-/g, "");
   const shortId = id.slice(0, 6);
   return shortId
-    ? `${SESSION_SET_BASE_LABELS[base]} · ${agent} · ${shortId}`
-    : `${SESSION_SET_BASE_LABELS[base]} · ${agent}`;
+    ? `${baseLabel} · ${agent} · ${shortId}`
+    : `${baseLabel} · ${agent}`;
 }
 
 // What a source's tooltip should say. sourceLabel truncates a session set's
@@ -75,9 +80,9 @@ export function sourceLabel(name: string): string {
 // text and the tooltip made hovering repeat what was already on screen and
 // left the full identifier unreachable anywhere in the UI — the readable
 // label leads, the raw name follows it when the two differ.
-export function sourceTooltipLabel(name: string): string {
-  const label = sourceLabel(name);
-  return label === name ? name : `${label} · ${name}`;
+export function sourceTooltipLabel(name: string, t: Translator<"graph">): string {
+  const label = sourceLabel(name, t);
+  return isSessionSetName(name) ? `${label} · ${name}` : label;
 }
 
 function hueDistance(a: number, b: number): number {
@@ -260,11 +265,12 @@ function computeHubInsight(
 export function computeBrainState(
   nodesArr: BusinessGraphNode[],
   linksArr: BusinessGraphLink[],
+  t: Translator<"graph">,
   colorsMap?: Record<string, string>,
 ): BrainState {
   // Code and structured data have no LLM entity stage. Normalize before
   // deriving the scene so the canvas, filters and empty state agree.
-  const nodes = normalizeStructuredNodes(normalizeCodeNodes(groupStructuredSources(nodesArr, linksArr)));
+  const nodes = normalizeStructuredNodes(normalizeCodeNodes(groupStructuredSources(nodesArr, linksArr)), t);
   const byId: Record<string, BusinessGraphNode> = {};
   nodes.forEach((n) => { byId[n.id] = n; });
   const links = withEndpointIds(linksArr);

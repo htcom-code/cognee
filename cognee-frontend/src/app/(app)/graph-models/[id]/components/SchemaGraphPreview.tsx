@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Flex } from "@mantine/core";
 import type { GraphSchema, RelationField } from "@/modules/graphModels/types";
@@ -200,6 +201,7 @@ export default function SchemaGraphPreview({
   selectedEntityId,
   onEntitySelect,
 }: SchemaGraphPreviewProps) {
+  const t = useTranslations("graphModel");
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [dimensions, setDimensions] = useState({ width: 600, height: 420 });
@@ -334,8 +336,8 @@ export default function SchemaGraphPreview({
         >
           {isEmpty ? (
             <div style={{ width: "100%", height: "100%", display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: "0.75rem", color: "rgba(237,236,234,0.45)" }}>
-              <p style={{ margin: 0, fontSize: "1rem", fontWeight: 500 }}>No schema graph yet</p>
-              <p style={{ margin: 0, fontSize: "0.875rem" }}>Add entities and relation fields to visualise the schema</p>
+              <p style={{ margin: 0, fontSize: "1rem", fontWeight: 500 }}>{t("previewEmpty")}</p>
+              <p style={{ margin: 0, fontSize: "0.875rem" }}>{t("previewEmptyNote")}</p>
             </div>
           ) : (
             <svg
@@ -518,9 +520,9 @@ export default function SchemaGraphPreview({
               style={{ pointerEvents: "none" }}
             >
               {[
-                { color: ENTITY_COLOR, label: "Entity" },
-                { color: MISSING_COLOR, label: "Missing" },
-                { color: SELECTED_COLOR, label: "Selected" },
+                { color: ENTITY_COLOR, label: t("legend.entity") },
+                { color: MISSING_COLOR, label: t("legend.missing") },
+                { color: SELECTED_COLOR, label: t("legend.selected") },
               ].map(({ color, label }) => (
                 <Flex key={label} align="center" gap="0.25rem">
                   <div style={{ width: 7, height: 7, borderRadius: "50%", backgroundColor: color, flexShrink: 0 }} />
@@ -543,7 +545,7 @@ export default function SchemaGraphPreview({
                 userSelect: "none",
               }}
             >
-              Hover a node to see connections
+              {t("hover")}
             </span>
           )}
         </div>

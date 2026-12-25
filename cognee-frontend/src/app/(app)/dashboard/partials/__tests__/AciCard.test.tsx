@@ -1,11 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import { AciCard } from "../AciCard";
-import { CARDS_CFG } from "../agentConnectionSteps";
+import { cardsCfg } from "../agentConnectionSteps";
 import type { AciCardConfig } from "../agentConnectionSteps";
+import { englishTranslator } from "@/i18n/testing";
 
 function card(key: AciCardConfig["key"]): AciCardConfig {
-  const cfg = CARDS_CFG.find((c) => c.key === key);
-  if (!cfg) throw new Error(`no CARDS_CFG entry for ${key}`);
+  const cfg = cardsCfg(englishTranslator("overview")).find((c) => c.key === key);
+  if (!cfg) throw new Error(`no card for ${key}`);
   return cfg;
 }
 

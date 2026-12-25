@@ -1,11 +1,13 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, type RefObject } from "react";
 import type { BusinessCanvasHandle } from "./canvas/BusinessCanvas";
 import type { Spotlight } from "./canvas/businessDraw";
 import type { BrainState } from "./sceneTypes";
 import { truncate } from "./textUtils";
 import { structuredTypeName } from "./structuredGraph";
+import type { Translator } from "@/i18n/types";
 
 const IDLE_THRESHOLD_MS = 25000;
 const CHECK_INTERVAL_MS = 5000;
@@ -34,7 +36,7 @@ interface Insight {
 // the one relationship type the source-focus lens can't show on its own);
 // otherwise the highest-importance record not yet surfaced. `seen` avoids
 // repeating the same pick until the pool of options is exhausted.
-function pickInsight(brainState: BrainState, seen: Set<string>): Insight | null {
+function pickInsight(brainState: BrainState, seen: Set<string>, t: Translator<"graph">): Insight | null {
   const bridges = brainState.semanticLinks.filter((l) => l._bridge);
   const freshBridges = bridges.filter((l) => !seen.has(`${l._sid}|${l._tid}`));
   const pool = freshBridges.length ? freshBridges : bridges;
@@ -45,7 +47,10 @@ function pickInsight(brainState: BrainState, seen: Set<string>): Insight | null 
       return {
         key: `${l._sid}|${l._tid}`,
         ids: new Set([a.id, b.id]),
-        text: `${truncate(String(a.name), INSIGHT_NAME_MAX_CHARS)} connects to ${truncate(String(b.name), INSIGHT_NAME_MAX_CHARS)} across sources — a bridge this model already sees`,
+        text: t("insight.bridge", {
+          a: truncate(String(a.name), INSIGHT_NAME_MAX_CHARS),
+          b: truncate(String(b.name), INSIGHT_NAME_MAX_CHARS),
+        }),
       };
     }
   }
@@ -57,7 +62,7 @@ function pickInsight(brainState: BrainState, seen: Set<string>): Insight | null 
   return {
     key: entity.id,
     ids: new Set([entity.id]),
-    text: `${truncate(String(entity.name), INSIGHT_NAME_MAX_CHARS)} is one of the most connected records in this model`,
+    text: t("insight.hub", { name: truncate(String(entity.name), INSIGHT_NAME_MAX_CHARS) }),
   };
 }
 
@@ -76,6 +81,7 @@ export function useBusinessAutoInsights(
   setSpotlight: (spotlight: Spotlight | null) => void,
   enabled: boolean,
 ): void {
+  const t = useTranslations("graph");
   const seenRef = useRef<Set<string>>(new Set());
   // A ref, not a local inside the effect: `brainState` comes from
   // useBusinessScene, memoized off React Query data that refetches every 8s
@@ -110,14 +116,14 @@ export function useBusinessAutoInsights(
     const interval = setInterval(() => {
       const idleMs = Math.min(canvasRef.current?.getIdleMs() ?? 0, performance.now() - (startedAtRef.current ?? performance.now()));
       if (idleMs < IDLE_THRESHOLD_MS) return;
-      const insight = pickInsight(brainState, seenRef.current);
+      const insight = pickInsight(brainState, seenRef.current, t);
       if (!insight) return;
       seenRef.current.add(insight.key);
       if (seenRef.current.size > SEEN_CAP) seenRef.current.clear();
       const startedAt = performance.now();
       setSpotlight({ ids: insight.ids, startedAt, until: startedAt + INSIGHT_SPOTLIGHT_MS, source: "insight" });
-      narrate(`tip: ${insight.text}`, INSIGHT_COLOR);
+      narrate(t("insight.tip", { text: insight.text }), INSIGHT_COLOR);
     }, CHECK_INTERVAL_MS);
     return () => clearInterval(interval);
-  }, [enabled, brainState, canvasRef, narrate, setSpotlight]);
+  }, [enabled, brainState, canvasRef, narrate, setSpotlight, t]);
 }

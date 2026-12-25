@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useCallback } from "react";
 import { trackEvent } from "@/modules/analytics";
 import { InlineCodeBlock } from "@/ui/elements/InlineCodeBlock";
@@ -28,6 +29,7 @@ export function AciStepRow({
   onClick,
   onNavigate,
 }: AciStepRowProps): React.ReactElement {
+  const t = useTranslations("overview");
   const trackCopy = useCallback(
     (block: string) => (): void => {
       trackEvent({
@@ -79,7 +81,7 @@ export function AciStepRow({
         </span>
         {isDone && (
           <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.04em", textTransform: "uppercase", background: "rgba(34,197,94,0.12)", color: "#22C55E", borderRadius: 100, padding: "2px 8px", flexShrink: 0, animation: "aci-check 200ms ease forwards" }}>
-            Done
+            {t("done")}
           </span>
         )}
       </button>
@@ -105,7 +107,7 @@ export function AciStepRow({
               <TerminalBlock
                 lines={step.lines}
                 loading={step.loading}
-                placeholder="Preparing your credentials…"
+                placeholder={t("preparing")}
                 copyLabel={step.copyLabel}
                 onCopied={trackCopy(step.title)}
               />
@@ -133,14 +135,14 @@ export function AciStepRow({
             {step.content}
             {index < total - 1 ? (
               <p style={{ margin: "10px 0 0", fontSize: 12, color: "rgba(237,236,234,0.65)" }}>
-                Click step {index + 2} when ready ↓
+                {t("nextStep", { step: index + 2 })}
               </p>
             ) : (
               <button
                 onClick={(e) => { e.stopPropagation(); onNavigate("/sessions"); }}
                 style={{ marginTop: 12, display: "inline-flex", alignItems: "center", gap: 5, background: "none", border: "1px solid rgba(255,255,255,0.2)", borderRadius: 0, padding: "7px 14px", fontSize: 13, fontWeight: 500, color: "#EDECEA", fontFamily: "inherit", cursor: "pointer" }}
               >
-                Go to Sessions →
+                {t("goToSessions")}
               </button>
             )}
           </div>

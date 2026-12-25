@@ -106,7 +106,7 @@ export default function FilesTable({
         const typeName = repository ? t("repository") : isMemory ? t("memory") : getTypeName(file.name, file.extension, t("text"));
         // A hash is not a name: a synced repository says what it is on its
         // label, any other blob says it in its content.
-        const displayName = repository ? clipTitle(repository) : (isBlob ? textBlobLabel(description) : decodeURIComponent(file.name));
+        const displayName = repository ? clipTitle(repository) : (isBlob ? textBlobLabel(description, tDataset) : decodeURIComponent(file.name));
         return (
           <div
             key={file.id}

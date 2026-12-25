@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useTranslations, useLocale } from "next-intl";
 import { useCallback, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -81,6 +81,7 @@ const MENU_ITEMS = [
 
 export default function HelpMenu() {
   const t = useTranslations("header");
+  const locale = useLocale();
   const router = useRouter();
   const { value: isOpen, toggle, setFalse: close } = useBoolean(false);
   const closeCallback = useCallback(() => close(), [close]);
@@ -231,7 +232,7 @@ export default function HelpMenu() {
             <span>{t("whatsNew")}</span>
             {latestRelease && (
               <span style={{ textTransform: "none", letterSpacing: 0 }}>
-                {displayVersion(latestRelease.version) ?? latestRelease.version} · {formatReleaseDate(latestRelease.releasedAt)}
+                {displayVersion(latestRelease.version) ?? latestRelease.version} · {formatReleaseDate(latestRelease.releasedAt, locale)}
               </span>
             )}
           </div>

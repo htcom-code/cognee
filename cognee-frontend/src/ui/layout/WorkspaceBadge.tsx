@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import styles from "./WorkspaceBadge.module.css";
 
 export type WorkspaceBadgeState = "active" | "asleep" | "waking" | "blocked";
@@ -13,13 +14,6 @@ const FOREGROUND = "#EDECEA";
 // Mixing toward the foreground keeps the workspace recognisable by its own
 // colour in the hollow states without failing contrast on half the palette.
 const HOLLOW_MIX_PERCENT = 55;
-
-const STATE_LABEL: Record<WorkspaceBadgeState, string> = {
-  active: "running",
-  asleep: "asleep",
-  waking: "waking up",
-  blocked: "no active subscription",
-};
 
 function hollowColor(color: string): string {
   return `color-mix(in srgb, ${color} ${HOLLOW_MIX_PERCENT}%, ${FOREGROUND})`;
@@ -45,6 +39,7 @@ export default function WorkspaceBadge({
   size: number;
   state: WorkspaceBadgeState;
 }): React.ReactElement {
+  const t = useTranslations("header.workspaceBadge");
   const hollow = state === "asleep" || state === "waking";
   const outline = hollowColor(color);
 
@@ -54,7 +49,7 @@ export default function WorkspaceBadge({
       // The badge is the only place the state is shown once the picker closes,
       // and a dashed border says nothing to a screen reader.
       role="img"
-      aria-label={`${initial} workspace, ${STATE_LABEL[state]}`}
+      aria-label={t(state, { initial })}
       style={{
         width: size,
         height: size,

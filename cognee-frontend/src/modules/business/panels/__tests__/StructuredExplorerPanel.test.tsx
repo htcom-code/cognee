@@ -4,6 +4,9 @@ import StructuredExplorerPanel from "@/modules/business/panels/StructuredExplore
 import { useStructuredExplorer } from "@/modules/business/useStructuredExplorer";
 import { computeBrainState } from "@/modules/business/computeBrainState";
 import { buildStructuredExplorer } from "@/modules/business/structuredExplorer";
+import { englishTranslator } from "@/i18n/testing";
+
+const t = englishTranslator("graph");
 
 class ResizeObserverStub {
   observe(): void {}
@@ -18,7 +21,7 @@ const brain = computeBrainState([
   { id: "a", type: "DltRow", document_name: "people.csv", text: "Row Data:\n  company: Atlas Labs" },
   { id: "b", type: "DltRow", document_name: "accounts.csv", text: "Row Data:\n  company: Atlas Labs" },
   { id: "c", type: "DltRow", document_name: "people.csv", text: "Row Data:\n  company: Other" },
-], []);
+], [], t);
 function Harness() {
   const explorer = useStructuredExplorer(brain, "dataset");
   return <StructuredExplorerPanel index={explorer.index} filter={explorer.filter}
@@ -57,7 +60,7 @@ describe("StructuredExplorerPanel", () => {
   });
 
   it("explains unavailable row values and empty filter results", () => {
-    const index = buildStructuredExplorer(computeBrainState([{ id: "missing", type: "DltRow" }], []));
+    const index = buildStructuredExplorer(computeBrainState([{ id: "missing", type: "DltRow" }], [], t));
     render(<MantineProvider><StructuredExplorerPanel index={index}
       filter={{ column: "company", value: "Atlas Labs" }} matchingCount={0} onChange={jest.fn()} /></MantineProvider>);
     fireEvent.click(screen.getByText("CSV & tables · 1 loaded rows"));

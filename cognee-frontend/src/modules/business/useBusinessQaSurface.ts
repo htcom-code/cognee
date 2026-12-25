@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import type { BusinessCanvasHandle } from "./canvas/BusinessCanvas";
 import type { Spotlight } from "./canvas/businessDraw";
@@ -80,6 +81,7 @@ export function useBusinessQaSurface(
   narrate: (text: string, color?: string) => void,
   datasetId: string | null,
 ): BusinessQaSurface {
+  const t = useTranslations("graph");
   const [asking, setAsking] = useState<AskingWindow | null>(null);
   const askingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // A live search's answer and an agent's session-memory history are the
@@ -132,7 +134,7 @@ export function useBusinessQaSurface(
       // agent's own window ends with it rather than with a timer that
       // started back at the search event, before the walk had even run.
       holdAskingWindow(principalId, SPOTLIGHT_DURATION_MS);
-      const text = `agent asked: "${truncate(String(evt.question || ""), 70)}" — ${ids.size} connected facts produced the answer`;
+      const text = t("agentAsked", { question: truncate(String(evt.question || ""), 70), count: ids.size });
       narrate(text, "#F5A83C");
       requestAnimationFrame(() => canvasRef.current?.focusOnIds(ids));
       setSessionMemoryPrincipalName(null);
@@ -140,7 +142,7 @@ export function useBusinessQaSurface(
       if (qaSurfaceTimerRef.current) clearTimeout(qaSurfaceTimerRef.current);
       qaSurfaceTimerRef.current = setTimeout(() => setAnswerEvent(null), ANSWER_DURATION_MS);
     },
-    [canvasRef, setSpotlight, narrate, holdAskingWindow],
+    [canvasRef, setSpotlight, narrate, holdAskingWindow, t],
   );
 
   // Source always resolves to "the first agent" in practice (its own
@@ -223,12 +225,12 @@ export function useBusinessQaSurface(
         setFocusSets(new Set(distilledSets));
         const entityCount = brainState?.entities.filter((e) => setsOf(e).some((x) => distilledSets.includes(x))).length ?? 0;
         narrate(
-          `showing only distilled session memory (user-made) — ${entityCount} entities · click again for everything`,
+          t("onlyDistilled", { count: entityCount }),
           "#43D9E8",
         );
       }
     },
-    [distilledSets, setFocusSets, brainState, narrate],
+    [distilledSets, setFocusSets, brainState, narrate, t],
   );
 
   const showManualAnswer = useCallback(

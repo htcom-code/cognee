@@ -1,4 +1,5 @@
 import type { SessionRow } from "../sessions/getSessions";
+import { NO_RESULTS_TEXT } from "./normalizeResults";
 
 export interface ChatMessage {
   id: string;
@@ -73,7 +74,7 @@ export function sessionToConversation(
     const ts = qaTimestamp(qa.time, fallbackTs);
     return [
       { id: `${s.session_id}-u${i}`, role: "user" as const, content: qa.question, timestamp: ts },
-      { id: `${s.session_id}-a${i}`, role: "assistant" as const, content: qa.answer || "No results found.", timestamp: ts },
+      { id: `${s.session_id}-a${i}`, role: "assistant" as const, content: qa.answer || NO_RESULTS_TEXT, timestamp: ts },
     ];
   });
   return {
