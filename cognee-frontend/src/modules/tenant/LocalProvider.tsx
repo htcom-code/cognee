@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { withBasePath } from "@/utils/withBasePath";
 import { useEffect, useMemo, useState } from "react";
@@ -8,16 +9,21 @@ import { TenantContext, localInstance } from "./TenantContext";
 import { tokens } from "@/ui/theme/tokens";
 
 import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
+import { isShutOut, toAccount, type Account } from "@/modules/accounts/accounts";
 import { getMyTeams } from "@/modules/permissions/teams";
 import { UserContext, useUser } from "@/modules/users/UserContext";
 import refreshLocalSession from "@/modules/users/refreshLocalSession";
 import { errorText } from "@/i18n/errorText";
+
+// Loaded when somebody needs it, which on most servers is nobody.
+const AccountGate = dynamic(() => import("@/ui/layout/AccountGate"));
 
 export function LocalProvider({ children }: { children: React.ReactNode }) {
   const tErr = useTranslations("errors");
   const localApiUrl = getLocalApiUrl();
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [isOwner, setIsOwner] = useState(false);
+  const [shutOut, setShutOut] = useState<Account | null>(null);
   const user = useUser();
   const [isInitializing, setIsInitializing] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +41,7 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
       try {
         // Check if we're authenticated with the local backend. An expired login
         // is renewed with the refresh cookie before asking the user to sign in.
-        const fetchMe = () => global.fetch(`${localApiUrl}/api/v1/users/me`, {
+        const fetchMe = () => global.fetch(`${localApiUrl}/api/v1/account`, {
           credentials: "include",
         });
         let meResponse = await fetchMe();
@@ -53,9 +59,13 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
           throw new Error(`Local backend returned ${meResponse.status}: ${meResponse.statusText}`);
         }
 
-        const me: { tenant_id?: string | null } = await meResponse.json();
-        const team = me.tenant_id
-          ? (await getMyTeams(localInstance)).find(({ id }) => id === me.tenant_id)
+        const me = toAccount(await meResponse.json());
+        if (isShutOut(me)) {
+          if (!cancelled) setShutOut(me);
+          return;
+        }
+        const team = me.teamId
+          ? (await getMyTeams(localInstance)).find(({ id }) => id === me.teamId)
           : undefined;
         if (cancelled) return;
 
@@ -125,7 +135,7 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
       nameModalOpen: false,
       releaseLoader: () => {},
     }}>
-      <UserContext.Provider value={userValue}>{children}</UserContext.Provider>
+      <UserContext.Provider value={userValue}>{shutOut ? <AccountGate account={shutOut} /> : children}</UserContext.Provider>
     </TenantContext.Provider>
   );
 }

@@ -22,7 +22,8 @@
     "expand": "사이드바 펼치기",
     "collapse": "사이드바 접기",
     "close": "메뉴 닫기",
-    "open": "메뉴 열기"
+    "open": "메뉴 열기",
+    "accountSettings": "계정"
   },
   "header": {
     "pages": {
@@ -123,7 +124,8 @@
       "teamName": "팀 이름",
       "createTeam": "팀 만들기",
       "teamUnchanged": "팀을 변경하지 못했습니다",
-      "whoCreates": "팀의 소유자와 관리자, 서버 관리자만 팀을 만들 수 있습니다."
+      "whoCreates": "팀의 소유자와 관리자, 서버 관리자만 팀을 만들 수 있습니다.",
+      "chooseTeam": "팀을 선택하세요"
     },
     "shares": {
       "title": "팀 전체에 공유된 데이터셋",
@@ -187,7 +189,11 @@
       "emailToAdd": "추가할 이메일 주소",
       "addMember": "멤버 추가",
       "updated": "팀을 변경했습니다",
-      "notUpdated": "팀을 변경하지 못했습니다"
+      "notUpdated": "팀을 변경하지 못했습니다",
+      "account": {
+        "waiting": "계정 승인 대기 중",
+        "rejected": "계정 승인 거절됨"
+      }
     },
     "llm": {
       "title": "LLM 설정",
@@ -273,13 +279,152 @@
         "remember_turn": "질문과 답변을 대화 기록에 저장합니다",
         "add_feedback": "대화 기록의 답변을 평가합니다",
         "add_team_member": "팀에 사용자를 추가합니다",
-        "remove_team_member": "팀에서 사용자를 내보냅니다"
+        "remove_team_member": "팀에서 사용자를 내보냅니다",
+        "list_join_requests": "팀 참여를 요청한 사용자를 보여 줍니다",
+        "approve_join_request": "참여를 요청한 사용자를 팀에 추가합니다",
+        "reject_join_request": "팀 참여 요청을 거절합니다",
+        "list_account_requests": "승인을 기다리는 계정을 보여 줍니다(서버 관리자)",
+        "approve_account": "계정을 승인합니다(서버 관리자)",
+        "reject_account": "계정 승인을 거절합니다(서버 관리자)"
       },
       "need": {
         "read": "읽기",
         "write": "쓰기",
         "admin": "관리자"
       }
+    },
+    "decision": {
+      "reason": "사유(선택, 상대방에게 표시됩니다)",
+      "reject": "거절"
+    },
+    "requests": {
+      "title": "참여 요청",
+      "accept": "이 팀에 참여를 요청할 수 있게 하기",
+      "acceptNote": "이 서버에 로그인한 모든 사용자가 팀 이름을 보고 참여를 요청할 수 있습니다.",
+      "offNote": "지금은 아무도 참여를 요청할 수 없고, 직접 추가한 사용자만 들어올 수 있습니다. 켜면 로그인한 모든 사용자에게 팀 이름이 표시됩니다.",
+      "opened": "이제 참여를 요청할 수 있습니다.",
+      "closed": "더 이상 참여를 요청할 수 없습니다. 대기 중인 요청은 그대로 남습니다.",
+      "none": "대기 중인 요청이 없습니다.",
+      "failed": "요청을 불러오지 못했습니다.",
+      "message": "메시지",
+      "since": "요청 시각",
+      "acceptOne": "수락",
+      "acceptOf": "{email} 수락",
+      "rejectOf": "{email} 거절",
+      "acceptQuestion": "{email} 님을 팀에 추가할까요?",
+      "acceptHint": "팀에서 할 수 있는 일을 선택하세요. 나중에 바꿀 수 있습니다.",
+      "rejectQuestion": "{email} 님의 요청을 거절할까요?",
+      "rejectHint": "다시 요청할 수 있습니다.",
+      "rejected": "{email} 님의 요청을 거절했습니다."
+    },
+    "history": {
+      "title": "이력",
+      "teamNote": "누가 참여를 요청했고, 누가 결정했고, 누가 추가되거나 나갔는지 보여 줍니다. 아무도 수정할 수 없습니다.",
+      "serverNote": "계정, 관리자, 팀에 대한 모든 요청과 결정입니다. 아무도 수정할 수 없습니다.",
+      "failed": "이력을 불러오지 못했습니다.",
+      "none": "아직 기록이 없습니다.",
+      "when": "시각",
+      "what": "내용",
+      "by": "처리한 사람",
+      "reason": "사유",
+      "server": "서버",
+      "newer": "최근 기록",
+      "older": "이전 기록",
+      "range": "전체 {total}건 중 {from}~{to}",
+      "actions": {
+        "account_requested": "계정 승인 요청",
+        "account_added": "계정 생성",
+        "account_approved": "계정 승인",
+        "account_rejected": "계정 승인 거절",
+        "account_blocked": "계정 차단",
+        "administrator_named": "서버 관리자 지정",
+        "administrator_removed": "서버 관리자 해제",
+        "team_requested": "팀 참여 요청",
+        "team_accepted": "참여 요청 수락",
+        "team_rejected": "참여 요청 거절",
+        "team_withdrawn": "참여 요청 취소",
+        "team_requests_opened": "참여 요청 받기 켬",
+        "team_requests_closed": "참여 요청 받기 끔",
+        "member_added": "팀에 추가",
+        "member_removed": "팀에서 내보냄"
+      }
+    },
+    "myRequests": {
+      "title": "내 팀 참여 요청",
+      "note": "팀에 참여를 요청합니다. 계정이 승인된 뒤 팀의 소유자와 관리자가 결정합니다.",
+      "choose": "참여를 요청할 수 있는 팀",
+      "noTeams": "지금 참여 요청을 받는 팀이 없습니다. 팀 관리자에게 추가해 달라고 하세요.",
+      "message": "팀에 보낼 메시지(선택)",
+      "send": "요청 보내기",
+      "sent": "요청을 보냈습니다.",
+      "notSent": "요청을 변경하지 못했습니다",
+      "state": "상태",
+      "answer": "답변",
+      "states": {
+        "waiting": "대기 중",
+        "accepted": "수락됨",
+        "rejected": "거절됨",
+        "withdrawn": "취소됨"
+      },
+      "withdraw": "요청 취소",
+      "withdrawOf": "{team} 요청 취소",
+      "withdrawn": "요청을 취소했습니다."
+    },
+    "accounts": {
+      "title": "계정 관리",
+      "subtitle": "이 서버를 사용할 수 있는 사람과 서버 관리자를 관리합니다.",
+      "administratorsOnly": "서버 관리자가 관리하는 설정입니다.",
+      "waiting": "승인 대기",
+      "waitingNote": "승인하기 전까지 아무것도 사용할 수 없습니다. 요청한 팀에는 승인한 뒤에 요청이 표시됩니다.",
+      "nobodyWaits": "승인을 기다리는 계정이 없습니다.",
+      "teams": "요청한 팀",
+      "people": "사용자",
+      "administratorNote": "서버 관리자는 계정을 승인하고, 다른 서버 관리자를 지정하고, 서버 설정을 보고 바꾸며, 다른 사용자의 데이터셋 그래프를 열 수 있습니다.",
+      "datasetsWithoutTeam": "팀에 속하지 않은 데이터셋이 {count}개 있습니다. 아무도 열 수 없습니다.",
+      "status": "상태",
+      "administrator": "서버 관리자",
+      "states": {
+        "approved": "승인됨",
+        "rejected": "거절됨",
+        "inactive": "사용 중지됨",
+        "waiting": "대기 중"
+      },
+      "do": {
+        "approve": "승인",
+        "reject": "거절",
+        "block": "차단",
+        "name": "서버 관리자로 지정"
+      },
+      "of": {
+        "approve": "{email} 승인",
+        "reject": "{email} 거절",
+        "block": "{email} 차단",
+        "name": "{email} 서버 관리자로 지정"
+      },
+      "question": {
+        "approve": "{email} 님을 승인할까요?",
+        "reject": "{email} 님을 거절할까요?",
+        "block": "{email} 님을 차단할까요?",
+        "name": "{email} 님을 서버 관리자로 지정할까요?"
+      },
+      "hint": {
+        "approve": "참여가 수락된 팀에서 서버를 사용할 수 있게 됩니다.",
+        "reject": "다시 요청할 수 있습니다.",
+        "block": "이 사용자와 에이전트의 접근이 API 키와 AI 도구를 포함해 즉시 중단됩니다. 데이터는 남아 있고, 다시 요청할 수 있습니다.",
+        "name": "계정을 승인하고, 서버 설정을 바꾸고, 다른 사용자의 데이터셋 그래프를 열 수 있게 됩니다."
+      },
+      "done": {
+        "approve": "{email} 님을 승인했습니다.",
+        "reject": "{email} 님을 거절했습니다.",
+        "block": "{email} 님을 차단했습니다.",
+        "name": "{email} 님이 서버 관리자가 되었습니다."
+      },
+      "unname": "서버 관리자 해제",
+      "unnameOf": "{email} 서버 관리자 해제",
+      "unnamed": "{email} 님은 더 이상 서버 관리자가 아닙니다.",
+      "changed": "계정을 변경했습니다",
+      "notChanged": "계정을 변경하지 못했습니다",
+      "failed": "계정 목록을 불러오지 못했습니다."
     }
   },
   "share": {
@@ -457,7 +602,22 @@
       "add_feedback": "피드백 추가",
       "list_datasets": "데이터셋 목록 보기",
       "list_teams": "팀 목록 보기",
-      "list_team_members": "팀 멤버 목록 보기"
+      "list_team_members": "팀 멤버 목록 보기",
+      "change_team_requests": "참여 요청 설정 변경",
+      "accept_team_request": "참여 요청 수락",
+      "reject_team_request": "참여 요청 거절",
+      "request_account": "계정 승인 요청",
+      "request_team": "팀 참여 요청",
+      "withdraw_team_request": "참여 요청 취소",
+      "approve_account": "계정 승인",
+      "reject_account": "계정 승인 거절",
+      "block_account": "계정 차단",
+      "name_administrator": "서버 관리자 지정",
+      "remove_administrator": "서버 관리자 해제",
+      "list_join_requests": "참여 요청 목록 보기",
+      "approve_join_request": "참여 요청 수락",
+      "reject_join_request": "참여 요청 거절",
+      "list_account_requests": "계정 승인 요청 목록 보기"
     }
   },
   "upload": {
@@ -840,7 +1000,23 @@
       "memberNotFound": "이 팀에 없는 사용자입니다.",
       "modelNotOffered": "이 서버는 {model} 모델을 제공하지 않습니다.",
       "modelRemoved": "팀이 고른 {model} 모델을 이 서버에서 더 이상 제공하지 않습니다. 다른 모델로 대신 보내지 않았습니다. 팀의 소유자나 관리자가 설정 > LLM 설정에서 다시 고를 수 있습니다.",
-      "answerTooLong": "{document} 문서의 그래프를 만드는 중 {model} 모델의 답이 길이 제한에 걸려 끊겼고, 그래서 그래프를 만들지 못했습니다. 서버 설정으로 고쳐야 합니다. 운영자에게 모델의 컨텍스트 크기를 늘리거나 조각 크기(DEFAULT_CHUNK_SIZE)를 줄여 달라고 한 뒤 다시 만드세요."
+      "answerTooLong": "{document} 문서의 그래프를 만드는 중 {model} 모델의 답이 길이 제한에 걸려 끊겼고, 그래서 그래프를 만들지 못했습니다. 서버 설정으로 고쳐야 합니다. 운영자에게 모델의 컨텍스트 크기를 늘리거나 조각 크기(DEFAULT_CHUNK_SIZE)를 줄여 달라고 한 뒤 다시 만드세요.",
+      "administratorsOnly": "서버 관리자만 할 수 있습니다.",
+      "lastAdministrator": "서버 관리자는 한 명 이상 있어야 합니다.",
+      "accountDecided": "다른 서버 관리자가 이미 처리한 계정입니다.",
+      "requestDecided": "이미 처리되었거나 취소된 요청입니다.",
+      "requestGone": "없는 요청입니다.",
+      "accountGone": "계정이 없거나 승인되지 않은 계정입니다.",
+      "accountNotRefused": "거절된 계정이 아니어서 다시 요청할 필요가 없습니다.",
+      "teamClosed": "참여 요청을 받지 않는 팀입니다.",
+      "alreadyMember": "이미 속한 팀입니다.",
+      "alreadyAsked": "이미 참여를 요청한 팀입니다.",
+      "accountWaiting": "계정 승인을 기다리고 있습니다.",
+      "accountRefused": "계정이 승인되지 않았습니다. 다시 요청할 수 있습니다.",
+      "noTeam": "선택한 팀이 없습니다. 내 팀을 선택하거나 팀 참여를 요청하세요.",
+      "teamsOnly": "이 서버에서는 모두 팀에서 작업합니다.",
+      "providerAddress": "GitHub 또는 Google로 로그인하는 계정의 이메일은 바꿀 수 없습니다.",
+      "providerPassword": "GitHub 또는 Google로 로그인하는 계정에는 비밀번호가 없습니다."
     },
     "connection": "연결 오류",
     "tryAgain": "다시 시도",
@@ -1932,5 +2108,25 @@
     "title": "페이지를 찾을 수 없습니다",
     "note": "주소가 잘못되었거나 페이지가 옮겨졌을 수 있습니다.",
     "home": "개요로 가기"
+  },
+  "gate": {
+    "waiting": {
+      "title": "계정 승인을 기다리고 있습니다",
+      "note": "서버 관리자가 승인 여부를 결정합니다. 결정되면 이 화면이 자동으로 바뀝니다. 그동안 팀 참여를 요청할 수 있습니다."
+    },
+    "rejected": {
+      "title": "계정이 승인되지 않았습니다",
+      "note": "착오라고 생각되면 다시 요청하세요."
+    },
+    "noTeam": {
+      "title": "아직 속한 팀이 없습니다",
+      "note": "이 서버의 모든 것은 팀에 속합니다. 팀 참여를 요청하거나 내 팀을 선택하세요."
+    },
+    "signedInAs": "{email} 계정으로 로그인했습니다",
+    "reason": "사유: {reason}",
+    "logOut": "로그아웃",
+    "askAgain": "다시 요청",
+    "message": "서버 관리자에게 보낼 메시지(선택)",
+    "notAsked": "요청을 보내지 못했습니다"
   }
 }

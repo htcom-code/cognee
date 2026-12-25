@@ -41,7 +41,7 @@ it("checks auth and publishes the same runtime service URL", async () => {
   fetchMock.mockResponseOnce("{}");
   render(<LocalProvider><ServiceUrl /></LocalProvider>);
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
-    "https://runtime.example.test/api/v1/users/me", { credentials: "include" },
+    "https://runtime.example.test/api/v1/account", { credentials: "include" },
   ));
   expect(screen.getByText("https://runtime.example.test")).toBeInTheDocument();
 });

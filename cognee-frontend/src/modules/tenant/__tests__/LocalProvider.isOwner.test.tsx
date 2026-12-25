@@ -40,7 +40,7 @@ describe("LocalProvider ownership", () => {
   });
 
   it("treats the single local user as owner of the local workspace", async () => {
-    // The /api/v1/users/me probe LocalProvider runs before it sets the tenant.
+    // The /api/v1/account probe LocalProvider runs before it sets the tenant.
     fetchMock.mockResponseOnce(JSON.stringify({ id: "local" }));
 
     render(
@@ -74,7 +74,7 @@ describe("LocalProvider ownership", () => {
 
   it.each([true, false])("takes the ownership of a team from the server (%s)", async (owned) => {
     fetchMock.mockResponses(
-      JSON.stringify({ id: "u-1", tenant_id: "t-1" }),
+      JSON.stringify({ id: "u-1", team_id: "t-1" }),
       JSON.stringify([
         { id: "t-0", name: "Other", is_owner: !owned },
         { id: "t-1", name: "Example", is_owner: owned },

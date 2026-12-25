@@ -20,6 +20,8 @@ export interface TeamMember {
   access: MemberAccess;
   /** The same for their AI tools, or null for the team's default. */
   mcpScope: McpScope | null;
+  /** Why the person cannot use the server, or null when they can. */
+  accountStatus: "waiting" | "rejected" | null;
 }
 
 /** The teams the signed-in user belongs to. */
@@ -60,6 +62,7 @@ export async function getTeamMembers(teamId: string, instance: CogneeInstance): 
       isOwner: member.is_owner === true,
       access: asMemberAccess(member.access) ?? "read",
       mcpScope: asMcpScope(member.mcp_scope),
+      accountStatus: member.account_status === "waiting" || member.account_status === "rejected" ? member.account_status : null,
     }];
   });
 }

@@ -22,7 +22,8 @@
     "expand": "Expand sidebar",
     "collapse": "Collapse sidebar",
     "close": "Close navigation",
-    "open": "Open navigation"
+    "open": "Open navigation",
+    "accountSettings": "Accounts"
   },
   "header": {
     "pages": {
@@ -123,7 +124,8 @@
       "teamName": "Team name",
       "createTeam": "Create team",
       "teamUnchanged": "Team not changed",
-      "whoCreates": "The owner and admins of a team, and the administrator of this server, can create teams."
+      "whoCreates": "The owner and admins of a team, and the administrator of this server, can create teams.",
+      "chooseTeam": "Choose a team"
     },
     "shares": {
       "title": "Shared with the whole team",
@@ -187,7 +189,11 @@
       "emailToAdd": "Email address to add",
       "addMember": "Add member",
       "updated": "Team updated",
-      "notUpdated": "Team not updated"
+      "notUpdated": "Team not updated",
+      "account": {
+        "waiting": "account waits for approval",
+        "rejected": "account was refused"
+      }
     },
     "llm": {
       "title": "LLM",
@@ -273,13 +279,152 @@
         "remember_turn": "Saves a question and its answer to a session",
         "add_feedback": "Rates an answer in a session",
         "add_team_member": "Adds a person to the team",
-        "remove_team_member": "Removes a person from the team"
+        "remove_team_member": "Removes a person from the team",
+        "list_join_requests": "Lists who asks to join your team",
+        "approve_join_request": "Lets a person who asked into the team",
+        "reject_join_request": "Rejects a request to join the team",
+        "list_account_requests": "Lists accounts waiting for approval (server administrators)",
+        "approve_account": "Approves an account (server administrators)",
+        "reject_account": "Rejects an account (server administrators)"
       },
       "need": {
         "read": "Read",
         "write": "Write",
         "admin": "Admin"
       }
+    },
+    "decision": {
+      "reason": "Reason (optional, the person sees it)",
+      "reject": "Reject"
+    },
+    "requests": {
+      "title": "Requests to join",
+      "accept": "People can ask to join this team",
+      "acceptNote": "Everybody who signs in to this server sees the team's name and can ask to join it.",
+      "offNote": "Nobody can ask to join now: people come in only when you add them. Switch it on to list the team's name to everybody who signs in.",
+      "opened": "People can now ask to join.",
+      "closed": "People can no longer ask to join. Open requests stay open.",
+      "none": "Nobody is waiting.",
+      "failed": "The requests could not be loaded.",
+      "message": "Message",
+      "since": "Since",
+      "acceptOne": "Accept",
+      "acceptOf": "Accept {email}",
+      "rejectOf": "Reject {email}",
+      "acceptQuestion": "Let {email} into the team?",
+      "acceptHint": "Choose what they may do in the team. You can change it later.",
+      "rejectQuestion": "Reject the request of {email}?",
+      "rejectHint": "They can ask again.",
+      "rejected": "The request of {email} was rejected."
+    },
+    "history": {
+      "title": "History",
+      "teamNote": "Who asked to join, who decided, and who was added or removed. Nobody can change it.",
+      "serverNote": "Every request and decision about accounts, administrators and teams. Nobody can change it.",
+      "failed": "The history could not be loaded.",
+      "none": "Nothing has happened yet.",
+      "when": "When",
+      "what": "What",
+      "by": "By",
+      "reason": "Reason",
+      "server": "The server",
+      "newer": "Newer",
+      "older": "Older",
+      "range": "{from} to {to} of {total}",
+      "actions": {
+        "account_requested": "Asked for an account",
+        "account_added": "Account created",
+        "account_approved": "Account approved",
+        "account_rejected": "Account rejected",
+        "account_blocked": "Account blocked",
+        "administrator_named": "Made administrator",
+        "administrator_removed": "No longer administrator",
+        "team_requested": "Asked to join",
+        "team_accepted": "Request accepted",
+        "team_rejected": "Request rejected",
+        "team_withdrawn": "Request withdrawn",
+        "team_requests_opened": "Requests switched on",
+        "team_requests_closed": "Requests switched off",
+        "member_added": "Added to the team",
+        "member_removed": "Removed from the team"
+      }
+    },
+    "myRequests": {
+      "title": "My teams and requests",
+      "note": "Ask to join a team. Its owner and admins decide, once your account is approved.",
+      "choose": "Teams you can ask to join",
+      "noTeams": "No team accepts requests right now. Ask an admin of the team to add you.",
+      "message": "Message to the team (optional)",
+      "send": "Send request",
+      "sent": "Your request was sent.",
+      "notSent": "Request not changed",
+      "state": "State",
+      "answer": "Answer",
+      "states": {
+        "waiting": "Waiting",
+        "accepted": "Accepted",
+        "rejected": "Rejected",
+        "withdrawn": "Withdrawn"
+      },
+      "withdraw": "Withdraw",
+      "withdrawOf": "Withdraw the request to {team}",
+      "withdrawn": "Your request was withdrawn."
+    },
+    "accounts": {
+      "title": "Accounts",
+      "subtitle": "Who may use this server, and who decides about it.",
+      "administratorsOnly": "The administrators of this server manage this.",
+      "waiting": "Waiting for approval",
+      "waitingNote": "Until you approve an account, the person cannot use anything. The teams they asked for see the request after that.",
+      "nobodyWaits": "No account is waiting.",
+      "teams": "Asks for",
+      "people": "People",
+      "administratorNote": "An administrator decides about accounts, names other administrators, reads and changes the settings of the server, and can open graphs of other people's datasets.",
+      "datasetsWithoutTeam": "Datasets that belong to no team, so nobody can open them: {count}",
+      "status": "State",
+      "administrator": "Administrator",
+      "states": {
+        "approved": "Approved",
+        "rejected": "Refused",
+        "inactive": "Switched off",
+        "waiting": "Waiting"
+      },
+      "do": {
+        "approve": "Approve",
+        "reject": "Reject",
+        "block": "Block",
+        "name": "Make administrator"
+      },
+      "of": {
+        "approve": "Approve {email}",
+        "reject": "Reject {email}",
+        "block": "Block {email}",
+        "name": "Make {email} administrator"
+      },
+      "question": {
+        "approve": "Approve {email}?",
+        "reject": "Reject {email}?",
+        "block": "Block {email}?",
+        "name": "Make {email} an administrator?"
+      },
+      "hint": {
+        "approve": "The person can then use the server in the teams that let them in.",
+        "reject": "The person can ask again.",
+        "block": "Ends the access of the person and their agents at once, API keys and AI tools included. Their data stays, and they can ask again.",
+        "name": "They can then decide about accounts, change the settings of the server and open graphs of other people's datasets."
+      },
+      "done": {
+        "approve": "{email} was approved.",
+        "reject": "{email} was rejected.",
+        "block": "{email} was blocked.",
+        "name": "{email} is now an administrator."
+      },
+      "unname": "Remove administrator",
+      "unnameOf": "Remove administrator {email}",
+      "unnamed": "{email} is no longer an administrator.",
+      "changed": "Accounts updated",
+      "notChanged": "Accounts not updated",
+      "failed": "The accounts could not be loaded."
     }
   },
   "share": {
@@ -457,7 +602,22 @@
       "add_feedback": "Add feedback",
       "list_datasets": "List datasets",
       "list_teams": "List teams",
-      "list_team_members": "List team members"
+      "list_team_members": "List team members",
+      "change_team_requests": "Change join requests setting",
+      "accept_team_request": "Accept join request",
+      "reject_team_request": "Reject join request",
+      "request_account": "Ask for account approval",
+      "request_team": "Ask to join a team",
+      "withdraw_team_request": "Withdraw join request",
+      "approve_account": "Approve account",
+      "reject_account": "Reject account",
+      "block_account": "Block account",
+      "name_administrator": "Make administrator",
+      "remove_administrator": "Remove administrator",
+      "list_join_requests": "List join requests",
+      "approve_join_request": "Approve join request",
+      "reject_join_request": "Reject join request",
+      "list_account_requests": "List account requests"
     }
   },
   "upload": {
@@ -840,7 +1000,23 @@
       "memberNotFound": "User not found in this team.",
       "modelNotOffered": "This server does not offer the model {model}.",
       "modelRemoved": "The model {model} this team chose is no longer available on this server. Nothing was sent to another model. The team's owner or an admin can choose again in Settings > LLM.",
-      "answerTooLong": "The answer of the model {model} was cut off for length while building the graph of the document {document}, so the graph was not built. This is fixed in the server's settings: ask the operator to give the model a larger context window or to lower the piece size (DEFAULT_CHUNK_SIZE), then build again."
+      "answerTooLong": "The answer of the model {model} was cut off for length while building the graph of the document {document}, so the graph was not built. This is fixed in the server's settings: ask the operator to give the model a larger context window or to lower the piece size (DEFAULT_CHUNK_SIZE), then build again.",
+      "administratorsOnly": "Only an administrator of this server can do this.",
+      "lastAdministrator": "The server needs at least one administrator.",
+      "accountDecided": "Somebody else has decided about this account already.",
+      "requestDecided": "This request was decided or withdrawn already.",
+      "requestGone": "This request does not exist.",
+      "accountGone": "This account does not exist or is not approved.",
+      "accountNotRefused": "Your account was not refused, so there is nothing to ask again.",
+      "teamClosed": "This team does not accept requests.",
+      "alreadyMember": "You are in this team already.",
+      "alreadyAsked": "You have asked this team already.",
+      "accountWaiting": "Your account is waiting for approval.",
+      "accountRefused": "Your account was refused. You can ask again.",
+      "noTeam": "You are not working in a team. Choose one of yours, or ask to join one.",
+      "teamsOnly": "On this server everybody works in a team.",
+      "providerAddress": "The address of an account that signs in with GitHub or Google cannot be changed.",
+      "providerPassword": "An account that signs in with GitHub or Google has no password."
     },
     "connection": "Connection Error",
     "tryAgain": "Try again",
@@ -1932,5 +2108,25 @@
     "title": "Page not found",
     "note": "The address may be wrong, or the page may have moved.",
     "home": "Go to the overview"
+  },
+  "gate": {
+    "waiting": {
+      "title": "Your account is waiting for approval",
+      "note": "An administrator of this server decides about it. This page changes by itself when they have. Until then you can ask to join teams."
+    },
+    "rejected": {
+      "title": "Your account was not approved",
+      "note": "If you think that was a mistake, ask again."
+    },
+    "noTeam": {
+      "title": "You are not in a team yet",
+      "note": "Everything on this server belongs to a team. Ask to join one, or choose one of yours."
+    },
+    "signedInAs": "Signed in as {email}",
+    "reason": "Reason: {reason}",
+    "logOut": "Log out",
+    "askAgain": "Ask again",
+    "message": "Message to the administrators (optional)",
+    "notAsked": "Request not sent"
   }
 }

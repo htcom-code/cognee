@@ -137,7 +137,10 @@ async def list_own_requests(user: User) -> list[dict[str, Any]]:
             .where(TeamJoinRequest.user_id == user.id)
             .order_by(TeamJoinRequest.created_at.desc(), Tenant.name)
         )
-        return [_describe(request) | {"team": name} for request, name in rows]
+        return [
+            _describe(request) | {"team": name, "team_id": str(request.tenant_id)}
+            for request, name in rows
+        ]
 
 
 async def withdraw_request(user: User, request_id: UUID) -> None:

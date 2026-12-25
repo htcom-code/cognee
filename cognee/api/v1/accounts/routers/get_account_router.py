@@ -108,7 +108,8 @@ def get_account_router() -> APIRouter:
         List the caller's requests to join teams, the newest first.
 
         ## Response
-        A list of `{"id", "team", "state", "created_at", "message", "decided_at", "reason"}`.
+        A list of `{"id", "team", "team_id", "state", "created_at", "message", "decided_at",
+        "reason"}`.
         `state` is "waiting", "accepted", "rejected" or "withdrawn"; `reason` is what the team
         answered.
         """
