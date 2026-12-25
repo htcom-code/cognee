@@ -116,12 +116,21 @@ async def _get_level(user: User, tenant_id: UUID | None, mcp: bool) -> AccessLev
     return min(level, await _get_mcp_scope(tenant_id, mcp_scope, mcp_admin), key=_ORDER.index)
 
 
-async def get_access_level(user: User, tenant_id: UUID | None) -> AccessLevel:
-    """What the current request may do for ``user`` in the team at most.
+async def get_content_level(user: User, tenant_id: UUID | None) -> AccessLevel:
+    """What the current request may do for ``user`` with the team's content: up to "write".
 
-    Outside a team there is nobody to set a limit, and nothing to manage: "write".
+    Asked on every request, so whether they manage the team is looked up only for somebody
+    who has a limit that it would lift.
     """
-    return await _get_level(user, tenant_id, via_mcp.get())
+    if tenant_id is None:
+        return "write"
+    person_id, access, mcp_scope, mcp_admin = await _get_limits(user, tenant_id)
+    level: AccessLevel = "write"
+    if access == "read" and not await is_team_manager(person_id, tenant_id):
+        level = "read"
+    if not via_mcp.get():
+        return level
+    return min(level, await _get_mcp_scope(tenant_id, mcp_scope, mcp_admin), key=_ORDER.index)
 
 
 async def get_own_level(user: User, tenant_id: UUID | None) -> AccessLevel:
@@ -135,8 +144,8 @@ async def get_mcp_level(user: User, tenant_id: UUID | None) -> AccessLevel:
 
 
 async def require_write_access(user: User, tenant_id: UUID | None) -> None:
-    level = await get_access_level(user, tenant_id)
-    if level not in ("write", "admin"):
+    level = await get_content_level(user, tenant_id)
+    if level != "write":
         raise AccessLimitedError(level)
 
 

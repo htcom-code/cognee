@@ -15,7 +15,7 @@ from fastapi import Request
 from cognee.modules.call_log.actions import route_pattern
 from cognee.modules.users.models import User
 
-from .levels import AccessLimitedError, get_access_level, via_mcp
+from .levels import AccessLimitedError, get_content_level, via_mcp
 
 # What the MCP server needs while MCP is off, to say so and to change to another team.
 _ALWAYS = {
@@ -78,8 +78,8 @@ async def check_request_access(request: Request, user: User) -> None:
         return
     if _is_listed(request, _ALWAYS_PATTERNS):
         return
-    level = await get_access_level(user, user.tenant_id)
-    if level in ("write", "admin"):
+    level = await get_content_level(user, user.tenant_id)
+    if level == "write":
         return
     if level == "read" and (reads or _is_listed(request, _READ_PATTERNS)):
         return

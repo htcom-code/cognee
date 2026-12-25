@@ -30,7 +30,7 @@ from cognee.modules.users.permissions.methods import (
     give_permission_on_dataset,
 )
 from cognee.modules.users.roles.methods import add_user_to_role, create_role
-from cognee.modules.users.team_access import AccessLimitedError, get_access_level
+from cognee.modules.users.team_access import AccessLimitedError, get_own_level
 from cognee.modules.users.team_access.check_request import _READ_ROUTES
 from cognee.modules.users.tenants.methods import (
     add_user_to_tenant,
@@ -155,7 +155,7 @@ def test_read_only_covers_the_agents_of_the_member(client, team):
     _limit(client, team, team.owner, team.member, access="read")
 
     for user in (agent, agents_agent):
-        assert client.portal.call(get_access_level, user, team.id) == "read"
+        assert client.portal.call(get_own_level, user, team.id) == "read"
 
 
 def test_read_only_ends_at_the_team(client, team):
@@ -279,7 +279,7 @@ def test_a_limit_does_not_hold_while_somebody_is_an_admin(client, team):
     client.portal.call(
         authorized_grant_capability, team.member.id, ["manage_users"], team.owner.id, team.id
     )
-    assert client.portal.call(get_access_level, team.member, team.id) == "admin"
+    assert client.portal.call(get_own_level, team.member, team.id) == "admin"
 
 
 def _capabilities(client, team, person):
@@ -290,7 +290,7 @@ def test_the_owner_makes_an_admin_and_takes_it_back(client, team):
     _limit(client, team, team.owner, team.member, access="read")
     assert _limit(client, team, team.owner, team.member, access="admin").status_code == 200
     assert _capabilities(client, team, team.member) == {"manage_users"}
-    assert client.portal.call(get_access_level, team.member, team.id) == "admin"
+    assert client.portal.call(get_own_level, team.member, team.id) == "admin"
 
     # Whatever else they were given to manage with goes too.
     client.portal.call(
@@ -302,7 +302,7 @@ def test_the_owner_makes_an_admin_and_takes_it_back(client, team):
     )
     assert _limit(client, team, team.owner, team.member, access="read").status_code == 200
     assert _capabilities(client, team, team.member) == set()
-    assert client.portal.call(get_access_level, team.member, team.id) == "read"
+    assert client.portal.call(get_own_level, team.member, team.id) == "read"
 
 
 def test_an_admin_through_a_role_is_shown_as_one_and_keeps_it_while_in_the_role(client, team):
@@ -388,7 +388,7 @@ def test_an_agent_never_manages(client, team, creator):
     )
     agent = client.portal.call(get_user, agent.id)
 
-    assert client.portal.call(get_access_level, agent, team.id) == "write"
+    assert client.portal.call(get_own_level, agent, team.id) == "write"
     as_agent = _as(client, agent)
     assert as_agent.get(f"/api/v1/permissions/tenants/{team.id}/users").status_code == 403
     assert _create_team(as_agent).status_code == 403

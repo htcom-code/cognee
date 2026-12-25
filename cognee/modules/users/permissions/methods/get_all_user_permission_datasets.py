@@ -1,7 +1,7 @@
 from cognee.modules.data.models.Dataset import Dataset
 from cognee.modules.users.methods.get_user_agents import get_user_agents
 from cognee.modules.users.permissions.methods import get_principal_datasets
-from cognee.modules.users.team_access import get_access_level, via_mcp
+from cognee.modules.users.team_access import get_content_level, via_mcp
 from cognee.shared.logging_utils import get_logger
 
 from ...models.User import User
@@ -23,7 +23,7 @@ async def get_all_user_permission_datasets(user: User, permission_type: str) -> 
     """
     # Everybody in a team may read; only a request through MCP can be limited below that.
     if permission_type != "read" or via_mcp.get():
-        level = await get_access_level(user, user.tenant_id)
+        level = await get_content_level(user, user.tenant_id)
         if level == "off" or (level == "read" and permission_type != "read"):
             return []
 
