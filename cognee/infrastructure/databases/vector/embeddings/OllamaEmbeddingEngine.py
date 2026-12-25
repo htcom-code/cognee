@@ -2,6 +2,7 @@ import asyncio
 import logging
 import math
 import os
+from typing import Any
 
 import aiohttp
 import aiohttp.http_exceptions
@@ -97,8 +98,12 @@ class OllamaEmbeddingEngine(EmbeddingEngine):
         endpoint: str | None = "http://localhost:11434/api/embed",
         huggingface_tokenizer: str = "Salesforce/SFR-Embedding-Mistral",
         batch_size: int = 100,
+        request_args: dict[str, Any] | None = None,
     ):
         self.model = model
+        # EMBEDDING_ARGS: what the operator adds to every embed request, such as how long
+        # Ollama keeps the model loaded and where it loads it.
+        self.request_args = request_args or {}
         self.dimensions = dimensions
         self.endpoint = endpoint
         self.huggingface_tokenizer_name = huggingface_tokenizer
@@ -273,6 +278,7 @@ class OllamaEmbeddingEngine(EmbeddingEngine):
         """
 
         payload = {
+            **self.request_args,
             "model": self.model,
             "input": prompts,
             "dimensions": self.dimensions,

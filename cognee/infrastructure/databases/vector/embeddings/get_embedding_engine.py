@@ -1,3 +1,4 @@
+import json
 from functools import lru_cache
 
 from cognee.exceptions import CogneeConfigurationError
@@ -66,6 +67,8 @@ def get_embedding_engine() -> EmbeddingEngine:
         llm_config.llm_provider,
         config.embedding_input_type,
         encoding_format,
+        # As text: the engine is cached by its arguments, and a dict cannot be a cache key.
+        json.dumps(config.embedding_args, sort_keys=True) if config.embedding_args else None,
     )
 
 
@@ -94,6 +97,7 @@ def create_embedding_engine(
     llm_provider,
     embedding_input_type=None,
     embedding_encoding_format=None,
+    embedding_args=None,
 ):
     """
     Create and return an embedding engine based on the specified provider.
@@ -116,6 +120,8 @@ def create_embedding_engine(
           for specific providers.
         - llm_api_key: API key for the LLM service, to be used if embedding_api_key is not
           provided.
+        - embedding_args: ``EMBEDDING_ARGS`` as JSON text: extra fields of every embed
+          request. Only the 'ollama' provider reads them.
 
     Returns:
     --------
@@ -132,6 +138,13 @@ def create_embedding_engine(
                 "environment. Embeddings are unchanged; base64 only makes responses cheaper "
                 "to parse."
             ),
+        )
+
+    if embedding_args and embedding_provider != "ollama":
+        raise CogneeConfigurationError(
+            f"EMBEDDING_ARGS is set, but the embedding provider '{embedding_provider}' does "
+            "not read it: only the 'ollama' provider adds it to its requests.",
+            remediation="Remove EMBEDDING_ARGS, or set EMBEDDING_PROVIDER=ollama.",
         )
 
     if embedding_provider == "fastembed":
@@ -154,6 +167,7 @@ def create_embedding_engine(
             endpoint=embedding_endpoint,
             huggingface_tokenizer=huggingface_tokenizer,
             batch_size=embedding_batch_size,
+            request_args=json.loads(embedding_args) if embedding_args else None,
         )
 
     if embedding_provider == "embedding_worker":
