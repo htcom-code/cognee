@@ -118,6 +118,18 @@ def test_the_team_is_created_once_and_belongs_to_the_named_owner(client):
     assert client.portal.call(_team_names, OWNER) == ["Example"]
 
 
+def test_a_persons_team_list_says_who_owns_it(client):
+    team_id = client.portal.call(_team)
+    member = _address()
+    client.portal.call(_first_login, member)
+
+    for email, owns in ((OWNER, True), (member, False)):
+        _act_as(client, email)
+        assert client.get("/permissions/tenants/me").json() == [
+            {"id": str(team_id), "name": "Example", "is_owner": owns}
+        ]
+
+
 def test_a_team_of_the_same_name_with_another_owner_is_not_the_login_team(client):
     team_id = client.portal.call(_team)
     other = client.portal.call(_first_login, _address())

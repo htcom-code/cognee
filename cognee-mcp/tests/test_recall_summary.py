@@ -200,7 +200,7 @@ async def test_api_diagnostics_are_scoped_and_bounded(state):
         seen.append(request)
         assert request.headers["Authorization"] == "Bearer token"
         assert not request.url.path.endswith("/graph-summary")
-        if request.url.path == "/api/v1/datasets/":
+        if request.url.path == "/api/v1/datasets":
             return httpx.Response(
                 200, json=[{"id": "target", "name": "project"}, {"id": "other", "name": "other"}]
             )

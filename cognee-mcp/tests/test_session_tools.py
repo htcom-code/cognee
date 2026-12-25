@@ -669,7 +669,7 @@ async def test_shared_dataset_is_discoverable_over_mcp_with_an_owned_namesake(mo
     def handler(request):
         if response := me(request):
             return response
-        if request.url.path == "/api/v1/datasets/":
+        if request.url.path == "/api/v1/datasets":
             return httpx.Response(
                 200,
                 json=[
@@ -677,6 +677,8 @@ async def test_shared_dataset_is_discoverable_over_mcp_with_an_owned_namesake(mo
                     {"name": "notes", "id": OTHER_DATASET_ID, "ownerId": AGENT_ID},
                 ],
             )
+        if request.url.path == "/api/v1/activity/calls":
+            return httpx.Response(200)
         sent.append(request)
         if request.url.path == "/api/v1/recall":
             return httpx.Response(200, json=[{"text": "shared note"}])

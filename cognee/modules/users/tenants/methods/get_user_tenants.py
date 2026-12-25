@@ -7,6 +7,7 @@ from cognee.modules.users.models.UserTenant import UserTenant
 
 
 async def get_user_tenants(user: User):
+    """The tenants a user belongs to, and whether the user owns each."""
     db_engine = get_relational_engine()
     async with db_engine.get_async_session() as session:
         tenant_results = await session.execute(
@@ -23,6 +24,7 @@ async def get_user_tenants(user: User):
                 {
                     "id": str(tenant.id),
                     "name": tenant.name,
+                    "is_owner": tenant.owner_id == user.id,
                 }
             )
 
