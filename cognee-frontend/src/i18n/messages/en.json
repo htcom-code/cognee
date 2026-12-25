@@ -512,7 +512,11 @@
     "nobody": "No agents or users found.",
     "owner": "Owner",
     "user": "User",
-    "failed": "Sharing failed"
+    "failed": "Sharing failed",
+    "systemAccount": "System account",
+    "accessOf": "Access of {name}",
+    "notShared": "Not shared",
+    "canEditAndDelete": "Can edit and delete"
   },
   "confirm": {
     "cancel": "Cancel",

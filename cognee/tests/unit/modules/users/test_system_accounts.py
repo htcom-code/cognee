@@ -554,6 +554,26 @@ def test_it_reads_what_the_team_and_a_person_share_with_it(client, world):
     assert send("GET", f"/api/v1/datasets/{private}/data").status_code in (403, 404)
 
 
+def test_whoever_may_share_a_dataset_finds_the_system_accounts_of_the_team(client, world):
+    account = _create(client, world)
+    dataset = client.portal.call(create_authorized_dataset, f"mine {uuid4()}", world.member)
+    path = f"/api/v1/permissions/datasets/{dataset.id}/system-accounts"
+    send = _as(client, world.member)
+    # Each test has a team of its own.
+    assert send("GET", path).json() == [
+        {"id": account["id"], "name": account["name"], "permissions": []}
+    ]
+    for permission in ("read", "write"):
+        given = send(
+            "POST",
+            f"/api/v1/permissions/datasets/{account['id']}?permission_name={permission}",
+            json=[str(dataset.id)],
+        )
+        assert given.status_code == 200
+    assert send("GET", path).json()[0]["permissions"] == ["read", "write"]
+    assert _as(client, world.owner)("GET", path).status_code == 403
+
+
 def test_without_approval_it_still_has_nothing_outside_of_its_team(client, world, monkeypatch):
     account = _create(client, world, apiAccess=True)
     remove = f"{TEAMS}/{world.team_id}/users/{account['id']}"

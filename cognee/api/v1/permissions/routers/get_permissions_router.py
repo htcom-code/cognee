@@ -544,6 +544,26 @@ def get_permissions_router() -> APIRouter:
             content={"message": "Tenant selected.", "tenant_id": str(payload.tenant_id)},
         )
 
+    @permissions_router.get("/datasets/{dataset_id}/system-accounts")
+    async def list_system_accounts_for_dataset(
+        dataset_id: UUID, user: User = Depends(get_authenticated_user)
+    ):
+        """
+        List the system accounts a dataset can be shared with, and what they have on it.
+
+        Those of the dataset's tenant. Share with one by its id, as with a person.
+
+        ## Response
+        A list of `{"id", "name", "permissions"}`, where `permissions` are those given to the
+        account itself, without what is shared with the whole tenant.
+
+        ## Error Codes
+        - **403 Forbidden**: Caller has no share permission on the dataset
+        """
+        from cognee.modules.users.system_accounts.methods import list_grants_on_dataset
+
+        return JSONResponse(status_code=200, content=await list_grants_on_dataset(dataset_id, user))
+
     @permissions_router.get("/tenants/{tenant_id}/agents")
     async def get_tenant_agents(tenant_id: UUID, user: User = Depends(get_authenticated_user)):
         """

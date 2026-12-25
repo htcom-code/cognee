@@ -869,7 +869,14 @@ For an API with `ACCOUNT_APPROVAL` on, and only for its server administrators, w
 - **list_account_requests** lists the new accounts that wait for approval.
 - **approve_account** and **reject_account** decide about one by e-mail address.
 
+- **list_system_accounts**, **create_system_account**, **issue_system_account_key** and **revoke_system_account_key** manage accounts for tools. An issued key is part of the answer, so of the conversation; in an AI chat, issue keys in the web UI instead.
+- **list_own_keys**, **issue_own_key** and **revoke_own_key** let a system account renew its key, when an administrator allowed that account to. They make no key for a person.
+
 Somebody whose account waits for approval, or was rejected, can sign in to this server. Every tool then answers with that, and the same connection works once the account is approved.
+
+### System accounts
+
+A tool connects as a system account with an API key, to an MCP server started with `COGNEE_API_AUTH_SCHEME=x-api-key`: `Authorization: Bearer <key>`. Set `MCP_SERVER_SECRET` to the same value here and at the API. This server sends it to the API with every request, and the API accepts the key of an account that works through MCP only together with it.
 
 ### What MCP may do
 

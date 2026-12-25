@@ -107,6 +107,7 @@ OWNER_ONLY = {
 # list of roles leaves out those the caller is not in.
 NOT_MANAGING = """\
 GET /
+GET /api/v1/permissions/datasets/{dataset_id}/system-accounts
 GET /api/v1/system-accounts
 POST /api/v1/system-accounts
 GET /api/v1/system-accounts/teams

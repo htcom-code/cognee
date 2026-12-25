@@ -512,7 +512,11 @@
     "nobody": "에이전트나 사용자가 없습니다.",
     "owner": "소유자",
     "user": "사용자",
-    "failed": "공유하지 못했습니다"
+    "failed": "공유하지 못했습니다",
+    "systemAccount": "시스템 계정",
+    "accessOf": "{name} 권한",
+    "notShared": "공유 안 함",
+    "canEditAndDelete": "편집 및 삭제 가능"
   },
   "confirm": {
     "cancel": "취소",

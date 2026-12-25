@@ -5,7 +5,7 @@ from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from fastapi import status
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import and_, delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,9 +18,11 @@ from cognee.modules.users.api_key.get_api_keys import get_api_keys
 from cognee.modules.users.approval.administrators import require_administrator
 from cognee.modules.users.approval.errors import RequestConflictError
 from cognee.modules.users.approval.history import Action, record_event
+from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.methods.create_user import NO_PASSWORD_SENTINEL
 from cognee.modules.users.models import (
     ACL,
+    Permission,
     PrincipalConfiguration,
     Tenant,
     User,
@@ -299,3 +301,32 @@ async def delete_system_account(account_id: UUID, requester: User) -> None:
         await delete_sync_policies(session, [account_id])
         await session.delete(account)
         await session.commit()
+
+
+async def list_grants_on_dataset(dataset_id: UUID, requester: User) -> list[dict[str, Any]]:
+    """The system accounts of the dataset's team, with what each was given on it directly.
+
+    For whoever may share the dataset, who could not name such an account otherwise.
+
+    Raises:
+        PermissionDeniedError: If the requester may not share the dataset.
+    """
+    from cognee.modules.data.methods import get_authorized_dataset
+
+    dataset = await get_authorized_dataset(requester, dataset_id, "share")
+    if dataset is None:
+        raise PermissionDeniedError(message="You cannot share this dataset.")
+    async with get_relational_engine().get_async_session() as session:
+        rows = await session.execute(
+            select(User.id, User.name, Permission.name)
+            .outerjoin(ACL, and_(ACL.principal_id == User.id, ACL.dataset_id == dataset_id))
+            .outerjoin(Permission, Permission.id == ACL.permission_id)
+            .where(User.kind == SYSTEM, User.tenant_id == dataset.tenant_id)
+            .order_by(User.name, Permission.name)
+        )
+        accounts: dict[UUID, dict[str, Any]] = {}
+        for id_, name, permission in rows:
+            account = accounts.setdefault(id_, {"id": str(id_), "name": name, "permissions": []})
+            if permission is not None:
+                account["permissions"].append(permission)
+    return list(accounts.values())

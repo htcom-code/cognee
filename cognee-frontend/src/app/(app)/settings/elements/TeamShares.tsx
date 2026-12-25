@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import type { ReactElement } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getTeamMembers } from "@/modules/permissions/teams";
-import { getTeamShares, setTeamShare, type TeamShare } from "@/modules/permissions/teamShares";
+import { getTeamShares, setShare, type TeamShare } from "@/modules/permissions/teamShares";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
 import { ghostButtonStyle } from "@/ui/elements/panelTokens";
 import { notifySuccess } from "@/utils/memberNotifications";
@@ -22,7 +22,7 @@ export default function TeamShares({ teamId }: { teamId: string }): ReactElement
   const shares = useQuery({ queryKey: sharesKey, queryFn: () => getTeamShares(teamId, localInstance), retry: false });
   const members = useQuery({ queryKey: [...TEAMS_KEY, teamId, "members"], queryFn: () => getTeamMembers(teamId, localInstance), retry: false });
   const end = useMutation({
-    mutationFn: (share: TeamShare) => setTeamShare(teamId, share.id, [], localInstance),
+    mutationFn: (share: TeamShare) => setShare(teamId, share.id, [], localInstance),
     onSuccess: (_, { name }) => notifySuccess(t("shares.ended"), t("shares.endedNote", { name })),
     onError: (error) => notifyError(t("shares.notEnded"), error, tErr),
     onSettled: () => queryClient.invalidateQueries({ queryKey: sharesKey }),
