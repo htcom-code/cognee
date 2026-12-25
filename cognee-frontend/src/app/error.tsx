@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 export default function GlobalError({ reset }: { error: Error; reset: () => void }) {
   const tErr = useTranslations("errors");
   return (
-    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "100vh", fontFamily: '"Inter", system-ui, sans-serif', gap: 16, padding: 32 }}>
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", minHeight: "100vh", background: "#111111", fontFamily: '"Inter", system-ui, sans-serif', gap: 16, padding: 32 }}>
       <h1 style={{ fontSize: 24, fontWeight: 600, color: "#EDECEA", margin: 0 }}>{tErr("title")}</h1>
       <p style={{ fontSize: 14, color: "rgba(237,236,234,0.55)", margin: 0 }}>{tErr("unexpected")}</p>
       <button
