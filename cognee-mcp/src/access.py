@@ -28,6 +28,10 @@ READ_TOOLS = frozenset(
         "get_session",
         "list_teams",
         "select_team",
+        # A system account's own keys, which the API allows account by account.
+        "list_own_keys",
+        "issue_own_key",
+        "revoke_own_key",
     }
 )
 # The tools that manage the team: they need the "admin" scope. share_dataset is one, because it
@@ -45,6 +49,10 @@ ADMIN_TOOLS = frozenset(
         "list_account_requests",
         "approve_account",
         "reject_account",
+        "list_system_accounts",
+        "create_system_account",
+        "issue_system_account_key",
+        "revoke_system_account_key",
     }
 )
 _ALWAYS = frozenset({"list_teams", "select_team"})

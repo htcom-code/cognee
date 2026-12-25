@@ -2259,8 +2259,12 @@ async def list_team_members() -> list:
                 roles.append("admin")
             if member.get("parent_user_id"):
                 roles.append("agent")
+            if member.get("kind") == "system":
+                roles.append("system account")
             roles += [role["name"] for role in member.get("roles") or []]
-            lines.append(f"- {member['email']}: {', '.join(roles) or 'member'}")
+            lines.append(
+                f"- {member.get('name') or member['email']}: {', '.join(roles) or 'member'}"
+            )
         return "\n".join(lines)
 
     return await _team_reply("List team members failed", work())
@@ -2475,6 +2479,157 @@ async def reject_account(email: str, reason: str | None = None) -> list:
         return f"The account of {account['email']} is rejected."
 
     return await _team_reply("Reject account failed", work())
+
+
+# Whoever reads the answer of these tools has the key, which in a chat is the AI's provider too.
+_KEY_NOTE = (
+    "This key is shown only now, and is part of this conversation. In an AI chat, issue keys in "
+    "the web UI (Settings, Accounts) instead, and revoke this one."
+)
+
+
+async def _system_account(name: str) -> dict:
+    accounts = await cognee_client.list_system_accounts()
+    wanted = name.strip().lower()
+    account = next((row for row in accounts if row["name"].lower() == wanted), None)
+    if account is None:
+        raise ValueError(f"There is no system account named '{name.strip()}'.")
+    return account
+
+
+def _key_line(key: dict) -> str:
+    used = key.get("last_used_at") or key.get("lastUsedAt") or "never"
+    return f"key {key.get('name') or 'without a name'} ({key['label']}, id {key['id']}), last used {used}"
+
+
+@registry.tool(tags={"accounts"}, annotations=types.ToolAnnotations(readOnlyHint=True))
+async def list_system_accounts() -> list:
+    """List the system accounts (accounts for tools) of the server and their masked API keys.
+
+    Shows each one's team, access and state. Only for server administrators.
+    """
+
+    async def work() -> str:
+        accounts = await cognee_client.list_system_accounts()
+        if not accounts:
+            return "There are no system accounts."
+        lines = []
+        for account in accounts:
+            where = (
+                f"team '{account['team']}', {account['access']}" if account["team"] else "no team"
+            )
+            lines.append(f"- {account['name']}: {where}, {account['status']}")
+            lines += [f"  - {_key_line(key)}" for key in account["keys"]]
+        return "\n".join(lines)
+
+    return await _team_reply("List system accounts failed", work())
+
+
+@registry.tool(
+    tags={"accounts"},
+    annotations=types.ToolAnnotations(readOnlyHint=False, destructiveHint=False),
+)
+async def create_system_account(name: str, access: Literal["read", "write"]) -> list:
+    """Create a system account, an account for a tool, in the current team when the user asks.
+
+    It works through MCP only and has no key yet, see issue_system_account_key.
+    access "read" lets it search and read, "write" also add and change data.
+    Only for server administrators.
+    """
+
+    async def work() -> str:
+        team = await cognee_client.current_team()
+        await cognee_client.create_system_account(name, team["id"], access)
+        return f"System account '{name.strip()}' was created in team '{team['name']}'."
+
+    return await _team_reply("Create system account failed", work())
+
+
+@registry.tool(
+    tags={"accounts"},
+    annotations=types.ToolAnnotations(readOnlyHint=False, destructiveHint=False),
+)
+async def issue_system_account_key(account: str, key_name: str | None = None) -> list:
+    """Issue an API key for a system account, only when the user asks for exactly that.
+
+    The answer contains the key, so it becomes part of this conversation. In
+    an AI chat, tell the user to issue it in the web UI instead. account is a
+    name from list_system_accounts. Only for server administrators.
+    """
+
+    async def work() -> str:
+        found = await _system_account(account)
+        issued = await cognee_client.issue_system_account_key(found["id"], key_name)
+        return f"Key for '{found['name']}' (id {issued['id']}): {issued['key']}\n{_KEY_NOTE}"
+
+    return await _team_reply("Issue key failed", work())
+
+
+@registry.tool(
+    tags={"accounts"},
+    annotations=types.ToolAnnotations(readOnlyHint=False, destructiveHint=True),
+)
+async def revoke_system_account_key(account: str, key_id: str) -> list:
+    """Revoke an API key of a system account, only when the user asks for it.
+
+    Whatever uses the key stops at once. Pass the name and the key's id from
+    list_system_accounts. Only for server administrators.
+    """
+
+    async def work() -> str:
+        found = await _system_account(account)
+        await cognee_client.revoke_system_account_key(found["id"], str(UUID(key_id.strip())))
+        return f"The key {key_id.strip()} of '{found['name']}' is revoked."
+
+    return await _team_reply("Revoke key failed", work())
+
+
+@registry.tool(tags={"accounts"}, annotations=types.ToolAnnotations(readOnlyHint=True))
+async def list_own_keys() -> list:
+    """List the masked API keys of the system account this connection uses."""
+
+    async def work() -> str:
+        keys = await cognee_client.list_own_keys()
+        return "\n".join(f"- {_key_line(key)}" for key in keys) or "There are no keys."
+
+    return await _team_reply("List keys failed", work())
+
+
+@registry.tool(
+    tags={"accounts"},
+    annotations=types.ToolAnnotations(readOnlyHint=False, destructiveHint=False),
+)
+async def issue_own_key(key_name: str | None = None) -> list:
+    """Issue a new API key for the system account this connection uses, to renew it.
+
+    For automations that rotate their key, never for an AI on its own. The
+    answer contains the key. It works only for a system account that a server
+    administrator allowed to renew its keys, and gives no other rights.
+    """
+
+    async def work() -> str:
+        issued = await cognee_client.issue_own_key(key_name)
+        return f"New key (id {issued['id']}): {issued['key']}\n{_KEY_NOTE}"
+
+    return await _team_reply("Issue key failed", work())
+
+
+@registry.tool(
+    tags={"accounts"},
+    annotations=types.ToolAnnotations(readOnlyHint=False, destructiveHint=True),
+)
+async def revoke_own_key(key_id: str) -> list:
+    """Revoke an API key of the system account this connection uses, after renewing it.
+
+    Pass the id from list_own_keys. Revoking the key in use ends this
+    connection. It takes the same permission as issue_own_key.
+    """
+
+    async def work() -> str:
+        await cognee_client.revoke_own_key(str(UUID(key_id.strip())))
+        return f"The key {key_id.strip()} is revoked."
+
+    return await _team_reply("Revoke key failed", work())
 
 
 def _sanitize_client_name(name: str) -> str:

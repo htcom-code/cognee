@@ -751,9 +751,13 @@ def test_a_team_reads_its_own_history_only(client, world):
     for person in (world.owner, world.admin):
         history = _as(client, person)("GET", f"{TEAMS}/{world.team_id}/history?limit=200").json()
         actions = {event["action"] for event in history["events"]}
-        assert {"team_requests_opened", "team_requested", "team_accepted", "member_removed"} == (
-            actions
-        )
+        assert actions == {
+            "team_requests_opened",
+            "team_requested",
+            "team_accepted",
+            "member_access_changed",
+            "member_removed",
+        }
         assert history["total"] == len(history["events"])
     everything = _as(client, world.administrator)("GET", f"{ACCOUNTS}/history?limit=200").json()
     assert "account_approved" in {event["action"] for event in everything["events"]}

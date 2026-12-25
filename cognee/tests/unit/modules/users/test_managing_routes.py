@@ -409,6 +409,10 @@ def test_the_mcp_tools_that_manage_need_the_admin_scope():
         "list_account_requests",
         "approve_account",
         "reject_account",
+        "list_system_accounts",
+        "create_system_account",
+        "issue_system_account_key",
+        "revoke_system_account_key",
     }
 
 

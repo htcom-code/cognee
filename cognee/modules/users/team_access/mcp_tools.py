@@ -16,6 +16,10 @@ MCP_TOOLS: dict[str, Literal["read", "write", "admin"]] = {
     "get_session": "read",
     "list_teams": "read",
     "select_team": "read",
+    # For system accounts, each as its administrator allowed.
+    "list_own_keys": "read",
+    "issue_own_key": "read",
+    "revoke_own_key": "read",
     "remember": "write",
     "improve": "write",
     "forget": "write",
@@ -36,4 +40,8 @@ MCP_TOOLS: dict[str, Literal["read", "write", "admin"]] = {
     "list_account_requests": "admin",
     "approve_account": "admin",
     "reject_account": "admin",
+    "list_system_accounts": "admin",
+    "create_system_account": "admin",
+    "issue_system_account_key": "admin",
+    "revoke_system_account_key": "admin",
 }
