@@ -59,7 +59,7 @@ export function ActivityPage({ server, administers, List = RecordTable }: { serv
   const entries = pages.rows.map((one): Entry => ({
     id: one.id, at: one.at, who: one.person ?? t("deletedAccount"), what: what(one.action), whom: [...one.datasets, ...(one.target ? [one.target] : [])].join(", ") || null, team: one.team,
     more: [t(`sources.${one.source}`), t("seconds", { time: format.number(one.durationMs / 1000, { maximumFractionDigits: 1 }) })],
-    ...(one.problem && { failed: t(`callProblems.${one.problem}`), ...(administers && { action: <Link href={`/settings/records/log/${one.id}`} className={linkButton(false)}>{t("inLog")}</Link> }) }),
+    ...(one.problem && { failed: t(`callProblems.${one.problem}`), ...(administers && one.problem !== "unknown" && { action: <Link href={`/settings/records/log/${one.id}`} className={linkButton(false)}>{t("inLog")}</Link> }) }),
   }));
   return (
     <div className="mx-auto grid max-w-5xl gap-4">

@@ -45,9 +45,10 @@ function Form({ saved, server, onSaved }: { saved: MailSettings | null; server: 
     }
     setBusy(null);
   }
-  const secure = (next: MailSettings["security"]) => { if (Number(port) === PORTS[security]) setPort(String(PORTS[next])); setSecurity(next); };
+  // What was said is about the values as they were. The fields tell the form by themselves, this one does not.
+  const secure = (next: MailSettings["security"]) => { setTold(null); if (Number(port) === PORTS[security]) setPort(String(PORTS[next])); setSecurity(next); };
   return (
-    <form className="grid gap-6 rounded-card border border-line bg-surface p-5" onSubmit={(event: FormEvent) => { event.preventDefault(); void run("save"); }}>
+    <form className="grid gap-6 rounded-card border border-line bg-surface p-5" onChange={() => setTold(null)} onSubmit={(event: FormEvent) => { event.preventDefault(); void run("save"); }}>
       {!saved && <Notice tone="warning">{t("notSet")}</Notice>}
       <section className="grid gap-4"><h2 className="text-heading">{t("serverTitle")}</h2>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_7rem]"><Field label={t("host")}>{(id) => <Input id={id} value={host} placeholder="smtp.example.com" onChange={(event) => setHost(event.target.value)} />}</Field><Field label={t("port")}>{(id) => <Input id={id} inputMode="numeric" value={port} onChange={(event) => setPort(event.target.value.replace(/\D/g, ""))} />}</Field></div>

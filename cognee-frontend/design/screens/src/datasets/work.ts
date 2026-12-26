@@ -24,6 +24,22 @@ export interface StoredDocument {
   ready: boolean;
 }
 
+/** A document that somebody reads. */
+export interface OpenDocument {
+  document: StoredDocument;
+  /** What cognee read in it. Null when it has not read it yet, or found no text. */
+  text: string | null;
+  /** The text was taken out of a file of another kind, and does not look like it. */
+  extracted: boolean;
+  /** `text` is only the beginning. */
+  cut: boolean;
+  /** As it was added. Null for a pasted text. `page` is an address that a frame of the browser can show, for a PDF alone: the server never answers with anything else there. */
+  file: { address: string; page: string | null } | null;
+  /** What was found in it, the most connected first, and how many there are in all. */
+  things: { id: string; name: string; type: string }[];
+  thingCount: number;
+}
+
 export type WorkProblem = DatasetsProblem | "gone" | "tooBig" | "wrongKind";
 export type WorkAnswer<Value> = { ok: true; value: Value } | { ok: false; problem: WorkProblem };
 export interface DocumentPage { documents: StoredDocument[]; hasMore: boolean }
@@ -46,8 +62,8 @@ export interface DatasetWorkServer {
   /** `sent` is told how much of all of it has arrived, from 0 to 1. Then the graph is built. */
   addFiles(datasetId: string, files: File[], sent: (part: number) => void): Promise<WorkAnswer<Contents>>;
   addText(datasetId: string, name: string, text: string): Promise<WorkAnswer<Contents>>;
-  /** Null for what is not text. `address` gives the file as it was added. */
-  read(datasetId: string, documentId: string): Promise<WorkAnswer<{ text: string | null; address: string }>>;
+  /** @pending The server gives the text, and has no way yet to the file as it was added. */
+  read(datasetId: string, documentId: string): Promise<WorkAnswer<OpenDocument>>;
   removeDocument(datasetId: string, documentId: string): Promise<WorkAnswer<Contents>>;
   rebuild(datasetId: string): Promise<WorkAnswer<Contents>>;
   methods(datasetId: string): Promise<WorkAnswer<GraphMethods>>;

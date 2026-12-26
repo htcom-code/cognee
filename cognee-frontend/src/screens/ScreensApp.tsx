@@ -9,6 +9,7 @@ import { IntlProvider, useTranslations } from "use-intl";
 import { localeCookie, type Locale } from "@/i18n/locale";
 import loadPage from "@/utils/loadPage";
 import { withBasePath } from "@/utils/withBasePath";
+import { Administers } from "./administers";
 import { ask, problemOf } from "./servers/ask";
 import { afterSignIn } from "./servers/sign-in";
 import type { AccountBody } from "./servers/start";
@@ -76,7 +77,7 @@ const HOME = "/home";
 /** The page for somebody the server has nothing for yet. It has no menu, because nothing in it would open. */
 const START = "/welcome";
 /** An administrator opens these without a team too: on a new server there is none yet. */
-const OF_THE_SERVER = ["/settings/accounts", "/settings/login", "/settings/mail", "/settings/notifications", "/connections"];
+const OF_THE_SERVER = ["/settings/accounts", "/settings/login", "/settings/mail", "/settings/notifications", "/settings/records", "/connections"];
 
 /** A tool sent the browser here. The page says itself when there is no team to let it into. */
 const CONNECT = "/connect";
@@ -149,5 +150,5 @@ function Screens({ start: { account, teams }, locale, children }: { start: Start
   }), [account, teams, path, router, shared]);
 
   const Frame = FRAMES[placeOf(path)];
-  return <AppProvider value={app}><Frame>{children}</Frame></AppProvider>;
+  return <AppProvider value={app}><Administers value={account.is_administrator}><Frame>{children}</Frame></Administers></AppProvider>;
 }
