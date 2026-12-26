@@ -29,6 +29,8 @@ import uvicorn
 from fastmcp.server.auth import AccessToken
 from starlette.testclient import TestClient
 
+# Loaded before a test replaces the database, which each module takes by name.
+import cognee.api.client
 from cognee.modules.operations import remote_caller_scope
 
 BASE_URL = "http://127.0.0.1:8000"
@@ -909,17 +911,10 @@ def cognee_auth(monkeypatch, user_store, tmp_path):
     from cognee.infrastructure.databases import relational
 
     monkeypatch.delenv("MCP_AUTH_API_URL", raising=False)
-    for name in (
-        "cognee.modules.users.authentication.methods.authenticate_user",
-        "cognee.modules.users.authentication.refresh_token",
-        "cognee.modules.users.get_user_db",
-        "cognee.modules.users.get_user_manager",
-        "cognee.modules.users.methods.create_user",
-        "cognee.modules.users.methods.get_default_user",
-    ):
-        monkeypatch.setattr(
-            importlib.import_module(name), "get_relational_engine", relational.get_relational_engine
-        )
+    # Each module that imported the name keeps the engine of the default database.
+    for name, module in list(sys.modules.items()):
+        if name.startswith("cognee.modules.") and hasattr(module, "get_relational_engine"):
+            monkeypatch.setattr(module, "get_relational_engine", relational.get_relational_engine)
     auth = oauth.CogneeOAuthProvider(base_url=BASE_URL, storage_directory=tmp_path / "oauth")
     monkeypatch.setattr(server.mcp, "auth", auth)
     return auth
