@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Loading, Notice } from "@cognee-ui/core";
-import { AccountsFrame, AppProvider, AppShell, type AppContext, type LinkProps, type Theme } from "@cognee-ui/screens";
+import { AccountsFrame, AppProvider, AppShell, type AppContext, type HelpLink, type LinkProps, type Theme } from "@cognee-ui/screens";
 import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
@@ -133,10 +133,18 @@ function SignedIn({ locale, children }: { locale: Locale; children: ReactNode })
 
 const FRAMES = { start: Fragment, server: AccountsFrame, connect: Fragment, inside: AppShell } satisfies Record<Place, unknown>;
 
+/** Whom to ask and where to report a problem is up to whoever runs the server, so neither is named here. */
+const HELP: HelpLink[] = [
+  { kind: "docs", href: "https://docs.cognee.ai" },
+  { kind: "community", href: "https://discord.gg/m63hxKsp4p" },
+];
+
 function Screens({ start: { account, teams }, locale, children }: { start: Start; locale: Locale; children: ReactNode }) {
   const router = useRouter();
   const shared = useShared(locale);
   const { path } = shared;
+  const [version, setVersion] = useState<string | null>(null);
+  useEffect(() => void ask<{ version: string }>("GET", "/health").then((answer) => answer.ok && setVersion(answer.body.version)), []);
 
   const app = useMemo<AppContext>(() => ({
     ...shared,
@@ -147,7 +155,8 @@ function Screens({ start: { account, teams }, locale, children }: { start: Start
     // Everything on the screen belongs to the team one works in, so another one starts over.
     selectTeam: (teamId) => void ask("POST", "/v1/permissions/tenants/select", { tenantId: teamId }).then(() => loadPage(`/${path.split("/")[1]}`)),
     signOut: () => window.location.assign(withBasePath("/local-signout")),
-  }), [account, teams, path, router, shared]);
+    help: { links: HELP, version },
+  }), [account, teams, path, router, shared, version]);
 
   const Frame = FRAMES[placeOf(path)];
   return <AppProvider value={app}><Administers value={account.is_administrator}><Frame>{children}</Frame></Administers></AppProvider>;

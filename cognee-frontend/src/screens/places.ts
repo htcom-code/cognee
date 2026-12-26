@@ -35,3 +35,8 @@ export function returnedFrom(said: Pick<URLSearchParams, "get">): Returned | nul
   if (refused) return { provider: refused, outcome: "refused" };
   return failed ? { provider: failed, outcome: "failed" } : null;
 }
+
+/** The conversation an address below /sessions names. Undefined when it names nothing, and null for the list. */
+export function sessionPlace([sessionId, ...more]: string[]): string | null | undefined {
+  return more.length > 0 ? undefined : sessionId ?? null;
+}
