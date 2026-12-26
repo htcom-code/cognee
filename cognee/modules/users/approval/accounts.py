@@ -240,7 +240,8 @@ async def approve_account(
     """Let the person in, and into the teams of ``places``: all of it, or nothing.
 
     An administrator of the server picks from all of its teams. ``seen`` is the state they
-    decided about; an account that is "approved" already only gets the teams. Requests of the person to other teams stay for those teams to answer.
+    decided about; an account that is "approved" already only gets the teams. Requests of the
+    person to other teams stay for those teams to answer.
 
     Raises:
         PermissionDeniedError: If the requester is no administrator, or makes the person an
@@ -267,7 +268,7 @@ async def reject_account(user_id: UUID, requester: User, reason: str | None = No
 async def block_account(user_id: UUID, requester: User, reason: str | None = None) -> None:
     """Take an approval back. It ends the person's access, and that of their agents, at once.
 
-    Raises as ``approve_account``, and RequestConflictError for the last administrator.
+    Raises as ``approve_account``, and LastAdministratorError.
     """
     await require_administrator(requester)
     await _change(user_id, requester, "account_blocked", reason, seen=None, status=REJECTED)

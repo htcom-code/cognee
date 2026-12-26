@@ -5,6 +5,7 @@ import type { MemberLevel } from "../members/types";
 export interface AccountRow {
   id: string;
   email: string;
+  /** "rejected" is refused or blocked by an administrator. "blocked" was switched off in another way, and cannot be approved. */
   state: "waiting" | "approved" | "rejected" | "blocked";
   /** When it came to this state. */
   since: string;
@@ -12,7 +13,9 @@ export interface AccountRow {
   message: string | null;
   /** What was written with a refusal. */
   reason: string | null;
-  /** @pending The teams the account is in. */
+  /** Of the server, not of a team. */
+  isAdministrator: boolean;
+  /** The teams the account is in. */
   teams: { id: string; name: string }[];
   /** Those the person asked to join while they wait. */
   wantedTeamIds: string[];
@@ -23,14 +26,31 @@ export interface Accounts {
   accounts: AccountRow[];
   /** All teams of the server, by name. Only the owner of a team may make somebody its administrator. */
   teams: { id: string; name: string; mayMakeAdmins: boolean }[];
+  /** Nobody reaches these while accounts need an approval. */
+  datasetsWithoutTeam: number;
 }
 
-export type AccountsProblem = "notAllowed" | "decided" | "offline" | "unknown";
+/** What the server writes down. One that is not in the texts yet is shown by its name. */
+export interface AccountEvent {
+  id: string; at: string; action: string;
+  userEmail: string | null;
+  /** Null is the server itself. */
+  actorEmail: string | null;
+  team: string | null; level: MemberLevel | null; reason: string | null;
+  via: "mcp" | "api" | "server";
+}
+
+export type AccountsProblem = "notAllowed" | "decided" | "lastAdministrator" | "offline" | "unknown";
 export type AccountsAnswer = { ok: true; value: Accounts } | { ok: false; problem: AccountsProblem };
 
 export interface AccountsServer {
   list(): Promise<AccountsAnswer>;
-  /** @pending The teams. The account is let in and added to all of them, or nothing happens. */
+  /** The account is let in and added to all of them, or nothing happens. */
   approve(accountId: string, teams: { teamId: string; level: MemberLevel }[]): Promise<AccountsAnswer>;
   reject(accountId: string, reason: string | null): Promise<AccountsAnswer>;
+  /** Ends the access at once, also of connected tools. Data and places in teams stay. */
+  block(accountId: string, reason: string | null): Promise<AccountsAnswer>;
+  setAdministrator(accountId: string, on: boolean): Promise<AccountsAnswer>;
+  /** All requests and decisions, the newest first. */
+  history(offset: number): Promise<{ ok: true; value: { total: number; events: AccountEvent[] } } | { ok: false; problem: AccountsProblem }>;
 }

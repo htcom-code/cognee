@@ -13,7 +13,7 @@ from cognee.modules.users.system_accounts.kind import account_kind
 from cognee.shared.logging_utils import get_logger
 
 from .config import account_approval_enabled
-from .errors import RequestConflictError
+from .errors import LastAdministratorError
 from .history import record_event
 
 logger = get_logger("account_approval")
@@ -87,7 +87,7 @@ async def require_another_administrator(session: AsyncSession, user_id: UUID) ->
     """Keep the last one. Call after ``lock_accounts``."""
     others = select(User.id).where(_are_administrators(), User.id != user_id).limit(1)
     if await session.scalar(others) is None:
-        raise RequestConflictError("The server needs at least one administrator.")
+        raise LastAdministratorError()
 
 
 async def _promote(session: AsyncSession, user: User, actor: User | None) -> None:
@@ -155,7 +155,7 @@ async def set_administrator(user_id: UUID, names: bool, requester: User) -> None
     Raises:
         PermissionDeniedError: If the requester is no administrator.
         EntityNotFoundError: If there is no such person, or they are not approved.
-        RequestConflictError: If it is the last administrator.
+        LastAdministratorError: If the server has no other one.
     """
     await require_administrator(requester)
     async with get_relational_engine().get_async_session() as session:

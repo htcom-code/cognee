@@ -10,12 +10,13 @@ import { teamServer } from "../servers/team";
 jest.mock("@/modules/instances/localFetch");
 const fetchMock = localFetch as jest.MockedFunction<typeof localFetch>;
 
-/** Answer the requests by "METHOD path". A number is a status that fails, null is no connection. */
+/** Answer the requests by "METHOD path". A number is a status that fails, an HttpError fails as it is, null is no connection. */
 function answer(answers: Record<string, unknown>) {
   fetchMock.mockImplementation(async (path, { method = "GET" } = {}) => {
     const found = answers[`${method} ${String(path)}`];
     if (found === undefined) throw new Error(`not expected: ${method} ${String(path)}`);
     if (found === null) throw new Error("No connection to the server.");
+    if (found instanceof HttpError) throw found;
     if (typeof found === "number") throw new HttpError(found, "", "");
     return { json: async () => found } as Response;
   });
@@ -158,23 +159,37 @@ it("puts the first page together, the newest dataset first", async () => {
 });
 
 it("approves the account in the state that was on the screen, with its teams", async () => {
-  const row = { message: null, reason: null, teams: [], requested_teams: [{ id: "t1", name: "Harbor" }] };
+  const row = { message: null, reason: null, is_administrator: false, teams: [], requested_teams: [{ id: "t1", name: "Harbor" }] };
   answer({
     "GET /v1/accounts": { accounts: [
       { ...row, id: "a1", email: "a@example.com", status: "inactive", since: null },
       { ...row, id: "a2", email: "b@example.com", status: "waiting", since: "2026-12-26T10:00:00Z" },
       { ...row, id: "a3", email: "c@example.com", status: "waiting", since: "2026-12-25T10:00:00Z" },
       { ...row, id: "a4", email: "d@example.com", status: "approved", since: null },
-    ], teams: [{ id: "t1", name: "Harbor", may_make_admins: true }] },
+    ], teams: [{ id: "t1", name: "Harbor", may_make_admins: true }], datasets_without_team: 2 },
     "POST /v1/accounts/a4/approve": {}, "POST /v1/accounts/a2/reject": 409,
   });
   const listed = await accountsServer.list();
   if (!listed.ok) throw new Error(listed.problem);
   expect(listed.value.accounts.map(({ id, state }) => [id, state])).toEqual([["a3", "waiting"], ["a2", "waiting"], ["a1", "blocked"], ["a4", "approved"]]);
-  expect(listed.value).toMatchObject({ teams: [{ mayMakeAdmins: true }], accounts: [{ wantedTeamIds: ["t1"] }, {}, {}, {}] });
+  expect(listed.value).toMatchObject({ datasetsWithoutTeam: 2, teams: [{ mayMakeAdmins: true }], accounts: [{ wantedTeamIds: ["t1"] }, {}, {}, {}] });
 
   fetchMock.mockClear();
   expect((await accountsServer.approve("a4", [{ teamId: "t1", level: "admin" }])).ok).toBe(true);
   expect(sent()).toEqual({ seen: "approved", teams: [{ teamId: "t1", access: "admin" }] });
   expect(await accountsServer.reject("a2", "no")).toEqual({ ok: false, problem: "decided" });
+});
+
+it("tells the last administrator apart from a decision that came too late", async () => {
+  const last = new HttpError(409, "", "", { detail: "The server needs one.", code: "last_administrator" });
+  answer({ "POST /v1/accounts/a1/block": last, "DELETE /v1/accounts/a1/administrator": last, "PUT /v1/accounts/a2/administrator": 404 });
+  expect(await accountsServer.block("a1", null)).toEqual({ ok: false, problem: "lastAdministrator" });
+  expect(await accountsServer.setAdministrator("a1", false)).toEqual({ ok: false, problem: "lastAdministrator" });
+  expect(await accountsServer.setAdministrator("a2", true)).toEqual({ ok: false, problem: "decided" });
+});
+
+it("reads the history of accounts from where the list ends", async () => {
+  const event = { id: 7, created_at: "2026-12-27T01:00:00Z", action: "account_approved", user_email: "a@example.com", actor_email: null, team: "Harbor", access: "write", reason: null, via: "server" };
+  answer({ "GET /v1/accounts/history?limit=50&offset=50": { total: 52, events: [event, { ...event, id: 6, access: "default" }] } });
+  expect(await accountsServer.history(50)).toMatchObject({ ok: true, value: { total: 52, events: [{ id: "7", level: "write", at: event.created_at, actorEmail: null }, { id: "6", level: null }] } });
 });

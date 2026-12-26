@@ -71,7 +71,7 @@ const ROUTE_LABELS: Record<string, keyof typeof en["header"]["pages"]> = {
   "/business": "mindmap",
   "/integrations": "integrations",
   "/api-keys": "apiKeys",
-  "/settings": "settings", "/settings/teams": "teams", "/settings/accounts": "accounts",
+  "/settings": "settings", "/settings/teams": "teams", "/settings/system-accounts": "accounts",
   "/onboarding": "onboarding", "/members": "members",
   "/memory-gap-analysis": "memoryCoverage",
   "/analytics": "analytics",

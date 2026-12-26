@@ -147,7 +147,8 @@ def get_accounts_router() -> APIRouter:
         ## Error Codes
         - **403 Forbidden**: Caller is no server administrator
         - **404 Not Found**: There is no such person
-        - **409 Conflict**: The account is not approved, or is that of the last administrator
+        - **409 Conflict**: The account is not approved, or is that of the last administrator, which
+          has the `code` "last_administrator"
         """
         from cognee.modules.users.approval.accounts import block_account
 
@@ -179,7 +180,8 @@ def get_accounts_router() -> APIRouter:
         ## Error Codes
         - **403 Forbidden**: Caller is no server administrator
         - **404 Not Found**: There is no such approved person
-        - **409 Conflict**: The server has no other administrator
+        - **409 Conflict**: The server has no other administrator. The `code` is
+          "last_administrator"
         """
         from cognee.modules.users.approval.administrators import set_administrator
 

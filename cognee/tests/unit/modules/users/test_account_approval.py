@@ -28,7 +28,7 @@ from cognee.modules.users.approval.administrators import (
     ensure_administrator,
     set_administrator,
 )
-from cognee.modules.users.approval.errors import RequestConflictError
+from cognee.modules.users.approval.errors import LastAdministratorError, RequestConflictError
 from cognee.modules.users.approval.startup import prepare_account_approval
 from cognee.modules.users.approval.team_requests import (
     decide_team_request,
@@ -555,7 +555,7 @@ def test_there_is_always_an_administrator(client, empty_server):
     async def _run():
         first, second = await _first_login(), await _first_login()
         for change in (set_administrator(first.id, False, first), block_account(first.id, first)):
-            with pytest.raises(RequestConflictError, match="at least one"):
+            with pytest.raises(LastAdministratorError):
                 await change
         await approve_account(second.id, first)
         await set_administrator(second.id, True, first)
@@ -566,7 +566,7 @@ def test_there_is_always_an_administrator(client, empty_server):
             block_account(first.id, second),
             return_exceptions=True,
         )
-        assert [type(result) for result in results if result] == [RequestConflictError]
+        assert [type(result) for result in results if result] == [LastAdministratorError]
         left = [await get_user(user.id) for user in (first, second)]
         assert sum(user.is_superuser and user.is_active for user in left) == 1
 
