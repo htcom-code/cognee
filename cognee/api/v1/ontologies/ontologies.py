@@ -4,6 +4,7 @@ import json
 import os
 import posixpath
 import re
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from io import BytesIO
@@ -23,7 +24,8 @@ from cognee.modules.ontology.rdf_xml.RDFLibOntologyResolver import (
     supported_rdf_extensions,
 )
 
-_ONTOLOGY_KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
+# Letters and digits of any script, and spaces between them: people name ontologies in their language.
+_ONTOLOGY_KEY_RE = re.compile(r"[^\W_][\w .-]{0,127}")
 
 # Query-parameter name -> (rdflib serializer name, media type, file extension).
 EXPORT_FORMATS: dict[str, tuple[str, str, str]] = {
@@ -180,7 +182,7 @@ class OntologyService:
             return await asyncio.to_thread(file.read)
 
     def _validate_ontology_key(self, ontology_key: str) -> str:
-        normalized_key = ontology_key.strip()
+        normalized_key = unicodedata.normalize("NFC", ontology_key.strip())
         if not _ONTOLOGY_KEY_RE.fullmatch(normalized_key):
             raise ValueError("Invalid ontology key")
         return normalized_key

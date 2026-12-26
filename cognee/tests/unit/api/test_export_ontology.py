@@ -252,7 +252,7 @@ def test_export_ontology_endpoint_each_format(client, export_format, media_type,
         assert response.status_code == 200, response.text
         assert response.headers["content-type"].split(";")[0] == media_type
         assert response.headers["content-disposition"] == (
-            f'attachment; filename="{key}.{extension}"'
+            f"attachment; filename*=UTF-8''{key}.{extension}"
         )
         rdflib_format = EXPORT_FORMATS[export_format][0]
         assert len(Graph().parse(data=response.content, format=rdflib_format)) == EXPECTED_TRIPLES
@@ -268,7 +268,7 @@ def test_export_ontology_endpoint_defaults_to_turtle(client):
 
         assert response.status_code == 200, response.text
         assert response.headers["content-type"].split(";")[0] == "text/turtle"
-        assert response.headers["content-disposition"] == f'attachment; filename="{key}.ttl"'
+        assert response.headers["content-disposition"] == f"attachment; filename*=UTF-8''{key}.ttl"
         assert len(Graph().parse(data=response.content, format="turtle")) == EXPECTED_TRIPLES
     finally:
         client.delete(f"/api/v1/ontologies/{key}")
