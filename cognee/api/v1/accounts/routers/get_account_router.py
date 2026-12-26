@@ -43,6 +43,7 @@ def get_account_router() -> APIRouter:
           to join teams (`ACCOUNT_APPROVAL`). There is then nothing to use outside of a team
         - **team_id** (Optional[UUID]): The team the caller works in
         - **is_administrator** (bool): Whether the caller is a server administrator
+        - **may_create_team** (bool): Whether they may create a team
         - **waiting_accounts** (Optional[int]): Accounts to decide about, for an administrator
         - **waiting_team_requests** (Optional[int]): Requests to join the caller's current team,
           for its owner and admins
@@ -63,6 +64,7 @@ def get_account_router() -> APIRouter:
         from cognee.modules.users.password_accounts.passwords import has_password
         from cognee.modules.users.permissions.methods import may_manage_users
         from cognee.modules.users.tenants.methods.access_requests import count_access_requests
+        from cognee.modules.users.tenants.methods.authorized_create_tenant import may_create_tenant
 
         language = find_request_language(request)
         if language is not None and language != user.language:
@@ -85,6 +87,7 @@ def get_account_router() -> APIRouter:
             "approval_required": enabled,
             "team_id": user.tenant_id if user.is_active else None,
             "is_administrator": administrator,
+            "may_create_team": user.is_active and await may_create_tenant(user),
             "waiting_accounts": await count_waiting_accounts() if administrator else None,
             "waiting_team_requests": (
                 await count_team_requests(user.tenant_id) if enabled and manages else None

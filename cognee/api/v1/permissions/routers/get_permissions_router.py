@@ -878,7 +878,10 @@ def get_permissions_router() -> APIRouter:
         - **may_manage**: whether the caller adds and removes people and sets what they may do
         - **may_make_admins**: whether the caller owns the tenant
         - **members**: people and system accounts, the owner first, then by name:
-          `{"id", "name", "kind", "is_owner", "is_you", "access"}`
+          `{"id", "name", "kind", "is_owner", "is_you", "access", "mcp_scope"}`. `mcp_scope` is
+          what was set for the member's AI tools, null for the tenant's default; left out for
+          a caller who does not manage
+        - **mcp**: the tenant's own setting `{"enabled", "default_scope"}`, or null likewise
 
         `GET /tenants/{tenant_id}/users` tells those who manage the tenant more.
 
@@ -967,9 +970,10 @@ def get_permissions_router() -> APIRouter:
         /permissions/tenants/... endpoints.
 
         ## Response
-        Returns a JSON list of tenants: [{"id", "name", "is_owner", "access",
-        "member_count", "waiting_requests"}]. `access` is what the user may do there: "read",
-        "write" or "admin". `member_count` (without agents) and `waiting_requests` to join are
+        Returns a JSON list of tenants: [{"id", "name", "owner", "is_owner", "access",
+        "member_count", "waiting_requests"}]. `owner` is the address of who owns it, told to
+        people only. `access` is what the user may do there: "read", "write" or "admin".
+        `member_count` (without agents) and `waiting_requests` to join are
         null unless the caller may manage the tenant.
         """
         tenants_list = await method_get_user_tenants(user=user)

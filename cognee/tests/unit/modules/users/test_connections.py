@@ -273,6 +273,23 @@ def test_the_list_says_what_each_is(client, world):
     assert _list(client, world.owner)["connections"] == []
 
 
+def test_the_teams_say_what_they_let_ai_tools_do(client, world):
+    def told():
+        teams = {one["id"]: one["mcp"] for one in _list(client, world.person)["teams"]}
+        return teams[str(world.team)]
+
+    def limit(what, body):
+        path = f"/api/v1/permissions/tenants/{world.team}/{what}"
+        method = "PUT" if what == "mcp" else "PATCH"
+        assert _web(client, world.owner)(method, path, json=body).status_code == 200
+
+    assert told() == {"enabled": True, "scope": "write"}
+    limit(f"users/{world.person.id}/access", {"mcp_scope": "read"})
+    assert told() == {"enabled": True, "scope": "read"}
+    limit("mcp", {"enabled": False, "default_scope": "write"})
+    assert told() == {"enabled": False, "scope": "off"}
+
+
 def test_ending_it_stops_it_at_once(client, world):
     id_, send, token = _tool(client, world.person, world.team)
     key = _with_key(client, _key(client, world.person, world.team))

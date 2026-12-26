@@ -132,6 +132,7 @@ def test_a_persons_team_list_says_who_owns_it(client):
             {
                 "id": str(team_id),
                 "name": "Example",
+                "owner": OWNER,
                 "is_owner": owns,
                 "access": access,
                 "member_count": members,

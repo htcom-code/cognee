@@ -10,7 +10,7 @@ from cognee.modules.users.permissions.methods import (
     require_tenant_membership,
 )
 from cognee.modules.users.system_accounts.kind import account_kind
-from cognee.modules.users.team_access import via_mcp
+from cognee.modules.users.team_access import get_team_mcp_settings, via_mcp
 
 from .get_users_in_tenant import list_members
 
@@ -30,6 +30,8 @@ async def get_team_members(tenant_id: UUID, requester: User) -> dict[str, Any]:
     if via_mcp.get():
         await has_user_management_permission(requester.id, tenant_id)
     tenant = await get_tenant(tenant_id)
+    manages = await may_manage_users(requester.id, tenant_id)
+    settings = await get_team_mcp_settings(tenant_id) if manages else None
     members = [
         {
             "id": member["id"],
@@ -38,14 +40,16 @@ async def get_team_members(tenant_id: UUID, requester: User) -> dict[str, Any]:
             "is_owner": member["is_owner"],
             "is_you": member["id"] == str(requester.id),
             "access": member["access"],
+            **({"mcp_scope": member["mcp_scope"]} if manages else {}),
         }
         for member in await list_members(tenant_id)
         if member["kind"] != "agent"
     ]
     return {
         "team": {"id": str(tenant.id), "name": tenant.name},
-        "may_manage": await may_manage_users(requester.id, tenant_id),
+        "may_manage": manages,
         "may_make_admins": tenant.owner_id == requester.id,
+        "mcp": settings.model_dump() if settings else None,
         "members": sorted(
             members, key=lambda member: (not member["is_owner"], member["name"], member["id"])
         ),

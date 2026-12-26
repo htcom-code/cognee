@@ -179,7 +179,20 @@ def test_everybody_in_the_team_sees_who_is_in_it(client, team):
     }
     assert [one["id"] for one in seen["members"] if one["is_you"]] == [str(world.member.id)]
     assert set(seen["members"][0]) == {"id", "name", "kind", "is_owner", "is_you", "access"}
+    assert seen["mcp"] is None
     assert _as(client, team.people[0])("GET", _path(team, "members")).status_code == 403
+
+
+def test_who_manages_sees_what_the_ai_tools_of_the_members_may_do(client, team):
+    world, as_owner = team.world, _as(client, team.world.owner)
+    path = _path(team, f"users/{world.member.id}/access")
+    assert as_owner("PATCH", path, json={"mcp_scope": "read"}).status_code == 200
+    settings = {"enabled": True, "default_scope": "off"}
+    assert as_owner("PUT", _path(team, "mcp"), json=settings).status_code == 200
+    seen = as_owner("GET", _path(team, "members")).json()
+    scopes = {one["id"]: one["mcp_scope"] for one in seen["members"]}
+    assert (scopes[str(world.member.id)], scopes[str(world.admin.id)]) == ("read", None)
+    assert seen["mcp"] == settings
 
 
 def test_no_agent_and_no_ai_tool_without_the_admin_scope_sees_the_members(client, team):

@@ -8,6 +8,13 @@ from cognee.modules.users.team_access import via_mcp
 from .create_tenant import create_tenant
 
 
+async def may_create_tenant(user: User) -> bool:
+    """Whether the current request may create a tenant for ``user``."""
+    # Through MCP a superuser needs the admin scope in a team they manage, like anybody else.
+    asks_as_superuser = user.is_superuser and user.parent_user_id is None and not via_mcp.get()
+    return asks_as_superuser or bool(await get_managed_tenant_ids(user.id))
+
+
 async def authorized_create_tenant(tenant_name: str, user: User, select: bool = True) -> UUID:
     """
         Create a tenant for a requester who may: the server's superuser, or somebody who
@@ -27,9 +34,7 @@ async def authorized_create_tenant(tenant_name: str, user: User, select: bool = 
         PermissionDeniedError: If the requester is neither.
         EntityAlreadyExistsError: If a tenant of that name exists.
     """
-    # Through MCP a superuser needs the admin scope in a team they manage, like anybody else.
-    asks_as_superuser = user.is_superuser and user.parent_user_id is None and not via_mcp.get()
-    if not asks_as_superuser and not await get_managed_tenant_ids(user.id):
+    if not await may_create_tenant(user):
         raise PermissionDeniedError(
             message="Only the server's administrator and the admins of a team can create a team."
         )

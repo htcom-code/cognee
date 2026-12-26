@@ -4,12 +4,14 @@ from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.models import User
 from cognee.modules.users.models.Tenant import Tenant
 from cognee.modules.users.models.UserTenant import UserTenant
+from cognee.modules.users.system_accounts.kind import account_kind
 
 
 async def get_user_tenants(user: User):
     """The tenants a user belongs to, whether the user owns each, and their level in it.
 
     "access" is what the user may do there at most without MCP: "read", "write" or "admin".
+    "owner" is the address of who owns it, for a person to know whom to ask, and None for others.
     "member_count" (without agents, as get_users_in_tenant is shown) and "waiting_requests" to
     join are None unless the current request may manage the tenant.
     """
@@ -22,11 +24,12 @@ async def get_user_tenants(user: User):
     db_engine = get_relational_engine()
     async with db_engine.get_async_session() as session:
         tenant_results = await session.execute(
-            select(Tenant)
+            select(Tenant, User.email)
             .join(UserTenant, Tenant.id == UserTenant.tenant_id)
+            .outerjoin(User, User.id == Tenant.owner_id)
             .where(UserTenant.user_id == user.id)
         )
-        tenants = tenant_results.scalars().all()
+        tenants = tenant_results.all()
         members = dict(
             (
                 await session.execute(
@@ -46,6 +49,7 @@ async def get_user_tenants(user: User):
         {
             "id": str(tenant.id),
             "name": tenant.name,
+            "owner": owner if account_kind(user) == "person" else None,
             "is_owner": tenant.owner_id == user.id,
             "access": await get_own_level(user, tenant.id),
             "member_count": members.get(tenant.id),
@@ -53,5 +57,5 @@ async def get_user_tenants(user: User):
                 await count_team_requests(tenant.id) if tenant.id in managed else None
             ),
         }
-        for tenant in tenants
+        for tenant, owner in tenants
     ]

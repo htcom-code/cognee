@@ -15,7 +15,7 @@ from cognee.modules.users.approval.administrators import is_administrator, requi
 from cognee.modules.users.models import McpConnection, Tenant, User, UserTenant
 from cognee.modules.users.models.UserApiKey import UserApiKey
 from cognee.modules.users.system_accounts.kind import agent_label
-from cognee.modules.users.team_access import get_own_level
+from cognee.modules.users.team_access import get_mcp_level, get_own_level, get_team_mcp_settings
 
 from .browser import works_for
 from .credential import as_utc, is_past
@@ -30,7 +30,8 @@ from .requests import (
 
 
 async def get_teams(user: User) -> list[dict[str, Any]]:
-    """The teams a connection can be made for, and whether the person may write there."""
+    """The teams a connection can be made for, whether the person may write there, and what the
+    team lets AI tools do for them: ``mcp.scope`` holds with every limit counted in."""
     async with get_relational_engine().get_async_session() as session:
         teams = (
             await session.execute(
@@ -41,7 +42,15 @@ async def get_teams(user: User) -> list[dict[str, Any]]:
             )
         ).all()
     return [
-        {"id": str(id_), "name": name, "may_write": await get_own_level(user, id_) != "read"}
+        {
+            "id": str(id_),
+            "name": name,
+            "may_write": await get_own_level(user, id_) != "read",
+            "mcp": {
+                "enabled": (await get_team_mcp_settings(id_)).enabled,
+                "scope": await get_mcp_level(user, id_),
+            },
+        }
         for id_, name in teams
     ]
 
