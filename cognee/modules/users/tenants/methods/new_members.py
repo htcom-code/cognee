@@ -30,6 +30,17 @@ from cognee.modules.users.permissions.methods.set_grants import set_grants
 from cognee.modules.users.permissions.permission_types import MANAGE_USERS
 
 
+class DatasetNotShareableError(CogneeValidationError):
+    """Its own status, so that a dialog can tell it from an account that is gone (404)."""
+
+    def __init__(self):
+        super().__init__(
+            message="One of these datasets is gone, or you cannot share it in this team any more.",
+            name="DatasetNotShareableError",
+            status_code=status.HTTP_410_GONE,
+        )
+
+
 @dataclass(frozen=True)
 class NewMember:
     user_id: UUID
@@ -125,8 +136,9 @@ async def add_new_members(
     Somebody who works in no team yet works in this one afterwards.
 
     Raises:
-        PermissionDeniedError: If the requester cannot manage users in the tenant, makes an
-            admin without owning it, or may not share one of the datasets.
+        PermissionDeniedError: If the requester cannot manage users in the tenant, or makes an
+            admin without owning it.
+        DatasetNotShareableError: If a dataset is gone or the requester may not share it.
         CogneeValidationError: If nobody is named, or somebody or a dataset twice.
         EntityNotFoundError: If an account does not exist or is not approved.
         EntityAlreadyExistsError: If somebody is in the tenant already.
@@ -149,9 +161,7 @@ async def add_new_members(
     if permissions:
         may_share = await _get_datasets_to_share(tenant_id, requester)
         if not permissions.keys() <= may_share.keys():
-            raise PermissionDeniedError(
-                message="You cannot share all of these datasets in this team."
-            )
+            raise DatasetNotShareableError()
 
     async with get_relational_engine().get_async_session() as session:
         people = dict(

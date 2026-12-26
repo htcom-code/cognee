@@ -5,7 +5,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import NoResultFound
 from sqlalchemy.orm import aliased
 
@@ -15,7 +15,7 @@ from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.call_log.current_call import note_call
 from cognee.modules.data.models.Dataset import Dataset
 from cognee.modules.users.exceptions import CapabilityDeniedError, PermissionDeniedError
-from cognee.modules.users.models import ACL, Permission, User
+from cognee.modules.users.models import ACL, Permission, Role, User, UserRole
 from cognee.modules.users.permissions.permission_types import MANAGE_USERS
 
 from .authorized_get_personal_grants import authorized_get_personal_grants, get_dataset_to_share
@@ -87,6 +87,32 @@ async def _describe_team(dataset: Dataset, requester: User, member_count: int) -
     }
 
 
+async def _describe_roles(dataset_id: UUID) -> list[dict[str, Any]]:
+    """The roles that have the dataset, by name: people reach it through them without a grant."""
+    async with get_relational_engine().get_async_session() as session:
+        rows = await session.execute(
+            select(Role.id, Role.name, Permission.name)
+            .join(ACL, ACL.principal_id == Role.id)
+            .join(Permission, Permission.id == ACL.permission_id)
+            .where(ACL.dataset_id == dataset_id)
+            .distinct()
+            .order_by(Role.name, Role.id, Permission.name)
+        )
+        roles: dict[UUID, dict[str, Any]] = {}
+        for role_id, name, permission in rows:
+            role = roles.setdefault(
+                role_id, {"id": str(role_id), "name": name, "member_count": 0, "permissions": []}
+            )
+            role["permissions"].append(permission)
+        for role_id, count in await session.execute(
+            select(UserRole.role_id, func.count())
+            .where(UserRole.role_id.in_(roles))
+            .group_by(UserRole.role_id)
+        ):
+            roles[role_id]["member_count"] = count
+    return list(roles.values())
+
+
 async def authorized_get_dataset_sharing(dataset_id: UUID, requester: User) -> dict[str, Any]:
     """Who has the dataset, and whom in its tenant it can be shared with.
 
@@ -121,6 +147,7 @@ async def authorized_get_dataset_sharing(dataset_id: UUID, requester: User) -> d
             }
             for grant in grants
         ],
+        "roles": await _describe_roles(dataset_id),
         "candidates": sorted(
             (account for id_, account in accounts.items() if id_ not in given),
             key=lambda account: (account["name"], account["id"]),

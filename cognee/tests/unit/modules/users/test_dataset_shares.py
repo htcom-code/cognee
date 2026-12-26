@@ -315,6 +315,28 @@ def test_a_member_who_may_share_it_can_pick_from_the_whole_team(client, shared):
     assert _sharing(client, shared, world.owner)["team"]["may_share"] is True
 
 
+def test_the_sharing_names_the_roles_that_reach_the_dataset_without_a_grant(client, shared):
+    world = shared.world
+    assert _sharing(client, shared, shared.sharer)["roles"] == []
+
+    async def _through_a_role():
+        role = await create_role(f"group {uuid4()}", world.owner.id)
+        await add_user_to_tenant(world.teamless.id, world.team_id, world.owner.id)
+        await add_user_to_role(world.teamless.id, role, world.owner.id)
+        await _give(world.owner, role, shared.id, "read", "write")
+        return role
+
+    role = str(client.portal.call(_through_a_role))
+    sharing = _sharing(client, shared, shared.sharer)
+    assert [(one["id"], one["member_count"], one["permissions"]) for one in sharing["roles"]] == [
+        (role, 1, ["read", "write"])
+    ]
+    assert str(world.teamless.id) not in {grant["id"] for grant in sharing["grants"]}
+
+    # Whoever may share the dataset ends that too, also without managing the team.
+    assert _change(client, shared, shared.sharer, (role, [])).json()["roles"] == []
+
+
 def test_somebody_outside_of_the_team_learns_nobody_in_it(client, shared):
     world = shared.world
 

@@ -150,7 +150,8 @@ def test_one_refusal_adds_nobody(client, team):
         (world.owner, [fine, (world.rejected.id, "read")], [share], 404),
         (world.owner, [fine, (uuid4(), "read")], [share], 404),
         # Somebody else's dataset.
-        (world.owner, [fine], [share, (team.of_member, ["read"])], 403),
+        (world.owner, [fine], [share, (team.of_member, ["read"])], 410),
+        (world.owner, [fine], [share, (uuid4(), ["read"])], 410),
         (world.admin, [fine, (other.id, "admin")], [], 403),
         (world.member, [fine], [], 403),
     ):

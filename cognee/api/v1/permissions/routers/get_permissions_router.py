@@ -644,6 +644,8 @@ def get_permissions_router() -> APIRouter:
           `may_share` whether the caller can give it to everybody
         - **grants**: as `GET /datasets/{dataset_id}/grants`, with `is_you`, `created_by` (who
           made an agent) and `reads_only` (their level in the tenant lets them only read)
+        - **roles**: the roles that have the dataset, whose members reach it without a grant of
+          their own, by name: `{"id", "name", "member_count", "permissions"}`
         - **candidates**: the members, agents and system accounts of the tenant without a grant
           of their own, by name: `{"id", "name", "kind", "created_by", "reads_only"}`
 
@@ -918,10 +920,11 @@ def get_permissions_router() -> APIRouter:
 
         ## Error Codes
         - **400 Bad Request**: Nobody is named, or somebody or a dataset twice
-        - **403 Forbidden**: Caller cannot manage users in the tenant, names an admin without
-          owning it, or may not share one of the datasets in it
+        - **403 Forbidden**: Caller cannot manage users in the tenant, or names an admin
+          without owning it
         - **404 Not Found**: An account does not exist or is not approved
         - **409 Conflict**: Somebody is in the tenant already
+        - **410 Gone**: A dataset does not exist, or the caller cannot share it in the tenant
         """
         from cognee.modules.users.tenants.methods import NewMember, NewMemberShare
         from cognee.modules.users.tenants.methods import add_new_members as add_members
