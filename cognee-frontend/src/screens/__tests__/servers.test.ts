@@ -251,7 +251,7 @@ describe("system accounts", () => {
 describe("connections", () => {
   const LIST = "/v1/connections";
   const CLAUDE = {
-    id: "c1", name: "Claude Code", tool: "Claude Code", method: "browser", team: { id: "t1", name: "Harbor" }, access: "write", key_start: null, state: "active",
+    id: "c1", name: "Claude Code", tool: "Claude Code", method: "browser", team: { id: "t1", name: "Harbor" }, access: "write", key_start: null, follows_team: false, state: "active",
     issued_at: "2026-12-01T00:00:00Z", expires_at: "2027-03-01T00:00:00Z", last_used_at: null, owner_email: "mina@example.com",
   };
   const asked = { id: "r1", name: "Nightly", method: "key", purpose: "Reports", team: CLAUDE.team, access: "write", days: 90, by_email: "mina@example.com", asked_at: "2026-12-02T00:00:00Z", state: "approved", reason: "Less", given: { access: "read", days: 30 } };

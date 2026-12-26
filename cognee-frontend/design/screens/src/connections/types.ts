@@ -16,8 +16,10 @@ export interface Connection {
   /** What signed in, as it named itself. Null for a key, which can be used anywhere. */
   tool: string | null;
   method: Method;
-  /** Null for an older key of somebody who is in no team: such a key goes with the team the person works in. */
+  /** Null for one that follows the person, while they are in no team. */
   team: Named | null;
+  /** An older key without a team of its own: it is used in the team the person works in. */
+  followsTeam: boolean;
   access: Access;
   /** The first characters of a key, to tell it from others. Null for a browser connection. */
   keyStart: string | null;
@@ -75,7 +77,7 @@ export interface AskedKey extends ConnectionTerms { name: string; purpose: strin
 export interface ConnectionsServer {
   list(): Promise<ConnectionAnswer<Connections>>;
   rename(id: string, name: string): Promise<ConnectionAnswer<Connections>>;
-  /** Counted from now. Refuses with "tooWide" a later end where the method needs approval. */
+  /** Counted from now. Refuses with "tooWide" a later end where the method needs approval, except to an administrator of the server. */
   setExpiry(id: string, days: number | null): Promise<ConnectionAnswer<Connections>>;
   /** Its tokens stop at once. */
   end(id: string): Promise<ConnectionAnswer<Connections>>;

@@ -175,7 +175,8 @@
       "members": "Members",
       "datasets": "Datasets",
       "requests": "Requests",
-      "notifications": "Notifications"
+      "notifications": "Notifications",
+      "record": "Record"
     },
     "add": "Add members",
     "you": "You",
@@ -716,7 +717,8 @@
     "unnamedKey": "Unnamed key {start}…",
     "unnamed": "Unnamed",
     "noAddress": "The address for tools has not been set yet. Tell a server administrator.",
-    "onlySooner": "You can only make it expire sooner. To use it longer, connect again and have it approved."
+    "onlySooner": "You can only make it expire sooner. To use it longer, connect again and have it approved.",
+    "followsTeam": "This key has no team of its own. It is used in the team you work in."
   },
   "consent": {
     "title": "Let {tool} work with your datasets?",
@@ -937,7 +939,9 @@
     "mail": "Mail",
     "mailNote": "The mail server and the sender.",
     "notify": "Notifications",
-    "notifyNote": "Who is told of what, and how."
+    "notifyNote": "Who is told of what, and how.",
+    "records": "Records and logs",
+    "recordsNote": "Audit record, server log, and how long they are kept"
   },
   "login": {
     "title": "Ways to sign in",
@@ -1280,7 +1284,6 @@
   },
   "records": {
     "title": "Records and logs",
-    "teamTitle": "Record of the team",
     "tabs": {
       "audit": "Audit record",
       "log": "Server log",
@@ -1331,7 +1334,11 @@
       "login_changed": "Changed a way to sign in",
       "mail_changed": "Changed the mail server",
       "notifications_changed": "Changed notifications",
-      "keeping_changed": "Changed how long logs are kept"
+      "keeping_changed": "Changed how long logs are kept",
+      "connection_requested": "Asked to connect an AI tool",
+      "connection_approved": "Approved a connection",
+      "connection_rejected": "Rejected a connection",
+      "connection_withdrawn": "Took back a request to connect"
     },
     "details": {
       "level": "access: {value}",
@@ -1514,6 +1521,89 @@
       "wrong_password": "wrong password",
       "not_approved": "account not approved",
       "turned_off": "account turned off"
+    }
+  },
+  "work": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save",
+    "add": "Add",
+    "delete": "Delete",
+    "tabs": {
+      "documents": "Documents",
+      "topics": "Topics",
+      "method": "How it is made"
+    },
+    "documents": "Documents",
+    "find": "Find a document",
+    "noneFound": "No document matches “{find}”.",
+    "more": "Show more",
+    "waits": "Waiting",
+    "notIn": "Not in the graph",
+    "kinds": {
+      "text": "Text",
+      "repository": "Repository"
+    },
+    "addFiles": "Add files",
+    "addText": "Paste text",
+    "textName": "Title",
+    "text": "Text",
+    "sending": "Sending files, {percent}%",
+    "sendingNote": "Keep this window open until all is sent.",
+    "sendingLabel": "Sent so far",
+    "empty": "No documents yet",
+    "emptyNote": "Drop files here or add them above. {kinds}, up to {most} at a time.",
+    "emptyReader": "What others add to this dataset will show here.",
+    "build": {
+      "building": "The knowledge graph is being built. {done} of {total} documents are in it.",
+      "failed": "The knowledge graph could not be finished. {done} of {total} documents are in it.",
+      "outdated": "The way it is made was changed.",
+      "outdatedNote": "The graph was made the old way. It stays in use until you build it again."
+    },
+    "answers": {
+      "nothing": "This dataset cannot answer questions yet.",
+      "text": "Questions are already answered from the text of the documents.",
+      "all": "Search works as before in the meantime."
+    },
+    "progress": "Documents in the graph",
+    "buildAgain": "Go on building",
+    "rebuild": "Build again",
+    "getFile": "Get the original",
+    "notText": "This file cannot be shown here. Get the original to open it.",
+    "deleteNamed": "Delete {name}",
+    "deleteQuestion": "Delete “{name}”?",
+    "deleteDocumentNote": "The document goes, and with it what the graph knows from it alone. This cannot be undone.",
+    "deleteDataset": "Delete the dataset",
+    "deleteAll": "{count, plural, one {1 document} other {# documents}} and the knowledge graph will be gone.",
+    "deleteShares": "The people it is shared with can no longer see it either.",
+    "deleteForGood": "This cannot be undone.",
+    "topics": "Most connected",
+    "topicsLater": "They show here once the graph is built.",
+    "noTopics": "There are documents, but nothing connected was found for the graph. The text of the documents can still be searched.",
+    "methodNote": "Decides what is looked for in the documents and how it becomes a graph. A change takes effect with the next build.",
+    "byItself": "Automatic",
+    "methods": {
+      "model": "Graph model",
+      "prompt": "Prompt",
+      "ontology": "Ontology"
+    },
+    "methodNotes": {
+      "model": "The kinds of things and relations to look for",
+      "prompt": "What the language model is told",
+      "ontology": "Fixed terms and how they relate"
+    },
+    "onlyEditors": "Only people who may edit can change this.",
+    "problems": {
+      "notAllowed": "You may not do this. Nothing was changed.",
+      "nameTaken": "There is already a dataset with this name.",
+      "offline": "The server cannot be reached. Check your internet connection.",
+      "unknown": "Something went wrong on the server.",
+      "gone": "It was deleted, or is no longer shared with you.",
+      "tooBig": "One of the files is larger than the server takes. Nothing was added.",
+      "tooMany": "You can add up to {most} at a time. Add them in parts.",
+      "wrongKind": "One of the files is of a kind that cannot be added. These can: {kinds}"
     }
   }
 }

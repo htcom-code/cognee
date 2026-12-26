@@ -175,7 +175,8 @@
       "members": "멤버",
       "datasets": "데이터셋",
       "requests": "요청",
-      "notifications": "알림"
+      "notifications": "알림",
+      "record": "기록"
     },
     "add": "멤버 추가",
     "you": "나",
@@ -716,7 +717,8 @@
     "unnamedKey": "이름 없는 키 {start}…",
     "unnamed": "이름 없음",
     "noAddress": "도구가 연결할 주소가 아직 정해지지 않았습니다. 서버 관리자에게 알려 주세요.",
-    "onlySooner": "만료를 앞당길 수만 있습니다. 더 오래 쓰려면 새로 연결하고 승인을 받으세요."
+    "onlySooner": "만료를 앞당길 수만 있습니다. 더 오래 쓰려면 새로 연결하고 승인을 받으세요.",
+    "followsTeam": "팀이 정해지지 않은 키입니다. 지금 일하는 팀에서 쓰입니다."
   },
   "consent": {
     "title": "{tool} 도구가 내 데이터셋을 쓰게 할까요?",
@@ -937,7 +939,9 @@
     "mail": "메일",
     "mailNote": "메일 서버와 보내는 주소",
     "notify": "알림",
-    "notifyNote": "무엇을 누구에게 어떤 방법으로 알릴지"
+    "notifyNote": "무엇을 누구에게 어떤 방법으로 알릴지",
+    "records": "기록과 로그",
+    "recordsNote": "감사 기록, 서버 로그, 보관 기간"
   },
   "login": {
     "title": "로그인 방법",
@@ -1280,7 +1284,6 @@
   },
   "records": {
     "title": "기록과 로그",
-    "teamTitle": "팀 기록",
     "tabs": {
       "audit": "감사 기록",
       "log": "서버 로그",
@@ -1331,7 +1334,11 @@
       "login_changed": "로그인 방법을 바꿈",
       "mail_changed": "메일 서버를 바꿈",
       "notifications_changed": "알림을 바꿈",
-      "keeping_changed": "보관 기간을 바꿈"
+      "keeping_changed": "보관 기간을 바꿈",
+      "connection_requested": "AI 도구 연결을 요청함",
+      "connection_approved": "연결 요청을 승인함",
+      "connection_rejected": "연결 요청을 거절함",
+      "connection_withdrawn": "연결 요청을 취소함"
     },
     "details": {
       "level": "권한: {value}",
@@ -1514,6 +1521,89 @@
       "wrong_password": "비밀번호가 다름",
       "not_approved": "승인되지 않은 계정",
       "turned_off": "꺼진 계정"
+    }
+  },
+  "work": {
+    "loading": "불러오는 중…",
+    "retry": "다시 시도",
+    "close": "닫기",
+    "cancel": "취소",
+    "save": "저장",
+    "add": "넣기",
+    "delete": "지우기",
+    "tabs": {
+      "documents": "문서",
+      "topics": "주제",
+      "method": "만드는 방법"
+    },
+    "documents": "문서",
+    "find": "문서 찾기",
+    "noneFound": "‘{find}’에 맞는 문서가 없습니다.",
+    "more": "더 보기",
+    "waits": "기다리는 중",
+    "notIn": "그래프에 없음",
+    "kinds": {
+      "text": "글",
+      "repository": "저장소"
+    },
+    "addFiles": "파일 추가",
+    "addText": "글 붙여넣기",
+    "textName": "제목",
+    "text": "내용",
+    "sending": "파일을 보내는 중 {percent}%",
+    "sendingNote": "다 보낼 때까지 이 창을 닫지 마세요.",
+    "sendingLabel": "보낸 만큼",
+    "empty": "아직 문서가 없습니다",
+    "emptyNote": "파일을 여기에 끌어다 놓거나 위에서 추가하세요. {kinds}, 한 번에 {most}개까지.",
+    "emptyReader": "문서를 넣을 수 있는 사람이 넣으면 여기에 보입니다.",
+    "build": {
+      "building": "지식 그래프를 만드는 중입니다. 문서 {total}개 중 {done}개가 들어갔습니다.",
+      "failed": "지식 그래프를 다 만들지 못했습니다. 문서 {total}개 중 {done}개가 들어갔습니다.",
+      "outdated": "만드는 방법이 바뀌었습니다.",
+      "outdatedNote": "지금 그래프는 전의 방법으로 만든 것입니다. 다시 만들 때까지 그대로 쓰입니다."
+    },
+    "answers": {
+      "nothing": "아직 이 데이터셋에서는 답을 찾을 수 없습니다.",
+      "text": "지금도 문서의 글에서는 답을 찾습니다.",
+      "all": "그동안 검색은 전과 같이 됩니다."
+    },
+    "progress": "그래프에 들어간 문서",
+    "buildAgain": "이어서 만들기",
+    "rebuild": "다시 만들기",
+    "getFile": "원본 받기",
+    "notText": "이 파일은 여기에서 볼 수 없습니다. 원본을 받아서 여세요.",
+    "deleteNamed": "{name} 지우기",
+    "deleteQuestion": "「{name}」 지우기",
+    "deleteDocumentNote": "문서와 이 문서에서만 나온 내용이 그래프에서 없어집니다. 되돌릴 수 없습니다.",
+    "deleteDataset": "데이터셋 지우기",
+    "deleteAll": "문서 {count}개와 지식 그래프가 없어집니다.",
+    "deleteShares": "공유받은 사람들도 더는 볼 수 없습니다.",
+    "deleteForGood": "되돌릴 수 없습니다.",
+    "topics": "가장 많이 연결된 것",
+    "topicsLater": "그래프가 만들어지면 여기에 보입니다.",
+    "noTopics": "문서는 있지만 그래프에서 서로 연결된 것을 찾지 못했습니다. 문서의 글은 그대로 검색됩니다.",
+    "methodNote": "문서에서 무엇을 어떻게 찾아 그래프로 만들지 정합니다. 바꾸면 다시 만들 때부터 적용됩니다.",
+    "byItself": "자동",
+    "methods": {
+      "model": "그래프 모델",
+      "prompt": "지시문",
+      "ontology": "온톨로지"
+    },
+    "methodNotes": {
+      "model": "찾을 대상과 관계의 종류",
+      "prompt": "언어 모델에 주는 지시",
+      "ontology": "정해진 용어와 그 관계"
+    },
+    "onlyEditors": "편집할 수 있는 사람만 바꿀 수 있습니다.",
+    "problems": {
+      "notAllowed": "이 작업을 할 권한이 없습니다. 바뀐 것은 없습니다.",
+      "nameTaken": "같은 이름의 데이터셋이 이미 있습니다.",
+      "offline": "서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.",
+      "unknown": "서버에서 문제가 생겼습니다.",
+      "gone": "이미 지워졌거나 공유가 끝났습니다.",
+      "tooBig": "서버가 받을 수 있는 것보다 큰 파일이 있습니다. 넣은 것은 없습니다.",
+      "tooMany": "한 번에 {most}개까지 넣을 수 있습니다. 나누어 넣으세요.",
+      "wrongKind": "넣을 수 없는 종류의 파일이 있습니다. 넣을 수 있는 것: {kinds}"
     }
   }
 }

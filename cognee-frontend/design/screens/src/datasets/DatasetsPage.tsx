@@ -7,16 +7,18 @@ import { useAgo } from "../shell/time";
 import { TopicMap } from "./TopicMap";
 import type { Dataset, DatasetsProblem, DatasetsServer } from "./types";
 
-interface DatasetsPageProps {
+export interface DatasetsPageProps {
   server: DatasetsServer;
   /** From the address. Without it a wide window shows the first dataset, and a narrow one the list. */
   datasetId: string | null;
   renderShare: (dataset: { id: string; name: string }, onClose: () => void) => ReactNode;
   /** For somebody who cannot create a dataset here: says so and lets them ask, above the list or in its place. */
   renderReader: (datasetCount: number) => ReactNode;
+  /** Another way to show the open one. */
+  renderDetails?: (dataset: Dataset, act: { onShare: () => void; refresh: () => void }) => ReactNode;
 }
 
-export function DatasetsPage({ server, datasetId, renderShare, renderReader }: DatasetsPageProps) {
+export function DatasetsPage({ server, datasetId, renderShare, renderReader, renderDetails }: DatasetsPageProps) {
   const t = useTranslations("datasets");
   const { go } = useApp();
   const { answer, retry, refresh } = useAnswer(() => server.list(), "list");
@@ -61,12 +63,12 @@ export function DatasetsPage({ server, datasetId, renderShare, renderReader }: D
             </ul>
           </section>
           <div className={cn("min-w-0", datasetId === null && "max-lg:hidden")}>
-            {open ? <Details key={open.id} dataset={open} server={server} onShare={() => setSharing(open)} /> : <Notice tone="warning">{t("gone")}</Notice>}
+            {open ? renderDetails?.(open, { onShare: () => setSharing(open), refresh }) ?? <Details key={open.id} dataset={open} server={server} onShare={() => setSharing(open)} /> : <Notice tone="warning">{t("gone")}</Notice>}
           </div>
         </div>
       )}
       {creating && (
-        <CreateDialog server={server} onClose={() => setCreating(false)}
+        <CreateDataset server={server} onClose={() => setCreating(false)}
           onCreated={(dataset) => { setCreating(false); refresh(); go(`/datasets/${dataset.id}`); setSharing(dataset); }} />
       )}
       {sharing && renderShare({ id: sharing.id, name: sharing.name }, () => { setSharing(null); refresh(); })}
@@ -74,7 +76,7 @@ export function DatasetsPage({ server, datasetId, renderShare, renderReader }: D
   );
 }
 
-function SharedWith({ dataset }: { dataset: Dataset }) {
+export function SharedWith({ dataset }: { dataset: Dataset }) {
   const t = useTranslations("datasets");
   if (!dataset.shared) return null;
   const { team, others } = dataset.shared;
@@ -157,7 +159,7 @@ function Details({ dataset, server, onShare }: { dataset: Dataset; server: Datas
   );
 }
 
-function CreateDialog({ server, onClose, onCreated }: { server: DatasetsServer; onClose: () => void; onCreated: (dataset: Dataset) => void }) {
+export function CreateDataset({ server, onClose, onCreated }: { server: DatasetsServer; onClose: () => void; onCreated: (dataset: Dataset) => void }) {
   const t = useTranslations("datasets");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);

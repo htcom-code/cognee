@@ -3,7 +3,7 @@ import { ask, problemOf, type Asked } from "./ask";
 import tools from "./mcp-tools.json";
 
 interface ConnectionBody {
-  id: string; name: string | null; tool: string | null; method: Connection["method"]; team: Connection["team"]; access: Access; key_start: string | null;
+  id: string; name: string | null; tool: string | null; method: Connection["method"]; team: Connection["team"]; access: Access; key_start: string | null; follows_team: boolean;
   state: Connection["state"]; issued_at: string; expires_at: string | null; last_used_at: string | null; owner_email: string;
 }
 interface RequestBody {
@@ -30,7 +30,7 @@ function failed({ status, code }: { status: number | null; code?: string }, name
 
 const toTeams = (teams: TeamBody[]) => teams.map(({ id, name, may_write }) => ({ id, name, mayWrite: may_write }));
 const toConnection = (one: ConnectionBody): Connection => ({
-  id: one.id, name: one.name, tool: one.tool, method: one.method, team: one.team, access: one.access, keyStart: one.key_start, state: one.state,
+  id: one.id, name: one.name, tool: one.tool, method: one.method, team: one.team, access: one.access, keyStart: one.key_start, followsTeam: one.follows_team, state: one.state,
   issuedAt: one.issued_at, expiresAt: one.expires_at, lastUsedAt: one.last_used_at, ownerEmail: one.owner_email,
 });
 const toRequest = (one: RequestBody): ConnectionRequest => ({

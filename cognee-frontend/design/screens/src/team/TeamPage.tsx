@@ -6,7 +6,7 @@ import type { MemberLevel } from "../members/types";
 import { useAnswer, useApp } from "../shell/context";
 import type { Member, TeamAnswer, TeamDatasetRow, TeamMembers, TeamProblem, TeamServer } from "./types";
 
-export const TEAM_TABS = ["members", "datasets", "requests", "notifications"] as const;
+export const TEAM_TABS = ["members", "datasets", "requests", "notifications", "record"] as const;
 export type TeamTab = (typeof TEAM_TABS)[number];
 
 interface TeamPageProps {
@@ -20,9 +20,11 @@ interface TeamPageProps {
   renderRequests: () => ReactNode;
   /** How the team is told of things, for those who manage it. Without it there is no such tab. */
   renderNotifications?: () => ReactNode;
+  /** What was done in the team, for those who manage it. Without it there is no such tab. */
+  renderRecord?: () => ReactNode;
 }
 
-export function TeamPage({ server, teamId, tab, renderAdd, renderShare, renderRequests, renderNotifications }: TeamPageProps) {
+export function TeamPage({ server, teamId, tab, renderAdd, renderShare, renderRequests, renderNotifications, renderRecord }: TeamPageProps) {
   const t = useTranslations("team");
   const { Link } = useApp();
   const { answer, retry, refresh } = useAnswer(() => server.members(teamId), teamId);
@@ -34,7 +36,7 @@ export function TeamPage({ server, teamId, tab, renderAdd, renderShare, renderRe
         {answer?.ok && answer.value.mayManage && <Button variant="primary" onClick={() => setAdding(true)}><UserPlus aria-hidden className="size-4" />{t("add")}</Button>}
       </div>
       <nav aria-label={t("title")} className="mb-5 flex gap-1 border-b border-line">
-        {TEAM_TABS.filter((one) => one === "members" || one === "datasets" || (answer?.ok && answer.value.mayManage && (one === "requests" || renderNotifications))).map((one) => (
+        {TEAM_TABS.filter((one) => one === "members" || one === "datasets" || (answer?.ok && answer.value.mayManage && (one === "requests" || (one === "record" ? renderRecord : renderNotifications)))).map((one) => (
           <Link key={one} href={`/team/${one}`} aria-current={one === tab ? "page" : undefined}
             className={cn("-mb-px flex min-h-11 items-center border-b-2 px-3 text-control", one === tab ? "border-primary font-semibold" : "border-transparent text-muted")}>{t(`tabs.${one}`)}</Link>
         ))}
@@ -45,6 +47,7 @@ export function TeamPage({ server, teamId, tab, renderAdd, renderShare, renderRe
       {tab === "datasets" && <Datasets server={server} teamId={teamId} renderShare={renderShare} />}
       {answer?.ok && answer.value.mayManage && tab === "requests" && renderRequests()}
       {answer?.ok && answer.value.mayManage && tab === "notifications" && renderNotifications?.()}
+      {answer?.ok && answer.value.mayManage && tab === "record" && renderRecord?.()}
       {adding && renderAdd(() => { setAdding(false); refresh(); })}
     </div>
   );

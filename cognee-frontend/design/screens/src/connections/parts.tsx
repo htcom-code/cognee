@@ -138,7 +138,7 @@ function Calls({ server, id }: { server: ConnectionsServer; id: string }) {
 }
 
 /** Everything about one connection. Of somebody else it can only be read and ended. */
-export function ManageDialog({ row, server, isYours, mayExtend, onChanged, onEnd, onClose }: { row: Connection; server: ConnectionsServer; isYours: boolean; /** Not where the method needs approval: there the end can only come nearer. */ mayExtend: boolean; onChanged: (data: Connections) => void; onEnd: () => void; onClose: () => void }) {
+export function ManageDialog({ row, server, isYours, mayExtend, onChanged, onEnd, onClose }: { row: Connection; server: ConnectionsServer; isYours: boolean; /** Not where the method needs approval, unless they administer the server: then the end can only come nearer. */ mayExtend: boolean; onChanged: (data: Connections) => void; onEnd: () => void; onClose: () => void }) {
   const t = useTranslations("connections"), now = useClock(), title = useName()(row);
   const [name, setName] = useState(row.name ?? "");
   const [days, setDays] = useState<number | null | "keep">("keep");
@@ -156,6 +156,7 @@ export function ManageDialog({ row, server, isYours, mayExtend, onChanged, onEnd
       <div className="grid gap-6">
         {problem === "tooWide" ? <Notice tone="danger">{t("onlySooner")}</Notice> : <Problem problem={problem} />}
         <Facts row={row} />
+        {row.followsTeam && <Notice tone="info">{t("followsTeam")}</Notice>}
         {isYours && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t("name")}>{(id) => <Input id={id} value={name} maxLength={80} onChange={(event) => setName(event.target.value)} />}</Field>
