@@ -4,6 +4,7 @@ import { useId, useState, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { useAnswer } from "../shell/context";
 import { useAgo, useClock } from "../shell/time";
+import { OwnToolsNotice } from "../team-settings/limits";
 import type { Access, Connection, ConnectionAnswer, ConnectionProblem, ConnectionRequest, Connections, ConnectionsServer, ConnectionTerms, Method } from "./types";
 
 const DAY = 86_400_000;
@@ -195,7 +196,7 @@ export function AddDialog({ data, server, onChanged, onKey, onClose }: { data: C
   const [days, setDays] = useState<number | null>(90);
   const { busy, problem, run } = useChange();
   const asks = data.methods.key.needsApproval;
-  const most = data.teams.find(({ id }) => id === teamId)?.mayWrite ? "write" : "read";
+  const team = data.teams.find(({ id }) => id === teamId), most = team?.mayWrite ? "write" : "read";
   const send = () => void run(() => server.askKey({ name: name.trim(), purpose: purpose.trim(), teamId, access: most === "read" ? "read" : access, days }), ({ key, connections }) => { onChanged(connections); onClose(); if (key) onKey(key); });
   const making = method === "key" && on.includes("key");
   return (
@@ -219,6 +220,7 @@ export function AddDialog({ data, server, onChanged, onKey, onClose }: { data: C
               <div className="grid gap-1.5"><p className="text-control font-semibold">{t("team")}</p><Select aria-label={t("team")} className="w-full" value={teamId} onChange={setTeamId} options={data.teams.map(({ id, name: label }) => ({ value: id, label }))} /></div>
               <div className="grid gap-1.5"><p className="text-control font-semibold">{t("expiry")}</p><DaysSelect value={days} onChange={(next) => setDays(next as number | null)} /></div>
             </div>
+            {team && <OwnToolsNotice team={team} />}
             <div className="grid gap-1.5"><p className="text-control font-semibold">{t("access")}</p><AccessCards value={most === "read" ? "read" : access} most={most} onChange={setAccess} />{most === "read" && <p className="text-caption text-muted">{t("onlyRead")}</p>}</div>
           </>
         )}

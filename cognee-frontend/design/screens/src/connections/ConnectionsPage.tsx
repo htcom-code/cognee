@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { useState, type ComponentType } from "react";
 import { useTranslations } from "use-intl";
 import { useApp, useAnswer } from "../shell/context";
+import { OwnToolsNotice } from "../team-settings/limits";
 import { ConnectionTable } from "./ConnectionTable";
 import { AccessCards, AddDialog, DaysSelect, EndDialog, Field, KeyOnce, ManageDialog, OwnRequests, Problem, useChange, useName, useWanted, useWhen, type ListProps } from "./parts";
 import type { ConnectionRequest, Connections, ConnectionsServer, ConnectionTerms, Method } from "./types";
@@ -42,6 +43,7 @@ export function ConnectionsPage({ server, tab, List = OwnTable }: { server: Conn
       {data && tab === "mine" && (
         <div className="grid gap-6">
           {ended && <Notice tone="success">{t("ended", { name: ended })}</Notice>}
+          {data.teams.map((team) => <OwnToolsNotice key={team.id} team={team} />)}
           <OwnRequests requests={data.requests} server={server} onChanged={changed} onKey={setKey} />
           {data.connections.length > 0 ? <List data={data} onManage={choose("manage")} onEnd={choose("end")} /> : (
             <div className="grid justify-items-start gap-3 rounded-card border border-line bg-surface p-6"><h2 className="text-heading">{t("emptyTitle")}</h2><p className="max-w-prose text-body text-muted">{t("emptyNote")}</p><Button onClick={() => setAdding(true)}>{t("add")}</Button></div>

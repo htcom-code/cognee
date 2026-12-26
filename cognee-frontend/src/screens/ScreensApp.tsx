@@ -9,7 +9,7 @@ import { IntlProvider, useTranslations } from "use-intl";
 import { localeCookie, type Locale } from "@/i18n/locale";
 import loadPage from "@/utils/loadPage";
 import { withBasePath } from "@/utils/withBasePath";
-import { Administers } from "./administers";
+import { Administers, AskTeamsAgain } from "./administers";
 import { ask, problemOf } from "./servers/ask";
 import { afterSignIn } from "./servers/sign-in";
 import type { AccountBody } from "./servers/start";
@@ -128,10 +128,12 @@ function SignedIn({ locale, children }: { locale: Locale; children: ReactNode })
     return <main className="mx-auto max-w-xl p-6"><Notice tone="danger" action={<Button onClick={() => void load()}>{t("retry")}</Button>}>{tLoad(problem)}</Notice></main>;
   }
   if (!start || !mayStay(start.account, place)) return <main className="p-6"><Loading>{t("loading")}</Loading></main>;
-  return <Screens start={start} locale={locale}>{children}</Screens>;
+  return <AskTeamsAgain.Provider value={load}><Screens start={start} locale={locale}>{children}</Screens></AskTeamsAgain.Provider>;
 }
 
-const FRAMES = { start: Fragment, server: AccountsFrame, connect: Fragment, inside: AppShell } satisfies Record<Place, unknown>;
+const Inside = ({ children }: { children: ReactNode }) => <AppShell moreTeams>{children}</AppShell>;
+
+const FRAMES = { start: Fragment, server: AccountsFrame, connect: Fragment, inside: Inside } satisfies Record<Place, unknown>;
 
 /** Whom to ask and where to report a problem is up to whoever runs the server, so neither is named here. */
 const HELP: HelpLink[] = [

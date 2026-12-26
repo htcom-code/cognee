@@ -1,4 +1,5 @@
 import type { Language } from "../shell/types";
+import type { ToolLimit } from "../team-settings/types";
 
 /** The AI tools and programs that work as somebody: signed in through the browser, or with an API key. */
 
@@ -7,6 +8,9 @@ export type Access = "read" | "write";
 export type ConnectionProblem = "notAllowed" | "decided" | "gone" | "tooWide" | "tooManyKeys" | "methodOff" | "offline" | "unknown";
 export type ConnectionAnswer<Value> = { ok: true; value: Value } | { ok: false; problem: ConnectionProblem };
 type Named = { id: string; name: string };
+
+/** `tools`: whether the team lets AI tools in, and what those of this person may do there at most. */
+export interface ToolTeam extends Named { mayWrite: boolean; tools?: { enabled: boolean; may: ToolLimit } }
 
 export interface Connection {
   id: string;
@@ -54,7 +58,7 @@ export interface Connections {
   /** Those that wait or were decided and not seen yet. An approved key goes away once it was collected. */
   requests: ConnectionRequest[];
   methods: Methods;
-  teams: (Named & { mayWrite: boolean })[];
+  teams: ToolTeam[];
   /** What a tool is given to connect to. Null while whoever runs the server has not set it. */
   address: string | null;
   /** The person administers the server: sees and ends what others have connected. */
@@ -105,7 +109,7 @@ export interface Consent {
   /** The most it asks for. */
   access: Access;
   days: number;
-  teams: (Named & { mayWrite: boolean })[];
+  teams: ToolTeam[];
   needsApproval: boolean;
 }
 

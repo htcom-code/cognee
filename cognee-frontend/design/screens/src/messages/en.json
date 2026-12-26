@@ -52,7 +52,10 @@
       "stay": "Keep editing",
       "leave": "Leave and lose it",
       "close": "Close"
-    }
+    },
+    "moreTeams": "Other teams…",
+    "moreTeamsNote": "Join one or create one",
+    "firstTeam": "Join a team"
   },
   "status": {
     "notFound": "This page does not exist",
@@ -202,7 +205,8 @@
       "datasets": "Datasets",
       "requests": "Requests",
       "notifications": "Notifications",
-      "record": "Record"
+      "record": "Record",
+      "settings": "Settings"
     },
     "add": "Add members",
     "you": "You",
@@ -449,7 +453,9 @@
     "accountsNote": "You can see who waits for approval already now, without a team.",
     "toAccounts": "See the accounts",
     "orJoin": "Or join a team there is",
-    "backToStart": "Back to the start"
+    "backToStart": "Back to the start",
+    "withdraw": "Withdraw",
+    "withdrawNamed": "Withdraw the request to join {team}"
   },
   "accounts": {
     "systemAccounts": "System accounts",
@@ -991,7 +997,9 @@
     "methods": "How graphs are made",
     "methodsNote": "Graph models, prompts and ontologies",
     "extraction": "Extraction and search",
-    "extractionNote": "How documents are cut, how many results a search gives, and their sources"
+    "extractionNote": "How documents are cut, how many results a search gives, and their sources",
+    "teams": "Your teams",
+    "teamsNote": "The teams you are in, joining another, creating one"
   },
   "login": {
     "title": "Ways to sign in",
@@ -2190,5 +2198,105 @@
       "offline": "The server cannot be reached. Check your connection to the internet.",
       "unknown": "Something went wrong on the server."
     }
+  },
+  "teamSettings": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "notSaved": "Not saved",
+    "tools": "AI tools",
+    "toolsNote": "What connected AI tools may do with the datasets of this team. A tool never does more than the person who connected it.",
+    "isOn": "On",
+    "isOff": "Off",
+    "toolsSaved": "Saved. Connected tools follow at once.",
+    "allowTools": "AI tools can be used in this team",
+    "allowToolsNote": "Off stops connected tools at once, too. The connections stay, and work again once this is on.",
+    "usual": "Usual in this team",
+    "usualNote": "For everybody without a setting of their own under Members.",
+    "limits": {
+      "off": "Not used",
+      "read": "Read",
+      "write": "Create and edit",
+      "admin": "Manage"
+    },
+    "usualNotes": {
+      "off": "Only for those you allow one by one.",
+      "read": "Tools search and answer, no more.",
+      "write": "Tools also add documents and change them."
+    },
+    "limitNotes": {
+      "off": "The tools of this person can do nothing in this team.",
+      "read": "Tools search and answer, no more.",
+      "write": "Tools also add documents and change them.",
+      "admin": "Tools also change members and what the whole team gets."
+    },
+    "asUsual": "As usual in this team ({limit})",
+    "asUsualNote": "Changes along with the team.",
+    "toolsOf": "AI tools of {name}",
+    "ownLimit": "AI tools: {limit}",
+    "limitNote": "What the AI tools this person has connected may do in this team.",
+    "teamIsOff": "This team has AI tools turned off. What you set here counts once they are on again.",
+    "notMoreThan": "This person may “{level}”, so their tools do no more than that.",
+    "own": {
+      "teamOff": "{team} has AI tools turned off. A connection does not work in this team. If you need it, ask who manages the team.",
+      "youOff": "Your AI tools are turned off in {team}. A connection does not work in this team. If you need it, ask who manages the team.",
+      "readOnly": "Your AI tools can only read in {team}. They add and change nothing. If you need that, ask who manages the team."
+    },
+    "models": "Language models",
+    "modelsNote": "Which model reads the documents and questions of this team. A change counts for new work.",
+    "modelsSaved": "Saved. It counts for new work.",
+    "noChoices": "This server offers no other models. Whoever runs it can add some.",
+    "serverModel": "Model of the server",
+    "summariesBy": "Summaries are written by {model}.",
+    "missing": "This server no longer has the chosen model “{id}”. This work fails, and nothing goes to another model instead. Choose another one.",
+    "uses": {
+      "analysis": "Reading documents",
+      "answers": "Answering questions",
+      "images": "Images",
+      "sound": "Sound and video",
+      "embedding": "Search index"
+    },
+    "useNotes": {
+      "analysis": "Reads documents into the knowledge graph, and sums them up.",
+      "answers": "Answers questions, and does all other work with text.",
+      "images": "Puts into words what an image shows.",
+      "sound": "Writes down what is said.",
+      "embedding": "Finds text with a similar meaning. The text of every document goes through this model."
+    },
+    "fixed": "Always done by the models of the server",
+    "fixedNote": "Whatever you choose above, these stay. Even with a model that runs on this server, the content of this work may leave it.",
+    "problems": {
+      "notAllowed": "Only those who manage the team can change this. Nothing was changed.",
+      "notOffered": "This server no longer has the chosen model. Nothing was changed. Choose another one.",
+      "offline": "The server cannot be reached. Nothing was changed.",
+      "unknown": "Something went wrong on the server. Nothing was changed."
+    },
+    "loadProblems": {
+      "notAllowed": "Only those who manage the team can see this.",
+      "notOffered": "Something went wrong on the server.",
+      "offline": "The server cannot be reached. Check your internet connection.",
+      "unknown": "Something went wrong on the server."
+    }
+  },
+  "teams": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "title": "Your teams",
+    "note": "Datasets belong to a team. You can be in several, and work in one at a time.",
+    "mine": "Teams you are in",
+    "none": "You are in no team yet.",
+    "here": "You work here now",
+    "workIn": "Work in this team",
+    "workInNamed": "Work in {team}",
+    "youOwn": "Owner: you",
+    "line": "Owner: {owner} · You may: {level}",
+    "join": "Join another team",
+    "joinNote": "Whoever manages that team decides about your request.",
+    "create": "Create a team",
+    "createNote": "You will own it. You go on working in the team you are in now.",
+    "made": "{team} was created.",
+    "whoCreates": "New teams are created by administrators of the server and by those who manage a team. If you need one, ask the owner of your team."
   }
 }

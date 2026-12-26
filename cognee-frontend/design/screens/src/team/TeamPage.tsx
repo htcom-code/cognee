@@ -1,12 +1,13 @@
 import { Avatar, Badge, Button, cn, Loading, Notice, Select } from "@cognee-ui/core";
 import { UserPlus } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import type { MemberLevel } from "../members/types";
 import { useAnswer, useApp } from "../shell/context";
+import { MemberToolsButton, type MemberToolsProps } from "../team-settings/limits";
 import type { Member, TeamAnswer, TeamDatasetRow, TeamMembers, TeamProblem, TeamServer } from "./types";
 
-export const TEAM_TABS = ["members", "datasets", "requests", "notifications", "record"] as const;
+export const TEAM_TABS = ["members", "datasets", "requests", "notifications", "record", "settings"] as const;
 export type TeamTab = (typeof TEAM_TABS)[number];
 
 interface TeamPageProps {
@@ -22,13 +23,18 @@ interface TeamPageProps {
   renderNotifications?: () => ReactNode;
   /** What was done in the team, for those who manage it. Without it there is no such tab. */
   renderRecord?: () => ReactNode;
+  /** What holds for the whole team, for those who manage it. Without it there is no such tab. */
+  renderSettings?: () => ReactNode;
+  /** Another way to set what the AI tools of a member may do. */
+  MemberTools?: ComponentType<MemberToolsProps>;
 }
 
-export function TeamPage({ server, teamId, tab, renderAdd, renderShare, renderRequests, renderNotifications, renderRecord }: TeamPageProps) {
+export function TeamPage({ server, teamId, tab, renderAdd, renderShare, renderRequests, renderNotifications, renderRecord, renderSettings, MemberTools }: TeamPageProps) {
   const t = useTranslations("team");
   const { Link } = useApp();
   const { answer, retry, refresh } = useAnswer(() => server.members(teamId), teamId);
   const [adding, setAdding] = useState(false);
+  const manages = !!answer?.ok && answer.value.mayManage;
   return (
     <div className="mx-auto max-w-4xl">
       <div className="mb-4 flex min-h-11 flex-wrap items-center gap-3">
@@ -36,18 +42,19 @@ export function TeamPage({ server, teamId, tab, renderAdd, renderShare, renderRe
         {answer?.ok && answer.value.mayManage && <Button variant="primary" onClick={() => setAdding(true)}><UserPlus aria-hidden className="size-4" />{t("add")}</Button>}
       </div>
       <nav aria-label={t("title")} className="mb-5 flex gap-1 border-b border-line">
-        {TEAM_TABS.filter((one) => one === "members" || one === "datasets" || (answer?.ok && answer.value.mayManage && (one === "requests" || (one === "record" ? renderRecord : renderNotifications)))).map((one) => (
+        {TEAM_TABS.filter((one) => one === "members" || one === "datasets" || (manages && (one === "requests" || !!{ record: renderRecord, notifications: renderNotifications, settings: renderSettings }[one]))).map((one) => (
           <Link key={one} href={`/team/${one}`} aria-current={one === tab ? "page" : undefined}
             className={cn("-mb-px flex min-h-11 items-center border-b-2 px-3 text-control", one === tab ? "border-primary font-semibold" : "border-transparent text-muted")}>{t(`tabs.${one}`)}</Link>
         ))}
       </nav>
       {!answer && <Loading>{t("loading")}</Loading>}
       {answer && !answer.ok && <Failed problem={answer.problem} retry={retry} />}
-      {answer?.ok && tab === "members" && <Members server={server} data={answer.value} refresh={refresh} />}
+      {answer?.ok && tab === "members" && <Members server={server} data={answer.value} refresh={refresh} MemberTools={MemberTools} />}
       {tab === "datasets" && <Datasets server={server} teamId={teamId} renderShare={renderShare} />}
       {answer?.ok && answer.value.mayManage && tab === "requests" && renderRequests()}
       {answer?.ok && answer.value.mayManage && tab === "notifications" && renderNotifications?.()}
       {answer?.ok && answer.value.mayManage && tab === "record" && renderRecord?.()}
+      {manages && tab === "settings" && renderSettings?.()}
       {adding && renderAdd(() => { setAdding(false); refresh(); })}
     </div>
   );
@@ -59,8 +66,8 @@ function Failed({ problem, retry }: { problem: TeamProblem; retry: () => void })
   return <Notice tone="danger" action={<Button onClick={retry}>{t("retry")}</Button>}>{tLoad(problem)}</Notice>;
 }
 
-function Members({ server, data, refresh }: { server: TeamServer; data: TeamMembers; refresh: () => void }) {
-  const t = useTranslations("team");
+function Members({ server, data, refresh, MemberTools = MemberToolsButton }: { server: TeamServer; data: TeamMembers; refresh: () => void } & Pick<TeamPageProps, "MemberTools">) {
+  const t = useTranslations("team"), settings = useTranslations("teamSettings");
   const [removing, setRemoving] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [told, setTold] = useState<TeamProblem | "saved" | null>(null);
@@ -84,13 +91,17 @@ function Members({ server, data, refresh }: { server: TeamServer; data: TeamMemb
         {data.members.map((member) => {
           const { id, email, name } = member;
           const mayChange = data.mayManage && !member.isOwner && !member.isYou && (member.level !== "admin" || data.mayMakeAdmins);
+          const { toolLimit } = member, { setToolLimit } = server, { tools } = data;
+          const limits = data.mayManage && tools && setToolLimit && toolLimit !== undefined && ((!member.isOwner && member.level !== "admin") || data.mayMakeAdmins);
           return (
             <li key={id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
               <Avatar kind={member.isSystem ? "system" : "person"} name={name ?? email} />
               <span className="min-w-0 flex-1 basis-40">
                 <span className="block break-words text-control font-medium">{name ?? email}{member.isYou && <> <Badge>{t("you")}</Badge></>}</span>
                 {(name || member.isSystem) && <span className="block break-words text-caption text-muted">{member.isSystem ? t("system") : email}</span>}
+                {toolLimit && <span className="block text-caption text-muted">{settings("ownLimit", { limit: settings(`limits.${toolLimit}`) })}</span>}
               </span>
+              {limits && <span className="max-sm:order-last max-sm:basis-full max-sm:pl-12"><MemberTools member={member} tools={tools} busy={busy} onChange={(limit) => void change(() => setToolLimit(data.team.id, id, limit))} /></span>}
               {mayChange ? (
                 <span className="flex items-center gap-1 max-sm:basis-full max-sm:justify-between max-sm:pl-12">
                   <Select<MemberLevel> aria-label={t("levelOf", { name: name ?? email })} value={member.level} disabled={busy}

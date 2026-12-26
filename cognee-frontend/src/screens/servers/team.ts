@@ -1,12 +1,18 @@
-import type { MemberLevel, TeamAnswer, TeamServer } from "@cognee-ui/screens";
+import type { MemberLevel, TeamAnswer, TeamServer, TeamTools, ToolLimit } from "@cognee-ui/screens";
 import { ask, problemOf, type Asked } from "./ask";
 import { teamLevelOf } from "./levels";
 
-interface MembersBody {
+/** What a team sets for the AI tools of everybody in it. */
+export interface TeamMcpBody { enabled: boolean; default_scope: TeamTools["usual"] }
+export const toTools = ({ enabled, default_scope }: TeamMcpBody): TeamTools => ({ enabled, usual: default_scope });
+
+export interface MembersBody {
   team: { id: string; name: string };
   may_manage: boolean;
   may_make_admins: boolean;
-  members: { id: string; name: string; kind: "person" | "system"; is_owner: boolean; is_you: boolean; access: MemberLevel }[];
+  /** Null for who does not manage the team, as the scope of a member is left out. */
+  mcp: TeamMcpBody | null;
+  members: { id: string; name: string; kind: "person" | "system"; is_owner: boolean; is_you: boolean; access: MemberLevel; mcp_scope?: ToolLimit | null }[];
 }
 export interface OverviewBody {
   may_create: boolean;
@@ -29,8 +35,9 @@ export const teamServer: TeamServer = {
       team: body.team,
       mayManage: body.may_manage,
       mayMakeAdmins: body.may_make_admins,
+      ...(body.mcp && { tools: toTools(body.mcp) }),
       members: body.members.map((one) => ({
-        id: one.id, email: one.name, name: null, isSystem: one.kind === "system", isOwner: one.is_owner, isYou: one.is_you, level: one.access,
+        id: one.id, email: one.name, name: null, isSystem: one.kind === "system", isOwner: one.is_owner, isYou: one.is_you, level: one.access, toolLimit: one.mcp_scope,
       })),
     }));
   },
@@ -46,6 +53,9 @@ export const teamServer: TeamServer = {
   },
   async setLevel(teamId, memberId, level) {
     return toAnswer(await ask("PATCH", `/v1/permissions/tenants/${teamId}/users/${memberId}/access`, { access: level }), () => null);
+  },
+  async setToolLimit(teamId, memberId, limit) {
+    return toAnswer(await ask("PATCH", `/v1/permissions/tenants/${teamId}/users/${memberId}/access`, { mcpScope: limit }), () => null);
   },
   async remove(teamId, memberId) {
     return toAnswer(await ask("DELETE", `/v1/permissions/tenants/${teamId}/users/${memberId}`), () => null);
