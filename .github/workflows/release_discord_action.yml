@@ -9,6 +9,8 @@ permissions:
 
 jobs:
   github-releases-to-discord:
+    # A release of a fork is not announced.
+    if: github.repository == 'topoteretes/cognee'
     runs-on: ubuntu-22.04
     steps:
       - name: Checkout
