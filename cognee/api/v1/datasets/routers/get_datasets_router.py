@@ -48,7 +48,10 @@ from cognee.modules.graph_models import (
 from cognee.modules.pipelines.models import PipelineRunStatus
 from cognee.modules.users.methods import get_authenticated_user
 from cognee.modules.users.models import User
-from cognee.modules.users.permissions.methods import get_all_user_permission_datasets
+from cognee.modules.users.permissions.methods import (
+    get_all_user_permission_datasets,
+    get_datasets_overview,
+)
 from cognee.shared.logging_utils import get_logger
 from cognee.shared.utils import send_telemetry
 
@@ -517,6 +520,20 @@ def get_datasets_router() -> APIRouter:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail="Error retrieving datasets.",
             ) from error
+
+    @router.get("/overview")
+    async def get_overview(user: User = Depends(get_authenticated_user)):
+        """
+        The datasets the caller can read in the team they work in, as a list of them shows them.
+
+        ## Response
+        - **may_create**: whether the caller may create a dataset there
+        - **datasets**: by name: `{"id", "name", "owner", "is_yours", "permissions", "shared",
+          "document_count", "updated_at"}`. `permissions` is what the caller may do with it.
+          `shared` is null unless the caller may share the dataset, else `{"team_permissions",
+          "others"}`: what everybody in the team has, and how many others were given it
+        """
+        return JSONResponse(status_code=200, content=await get_datasets_overview(user))
 
     @router.post("", response_model=DatasetDTO)
     async def create_new_dataset(

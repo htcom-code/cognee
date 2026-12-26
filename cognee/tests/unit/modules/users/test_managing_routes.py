@@ -189,6 +189,7 @@ DELETE /api/v1/datasets
 GET /api/v1/datasets
 POST /api/v1/datasets
 GET /api/v1/datasets/graph-summary
+GET /api/v1/datasets/overview
 GET /api/v1/datasets/status
 GET /api/v1/datasets/status/memory
 GET /api/v1/datasets/status/progress

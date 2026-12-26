@@ -122,10 +122,10 @@ def test_people_are_added_with_their_levels_and_datasets(client, team):
     added = {one["id"]: one["access"] for one in answer.json()["members"]}
     assert (added[str(teamless.id)], added[str(elsewhere.id)]) == ("read", "admin")
 
-    grants = client.portal.call(get_dataset_grants, team.dataset)
-    held = {str(one["id"]): sorted(one["permissions"]) for one in grants}
+    given = client.portal.call(get_dataset_grants, team.dataset).grants
     for person in team.people:
-        assert held[str(person.id)] == ["read", "write"]
+        held = [permission for name, permission in given if name == f"user:{person.id}"]
+        assert held == ["read", "write"]
 
     # Who worked in no team works in this one now; the other one changes when they want to.
     assert client.portal.call(get_user, teamless.id).tenant_id == world.team_id
