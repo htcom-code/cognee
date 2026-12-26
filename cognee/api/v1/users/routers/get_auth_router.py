@@ -1,13 +1,15 @@
 from typing import Literal
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 
+from cognee.infrastructure.databases.exceptions import EntityNotFoundError
 from cognee.modules.users.approval.access import may_sign_in
 from cognee.modules.users.approval.administrators import claim_first_administrator
 from cognee.modules.users.approval.config import account_approval_enabled
+from cognee.modules.users.approval.errors import RequestConflictError
 from cognee.modules.users.authentication.default.default_transport import default_transport
 from cognee.modules.users.authentication.get_client_auth_backend import get_client_auth_backend
 from cognee.modules.users.authentication.mcp_login import (
@@ -15,7 +17,6 @@ from cognee.modules.users.authentication.mcp_login import (
     McpLoginConfig,
     McpLoginError,
     check_mcp_client,
-    create_login_code,
     get_mcp_login_config,
     redeem_login_code,
 )
@@ -36,6 +37,12 @@ from cognee.modules.users.authentication.refresh_token import (
     get_refresh_token_lifetime,
     redeem_refresh_token,
 )
+from cognee.modules.users.connections.browser import (
+    create_mcp_connection,
+    redeem_connection_token,
+)
+from cognee.modules.users.connections.consent import create_ticket, read_statement
+from cognee.modules.users.connections.requests import TooWideError
 from cognee.modules.users.methods import get_authenticated_user, get_user
 from cognee.modules.users.methods.get_or_create_provider_user import get_or_create_provider_user
 from cognee.modules.users.models import User
@@ -287,11 +294,13 @@ def get_auth_router():
         code_challenge: str,
         response_type: Literal["code"],
         code_challenge_method: Literal["S256"],
+        request_statement: str = Query(alias="request"),
     ):
         """Log a browser in for the MCP server (OAuth authorization endpoint).
 
-        A browser that is logged in is sent to the MCP server with a code; any other goes to
-        the login page first and comes back. Only the configured redirect address is
+        A browser that is logged in goes to the page of the UI that asks whether to let the
+        tool in; any other goes to the login page first and comes back. request is what the MCP
+        server says about the tool, signed by it. Only the configured redirect address is
         accepted. Returns 404 when the login is not configured.
         """
         config = _require_mcp_login_config()
@@ -303,9 +312,13 @@ def get_auth_router():
             query = urlencode({"mcp_login": request.url.query})
             return RedirectResponse(f"{config.ui_url}/local-login?{query}", status_code=303)
 
-        query = urlencode({"code": create_login_code(user.id, code_challenge), "state": state})
+        try:
+            asking = read_statement(request_statement, config.client_secret, state, code_challenge)
+        except McpLoginError:
+            raise HTTPException(status_code=400, detail="MCP_LOGIN_BAD_REQUEST") from None
+        query = urlencode({"ticket": create_ticket(asking)})
         return RedirectResponse(
-            f"{config.redirect_uri}?{query}",
+            f"{config.ui_url}/connect?{query}",
             status_code=303,
             headers={"Cache-Control": "no-store"},
         )
@@ -321,8 +334,8 @@ def get_auth_router():
     ):
         """Exchange a code of GET /mcp-login, or a refresh token, for an access token.
 
-        For the MCP server only, which proves itself with its client secret. The tokens are
-        those of a browser login and end the same way. An account that waits for approval gets
+        For the MCP server only, which proves itself with its client secret. The tokens work
+        within the connection the person allowed, and stop when it ends. An account that waits for approval gets
         them too: every call made with them answers with that. A refused request returns an OAuth
         error body with status 400, or 401 for a wrong client.
         """
@@ -330,16 +343,21 @@ def get_auth_router():
         try:
             check_mcp_client(config, client_id, client_secret)
             if grant_type == "authorization_code":
-                user = await get_user(redeem_login_code(code, code_verifier))
+                user_id, grant = redeem_login_code(code, code_verifier)
+                user = await get_user(user_id)
                 if not may_sign_in(user):
                     raise McpLoginError("invalid_grant")
-                refresh_token = await create_refresh_token(user)
+                refresh_token = await create_mcp_connection(user, grant)
+                connection_id = grant.id
             elif grant_type == "refresh_token":
-                user = await redeem_refresh_token(refresh_token)
-                if user is None:
+                redeemed = await redeem_connection_token(refresh_token)
+                if redeemed is None:
                     raise McpLoginError("invalid_grant")
+                user, connection_id = redeemed
             else:
                 raise McpLoginError("unsupported_grant_type")
+        except (RequestConflictError, EntityNotFoundError, TooWideError):
+            return JSONResponse({"error": "invalid_grant"}, status_code=400)
         except McpLoginError as error:
             return JSONResponse(
                 {"error": error.code}, status_code=401 if error.code == "invalid_client" else 400
@@ -348,7 +366,7 @@ def get_auth_router():
         strategy = get_client_auth_backend().get_strategy()
         return JSONResponse(
             {
-                "access_token": await strategy.write_token(user),
+                "access_token": await strategy.write_token(user, connection_id),
                 "token_type": "bearer",
                 "expires_in": strategy.lifetime_seconds,
                 "refresh_token": refresh_token,

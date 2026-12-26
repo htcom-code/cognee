@@ -1,0 +1,56 @@
+import type { DatasetDetails, DatasetsProblem } from "./types";
+
+/** What is in one dataset and what is done with it: documents, the graph made of them, and how it is made. */
+
+export type BuildState = "empty" | "building" | "ready" | "failed" | "outdated";
+export interface Build {
+  state: BuildState;
+  /** Documents that are in the graph, of all there are. */
+  done: number;
+  total: number;
+  /** What a search answers from right now: nothing, the text of the documents, or the graph too. */
+  answers: "nothing" | "text" | "all";
+  /** Why the last build failed, in the words of the server. */
+  reason: string | null;
+}
+
+export interface StoredDocument {
+  id: string;
+  name: string;
+  kind: "file" | "text" | "repository";
+  bytes: number | null;
+  addedAt: string;
+  /** It is in the graph. Of one that is not, the server does not know why: the build says that. */
+  ready: boolean;
+}
+
+export type WorkProblem = DatasetsProblem | "gone" | "tooBig" | "wrongKind";
+export type WorkAnswer<Value> = { ok: true; value: Value } | { ok: false; problem: WorkProblem };
+export interface DocumentPage { documents: StoredDocument[]; hasMore: boolean }
+
+/** @pending `find`: the server lists documents page by page, and looks for none by name. */
+export interface Contents extends DocumentPage, Pick<DatasetDetails, "topics" | "topicLinks"> { build: Build }
+
+/** How documents are turned into a graph. Null is the way cognee does it by itself. */
+export type GraphMethod = "model" | "prompt" | "ontology";
+export type GraphMethods = Record<GraphMethod, { chosen: string | null; choices: { id: string; name: string }[] }>;
+
+export interface DatasetWorkServer {
+  open(datasetId: string): Promise<WorkAnswer<Contents>>;
+  documents(datasetId: string, which: { find: string; after: string | null }): Promise<WorkAnswer<DocumentPage>>;
+  /** `sent` is told how much of all of it has arrived, from 0 to 1. Then the graph is built. */
+  addFiles(datasetId: string, files: File[], sent: (part: number) => void): Promise<WorkAnswer<Contents>>;
+  addText(datasetId: string, name: string, text: string): Promise<WorkAnswer<Contents>>;
+  /** Null for what is not text. `address` gives the file as it was added. */
+  read(datasetId: string, documentId: string): Promise<WorkAnswer<{ text: string | null; address: string }>>;
+  removeDocument(datasetId: string, documentId: string): Promise<WorkAnswer<Contents>>;
+  rebuild(datasetId: string): Promise<WorkAnswer<Contents>>;
+  methods(datasetId: string): Promise<WorkAnswer<GraphMethods>>;
+  /** The graph stays as it is, and is outdated until the next build. */
+  setMethods(datasetId: string, chosen: Record<GraphMethod, string | null>): Promise<WorkAnswer<Contents>>;
+  /** With its documents, its graph and all shares. */
+  remove(datasetId: string): Promise<WorkAnswer<null>>;
+}
+
+export const MOST_FILES = 200;
+export const FILE_KINDS = [".pdf", ".docx", ".md", ".txt", ".csv", ".json"];

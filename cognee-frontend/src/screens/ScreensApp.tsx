@@ -32,10 +32,14 @@ const START = "/welcome";
 /** An administrator opens these without a team too: on a new server there is none yet. */
 const ACCOUNTS = "/settings/accounts";
 
-type Place = "start" | "accounts" | "inside";
+/** A tool sent the browser here. The page says itself when there is no team to let it into. */
+const CONNECT = "/connect";
+
+type Place = "start" | "accounts" | "connect" | "inside";
 
 function placeOf(path: string): Place {
   if (path === START) return "start";
+  if (path === CONNECT) return "connect";
   return path === ACCOUNTS || path.startsWith(`${ACCOUNTS}/`) ? "accounts" : "inside";
 }
 
@@ -43,7 +47,8 @@ function placeOf(path: string): Place {
 const isOutside = ({ status, team_id }: AccountBody) => status !== "approved" || team_id === null;
 
 function mayStay(account: AccountBody, place: Place): boolean {
-  return place === "start" || !isOutside(account) || (place === "accounts" && account.status === "approved" && account.is_administrator);
+  if (place === "start" || !isOutside(account)) return true;
+  return account.status === "approved" && (place === "connect" || (place === "accounts" && account.is_administrator));
 }
 
 function SignedIn({ locale, children }: { locale: Locale; children: ReactNode }) {
@@ -79,7 +84,7 @@ function SignedIn({ locale, children }: { locale: Locale; children: ReactNode })
   return <Screens start={start} locale={locale}>{children}</Screens>;
 }
 
-const FRAMES = { start: Fragment, accounts: AccountsFrame, inside: AppShell } satisfies Record<Place, unknown>;
+const FRAMES = { start: Fragment, accounts: AccountsFrame, connect: Fragment, inside: AppShell } satisfies Record<Place, unknown>;
 
 function Screens({ start: { account, teams }, locale, children }: { start: Start; locale: Locale; children: ReactNode }) {
   const router = useRouter();

@@ -62,6 +62,9 @@ SAMPLE_ARGUMENTS = {
     # SessionNodeSetConflictError: the node_set pinned on the session vs the one requested.
     "pinned": ("project-a",),
     "requested": ["project-b"],
+    # MethodRefusedError: the way of connecting, and whether it is off or needs an approval.
+    "method": "key",
+    "settings": SimpleNamespace(on=False),
     # UnknownRecallScopeError names the scopes it rejected.
     "unknown": ["sample_scope"],
     # SyncPausedError names the row that holds the connection paused.

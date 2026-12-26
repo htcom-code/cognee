@@ -40,7 +40,7 @@ class TestConditionalAuthentication:
         mock_get_default.assert_called_once()
 
     @pytest.mark.asyncio
-    @patch.object(gau_mod, "get_user", new_callable=AsyncMock)
+    @patch.object(gau_mod, "get_signed_in_user", new_callable=AsyncMock)
     @patch.object(gau_mod, "get_default_user", new_callable=AsyncMock)
     async def test_require_authentication_false_with_valid_user_returns_user(
         self, mock_get_default, mock_get_user
@@ -62,7 +62,7 @@ class TestConditionalAuthentication:
         mock_get_default.assert_not_called()
 
     @pytest.mark.asyncio
-    @patch.object(gau_mod, "get_user", new_callable=AsyncMock)
+    @patch.object(gau_mod, "get_signed_in_user", new_callable=AsyncMock)
     @patch.object(gau_mod, "get_default_user", new_callable=AsyncMock)
     async def test_require_authentication_true_with_user_returns_user(
         self, mock_get_default, mock_get_user
@@ -243,7 +243,7 @@ class TestConditionalAuthenticationEdgeCases:
             await gau_mod.get_authenticated_user(user=None)
 
     @pytest.mark.asyncio
-    @patch.object(gau_mod, "get_user", new_callable=AsyncMock)
+    @patch.object(gau_mod, "get_signed_in_user", new_callable=AsyncMock)
     @patch.object(gau_mod, "get_default_user", new_callable=AsyncMock)
     async def test_user_type_consistency(self, mock_get_default, mock_get_user):
         """Test that the function always returns the same type."""
@@ -310,7 +310,7 @@ class TestAuthenticationScenarios:
         assert result == mock_default_user
         mock_get_default.assert_called_once()
 
-    @patch.object(gau_mod, "get_user", new_callable=AsyncMock)
+    @patch.object(gau_mod, "get_signed_in_user", new_callable=AsyncMock)
     async def test_scenario_valid_active_user(self, mock_get_user):
         """Scenario: Valid JWT and user exists and is active → returns the user."""
         mock_user = User(

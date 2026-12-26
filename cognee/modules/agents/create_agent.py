@@ -6,6 +6,8 @@ from cognee.modules.integrations.agent_identity import (
     plugin_agent_email,
 )
 from cognee.modules.users.api_key.create_api_key import create_api_key
+from cognee.modules.users.connections.credential import require_unlimited_credential
+from cognee.modules.users.connections.methods import require_method
 from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.methods import create_user
 from cognee.modules.users.models.User import User
@@ -32,6 +34,9 @@ async def create_agent(
         raise PermissionDeniedError("An agent cannot create agents.")
     if is_system(parent_user):
         raise SystemAccountError("A system account cannot create agents.")
+    require_unlimited_credential()
+    if issue_api_key:
+        await require_method("key")
 
     sanitized_name = name.lower().replace(" ", "-")
     internal_email = (

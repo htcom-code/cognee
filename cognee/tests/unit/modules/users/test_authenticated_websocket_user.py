@@ -81,7 +81,9 @@ def handshake(monkeypatch):
         # get_user re-fetches for eagerly loaded relationships; identity is all
         # these tests care about.
         monkeypatch.setattr(
-            ws_auth_module, "get_user", AsyncMock(side_effect=lambda user_id: ("fetched", user_id))
+            ws_auth_module,
+            "get_signed_in_user",
+            AsyncMock(side_effect=lambda user_id: ("fetched", user_id)),
         )
 
     return _configure
@@ -225,7 +227,7 @@ def transport_app(monkeypatch):
         lambda _db: _context(SimpleNamespace(get_by_token=get_by_token)),
     )
     monkeypatch.setattr(ws_auth_module, "REQUIRE_AUTHENTICATION", True)
-    monkeypatch.setattr(ws_auth_module, "get_user", AsyncMock(return_value=key_holder))
+    monkeypatch.setattr(ws_auth_module, "get_signed_in_user", AsyncMock(return_value=key_holder))
 
     application = FastAPI()
 

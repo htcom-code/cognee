@@ -42,6 +42,7 @@ from cognee.api.v1.api_keys.routers import get_api_key_management_router
 from cognee.api.v1.cloud.routers import get_checks_router
 from cognee.api.v1.cognify.routers import get_cognify_router
 from cognee.api.v1.conflicts.routers import get_conflicts_router
+from cognee.api.v1.connections.routers import get_connections_router
 from cognee.api.v1.datasets.routers import get_datasets_router
 from cognee.api.v1.delete.routers import get_delete_router
 from cognee.api.v1.enola.routers import get_enola_router
@@ -501,6 +502,7 @@ app.include_router(
 )
 
 app.include_router(get_api_key_management_router(), prefix="/api/v1/auth", tags=["auth"])
+app.include_router(get_connections_router(), prefix="/api/v1/connections", tags=["connections"])
 
 app.include_router(get_add_router(), prefix="/api/v1/add", tags=["add"])
 

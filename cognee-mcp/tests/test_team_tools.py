@@ -5,6 +5,7 @@ the requests, with an API that answers like the real one.
 """
 
 import json
+from pathlib import Path
 from uuid import UUID
 
 import httpx
@@ -492,3 +493,28 @@ async def test_the_web_ui_shows_the_tools_of_this_server():
 
     assert not ADMIN_TOOLS & READ_TOOLS
     assert MCP_TOOLS == {name: level(name) for name in server.registry.tags}
+
+
+async def test_the_web_ui_describes_the_tools_as_they_are():
+    """The page on which people read what a tool does has texts of its own, in two languages."""
+    from src.access import ADMIN_TOOLS, READ_TOOLS
+
+    # Refused to everybody but system accounts, which use no web UI.
+    for_system_accounts = {"list_own_keys", "issue_own_key", "revoke_own_key"}
+    path = Path(__file__).parents[2] / "cognee-frontend/src/screens/servers/mcp-tools.json"
+    described = {tool["name"]: tool for tool in json.loads(path.read_text(encoding="utf-8"))}
+
+    assert set(described) == set(server.registry.tags) - for_system_accounts
+    for tool in await server.mcp.list_tools():
+        if tool.name in for_system_accounts:
+            continue
+        level = "read" if tool.name in READ_TOOLS else "write"
+        told = described[tool.name]
+        assert told["needs"] == ("manage" if tool.name in ADMIN_TOOLS else level), tool.name
+        inputs = {one["name"]: one["required"] for one in told["inputs"]}
+        required = tool.parameters.get("required", [])
+        assert inputs == {
+            name: name in required for name in tool.parameters.get("properties", {})
+        }, tool.name
+        for text in [told["does"], *(one["about"] for one in told["inputs"])]:
+            assert text["en"] and text["ko"], tool.name

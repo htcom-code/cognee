@@ -89,6 +89,7 @@ class CallLogMiddleware:
                 start_detached_background_task(
                     record_call(
                         user_id=user.id,
+                        connection_id=getattr(request.state, "connection_id", None),
                         tenant_id=tenant_id,
                         source=_source(request),
                         action=action,

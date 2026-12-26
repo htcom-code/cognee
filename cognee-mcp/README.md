@@ -522,7 +522,9 @@ API mode has one when it is set up as follows.
 <a id="browser-sign-in-in-api-mode"></a>
 **Browser sign-in in API mode.** The MCP client opens the browser and the user logs in on
 the cognee API's own login page: with a password, or with Google or GitHub where the API
-offers them. Tool calls then run as that user. It needs an API that has
+offers them. A page of the web UI then asks whether to let the tool in: the user chooses the
+team, reading or writing, and when it ends. Tool calls run as that user within these limits,
+and stop when the user or an administrator ends the connection there. It needs an API that has
 `MCP_LOGIN_CLIENT_SECRET` (see `docs/runtime-configuration.md`) and three settings here:
 
 ```bash

@@ -52,7 +52,7 @@ def _app_for(user, monkeypatch) -> tuple[FastAPI, list[dict[str, Any]]]:
     # Recorded when send_telemetry queues the event, so events raised after the
     # response (the exception middleware) are never missed.
     monkeypatch.setattr(utils._telemetry_sender, "enqueue", payloads.append)
-    monkeypatch.setattr(auth_module, "get_user", get_user)
+    monkeypatch.setattr(auth_module, "get_signed_in_user", get_user)
 
     app = FastAPI()
     app.dependency_overrides[auth_module._auth_dependency] = lambda: user

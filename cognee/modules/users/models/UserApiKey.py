@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, Uuid
+from sqlalchemy import DateTime, ForeignKey, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from cognee.infrastructure.databases.relational.ModelBase import Base
@@ -24,3 +24,10 @@ class UserApiKey(Base):
     # Touched on successful API-key auth, throttled (see UserManager.get_by_token);
     # gives "last seen" per key even for clients that never create sessions.
     last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # What the key is limited to. NULL is no limit: it works in the team its holder works in at
+    # the time, may do what they may, and does not expire.
+    tenant_id: Mapped[UUID | None] = mapped_column(
+        Uuid, ForeignKey("tenants.id", ondelete="CASCADE"), nullable=True
+    )
+    access: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

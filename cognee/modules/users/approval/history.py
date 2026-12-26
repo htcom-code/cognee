@@ -44,6 +44,12 @@ Action = Literal[
     "own_keys_off",
     "key_issued",
     "key_revoked",
+    "connection_requested",
+    "connection_approved",
+    "connection_rejected",
+    "connection_withdrawn",
+    "connection_made",
+    "connection_ended",
 ]
 
 

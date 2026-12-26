@@ -6,6 +6,7 @@ from sqlalchemy.orm import selectinload
 from cognee.infrastructure.databases.exceptions import EntityNotFoundError
 from cognee.infrastructure.databases.relational import get_relational_engine
 
+from ..connections.credential import work_in_own_team
 from ..models import User
 
 
@@ -25,3 +26,10 @@ async def get_user(user_id: UUID):
             raise EntityNotFoundError(message=f"Could not find user: {user_id}")
 
         return user
+
+
+async def get_signed_in_user(user_id: UUID) -> User:
+    """The user of the current request, in the team its connection is for."""
+    user = await get_user(user_id)
+    work_in_own_team(user)
+    return user

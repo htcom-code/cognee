@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import select
 
 from cognee.infrastructure.databases.relational import get_relational_engine
+from cognee.modules.users.connections.credential import ConnectionLimitError, current_credential
 from cognee.modules.users.exceptions import CapabilityDeniedError, PermissionDeniedError
 from cognee.modules.users.models import User, UserTenant
 from cognee.modules.users.permissions.permission_types import MANAGE_USERS
@@ -26,6 +27,11 @@ class AccessLimitedError(PermissionDeniedError):
     """The person's limit in the team, or that of their AI tools, does not allow this."""
 
     def __init__(self, level: AccessLevel):
+        credential = current_credential.get()
+        if credential is not None and credential.access == "read" and level == "read":
+            limit = "This connection may only read. Its person can make another one in the web UI."
+            super().__init__(message=limit)
+            return
         if via_mcp.get():
             limit = (
                 "MCP is switched off for you in this team."
@@ -130,6 +136,9 @@ async def get_content_level(user: User, tenant_id: UUID | None) -> AccessLevel:
     level: AccessLevel = "write"
     if access == "read" and (is_system(user) or not await is_team_manager(person_id, tenant_id)):
         level = "read"
+    credential = current_credential.get()
+    if credential is not None and credential.access == "read":
+        level = "read"
     if not via_mcp.get():
         return level
     return min(level, await _get_mcp_scope(tenant_id, mcp_scope, mcp_admin), key=_ORDER.index)
@@ -166,7 +175,13 @@ async def require_managing_request(
     Raises:
         CapabilityDeniedError: The requester is an agent or a system account.
         McpAdminScopeError: The request comes through MCP without the admin scope.
+        ConnectionLimitError: The connection may only read, or is for another team.
     """
+    credential = current_credential.get()
+    if credential is not None and (
+        credential.access == "read" or credential.tenant_id not in (None, tenant_id)
+    ):
+        raise ConnectionLimitError("This connection cannot manage this team.")
     async with get_relational_engine().get_async_session() as session:
         requester = (
             await session.execute(

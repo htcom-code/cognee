@@ -1,0 +1,281 @@
+[
+  {
+    "name": "recall",
+    "needs": "read",
+    "does": {"en": "Searches the datasets and answers from them.", "ko": "데이터셋을 검색하고 그 내용으로 답합니다."},
+    "inputs": [
+      {"name": "query", "required": true, "about": {"en": "The question, or what to look for", "ko": "질문 또는 찾을 내용"}},
+      {"name": "dataset_ids", "required": false, "about": {"en": "Where to search. Everywhere when left out", "ko": "검색할 데이터셋. 비우면 전부"}},
+      {"name": "top_k", "required": false, "about": {"en": "How many results at most", "ko": "최대 결과 개수"}},
+      {"name": "scope", "required": false, "about": {"en": "What to search: the graph, conversations, code or all", "ko": "검색할 곳: 그래프, 대화, 코드 또는 전부"}},
+      {"name": "session_id", "required": false, "about": {"en": "Looks in this conversation first", "ko": "이 대화에서 먼저 찾습니다"}},
+      {"name": "only_context", "required": false, "about": {"en": "Returns what was found, without an answer", "ko": "답을 쓰지 않고 찾은 내용만 돌려줍니다"}},
+      {"name": "include_references", "required": false, "about": {"en": "Also shows the ids that deleting one document needs", "ko": "문서 하나를 지울 때 필요한 id도 보여 줍니다"}},
+      {"name": "search_type", "required": false, "about": {"en": "A certain way to search. Chosen automatically when left out", "ko": "검색 방식. 비우면 자동으로 고릅니다"}},
+      {"name": "system_prompt", "required": false, "about": {"en": "Instructions for writing the answer", "ko": "답을 쓰는 방법에 대한 지시"}},
+      {"name": "code_query", "required": false, "about": {"en": "A structured search in code", "ko": "코드를 찾는 구조화된 검색"}},
+      {"name": "retriever_specific_config", "required": false, "about": {"en": "Fine settings of the way to search", "ko": "검색 방식의 세부 설정"}}
+    ]
+  },
+  {
+    "name": "code_search",
+    "needs": "read",
+    "does": {"en": "Searches indexed code: where something is defined, used or depends on.", "ko": "색인한 코드를 검색합니다. 어디에 정의되고 쓰이는지, 무엇에 의존하는지 찾습니다."},
+    "inputs": [
+      {"name": "operation", "required": true, "about": {"en": "What to do, such as search, explore or find_path", "ko": "할 일. 예: search, explore, find_path"}},
+      {"name": "arguments", "required": false, "about": {"en": "What the operation needs", "ko": "그 일에 필요한 값"}},
+      {"name": "query", "required": false, "about": {"en": "The text or question", "ko": "찾을 글 또는 질문"}},
+      {"name": "top_k", "required": false, "about": {"en": "How many results at most", "ko": "최대 결과 개수"}},
+      {"name": "dataset_ids", "required": false, "about": {"en": "Where to search. Everywhere when left out", "ko": "검색할 데이터셋. 비우면 전부"}}
+    ]
+  },
+  {
+    "name": "list_datasets",
+    "needs": "read",
+    "does": {"en": "Lists the datasets you can use.", "ko": "쓸 수 있는 데이터셋을 보여 줍니다."},
+    "inputs": []
+  },
+  {
+    "name": "cognify_status",
+    "needs": "read",
+    "does": {"en": "Shows how far adding documents in the background has come.", "ko": "백그라운드로 문서를 넣는 작업이 어디까지 됐는지 보여 줍니다."},
+    "inputs": [
+      {"name": "dataset_id", "required": false, "about": {"en": "The dataset the documents went to", "ko": "문서를 넣은 데이터셋"}},
+      {"name": "pipelines", "required": false, "about": {"en": "Only these steps of the work", "ko": "이 단계의 작업만"}}
+    ]
+  },
+  {
+    "name": "list_sessions",
+    "needs": "read",
+    "does": {"en": "Lists your earlier conversations, the latest first.", "ko": "지난 대화를 최근 것부터 보여 줍니다."},
+    "inputs": [
+      {"name": "time_range", "required": false, "about": {"en": "The last day, week or month, or all. A week when left out", "ko": "최근 하루, 한 주, 한 달 또는 전부. 비우면 한 주"}},
+      {"name": "status", "required": false, "about": {"en": "Only running, completed, failed or abandoned ones", "ko": "진행 중, 끝남, 실패, 중단 중 하나만"}},
+      {"name": "limit", "required": false, "about": {"en": "How many at a time, 20 when left out", "ko": "한 번에 볼 개수. 비우면 20개"}},
+      {"name": "offset", "required": false, "about": {"en": "How many to skip, for the next page", "ko": "건너뛸 개수. 다음 쪽을 볼 때"}}
+    ]
+  },
+  {
+    "name": "get_session",
+    "needs": "read",
+    "does": {"en": "Shows one earlier conversation.", "ko": "지난 대화 하나를 보여 줍니다."},
+    "inputs": [
+      {"name": "session_id", "required": true, "about": {"en": "Which one, from list_sessions", "ko": "볼 대화. list_sessions 에 나오는 id"}},
+      {"name": "last_n", "required": false, "about": {"en": "How many of the latest turns, 10 when left out", "ko": "최근 몇 번의 문답을 볼지. 비우면 10번"}}
+    ]
+  },
+  {
+    "name": "list_teams",
+    "needs": "read",
+    "does": {"en": "Lists the teams you are in.", "ko": "속한 팀을 보여 줍니다."},
+    "inputs": []
+  },
+  {
+    "name": "select_team",
+    "needs": "read",
+    "does": {"en": "Switches the team you work in. A connection made for one team stays in it.", "ko": "일하는 팀을 바꿉니다. 팀 하나에 묶인 연결은 그 팀에 남습니다."},
+    "inputs": [
+      {"name": "team_id", "required": true, "about": {"en": "Which team, from list_teams", "ko": "바꿀 팀. list_teams 에 나오는 id"}}
+    ]
+  },
+  {
+    "name": "remember",
+    "needs": "write",
+    "does": {"en": "Adds text or a file to a dataset.", "ko": "글이나 파일을 데이터셋에 넣습니다."},
+    "inputs": [
+      {"name": "data", "required": false, "about": {"en": "The text. Leave it out for a file", "ko": "넣을 글. 파일을 넣을 때는 비웁니다"}},
+      {"name": "filename", "required": false, "about": {"en": "The name of the file", "ko": "파일 이름"}},
+      {"name": "content_base64", "required": false, "about": {"en": "The content of the file, encoded", "ko": "인코딩한 파일 내용"}},
+      {"name": "dataset_id", "required": false, "about": {"en": "Where to put it", "ko": "넣을 데이터셋"}},
+      {"name": "session_id", "required": false, "about": {"en": "Keeps it in this conversation", "ko": "이 대화에 저장합니다"}},
+      {"name": "node_set", "required": false, "about": {"en": "Names to file it under", "ko": "분류할 이름"}},
+      {"name": "background", "required": false, "about": {"en": "Does not wait until the work is done", "ko": "작업이 끝날 때까지 기다리지 않습니다"}},
+      {"name": "custom_prompt", "required": false, "about": {"en": "What to pay attention to in the text", "ko": "글에서 무엇을 눈여겨볼지"}},
+      {"name": "ontology_key", "required": false, "about": {"en": "An uploaded vocabulary to follow", "ko": "따를 용어 체계(미리 올린 것)"}},
+      {"name": "self_improvement", "required": false, "about": {"en": "Improves the dataset afterwards. On when left out", "ko": "넣은 뒤 데이터셋을 다듬습니다. 비우면 켜짐"}}
+    ]
+  },
+  {
+    "name": "improve",
+    "needs": "write",
+    "does": {"en": "Tidies a dataset and takes in what was learned in conversations.", "ko": "데이터셋을 다듬고, 대화에서 배운 것을 넣습니다."},
+    "inputs": [
+      {"name": "dataset_id", "required": false, "about": {"en": "Which one", "ko": "다듬을 데이터셋"}},
+      {"name": "session_ids", "required": false, "about": {"en": "The conversations to learn from", "ko": "배울 대화"}},
+      {"name": "build_global_context_index", "required": false, "about": {"en": "Also prepares an overview of everything", "ko": "전체를 요약한 색인도 만듭니다"}},
+      {"name": "build_truth_subspace", "required": false, "about": {"en": "Also weighs what the conversations agree on", "ko": "대화에서 확인된 사실도 따로 정리합니다"}},
+      {"name": "run_in_background", "required": false, "about": {"en": "Does not wait until the work is done", "ko": "작업이 끝날 때까지 기다리지 않습니다"}}
+    ]
+  },
+  {
+    "name": "forget",
+    "needs": "write",
+    "does": {"en": "Deletes documents, a whole dataset or a conversation. This cannot be undone.", "ko": "문서, 데이터셋 전체 또는 대화를 지웁니다. 되돌릴 수 없습니다."},
+    "inputs": [
+      {"name": "dataset_id", "required": false, "about": {"en": "What to delete, or to delete from", "ko": "지울 데이터셋, 또는 문서가 있는 데이터셋"}},
+      {"name": "data_id", "required": false, "about": {"en": "One document only", "ko": "문서 하나만 지울 때"}},
+      {"name": "session_id", "required": false, "about": {"en": "One conversation only", "ko": "대화 하나만 지울 때"}},
+      {"name": "clean_history", "required": false, "about": {"en": "Also deletes your earlier searches", "ko": "내 검색 기록도 지웁니다"}},
+      {"name": "everything", "required": false, "about": {"en": "All of your data", "ko": "내 데이터를 모두 지울 때"}}
+    ]
+  },
+  {
+    "name": "create_dataset",
+    "needs": "write",
+    "does": {"en": "Creates an empty dataset that you own.", "ko": "내가 소유하는 빈 데이터셋을 만듭니다."},
+    "inputs": [
+      {"name": "name", "required": true, "about": {"en": "Its name", "ko": "이름"}}
+    ]
+  },
+  {
+    "name": "unshare_dataset",
+    "needs": "write",
+    "does": {"en": "Stops sharing a dataset with the team.", "ko": "데이터셋을 팀에 공유하던 것을 멈춥니다."},
+    "inputs": [
+      {"name": "dataset_id", "required": true, "about": {"en": "Which one", "ko": "공유를 멈출 데이터셋"}}
+    ]
+  },
+  {
+    "name": "create_session",
+    "needs": "write",
+    "does": {"en": "Starts a new conversation to remember.", "ko": "기억할 새 대화를 시작합니다."},
+    "inputs": []
+  },
+  {
+    "name": "remember_turn",
+    "needs": "write",
+    "does": {"en": "Keeps a question and its answer in a conversation.", "ko": "질문과 답을 대화에 저장합니다."},
+    "inputs": [
+      {"name": "session_id", "required": true, "about": {"en": "The conversation", "ko": "저장할 대화"}},
+      {"name": "question", "required": true, "about": {"en": "What was asked", "ko": "질문"}},
+      {"name": "answer", "required": true, "about": {"en": "What was answered", "ko": "답"}},
+      {"name": "context", "required": false, "about": {"en": "What the answer is based on", "ko": "답의 근거"}},
+      {"name": "node_set", "required": false, "about": {"en": "Names to file it under", "ko": "분류할 이름"}},
+      {"name": "dataset_id", "required": false, "about": {"en": "The dataset the conversation belongs to", "ko": "대화가 속한 데이터셋"}}
+    ]
+  },
+  {
+    "name": "add_feedback",
+    "needs": "write",
+    "does": {"en": "Rates an answer, so that later ones get better.", "ko": "답을 평가해 다음 답이 나아지게 합니다."},
+    "inputs": [
+      {"name": "session_id", "required": true, "about": {"en": "The conversation", "ko": "답이 있는 대화"}},
+      {"name": "qa_id", "required": true, "about": {"en": "The answer, from get_session", "ko": "평가할 답. get_session 에 나오는 id"}},
+      {"name": "score", "required": true, "about": {"en": "From 1, the worst, to 5", "ko": "1(가장 나쁨)부터 5까지"}},
+      {"name": "comment", "required": false, "about": {"en": "What was right or wrong", "ko": "맞거나 틀린 점"}}
+    ]
+  },
+  {
+    "name": "share_dataset",
+    "needs": "manage",
+    "does": {"en": "Shares a dataset with the whole team.", "ko": "데이터셋을 팀 전체에 공유합니다."},
+    "inputs": [
+      {"name": "dataset_id", "required": true, "about": {"en": "Which one", "ko": "공유할 데이터셋"}},
+      {"name": "access", "required": true, "about": {"en": "View or edit", "ko": "보기 또는 편집"}}
+    ]
+  },
+  {
+    "name": "list_team_members",
+    "needs": "manage",
+    "does": {"en": "Lists who is in the team.", "ko": "팀에 있는 사람을 보여 줍니다."},
+    "inputs": []
+  },
+  {
+    "name": "add_team_member",
+    "needs": "manage",
+    "does": {"en": "Adds a person to the team.", "ko": "팀에 사람을 넣습니다."},
+    "inputs": [
+      {"name": "email", "required": true, "about": {"en": "The person's e-mail address", "ko": "그 사람의 이메일"}}
+    ]
+  },
+  {
+    "name": "remove_team_member",
+    "needs": "manage",
+    "does": {"en": "Removes a person from the team.", "ko": "팀에서 사람을 뺍니다."},
+    "inputs": [
+      {"name": "email", "required": true, "about": {"en": "The person's e-mail address", "ko": "그 사람의 이메일"}}
+    ]
+  },
+  {
+    "name": "list_join_requests",
+    "needs": "manage",
+    "does": {"en": "Lists who asks to join the team.", "ko": "팀에 들어오려는 요청을 보여 줍니다."},
+    "inputs": []
+  },
+  {
+    "name": "approve_join_request",
+    "needs": "manage",
+    "does": {"en": "Lets a person who asked into the team.", "ko": "요청한 사람을 팀에 넣습니다."},
+    "inputs": [
+      {"name": "email", "required": true, "about": {"en": "The person's e-mail address", "ko": "그 사람의 이메일"}},
+      {"name": "access", "required": true, "about": {"en": "What they may do: read or write", "ko": "할 수 있는 일: 읽기 또는 쓰기"}},
+      {"name": "reason", "required": false, "about": {"en": "Shown to the person", "ko": "본인에게 보일 이유"}}
+    ]
+  },
+  {
+    "name": "reject_join_request",
+    "needs": "manage",
+    "does": {"en": "Rejects a request to join the team.", "ko": "팀에 들어오려는 요청을 거절합니다."},
+    "inputs": [
+      {"name": "email", "required": true, "about": {"en": "The person's e-mail address", "ko": "그 사람의 이메일"}},
+      {"name": "reason", "required": false, "about": {"en": "Shown to the person", "ko": "본인에게 보일 이유"}}
+    ]
+  },
+  {
+    "name": "list_account_requests",
+    "needs": "manage",
+    "does": {"en": "Lists the new accounts that wait for approval.", "ko": "승인을 기다리는 새 계정을 보여 줍니다."},
+    "inputs": []
+  },
+  {
+    "name": "approve_account",
+    "needs": "manage",
+    "does": {"en": "Approves a new account on this server.", "ko": "이 서버의 새 계정을 승인합니다."},
+    "inputs": [
+      {"name": "email", "required": true, "about": {"en": "The person's e-mail address", "ko": "그 사람의 이메일"}},
+      {"name": "reason", "required": false, "about": {"en": "Shown to the person", "ko": "본인에게 보일 이유"}}
+    ]
+  },
+  {
+    "name": "reject_account",
+    "needs": "manage",
+    "does": {"en": "Rejects a new account.", "ko": "새 계정을 거절합니다."},
+    "inputs": [
+      {"name": "email", "required": true, "about": {"en": "The person's e-mail address", "ko": "그 사람의 이메일"}},
+      {"name": "reason", "required": false, "about": {"en": "Shown to the person", "ko": "본인에게 보일 이유"}}
+    ]
+  },
+  {
+    "name": "list_system_accounts",
+    "needs": "manage",
+    "does": {"en": "Lists the system accounts and their keys.", "ko": "시스템 계정과 그 키를 보여 줍니다."},
+    "inputs": []
+  },
+  {
+    "name": "create_system_account",
+    "needs": "manage",
+    "does": {"en": "Creates an account for a program, in the current team.", "ko": "지금 팀에 프로그램용 계정을 만듭니다."},
+    "inputs": [
+      {"name": "name", "required": true, "about": {"en": "Its name", "ko": "이름"}},
+      {"name": "access", "required": true, "about": {"en": "What it may do: read or write", "ko": "할 수 있는 일: 읽기 또는 쓰기"}}
+    ]
+  },
+  {
+    "name": "issue_system_account_key",
+    "needs": "manage",
+    "does": {"en": "Issues a key for a system account.", "ko": "시스템 계정의 키를 발급합니다."},
+    "inputs": [
+      {"name": "account", "required": true, "about": {"en": "Which account", "ko": "발급할 계정"}},
+      {"name": "key_name", "required": false, "about": {"en": "The name of the key", "ko": "키 이름"}}
+    ]
+  },
+  {
+    "name": "revoke_system_account_key",
+    "needs": "manage",
+    "does": {"en": "Ends a key of a system account.", "ko": "시스템 계정의 키를 끊습니다."},
+    "inputs": [
+      {"name": "account", "required": true, "about": {"en": "Which account", "ko": "키가 있는 계정"}},
+      {"name": "key_id", "required": true, "about": {"en": "Which key, from list_system_accounts", "ko": "끊을 키. list_system_accounts 에 나오는 id"}}
+    ]
+  }
+]

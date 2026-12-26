@@ -20,6 +20,12 @@ from cognee.modules.users.models.UserApiKey import UserApiKey
 
 from .approval.config import account_approval_enabled
 from .authentication.get_auth_secret import get_auth_secret
+from .connections.credential import (
+    Credential,
+    current_credential,
+    is_past,
+    require_unlimited_credential,
+)
 from .get_user_db import get_user_db
 from .models import User
 from .system_accounts.kind import is_system
@@ -97,7 +103,10 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
         So is a change of the email or password a person makes to their own account when it
         logs in with a provider. Somebody could otherwise take the address of a colleague
         who has not logged in yet, whose first login would then open this account.
+
+        A key or an AI tool with limits changes nobody's account: it would outgrow them.
         """
+        require_unlimited_credential()
         if is_system(user):
             raise HTTPException(
                 status_code=403, detail="A system account is changed by server administrators."
@@ -221,7 +230,7 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
                 await session.execute(select(UserApiKey).filter_by(api_key=prepared_api_key))
             ).scalar()
 
-            if user_api_key is None:
+            if user_api_key is None or is_past(user_api_key.expires_at):
                 return None
 
             user = (await session.execute(select(User).filter_by(id=user_api_key.user_id))).scalar()
@@ -232,6 +241,16 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
                     return None
                 if not came_from_mcp and not user.api_access:
                     raise HTTPException(status_code=403, detail=MCP_ONLY)
+
+            current_credential.set(
+                Credential(
+                    user_api_key.id,
+                    user_api_key.tenant_id,
+                    user_api_key.access,
+                    is_limited=(user_api_key.tenant_id or user_api_key.access) is not None
+                    or user_api_key.expires_at is not None,
+                )
+            )
 
             # Best-effort "last seen" tracking on the key, throttled to one
             # write per API_KEY_LAST_USED_WRITE_INTERVAL. Reuses the already

@@ -322,7 +322,7 @@ async def test_get_authenticated_user_binds_the_trace_owner(monkeypatch):
     async def fake_get_user(_user_id):
         return user
 
-    monkeypatch.setattr(auth_module, "get_user", fake_get_user)
+    monkeypatch.setattr(auth_module, "get_signed_in_user", fake_get_user)
 
     async def run():
         await auth_module.get_authenticated_user(user=user)

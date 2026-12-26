@@ -5,7 +5,7 @@ import { useApp } from "./context";
 export function SettingsPage({ administers }: { administers: boolean }) {
   const t = useTranslations("settings");
   const { Link } = useApp();
-  const pages = [{ id: "profile" as const, href: "/settings/profile" }, ...(administers ? [{ id: "accounts" as const, href: "/settings/accounts" }, { id: "login" as const, href: "/settings/login" }] : [])];
+  const pages = [{ id: "profile" as const, href: "/settings/profile" }, ...(administers ? [{ id: "accounts" as const, href: "/settings/accounts" }, { id: "login" as const, href: "/settings/login" }, { id: "mail" as const, href: "/settings/mail" }, { id: "notify" as const, href: "/settings/notifications" }, { id: "records" as const, href: "/settings/records" }] : [])];
   return (
     <div className="mx-auto grid max-w-2xl gap-5">
       <h1 className="text-title">{t("title")}</h1>

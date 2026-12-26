@@ -61,7 +61,8 @@ def _manager_with_get_spy():
 async def test_valid_key_resolves_user_in_one_session_without_self_get():
     user_id = uuid4()
     user = SimpleNamespace(id=user_id, is_active=True)
-    session = _FakeSession([_result(SimpleNamespace(user_id=user_id)), _result(user)])
+    key = SimpleNamespace(id=uuid4(), user_id=user_id, tenant_id=None, access=None, expires_at=None)
+    session = _FakeSession([_result(key), _result(user)])
     engine = _engine_yielding(session)
     manager = _manager_with_get_spy()
 

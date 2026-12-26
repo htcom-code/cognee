@@ -18,6 +18,7 @@ unrevocable tokens in circulation.
 
 import hashlib
 import hmac
+from uuid import UUID
 
 import jwt
 from fastapi_users import exceptions, models
@@ -31,6 +32,8 @@ from cognee.shared.logging_utils import get_logger
 logger = get_logger()
 
 PASSWORD_FINGERPRINT_CLAIM = "pwd"
+# The connection of an AI tool the token was made for. A login of the web UI has none.
+CONNECTION_CLAIM = "con"
 
 
 def password_fingerprint(secret: str, hashed_password: str | None) -> str:
@@ -50,12 +53,14 @@ class PasswordBoundJWTStrategy(JWTStrategy[models.UP, models.ID]):
             key = key.get_secret_value()
         return password_fingerprint(key, hashed_password)
 
-    async def write_token(self, user: models.UP) -> str:
+    async def write_token(self, user: models.UP, connection_id: UUID | None = None) -> str:
         data = {
             "sub": str(user.id),
             "aud": self.token_audience,
             PASSWORD_FINGERPRINT_CLAIM: self._password_fingerprint(user.hashed_password),
         }
+        if connection_id is not None:
+            data[CONNECTION_CLAIM] = str(connection_id)
         return generate_jwt(data, self.encode_key, self.lifetime_seconds, algorithm=self.algorithm)
 
     async def read_token(
@@ -96,4 +101,12 @@ class PasswordBoundJWTStrategy(JWTStrategy[models.UP, models.ID]):
             )
             return None
         # A system account has keys and no login, wherever a token for one came from.
-        return None if getattr(user, "kind", None) is not None else user
+        if getattr(user, "kind", None) is not None:
+            return None
+        connection_id = data.get(CONNECTION_CLAIM)
+        if connection_id is not None:
+            from cognee.modules.users.connections.browser import accept_connection
+
+            if not await accept_connection(UUID(connection_id), user.id):
+                return None
+        return user

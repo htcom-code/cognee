@@ -60,6 +60,7 @@ async def get_calls(
     source: str | None = None,
     success: bool | None = None,
     user_id: UUID | None = None,
+    connection_id: UUID | None = None,
     limit: int = 50,
     offset: int = 0,
 ) -> dict[str, Any]:
@@ -86,6 +87,8 @@ async def get_calls(
         conditions.append(CallLog.success.is_(success))
     if user_id is not None:
         conditions.append(CallLog.user_id == user_id)
+    if connection_id is not None:
+        conditions.append(CallLog.connection_id == connection_id)
     where = and_(*conditions)
 
     async with get_relational_engine().get_async_session() as session:
