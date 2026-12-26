@@ -25,6 +25,7 @@ from cognee.modules.data.methods import (
     get_datasets_by_name,
     get_datasets_graph_counts,
 )
+from cognee.modules.data.methods.check_dataset_name import check_dataset_name
 from cognee.modules.data.methods.create_authorized_dataset import create_authorized_dataset
 from cognee.modules.graph.methods import get_formatted_graph_data
 from cognee.modules.graph.rdf.sparql import (
@@ -561,6 +562,7 @@ def get_datasets_router() -> APIRouter:
         - **owner_id**: ID of the dataset owner
 
         ## Error Codes
+        - **400 Bad Request**: The name has a space or a dot (`code` is `invalid_name`)
         - **500 Internal Server Error**: Error creating dataset
         """
         send_telemetry(
@@ -578,9 +580,12 @@ def get_datasets_router() -> APIRouter:
             if datasets:
                 return datasets[0]
 
+            check_dataset_name(dataset_data.name)
             dataset = await create_authorized_dataset(dataset_data.name, user)
 
             return dataset
+        except CogneeApiError:
+            raise
         except Exception as error:
             # Same as get_datasets: diagnostics stay server-side.
             logger.exception("Error creating dataset")

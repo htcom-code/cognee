@@ -102,8 +102,10 @@ Subcommands:
             from cognee.cli.user_resolution import resolve_cli_user
             from cognee.infrastructure.databases.relational import get_relational_engine
             from cognee.modules.data.methods import create_dataset, get_datasets_by_name
+            from cognee.modules.data.methods.check_dataset_name import check_dataset_name
             from cognee.modules.users.permissions.methods import give_permission_on_dataset
 
+            check_dataset_name(args.name)
             user = await resolve_cli_user(getattr(args, "user_id", None))
             existing = await get_datasets_by_name([args.name], user.id)
             if existing:
