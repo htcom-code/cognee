@@ -1,4 +1,4 @@
-import type { DatasetTab } from "@cognee-ui/screens";
+import type { DatasetTab, Returned } from "@cognee-ui/screens";
 
 // As DATASET_TABS of the screen, which is a module for the browser and has no values on the server.
 const TABS = ["documents", "topics", "method"] as const satisfies readonly DatasetTab[];
@@ -21,4 +21,17 @@ export function graphPlace([datasetId, thingId, ...more]: string[]): { datasetId
 export function skillPlace([datasetId, skillId, ...more]: string[]): { datasetId: string; skillId: string } | null | undefined {
   if (datasetId === undefined) return null;
   return skillId === undefined || more.length > 0 ? undefined : { datasetId, skillId };
+}
+
+/** The account an address below /sources names: `<provider>/<account>`. Undefined when it names nothing, and null for the list. */
+export function sourcePlace([provider, sourceId, ...more]: string[]): string | null | undefined {
+  if (provider === undefined) return null;
+  return sourceId === undefined || more.length > 0 ? undefined : sourceId;
+}
+
+/** What the server put into the address after a service did not connect: `?refused=<provider>` or `?failed=<provider>`. */
+export function returnedFrom(said: Pick<URLSearchParams, "get">): Returned | null {
+  const refused = said.get("refused"), failed = said.get("failed");
+  if (refused) return { provider: refused, outcome: "refused" };
+  return failed ? { provider: failed, outcome: "failed" } : null;
 }
