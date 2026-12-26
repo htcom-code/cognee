@@ -19,7 +19,7 @@ class TeamPlaceDTO(InDTO):
 
 
 class ApproveDTO(ReasonDTO):
-    seen: Literal["waiting", "rejected"] = "waiting"
+    seen: Literal["waiting", "rejected", "approved"] = "waiting"
     teams: list[TeamPlaceDTO] = Field(
         default=[], description="The teams the person is added to with the approval."
     )
@@ -93,7 +93,8 @@ def get_accounts_router() -> APIRouter:
         nothing.
 
         ## Request Parameters
-        - **seen** (str): The state the caller decided about, "waiting" or "rejected"
+        - **seen** (str): The state the caller decided about, "waiting" or "rejected". With
+          "approved" the account stays as it is and only gets the teams
         - **reason** (Optional[str]): Shown to the person and kept in the history
         - **teams**: The teams of the server the person is in afterwards, and what they may do
           in each. In one they were in before, nothing changes

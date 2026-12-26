@@ -500,6 +500,23 @@ def test_an_approval_puts_the_person_in_teams(client, world):
     assert person("GET", ACCOUNT).json()["team_id"] in (team, own)
 
 
+def test_an_approved_account_is_put_in_teams_later(client, world):
+    decide = _as(client, world.administrator)
+    path = f"{ACCOUNTS}/{world.teamless.id}/approve"
+    before = _actions(client, user_id=world.teamless.id)
+    later = {"seen": "approved", "teams": [{"teamId": str(world.team_id)}]}
+    assert decide("POST", path, json=later).status_code == 200
+    # It was not approved a second time.
+    assert _actions(client, user_id=world.teamless.id) == [*before, "member_added"]
+    account = _as(client, world.teamless)("GET", ACCOUNT).json()
+    assert (account["status"], account["team_id"]) == ("approved", str(world.team_id))
+
+    waiting = f"{ACCOUNTS}/{world.waiting.id}/approve"
+    assert decide("POST", waiting, json=later).status_code == 409
+    assert _state(client, world.waiting) == (False, "waiting")
+    assert _as(client, world.waiting)("GET", ACCOUNT).json()["since"]
+
+
 def test_somebody_added_to_their_first_team_works_in_it(client, world):
     add = _as(client, world.owner)
     path = f"/api/v1/permissions/users/{world.teamless.id}/tenants"

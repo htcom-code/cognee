@@ -34,6 +34,7 @@ def get_account_router() -> APIRouter:
         - **id**, **email**: The account
         - **kind** (str): "person", "agent" or "system", and **name** of a system account
         - **status** (str): "approved", "waiting" or "rejected"
+        - **since** (Optional[datetime]): When it came to this state
         - **reason** (Optional[str]): What the administrator wrote with the last decision
         - **approval_required** (bool): Whether this server approves accounts and takes requests
           to join teams (`ACCOUNT_APPROVAL`). There is then nothing to use outside of a team
@@ -51,7 +52,7 @@ def get_account_router() -> APIRouter:
         - **401 Unauthorized**: Not signed in, or an account that was switched off
         """
         from cognee.modules.call_log.methods import get_first_uses
-        from cognee.modules.users.approval.accounts import count_waiting_accounts, get_last_reason
+        from cognee.modules.users.approval.accounts import count_waiting_accounts, get_own_state
         from cognee.modules.users.approval.administrators import is_administrator
         from cognee.modules.users.approval.config import account_approval_enabled
         from cognee.modules.users.approval.team_requests import count_team_requests
@@ -72,7 +73,7 @@ def get_account_router() -> APIRouter:
             "kind": account_kind(user),
             "name": user.name,
             "status": user.account_status or "approved",
-            "reason": await get_last_reason(user) if enabled else None,
+            **(await get_own_state(user) if enabled else {"since": None, "reason": None}),
             "approval_required": enabled,
             "team_id": user.tenant_id if user.is_active else None,
             "is_administrator": administrator,

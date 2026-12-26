@@ -51,11 +51,15 @@ async def _latest_events(session: AsyncSession, user_ids: list[UUID]) -> dict[UU
     return {event.user_id: event for event in events}
 
 
-async def get_last_reason(user: User) -> str | None:
-    """What the administrator wrote with the decision an account is in, or None."""
+async def get_own_state(user: User) -> dict[str, Any]:
+    """Since when the account is in its state, and what the administrator wrote with it."""
     async with get_relational_engine().get_async_session() as session:
         event = (await _latest_events(session, [user.id])).get(user.id)
-    return event.reason if event is not None and event.action != "account_requested" else None
+    decided = event is not None and event.action != "account_requested"
+    return {
+        "since": event.created_at if event else None,
+        "reason": event.reason if decided else None,
+    }
 
 
 async def count_waiting_accounts() -> int:
@@ -175,6 +179,26 @@ async def _put_in_teams(
             )
 
 
+async def _get_account(session: AsyncSession, user_id: UUID, seen: str | None) -> User:
+    """The account, while it is in the state the administrator saw. None is approved."""
+    user = await session.get(User, user_id)
+    if user is None or user.parent_user_id is not None:
+        raise EntityNotFoundError(message="There is no account with this id.")
+    # An account switched off in another way is not in a state of ours.
+    if user.account_status != seen or (seen is None and not user.is_active):
+        raise RequestConflictError("Somebody else has decided about this account already.")
+    return user
+
+
+async def _add_places(user_id: UUID, requester: User, places: list[TeamPlace]) -> None:
+    async with get_relational_engine().get_async_session() as session:
+        await lock_accounts(session)
+        user = await _get_account(session, user_id, None)
+        note_call(target=user.email)
+        await _put_in_teams(session, user_id, places, requester)
+        await session.commit()
+
+
 async def _change(
     user_id: UUID,
     requester: User,
@@ -188,12 +212,7 @@ async def _change(
     """Move an account from the state the administrator saw to the next one, once."""
     async with get_relational_engine().get_async_session() as session:
         await lock_accounts(session)
-        user = await session.get(User, user_id)
-        if user is None or user.parent_user_id is not None:
-            raise EntityNotFoundError(message="There is no account with this id.")
-        # An account switched off in another way is not in a state of ours.
-        if user.account_status != seen or (seen is None and not user.is_active):
-            raise RequestConflictError("Somebody else has decided about this account already.")
+        user = await _get_account(session, user_id, seen)
         if status is not None and user.is_superuser:
             await require_another_administrator(session, user_id)
         values: dict[str, Any] = {"account_status": status, "is_active": status is None}
@@ -215,13 +234,13 @@ async def approve_account(
     user_id: UUID,
     requester: User,
     reason: str | None = None,
-    seen: Literal["waiting", "rejected"] = "waiting",
+    seen: Literal["waiting", "rejected", "approved"] = "waiting",
     places: list[TeamPlace] | None = None,
 ) -> None:
     """Let the person in, and into the teams of ``places``: all of it, or nothing.
 
     An administrator of the server picks from all of its teams. ``seen`` is the state they
-    decided about. Requests of the person to other teams stay for those teams to answer.
+    decided about; an account that is "approved" already only gets the teams. Requests of the person to other teams stay for those teams to answer.
 
     Raises:
         PermissionDeniedError: If the requester is no administrator, or makes the person an
@@ -231,6 +250,9 @@ async def approve_account(
     """
     await require_administrator(requester)
     note_call(tenant_id=places[0].tenant_id if places and len(places) == 1 else None)
+    if seen == "approved":
+        await _add_places(user_id, requester, places or [])
+        return
     await _change(
         user_id, requester, "account_approved", reason, seen=seen, status=None, places=places
     )

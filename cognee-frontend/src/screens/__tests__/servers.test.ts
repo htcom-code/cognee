@@ -1,8 +1,10 @@
 import localFetch from "@/modules/instances/localFetch";
 import { HttpError } from "@/services/http/errors";
+import { accountsServer } from "../servers/accounts";
 import { addMembersServer } from "../servers/members";
 import { requestsServer } from "../servers/requests";
 import { shareServer } from "../servers/share";
+import { startServer } from "../servers/start";
 import { teamServer } from "../servers/team";
 
 jest.mock("@/modules/instances/localFetch");
@@ -119,4 +121,60 @@ it("asks for a level, and tells a second request from one that was decided", asy
   expect(await requestsServer.ask("t1", { wanted: { kind: "level", level: "write" }, message: null })).toEqual({ ok: false, problem: "alreadyAsked" });
   expect(sent()).toEqual({ kind: "access", access: "write", message: null });
   expect(await requestsServer.withdraw("t1", "7")).toEqual({ ok: false, problem: "decided" });
+});
+
+const account = { email: "ada@example.com", status: "waiting", since: "2026-12-26T10:00:00Z", reason: null, team_id: null, has_asked: false, has_connected: true };
+
+it("tells somebody who waits which teams they asked, without asking for teams they cannot see", async () => {
+  answer({
+    "GET /v1/account": account, "GET /v1/account/teams": [{ id: "t1", name: "Harbor" }, { id: "t2", name: "Valley" }],
+    "GET /v1/account/team-requests": [{ team_id: "t1", state: "waiting" }, { team_id: "t1", state: "rejected" }, { team_id: "t2", state: "withdrawn" }],
+    "POST /v1/account/team-requests": 409,
+  });
+  expect(await startServer.standing()).toEqual({ ok: true, value: {
+    state: "waiting", askedAt: account.since, reason: null, teams: [],
+    openTeams: [{ id: "t1", name: "Harbor", asked: "waiting" }, { id: "t2", name: "Valley", asked: null }],
+  } });
+  expect(await startServer.askToJoin("t1")).toEqual({ ok: false, problem: "alreadyAsked" });
+});
+
+it("puts the first page together, the newest dataset first", async () => {
+  const dataset = { owner: "mina@example.com", is_yours: false, shared: null, document_count: 3 };
+  answer({
+    "GET /v1/account": { ...account, status: "approved", team_id: "t1" },
+    [`GET ${TEAM}/members`]: { team: { id: "t1", name: "Harbor" }, may_manage: false, may_make_admins: false, members: [
+      { id: "u1", name: "mina@example.com", kind: "person", is_owner: true, is_you: false, access: "admin" },
+      { id: "u9", name: "ada@example.com", kind: "person", is_owner: false, is_you: true, access: "write" },
+    ] },
+    "GET /v1/datasets/overview": { may_create: true, datasets: [
+      { ...dataset, id: "d1", name: "a", permissions: ["read"], updated_at: "2026-12-01T00:00:00Z" },
+      { ...dataset, id: "d2", name: "b", permissions: ["read", "write", "share"], updated_at: "2026-12-02T00:00:00Z" },
+    ] },
+  });
+  expect(await startServer.home("t1")).toMatchObject({ ok: true, value: {
+    team: { name: "Harbor", memberCount: 2, ownerEmail: "mina@example.com" }, level: "write",
+    datasets: [{ id: "d2", level: "edit" }, { id: "d1", level: "view" }], hasAsked: false, hasConnected: true,
+  } });
+});
+
+it("approves the account in the state that was on the screen, with its teams", async () => {
+  const row = { message: null, reason: null, teams: [], requested_teams: [{ id: "t1", name: "Harbor" }] };
+  answer({
+    "GET /v1/accounts": { accounts: [
+      { ...row, id: "a1", email: "a@example.com", status: "inactive", since: null },
+      { ...row, id: "a2", email: "b@example.com", status: "waiting", since: "2026-12-26T10:00:00Z" },
+      { ...row, id: "a3", email: "c@example.com", status: "waiting", since: "2026-12-25T10:00:00Z" },
+      { ...row, id: "a4", email: "d@example.com", status: "approved", since: null },
+    ], teams: [{ id: "t1", name: "Harbor", may_make_admins: true }] },
+    "POST /v1/accounts/a4/approve": {}, "POST /v1/accounts/a2/reject": 409,
+  });
+  const listed = await accountsServer.list();
+  if (!listed.ok) throw new Error(listed.problem);
+  expect(listed.value.accounts.map(({ id, state }) => [id, state])).toEqual([["a3", "waiting"], ["a2", "waiting"], ["a1", "blocked"], ["a4", "approved"]]);
+  expect(listed.value).toMatchObject({ teams: [{ mayMakeAdmins: true }], accounts: [{ wantedTeamIds: ["t1"] }, {}, {}, {}] });
+
+  fetchMock.mockClear();
+  expect((await accountsServer.approve("a4", [{ teamId: "t1", level: "admin" }])).ok).toBe(true);
+  expect(sent()).toEqual({ seen: "approved", teams: [{ teamId: "t1", access: "admin" }] });
+  expect(await accountsServer.reject("a2", "no")).toEqual({ ok: false, problem: "decided" });
 });

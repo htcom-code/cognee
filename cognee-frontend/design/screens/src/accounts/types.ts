@@ -21,8 +21,8 @@ export interface AccountRow {
 export interface Accounts {
   /** Those that wait first, the oldest at the top, then the others by address. */
   accounts: AccountRow[];
-  /** All teams of the server, by name. */
-  teams: { id: string; name: string }[];
+  /** All teams of the server, by name. Only the owner of a team may make somebody its administrator. */
+  teams: { id: string; name: string; mayMakeAdmins: boolean }[];
 }
 
 export type AccountsProblem = "notAllowed" | "decided" | "offline" | "unknown";
