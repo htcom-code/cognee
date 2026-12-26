@@ -8,11 +8,11 @@ export type ProviderProblem = "refused" | "expired" | "notAllowed" | "notVerifie
 
 export interface SignInOptions {
   providers: { id: string; name: string; /** Where the browser goes to start. */ href: string }[];
-  /** @pending People may make an account with an address and a password. */
+  /** People may make an account with an address and a password. */
   signUp: boolean;
   /** An administrator lets new accounts in. */
   needsApproval: boolean;
-  /** @pending The server has no rule for passwords yet. */
+  /** The fewest signs a password may have. */
   passwordLength: number;
   providerProblem: ProviderProblem | null;
 }
@@ -21,17 +21,17 @@ export interface SignInServer {
   options(): Promise<SignInAnswer<SignInOptions>>;
   /** "wrong" never says which of the two it was. */
   signIn(email: string, password: string): Promise<SignInAnswer<null>>;
-  /** @pending Always answers the same, also for an address that has an account: that person gets another mail. */
+  /** Always answers the same, also for an address that has an account: that person gets another mail. */
   signUp(email: string, password: string): Promise<SignInAnswer<null>>;
-  /** @pending Sends the mail to confirm the address again. */
+  /** Sends the mail to confirm the address again. */
   sendAgain(email: string): Promise<SignInAnswer<null>>;
-  /** @pending From the link in the mail. The account waits from here on, or can be used. */
+  /** From the link in the mail. The account waits from here on, or can be used. */
   confirm(token: string): Promise<SignInAnswer<"waits" | "ready">>;
-  /** @pending Always answers the same, for the same reason as signUp. */
+  /** Always answers the same, for the same reason as signUp. */
   askReset(email: string): Promise<SignInAnswer<null>>;
-  /** @pending Whose password the link changes. */
+  /** Whose password the link changes. */
   resetFor(token: string): Promise<SignInAnswer<{ email: string }>>;
-  /** @pending Ends all sessions of the account. The link works once. */
+  /** Ends all sessions of the account. The link works once. */
   reset(token: string, password: string): Promise<SignInAnswer<null>>;
 }
 
@@ -39,6 +39,6 @@ export interface Profile { email: string; /** Without one the person came with a
 
 export interface ProfileServer {
   profile(): Promise<SignInAnswer<Profile>>;
-  /** @pending "wrong" is about the current password. Ends the other sessions. */
+  /** "wrong" is about the current password. Ends the other sessions. */
   changePassword(current: string, next: string): Promise<SignInAnswer<null>>;
 }

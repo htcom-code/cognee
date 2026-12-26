@@ -32,7 +32,7 @@ export type RecordsAnswer<Value> = { ok: true; value: Value } | { ok: false; pro
 /** The newest first. The next page begins after the last id. */
 export interface Page<Row> { rows: Row[]; hasMore: boolean }
 
-/** @pending All of it. For administrators of the server, and with the rows of one team for its owner and admins. */
+/** For administrators of the server, and with the rows of one team for its owner and admins. */
 export interface AuditServer {
   /** `account` is a part of an address or name, of who did it or whom it was about. */
   rows(which: { kind: AuditKind | null; account: string; after: string | null }): Promise<RecordsAnswer<Page<AuditRow>>>;
@@ -64,7 +64,7 @@ export interface CallRow {
   datasets: string[];
   target: string | null;
   durationMs: number;
-  /** Null when it worked. @pending */
+  /** Null when it worked. */
   problem: CallProblem | null;
 }
 export interface Calls extends Page<CallRow> {
@@ -79,7 +79,7 @@ export interface ActivityServer {
 export type Keep = number | null;
 export interface Keeping { log: Keep; calls: Keep; changed: { byEmail: string; at: string } | null }
 
-/** @pending All of it. For administrators of the server. */
+/** For administrators of the server. */
 export interface LogServer {
   /**
    * Of one day, as "2026-12-01". `level` also brings what is worse.

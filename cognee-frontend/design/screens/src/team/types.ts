@@ -14,10 +14,7 @@ export interface Member {
 
 export interface TeamMembers {
   team: { id: string; name: string };
-  /**
-   * The owner first, then by name.
-   * @pending Only those who manage the team can read the members today. Everybody in it needs to see who to ask.
-   */
+  /** The owner first, then by name. Everybody in the team sees them, to know who to ask. */
   members: Member[];
   /** Adds and removes people and sets what they may do. */
   mayManage: boolean;

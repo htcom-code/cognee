@@ -25,9 +25,9 @@ export interface Home {
   level: MemberLevel;
   /** Everything the person can read here, the newest first. */
   datasets: { id: string; name: string; ownerEmail: string; isYours: boolean; level: DatasetLevel; documentCount: number }[];
-  /** @pending They asked at least one question, here or through a tool. */
+  /** They asked at least one question, here or through a tool. */
   hasAsked: boolean;
-  /** @pending At least one tool is connected to their account. */
+  /** At least one tool is connected to their account. */
   hasConnected: boolean;
 }
 
@@ -38,6 +38,6 @@ export interface StartServer {
   askToJoin(teamId: string): Promise<StartAnswer<Standing>>;
   /** For an administrator of the server. They own the team, and work in it from now on. */
   createTeam(name: string): Promise<StartAnswer<Standing>>;
-  /** @pending In one answer. Today it takes several calls. */
+  /** The home page of this team. */
   home(teamId: string): Promise<StartAnswer<Home>>;
 }

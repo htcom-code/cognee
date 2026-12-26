@@ -8,7 +8,6 @@ export type ConnectionProblem = "notAllowed" | "decided" | "gone" | "tooWide" | 
 export type ConnectionAnswer<Value> = { ok: true; value: Value } | { ok: false; problem: ConnectionProblem };
 type Named = { id: string; name: string };
 
-/** @pending The server lists API keys alone, without team, access and expiry. */
 export interface Connection {
   id: string;
   /** Given by the person, and the name of the tool until then. Null for a key from before keys had names. */

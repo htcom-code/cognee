@@ -1858,6 +1858,7 @@
       "gone": "This was deleted or never existed.",
       "wrongKind": "A file of this kind cannot be added. These can: {kinds}",
       "notReadable": "What is in the file cannot be read as an ontology. Please check it.",
+      "noText": "No text was found in the documents you chose. Choose others that have text.",
       "modelFails": "The language model gave no answer. Nothing was changed. Try again in a while.",
       "offline": "The server cannot be reached. Check your internet connection.",
       "unknown": "Something went wrong on the server. Nothing was changed."
