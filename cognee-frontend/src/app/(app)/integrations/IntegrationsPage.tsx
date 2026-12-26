@@ -3,12 +3,11 @@
 import { useTranslations } from "next-intl";
 import type { ReactElement } from "react";
 import { TrackPageView } from "@/modules/analytics";
-import { agentCards } from "@/modules/integrations/agentCards";
 import { automationCards } from "@/modules/integrations/automationCards";
+import AgentsSection from "./partials/AgentsSection";
 import SetupConnectorSection from "./partials/SetupConnectorSection";
 import GoogleIntegrationsSection from "./partials/GoogleIntegrationsSection";
 import MoreDataSourcesSection from "./partials/MoreDataSourcesSection";
-import { useAgentConnectionStatus } from "./partials/useAgentConnectionStatus";
 
 /**
  * Open-source integrations page. The hosted page lists connector cards that
@@ -21,7 +20,6 @@ const PAGE_MAX_WIDTH = 1440;
 export default function IntegrationsPage(): ReactElement {
   const t = useTranslations("integrations");
   const tCon = useTranslations("connectors");
-  const { connected: agentConnectionStatus, lastSeenAt, running, loading: agentConnectionsLoading } = useAgentConnectionStatus();
 
   return (
     <div style={{ display: "flex", flexDirection: "column", height: "100%", overflowY: "auto" }}>
@@ -34,7 +32,7 @@ export default function IntegrationsPage(): ReactElement {
             <h1 style={{ fontSize: 18, fontWeight: 700, color: "#EDECEA", margin: "0 0 4px", letterSpacing: "-0.01em" }}>{t("agents")}</h1>
             <p style={{ fontSize: 14, color: "rgba(237,236,234,0.55)", margin: 0 }}>{t("agentsNote")}</p>
           </div>
-          <SetupConnectorSection cards={agentCards(tCon)} section="agents" connectedKeys={agentConnectionStatus} lastSeenByAgent={lastSeenAt} runningAgents={running} loading={agentConnectionsLoading} />
+          <AgentsSection />
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
