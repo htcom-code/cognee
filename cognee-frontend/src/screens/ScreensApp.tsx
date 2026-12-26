@@ -154,8 +154,9 @@ function Screens({ start: { account, teams }, locale, children }: { start: Start
     account: { email: account.email },
     teams,
     teamId: account.team_id,
-    // Everything on the screen belongs to the team one works in, so another one starts over.
-    selectTeam: (teamId) => void ask("POST", "/v1/permissions/tenants/select", { tenantId: teamId }).then(() => loadPage(`/${path.split("/")[1]}`)),
+    // What an address names belongs to the team one works in, so another team starts at the section. Settings are not a team's.
+    selectTeam: (teamId) => void ask("POST", "/v1/permissions/tenants/select", { tenantId: teamId })
+      .then(() => loadPage(path.startsWith("/settings/") ? path : `/${path.split("/")[1]}`)),
     signOut: () => window.location.assign(withBasePath("/sign-out")),
     help: { links: HELP, version },
   }), [account, teams, path, router, shared, version]);

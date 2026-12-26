@@ -88,7 +88,8 @@ def build_thing_graph(nodes: list, edges: list) -> ThingGraph:
         notes={
             thing.id: note.strip()
             for thing in things
-            if isinstance(note := infos[thing.id].get("description"), str) and note.strip()
+            if isinstance(note := infos[thing.id].get("description"), str)
+            and note.strip() not in ("", thing.name)
         },
         documents={
             thing.id: {document for piece in found_in[thing.id] for document in piece_of[piece]}

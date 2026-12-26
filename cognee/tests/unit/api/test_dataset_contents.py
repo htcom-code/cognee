@@ -58,7 +58,7 @@ def _graph(*documents):
     named = lambda name: {"type": "Entity", "name": name}
     nodes = [
         ("ida", named("Ida") | {"description": " An old ship. "}),
-        ("eva", named("Eva")),
+        ("eva", named("Eva") | {"description": "Eva"}),
         ("bergen", named("Bergen")),
         ("ship", {"type": "EntityType", "name": "ship"}),
         ("port", {"type": "EntityType", "name": "port"}),
@@ -214,6 +214,8 @@ def test_things(owner, dataset, built):
 
     ida = owner("GET", f"{DATASETS}/{dataset}/things/ida").json()
     assert ida["note"] == "An old ship."
+    # A description that only repeats the name says nothing.
+    assert owner("GET", f"{DATASETS}/{dataset}/things/eva").json()["note"] is None
     assert [(one["thing"]["name"], one["label"], one["outward"]) for one in ida["connections"]] == [
         ("Bergen", "lies_in", True),
         ("Bergen", "was_built_in", True),
