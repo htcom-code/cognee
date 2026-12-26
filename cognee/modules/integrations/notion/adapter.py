@@ -51,6 +51,7 @@ _refresh_locks: dict[str, asyncio.Lock] = {}
 
 class NotionIntegration(OAuthIntegration):
     provider = "notion"
+    display_name = "Notion"
     settings_cls = NotionSettings
     resource_selection_key = SELECTION_KEY
     # Nothing syncs until the user picks roots: ingesting a whole workspace costs LLM tokens.

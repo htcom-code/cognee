@@ -60,6 +60,11 @@ def dataset_name_for_account(account_login: str) -> str:
     return f"{GITHUB_DATASET_PREFIX}_{slug or 'account'}"
 
 
+def dataset_name_for_credential(credential: IntegrationCredential) -> str:
+    login = (credential.provider_metadata or {}).get("account_login")
+    return dataset_name_for_account(login or str(credential.provider_account_id))
+
+
 def clone_url(full_name: str) -> str:
     """The credential-free https clone URL for a repository.
 
@@ -218,7 +223,7 @@ async def sync_repositories(
         )
         owner = await get_user(credential.user_id)
 
-        dataset_name = dataset_name_for_account(account_login)
+        dataset_name = dataset_name_for_credential(credential)
         logger.info(
             "Syncing %d GitHub repositories for %s into dataset %s",
             len(repo_full_names),

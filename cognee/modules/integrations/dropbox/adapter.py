@@ -50,6 +50,7 @@ _refresh_locks: dict[str, asyncio.Lock] = {}
 
 class DropboxIntegration(OAuthIntegration):
     provider = "dropbox"
+    display_name = "Dropbox"
     settings_cls = DropboxSettings
     resource_selection_key = SELECTION_KEY
     # Nothing syncs until the user picks folders: a whole Dropbox costs LLM tokens.
@@ -161,6 +162,7 @@ class DropboxIntegration(OAuthIntegration):
                 "name": folder.get("path_display") or folder.get("name") or "Untitled folder",
                 "description": None,
                 "attributes": {"path": folder.get("path_display")},
+                "opens": True,
             }
             for folder in sorted(folders, key=lambda f: str(f.get("path_lower")))
             if isinstance(folder.get("id"), str)

@@ -549,6 +549,7 @@ async def _refresh_expiring(
 
 class LinearIntegration(OAuthIntegration):
     provider = "linear"
+    display_name = "Linear"
     settings_cls = LinearSettings
     resource_selection_key = SELECTION_KEY
 

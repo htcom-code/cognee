@@ -72,7 +72,8 @@ class IntegrationSyncPolicy(Base):
     )
 
     # Written only through SyncPolicy, which validates them and owns their defaults.
-    interval_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    # NULL: no schedule, and so no ``next_due_at``.
+    interval_minutes: Mapped[int | None] = mapped_column(Integer)
     weekdays: Mapped[list[int]] = mapped_column(JSON, nullable=False)
     timezone: Mapped[str] = mapped_column(String, nullable=False)
 

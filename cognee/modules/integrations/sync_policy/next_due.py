@@ -14,8 +14,8 @@ from .policy import ONE_SLOT_INTERVALS, SyncPolicy
 DAILY_SLOT_TIME = time(10, 0)
 
 
-def next_due(policy: SyncPolicy, after: datetime) -> datetime:
-    """The first slot strictly after ``after``.
+def next_due(policy: SyncPolicy, after: datetime) -> datetime | None:
+    """The first slot strictly after ``after``, ``None`` for a policy without an interval.
 
     Under a day, slots start at local midnight on every listed weekday and repeat
     every ``interval_minutes`` until midnight, then start again on the next
@@ -23,6 +23,8 @@ def next_due(policy: SyncPolicy, after: datetime) -> datetime:
     """
     if after.tzinfo is None:
         raise ValueError("after must be timezone-aware")
+    if policy.interval_minutes is None:
+        return None
     zone = ZoneInfo(policy.timezone)
     start = DAILY_SLOT_TIME if policy.interval_minutes in ONE_SLOT_INTERVALS else time()
     step = timedelta(minutes=policy.interval_minutes)

@@ -43,7 +43,7 @@ from cognee.modules.integrations.base import (
 from cognee.modules.integrations.github import app_auth
 from cognee.modules.integrations.github.github_settings import GithubSettings, require
 from cognee.modules.integrations.github.handle_github_event import handle_github_event
-from cognee.modules.integrations.github.sync import sync_repositories
+from cognee.modules.integrations.github.sync import dataset_name_for_credential, sync_repositories
 from cognee.modules.integrations.github.verify_github_signature import GithubWebhookVerifier
 from cognee.modules.integrations.ingestion import exclusive_sync, sync_is_paused
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
@@ -59,6 +59,7 @@ _TIMEOUT = aiohttp.ClientTimeout(total=30)
 
 class GithubIntegration(OAuthIntegration):
     provider = "github"
+    display_name = "GitHub"
     settings_cls = GithubSettings
 
     def authorize_url(self, state: str) -> str:
@@ -144,6 +145,9 @@ class GithubIntegration(OAuthIntegration):
 
     def frontend_base_url(self) -> str:
         return require("frontend_base_url")
+
+    def dataset_name(self, credential: IntegrationCredential) -> str:
+        return dataset_name_for_credential(credential)
 
     def webhook_verifier(self) -> WebhookVerifier | None:
         return GithubWebhookVerifier()

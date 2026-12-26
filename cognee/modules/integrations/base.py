@@ -162,6 +162,19 @@ class OAuthIntegration(ABC):
     # set ``allow_inf_nan=False``. ``None`` means the provider takes none, and the selection
     # route refuses ``options`` for it.
     sync_options_model: ClassVar[type[BaseModel] | None] = None
+    # What people call the service, e.g. "Google Drive".
+    display_name: ClassVar[str]
+    # Whether what comes from the service lands in a dataset. False for one that only says
+    # who somebody is there (Slack's member link).
+    fills_dataset: ClassVar[bool] = True
+
+    def is_configured(self) -> bool:
+        """Whether the app of the service is registered on this server."""
+        try:
+            self.authorize_url("")
+        except RuntimeError:  # raised by each settings module's require()
+            return False
+        return True
 
     @abstractmethod
     def authorize_url(self, state: str) -> str:

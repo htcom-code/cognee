@@ -418,6 +418,22 @@ async def list_active_credentials_for_user(user_id: UUID) -> dict[str, Integrati
         return credentials
 
 
+async def list_credentials_of_user(
+    user_id: UUID, providers: list[str]
+) -> list[IntegrationCredential]:
+    """All connections of the user to ``providers``, the ended ones too, newest first."""
+    async with get_relational_engine().get_async_session() as db:
+        result = await db.execute(
+            select(IntegrationCredential)
+            .where(
+                IntegrationCredential.user_id == user_id,
+                IntegrationCredential.provider.in_(providers),
+            )
+            .order_by(IntegrationCredential.created_at.desc())
+        )
+        return list(result.scalars().all())
+
+
 async def get_active_credential_for_workspace(
     workspace_id: UUID, provider: str
 ) -> IntegrationCredential | None:
