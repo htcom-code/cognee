@@ -285,9 +285,9 @@ describe("connections", () => {
   });
 
   it("names a call by its tool, and a request with a key by what it did", async () => {
-    const call = { created_at: "2026-12-02T00:00:00Z", success: true, datasets: [{ name: "notes" }, { name: null }] };
+    const call = { createdAt: "2026-12-02T00:00:00Z", success: true, datasets: [{ name: "notes" }, { name: null }] };
     answer({ "GET /v1/activity/calls?connection_id=c1": { calls: [{ ...call, tool: "recall", action: "search" }, { ...call, tool: null, action: "search", datasets: [] }] } });
-    expect(await connectionsServer.calls("c1")).toMatchObject({ ok: true, value: [{ tool: "recall", dataset: "notes", ok: true }, { tool: "search", dataset: null }] });
+    expect(await connectionsServer.calls("c1")).toMatchObject({ ok: true, value: [{ at: "2026-12-02T00:00:00Z", tool: "recall", dataset: "notes", ok: true }, { tool: "search", dataset: null }] });
   });
 
   it("describes the tools in both languages", async () => {

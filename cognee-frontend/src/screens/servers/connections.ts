@@ -16,7 +16,7 @@ interface ListBody {
   teams: TeamBody[]; address: string | null; administers: boolean;
 }
 interface ConsentBody { tool: string; returns_to: string | null; access: Access; days: number; teams: TeamBody[]; needs_approval: boolean }
-interface CallsBody { calls: { created_at: string; tool: string | null; action: string; success: boolean; datasets: { name: string | null }[] }[] }
+interface CallsBody { calls: { createdAt: string; tool: string | null; action: string; success: boolean; datasets: { name: string | null }[] }[] }
 
 const BASE = "/v1/connections";
 const PROBLEMS = { 403: "notAllowed", 404: "gone", 409: "decided", 410: "gone" } as const;
@@ -72,7 +72,7 @@ export const connectionsServer: ConnectionsServer = {
     const answer = await ask<CallsBody>("GET", `/v1/activity/calls?connection_id=${id}`);
     if (!answer.ok) return failed(answer);
     return { ok: true, value: answer.body.calls.map((call) => ({
-      at: call.created_at, tool: call.tool ?? call.action, ok: call.success, dataset: call.datasets.flatMap(({ name }) => name ?? []).join(", ") || null,
+      at: call.createdAt, tool: call.tool ?? call.action, ok: call.success, dataset: call.datasets.flatMap(({ name }) => name ?? []).join(", ") || null,
     })) };
   },
   askKey: async (asked) => withKey<string | null>(await ask("POST", `${BASE}/keys`, asked)),
