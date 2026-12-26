@@ -1,0 +1,183 @@
+import type { Build, Contents, Dataset, DatasetLevel, DatasetsAnswer, DatasetsServer, DatasetWorkServer, DocumentPage, GraphMethods, OpenDocument, StoredDocument, WorkAnswer } from "@cognee-ui/screens";
+import { buildCognifyOptionsForDataset } from "@/modules/configuration/buildCognifyOptionsForDataset";
+import { getPipelineSettingsFromStorage } from "@/modules/configuration/pipelineSettings";
+import {
+  assignGraphModelToDataset, assignOntologyToDataset, assignPromptToDataset, clearDatasetOutdated, fetchGraphModelsConfig,
+  findModelForDataset, findOntologyForDataset, findPromptForDataset,
+} from "@/modules/configuration/userConfiguration";
+import batchFiles, { totalBytes } from "@/modules/ingestion/batchFiles";
+import { localInstance } from "@/modules/tenant/TenantContext";
+import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
+import { ask, asked, problemOf, type Asked } from "./ask";
+import { teamLevelOf } from "./levels";
+
+interface OverviewBody {
+  may_create: boolean;
+  datasets: {
+    id: string; name: string; owner: string | null; is_yours: boolean; permissions: string[];
+    shared: { team_permissions: string[]; others: number } | null; document_count: number; updated_at: string;
+  }[];
+}
+interface ThingBody { id: string; name: string; type: string }
+interface PageBody { documents: (Omit<StoredDocument, "addedAt"> & { addedAt: string | null })[]; hasMore: boolean }
+interface ContentsBody extends PageBody { build: Build; topics: ThingBody[]; topicLinks: [string, string][] }
+interface OpenBody extends Omit<OpenDocument, "document" | "file"> { document: PageBody["documents"][number]; hasFile: boolean; isPdf: boolean }
+
+const PROBLEMS = { 401: "notAllowed", 403: "notAllowed", 404: "gone", 413: "tooBig", 415: "wrongKind" } as const;
+
+type Failed = Extract<Asked<never>, { ok: false }>;
+const failed = ({ status }: Failed) => ({ ok: false, problem: problemOf(status, PROBLEMS) }) as const;
+
+/** What somebody may do. More than reading is told by the strongest permission, as sharing is not a level. */
+function strongest(permissions: readonly string[]): DatasetLevel {
+  if (permissions.includes("delete")) return "editAndDelete";
+  return permissions.includes("write") ? "edit" : "view";
+}
+
+const toDataset = (one: OverviewBody["datasets"][number]): Dataset => ({
+  id: one.id, name: one.name, owner: { email: one.owner ?? "", isYou: one.is_yours }, level: strongest(one.permissions), mayShare: one.shared !== null,
+  shared: one.shared && { team: teamLevelOf(one.shared.team_permissions), others: one.shared.others },
+  documentCount: one.document_count, updatedAt: one.updated_at,
+});
+
+async function list(): Promise<DatasetsAnswer<{ datasets: Dataset[]; mayCreate: boolean }>> {
+  const answer = await ask<OverviewBody>("GET", "/v1/datasets/overview");
+  return answer.ok
+    ? { ok: true, value: { datasets: answer.body.datasets.map(toDataset), mayCreate: answer.body.may_create } }
+    : { ok: false, problem: problemOf(answer.status, { 403: "notAllowed" }) };
+}
+
+export const datasetsServer: DatasetsServer = {
+  list,
+  async create(name) {
+    const made = await ask<{ id: string }>("POST", "/v1/datasets", { name, mustBeNew: true });
+    if (!made.ok) return { ok: false, problem: problemOf(made.status, { 403: "notAllowed", 409: "nameTaken" }) };
+    const all = await list();
+    if (!all.ok) return all;
+    const dataset = all.value.datasets.find(({ id }) => id === made.body.id);
+    return dataset ? { ok: true, value: dataset } : { ok: false, problem: "unknown" };
+  },
+};
+
+const toDocument = (one: PageBody["documents"][number]): StoredDocument => ({ ...one, addedAt: one.addedAt ?? "" });
+const toPage = ({ documents, hasMore }: PageBody): DocumentPage => ({ documents: documents.map(toDocument), hasMore });
+
+const pathOf = (datasetId: string, rest = "") => `/v1/datasets/${datasetId}${rest}`;
+
+/** A graph is outdated when the way it is made was changed after it was built. Only the stored methods know that. */
+export async function stateOf(datasetId: string, state: Exclude<Build["state"], "outdated">): Promise<Asked<Build["state"]>> {
+  if (state !== "ready") return { ok: true, body: state };
+  const stored = await asked(() => fetchGraphModelsConfig(localInstance));
+  if (!stored.ok) return stored;
+  return { ok: true, body: stored.body.outdatedDatasets?.includes(datasetId) ? "outdated" : state };
+}
+
+async function open(datasetId: string): Promise<WorkAnswer<Contents>> {
+  const answer = await ask<ContentsBody>("GET", pathOf(datasetId, "/contents"));
+  if (!answer.ok) return failed(answer);
+  const { build, topics, topicLinks } = answer.body;
+  const state = await stateOf(datasetId, build.state as Exclude<Build["state"], "outdated">);
+  if (!state.ok) return failed(state);
+  return { ok: true, value: { ...toPage(answer.body), build: { ...build, state: state.body }, topics: topics.map(({ id, name }) => ({ id, name })), topicLinks } };
+}
+
+/** Build the graph with the methods of the dataset. The answer comes when it has begun. */
+async function build(datasetId: string): Promise<WorkAnswer<Contents>> {
+  const options = await asked(() => buildCognifyOptionsForDataset(localInstance, datasetId));
+  if (!options.ok) return failed(options);
+  const { chunkSize, chunksPerBatch } = getPipelineSettingsFromStorage();
+  const begun = await ask("POST", "/v1/cognify", { datasetIds: [datasetId], runInBackground: true, chunkSize, chunksPerBatch, ...options.body });
+  if (!begun.ok) return failed(begun);
+  const contents = await open(datasetId);
+  // The run is accepted before it writes that it runs. The next look tells how far it is.
+  return contents.ok ? { ok: true, value: { ...contents.value, build: { ...contents.value.build, state: "building", reason: null } } } : contents;
+}
+
+function formOf(datasetId: string, parts: [name: string, value: string | File][]): FormData {
+  const form = new FormData();
+  form.append("datasetId", datasetId);
+  for (const [name, value] of parts) form.append(name, value);
+  return form;
+}
+
+/** Make a change, and answer with what is in the dataset after it. */
+async function change(method: string, path: string, datasetId: string): Promise<WorkAnswer<Contents>> {
+  const answer = await ask(method, path);
+  return answer.ok ? open(datasetId) : failed(answer);
+}
+
+export const datasetWorkServer: DatasetWorkServer = {
+  open,
+  async documents(datasetId, { find, after }) {
+    const which = new URLSearchParams({ find, ...(after && { after }) });
+    const answer = await ask<PageBody>("GET", pathOf(datasetId, `/documents?${which}`));
+    return answer.ok ? { ok: true, value: toPage(answer.body) } : failed(answer);
+  },
+  async addFiles(datasetId, files, sent) {
+    const all = totalBytes(files);
+    let arrived = 0;
+    for (const { files: some, bytes } of batchFiles(files)) {
+      const answer = await ask("POST", "/v1/add", formOf(datasetId, some.map((file) => ["data", file])));
+      if (!answer.ok) return failed(answer);
+      arrived += bytes;
+      sent(all ? arrived / all : 1);
+    }
+    return build(datasetId);
+  },
+  async addText(datasetId, name, text) {
+    const answer = await ask("POST", "/v1/add", formOf(datasetId, [["raw_data", text], ["labels", JSON.stringify([name])]]));
+    return answer.ok ? build(datasetId) : failed(answer);
+  },
+  async read(datasetId, documentId) {
+    const path = pathOf(datasetId, `/documents/${documentId}`);
+    const answer = await ask<OpenBody>("GET", path);
+    if (!answer.ok) return failed(answer);
+    const { document, text, extracted, cut, hasFile, isPdf, things, thingCount } = answer.body;
+    const address = `${getLocalApiUrl()}/api${path}/file`;
+    return { ok: true, value: {
+      document: toDocument(document), text, extracted, cut, things: things.map(({ id, name, type }) => ({ id, name, type })), thingCount,
+      file: hasFile ? { address, page: isPdf ? `${address}?show=true` : null } : null,
+    } };
+  },
+  removeDocument: (datasetId, documentId) => change("DELETE", pathOf(datasetId, `/data/${documentId}`), datasetId),
+  async rebuild(datasetId) {
+    const begun = await build(datasetId);
+    if (!begun.ok) return begun;
+    const cleared = await asked(() => clearDatasetOutdated(localInstance, datasetId));
+    return cleared.ok ? begun : failed(cleared);
+  },
+  async methods(datasetId) {
+    const [stored, ontologies] = await Promise.all([
+      asked(() => fetchGraphModelsConfig(localInstance)),
+      ask<Record<string, { filename: string }>>("GET", "/v1/ontologies"),
+    ]);
+    if (!stored.ok) return failed(stored);
+    if (!ontologies.ok) return failed(ontologies);
+    const { models, customPrompts, promptAssignments, ontologyAssignments } = stored.body;
+    const named = (names: string[]) => names.map((name) => ({ id: name, name }));
+    const value: GraphMethods = {
+      model: { chosen: findModelForDataset(models, datasetId)?.id ?? null, choices: models.map(({ id, name }) => ({ id, name })) },
+      prompt: { chosen: findPromptForDataset(promptAssignments ?? {}, datasetId), choices: named(Object.keys(customPrompts ?? {})) },
+      ontology: { chosen: findOntologyForDataset(ontologyAssignments ?? {}, datasetId), choices: named(Object.keys(ontologies.body)) },
+    };
+    return { ok: true, value };
+  },
+  async setMethods(datasetId, { model, prompt, ontology }) {
+    const saved = await asked(async () => {
+      const { models, promptAssignments, ontologyAssignments } = await fetchGraphModelsConfig(localInstance);
+      if (model !== (findModelForDataset(models, datasetId)?.id ?? null)) await assignGraphModelToDataset(localInstance, datasetId, model);
+      if (prompt !== findPromptForDataset(promptAssignments ?? {}, datasetId)) await assignPromptToDataset(localInstance, datasetId, prompt);
+      if (ontology !== findOntologyForDataset(ontologyAssignments ?? {}, datasetId)) await assignOntologyToDataset(localInstance, datasetId, ontology);
+    });
+    if (!saved.ok) return failed(saved);
+    const contents = await open(datasetId);
+    if (!contents.ok || contents.value.build.state !== "empty") return contents;
+    // Without documents there is no graph that could be outdated, and the first one is made this way.
+    const cleared = await asked(() => clearDatasetOutdated(localInstance, datasetId));
+    return cleared.ok ? contents : failed(cleared);
+  },
+  async remove(datasetId) {
+    const answer = await ask("DELETE", pathOf(datasetId));
+    return answer.ok ? { ok: true, value: null } : failed(answer);
+  },
+};
