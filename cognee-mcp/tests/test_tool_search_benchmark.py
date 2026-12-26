@@ -69,7 +69,7 @@ PINNED = ["remember", "recall", "forget"]
 # The value the server actually ships, so the sweep below validates production
 # config rather than an arbitrary constant.
 TOP_K = TOOL_SEARCH_MAX_RESULTS
-K_SWEEP = (3, 5, 10, 15, 25)
+K_SWEEP = (3, 5, 10, 15, 25, 30)
 
 # Rough proxy: ~4 chars/token for JSON. Absolute values are indicative; the
 # flat-vs-gated ratio is the number that matters and is unit-independent.
