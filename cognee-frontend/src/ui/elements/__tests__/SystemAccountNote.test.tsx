@@ -8,7 +8,7 @@ jest.mock("@/modules/accounts/useAccount", () => ({ useAccount: () => ({ data: m
 it("names a system account to an administrator who can make one", () => {
   mockAccount = { isAdministrator: true, approvalRequired: true };
   render(<SystemAccountNote />);
-  expect(screen.getByRole("link", { name: "Accounts" })).toHaveAttribute("href", "/settings/system-accounts");
+  expect(screen.getByRole("link", { name: "Accounts" })).toHaveAttribute("href", "/settings/accounts/system");
 });
 
 it.each([

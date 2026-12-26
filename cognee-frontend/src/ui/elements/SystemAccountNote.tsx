@@ -14,7 +14,7 @@ export function SystemAccountNote(): ReactElement | null {
   if (!account?.isAdministrator || !account.approvalRequired) return null;
   return (
     <div style={{ padding: "14px 20px 0" }}>
-      <InfoBox>{t.rich("systemAccountNote", { link: (chunks) => <Link href="/settings/system-accounts" style={{ color: "#BC9BFF" }}>{chunks}</Link> })}</InfoBox>
+      <InfoBox>{t.rich("systemAccountNote", { link: (chunks) => <Link href="/settings/accounts/system" style={{ color: "#BC9BFF" }}>{chunks}</Link> })}</InfoBox>
     </div>
   );
 }

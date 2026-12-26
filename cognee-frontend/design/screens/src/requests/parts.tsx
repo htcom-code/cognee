@@ -1,7 +1,8 @@
 import { Avatar, Badge, Button, Checkbox, Input, Notice, Textarea } from "@cognee-ui/core";
 import { useId, useState, type FormEvent } from "react";
-import { useFormatter, useLocale, useNow, useTranslations } from "use-intl";
+import { useLocale, useTranslations } from "use-intl";
 import { useAnswer } from "../shell/context";
+import { useAgo } from "../shell/time";
 import type { OwnRequest, RequestAnswer, RequestProblem, RequestsServer, TeamAccess, Wanted } from "./types";
 
 /** The own access and requests, and what changes them. The state after each change comes from the server. */
@@ -92,7 +93,7 @@ function useWanted() {
 export function OwnRequestLine({ request, own }: { request: OwnRequest; own: OwnAccess }) {
   const t = useTranslations("requests");
   const teamLevel = useTranslations("team.levels"), datasetLevel = useTranslations("datasets.levels");
-  const format = useFormatter(), now = useNow();
+  const ago = useAgo();
   const what = useWanted()(request.wanted);
   const { state, given, reason } = request;
   const waits = state === "waiting";
@@ -100,7 +101,7 @@ export function OwnRequestLine({ request, own }: { request: OwnRequest; own: Own
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <div className="min-w-0 flex-1 basis-60">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-control font-medium"><span className="min-w-0 break-words">{what}</span><Badge tone={{ waiting: "warning", accepted: "success", rejected: "danger" }[state] as "warning" | "success" | "danger"}>{t(`states.${state}`)}</Badge></p>
-        <p className="text-caption text-muted">{waits ? t("askedAt", { time: format.relativeTime(new Date(request.askedAt), now) }) : t("decidedAt", { time: format.relativeTime(new Date(request.decidedAt ?? request.askedAt), now) })}</p>
+        <p className="text-caption text-muted">{waits ? t("askedAt", { time: ago(request.askedAt) }) : t("decidedAt", { time: ago(request.decidedAt ?? request.askedAt) })}</p>
         {given && <p className="mt-1 text-control">{given.kind === "level" ? t("gotLevel", { level: teamLevel(given.level) }) : t("gotDataset", { name: given.dataset.name, level: datasetLevel(given.level) })}</p>}
         {reason && <p className="mt-1 break-words text-control">{t("answer", { reason })}</p>}
       </div>

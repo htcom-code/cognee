@@ -390,62 +390,6 @@
       "withdrawOf": "Withdraw the request to {team}",
       "withdrawn": "Your request was withdrawn."
     },
-    "accounts": {
-      "title": "Accounts",
-      "subtitle": "Who may use this server, and who decides about it.",
-      "administratorsOnly": "The administrators of this server manage this.",
-      "waiting": "Waiting for approval",
-      "waitingNote": "Until you approve an account, the person cannot use anything. The teams they asked for see the request after that.",
-      "nobodyWaits": "No account is waiting.",
-      "teams": "Asks for",
-      "people": "People",
-      "administratorNote": "An administrator decides about accounts, names other administrators, reads and changes the settings of the server, and can open graphs of other people's datasets.",
-      "datasetsWithoutTeam": "Datasets that belong to no team, so nobody can open them: {count}",
-      "status": "State",
-      "administrator": "Administrator",
-      "states": {
-        "approved": "Approved",
-        "rejected": "Refused",
-        "inactive": "Switched off",
-        "waiting": "Waiting"
-      },
-      "do": {
-        "approve": "Approve",
-        "reject": "Reject",
-        "block": "Block",
-        "name": "Make administrator"
-      },
-      "of": {
-        "approve": "Approve {email}",
-        "reject": "Reject {email}",
-        "block": "Block {email}",
-        "name": "Make {email} administrator"
-      },
-      "question": {
-        "approve": "Approve {email}?",
-        "reject": "Reject {email}?",
-        "block": "Block {email}?",
-        "name": "Make {email} an administrator?"
-      },
-      "hint": {
-        "approve": "The person can then use the server in the teams that let them in.",
-        "reject": "The person can ask again.",
-        "block": "Ends the access of the person and their agents at once, API keys and AI tools included. Their data stays, and they can ask again.",
-        "name": "They can then decide about accounts, change the settings of the server and open graphs of other people's datasets."
-      },
-      "done": {
-        "approve": "{email} was approved.",
-        "reject": "{email} was rejected.",
-        "block": "{email} was blocked.",
-        "name": "{email} is now an administrator."
-      },
-      "unname": "Remove administrator",
-      "unnameOf": "Remove administrator {email}",
-      "unnamed": "{email} is no longer an administrator.",
-      "changed": "Accounts updated",
-      "notChanged": "Accounts not updated",
-      "failed": "The accounts could not be loaded."
-    },
     "teamAgents": {
       "title": "Agents",
       "note": "An agent works in the team while the person who created it does, and stops with them.",
@@ -2227,25 +2171,5 @@
     "title": "Page not found",
     "note": "The address may be wrong, or the page may have moved.",
     "home": "Go to the overview"
-  },
-  "gate": {
-    "waiting": {
-      "title": "Your account is waiting for approval",
-      "note": "An administrator of this server decides about it. This page changes by itself when they have. Until then you can ask to join teams."
-    },
-    "rejected": {
-      "title": "Your account was not approved",
-      "note": "If you think that was a mistake, ask again."
-    },
-    "noTeam": {
-      "title": "You are not in a team yet",
-      "note": "Everything on this server belongs to a team. Ask to join one, or choose one of yours."
-    },
-    "signedInAs": "Signed in as {email}",
-    "reason": "Reason: {reason}",
-    "logOut": "Log out",
-    "askAgain": "Ask again",
-    "message": "Message to the administrators (optional)",
-    "notAsked": "Request not sent"
   }
 }

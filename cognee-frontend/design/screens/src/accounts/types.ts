@@ -36,7 +36,10 @@ export interface AccountEvent {
   userEmail: string | null;
   /** Null is the server itself. */
   actorEmail: string | null;
-  team: string | null; level: MemberLevel | null; reason: string | null;
+  team: string | null; 
+  /** For a tool also "off", and "default" when it follows the team. */
+  level: MemberLevel | "off" | "default" | null;
+  reason: string | null;
   via: "mcp" | "api" | "server";
 }
 

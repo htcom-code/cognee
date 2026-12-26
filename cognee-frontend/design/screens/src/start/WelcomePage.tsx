@@ -3,7 +3,7 @@ import { useApp } from "../shell/context";
 import { linkButton } from "../shell/link-button";
 import { Outside } from "../shell/Outside";
 import { useAgo } from "../shell/time";
-import { AskAgain, JoinTeams, useStanding, type WaitingProps } from "./parts";
+import { AskAgain, FirstTeam, JoinTeams, useStanding, type WaitingProps } from "./parts";
 import { Steps } from "./Steps";
 
 /** Before the first page: how far the account is, and what is left until the first dataset. */
@@ -15,6 +15,7 @@ export function WelcomePage({ server }: WaitingProps) {
   const { standing } = state;
   const approved = standing?.state === "approved";
   const team = standing?.teams[0];
+  const leads = approved && !!standing?.isAdministrator;
   return (
     <Outside {...state.outside}>
       {standing && (
@@ -25,7 +26,7 @@ export function WelcomePage({ server }: WaitingProps) {
             standing.state === "rejected" ? { id: "ok", title: t("rejectedTitle"), is: "now", body: <AskAgain state={state} standing={standing} /> }
               : { id: "ok", title: approved ? t("steps.approved") : t("waitingTitle"), is: approved ? "done" : "now", note: approved ? undefined : `${t("waitingNote")} ${t("askedAt", { time: ago(standing.askedAt) })}` },
             team ? { id: "team", title: t("readyTitle", { team: team.name }), is: "done" }
-              : { id: "team", title: approved ? t("noTeamTitle") : t("steps.team"), note: t(approved ? "noTeamNote" : "steps.teamNote"), is: approved ? "now" : "next", body: standing.state === "rejected" ? undefined : <JoinTeams state={state} standing={standing} /> },
+              : { id: "team", title: t(leads ? "firstTeamTitle" : approved ? "noTeamTitle" : "steps.team"), note: t(leads ? "firstTeamNote" : approved ? "noTeamNote" : "steps.teamNote"), is: approved ? "now" : "next", body: standing.state === "rejected" ? undefined : leads ? <FirstTeam state={state} standing={standing} /> : <JoinTeams state={state} standing={standing} /> },
             { id: "data", title: t("steps.dataset"), note: t("steps.datasetNote"), is: team ? "now" : "next", body: team && <Link href="/home" className={linkButton(true)}>{t("begin")}</Link> },
           ]} />
         </div>

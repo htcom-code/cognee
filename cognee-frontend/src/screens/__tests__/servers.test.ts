@@ -5,6 +5,7 @@ import { addMembersServer } from "../servers/members";
 import { requestsServer } from "../servers/requests";
 import { shareServer } from "../servers/share";
 import { startServer } from "../servers/start";
+import { systemAccountsServer } from "../servers/system-accounts";
 import { teamServer } from "../servers/team";
 
 jest.mock("@/modules/instances/localFetch");
@@ -124,7 +125,7 @@ it("asks for a level, and tells a second request from one that was decided", asy
   expect(await requestsServer.withdraw("t1", "7")).toEqual({ ok: false, problem: "decided" });
 });
 
-const account = { email: "ada@example.com", status: "waiting", since: "2026-12-26T10:00:00Z", reason: null, team_id: null, has_asked: false, has_connected: true };
+const account = { email: "ada@example.com", status: "waiting", since: "2026-12-26T10:00:00Z", reason: null, team_id: null, has_asked: false, has_connected: true, is_administrator: false };
 
 it("tells somebody who waits which teams they asked, without asking for teams they cannot see", async () => {
   answer({
@@ -133,7 +134,7 @@ it("tells somebody who waits which teams they asked, without asking for teams th
     "POST /v1/account/team-requests": 409,
   });
   expect(await startServer.standing()).toEqual({ ok: true, value: {
-    state: "waiting", askedAt: account.since, reason: null, teams: [],
+    state: "waiting", askedAt: account.since, reason: null, teams: [], isAdministrator: false,
     openTeams: [{ id: "t1", name: "Harbor", asked: "waiting" }, { id: "t2", name: "Valley", asked: null }],
   } });
   expect(await startServer.askToJoin("t1")).toEqual({ ok: false, problem: "alreadyAsked" });
@@ -192,5 +193,56 @@ it("tells the last administrator apart from a decision that came too late", asyn
 it("reads the history of accounts from where the list ends", async () => {
   const event = { id: 7, created_at: "2026-12-27T01:00:00Z", action: "account_approved", user_email: "a@example.com", actor_email: null, team: "Harbor", access: "write", reason: null, via: "server" };
   answer({ "GET /v1/accounts/history?limit=50&offset=50": { total: 52, events: [event, { ...event, id: 6, access: "default" }] } });
-  expect(await accountsServer.history(50)).toMatchObject({ ok: true, value: { total: 52, events: [{ id: "7", level: "write", at: event.created_at, actorEmail: null }, { id: "6", level: null }] } });
+  expect(await accountsServer.history(50)).toMatchObject({ ok: true, value: { total: 52, events: [{ id: "7", level: "write", at: event.created_at, actorEmail: null }, { id: "6", level: "default" }] } });
+});
+
+it("makes the first team of a server, whose name may hold anything", async () => {
+  answer({
+    "POST /v1/permissions/tenants?tenant_name=Harbor+%26+Sons": { tenant_id: "t1" },
+    "GET /v1/account": { ...account, status: "approved", team_id: "t1", is_administrator: true },
+    "GET /v1/account/teams": [], "GET /v1/account/team-requests": [], "GET /v1/permissions/tenants/me": [{ id: "t1", name: "Harbor & Sons" }],
+  });
+  expect(await startServer.createTeam("Harbor & Sons")).toMatchObject({ ok: true, value: { isAdministrator: true, teams: [{ id: "t1", name: "Harbor & Sons" }] } });
+});
+
+describe("system accounts", () => {
+  const SYSTEM = "/v1/system-accounts";
+  const nightly = {
+    id: "s1", name: "nightly", status: "blocked", team_id: null, team: null, access: null, api_access: true, renews_keys: false,
+    keys: [{ id: "k1", name: null, label: "abcd****", created_at: "2026-12-27T00:00:00Z", last_used_at: null }],
+  };
+  const LIST = { [`GET ${SYSTEM}`]: { accounts: [nightly], mcp_ready: false }, [`GET ${SYSTEM}/teams`]: [{ id: "t1", name: "Harbor" }] };
+
+  it("lists them, also one that was removed from its team", async () => {
+    answer(LIST);
+    expect(await systemAccountsServer.list()).toEqual({ ok: true, value: {
+      mcpReady: false, teams: [{ id: "t1", name: "Harbor" }],
+      accounts: [{
+        id: "s1", name: "nightly", isBlocked: true, team: null, access: "read", apiAccess: true, renewsKeys: false,
+        keys: [{ id: "k1", name: null, label: "abcd****", createdAt: "2026-12-27T00:00:00Z", lastUsedAt: null }],
+      }],
+    } });
+  });
+
+  it("answers with a new key once, next to the list without it", async () => {
+    answer({ ...LIST, [`POST ${SYSTEM}/s1/keys`]: { id: "k2", key: "secret" } });
+    const issued = await systemAccountsServer.issueKey("s1", "second");
+    expect(issued).toMatchObject({ ok: true, value: { key: "secret", all: { accounts: [{ id: "s1" }] } } });
+    expect(sent()).toEqual({ name: "second" });
+  });
+
+  it("allows one again that was blocked", async () => {
+    answer({ ...LIST, "POST /v1/accounts/s1/approve": {} });
+    expect(await systemAccountsServer.setBlocked("s1", false)).toMatchObject({ ok: true });
+    expect(sent()).toEqual({ seen: "rejected" });
+  });
+
+  it("says what a conflict is about in each request", async () => {
+    answer({ [`POST ${SYSTEM}`]: 409, [`PATCH ${SYSTEM}/s1`]: 409, [`DELETE ${SYSTEM}/s1`]: 409, [`POST ${SYSTEM}/s1/keys`]: 409 });
+    const problems = [
+      await systemAccountsServer.create({ name: "nightly", teamId: "t1", access: "read" }), await systemAccountsServer.change("s1", { access: "write" }),
+      await systemAccountsServer.remove("s1"), await systemAccountsServer.issueKey("s1", null),
+    ].map((one) => !one.ok && one.problem);
+    expect(problems).toEqual(["nameTaken", "changed", "ownsDatasets", "tooManyKeys"]);
+  });
 });

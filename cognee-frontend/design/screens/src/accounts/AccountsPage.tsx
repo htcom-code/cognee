@@ -14,7 +14,7 @@ type What = "approve" | "reject" | "manage";
 /** For an administrator of the server: those who wait first, then everybody. */
 export function AccountsPage({ server }: { server: AccountsServer }) {
   const t = useTranslations("accounts"), tStart = useTranslations("start");
-  const { Link, account: you } = useApp();
+  const { Link, account: you, teams: yourTeams } = useApp();
   const { answer, retry, look, show } = useAnswer(() => server.list(), "accounts");
   const [open, setOpen] = useState<{ id: string; what: What } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,9 +42,9 @@ export function AccountsPage({ server }: { server: AccountsServer }) {
 
   return (
     <div className="mx-auto grid max-w-4xl gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-title">{t("title")}</h1><Link href="/settings/accounts/history" className={linkButton(false)}>{t("history")}</Link></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-title">{t("title")}</h1><div className="flex flex-wrap gap-2"><Link href="/settings/accounts/system" className={linkButton(false)}>{t("systemAccounts")}</Link><Link href="/settings/accounts/history" className={linkButton(false)}>{t("history")}</Link></div></div>
       {told && (
-        <Notice tone="success" action={told.next && <Link href={told.next === "share" ? "/team/datasets" : "/team/members"} className={linkButton(false)}>{t(told.next === "share" ? "nextShare" : "nextTeam")}</Link>}>{told.text}</Notice>
+        <Notice tone="success" action={told.next && yourTeams.length > 0 && <Link href={told.next === "share" ? "/team/datasets" : "/team/members"} className={linkButton(false)}>{t(told.next === "share" ? "nextShare" : "nextTeam")}</Link>}>{told.text}</Notice>
       )}
       {datasetsWithoutTeam > 0 && <Notice tone="warning">{t("datasetsWithoutTeam", { count: datasetsWithoutTeam })}</Notice>}
       <section className="grid gap-2">
@@ -122,7 +122,7 @@ function Approve({ account, teams, busy, problem, onClose, onDo }: { account: Ac
       <div className="grid gap-4">
         {problem && <Notice tone="danger">{t(`problems.${problem}`)}</Notice>}
         <div><h3 className="text-control font-semibold">{t("whichTeams")}</h3><p className="text-control text-muted">{t("whichTeamsNote")}</p>{has && <p className="mt-2 text-control">{t("hasTeams", { teams: has })}</p>}</div>
-        <ul aria-label={t("whichTeams")} className="rounded-card border border-line p-1">
+        {others.length === 0 ? <p className="text-control text-muted">{t(teams.length === 0 ? "noTeams" : "noOtherTeams")}</p> : <ul aria-label={t("whichTeams")} className="rounded-card border border-line p-1">
           {others.map(({ id, name, mayMakeAdmins }) => (
             <li key={id} className="flex flex-wrap items-center gap-x-2 rounded-control px-2">
               <label className="flex min-h-12 min-w-0 flex-1 basis-48 cursor-pointer items-center gap-3 py-1.5">
@@ -132,7 +132,7 @@ function Approve({ account, teams, busy, problem, onClose, onDo }: { account: Ac
               {into.has(id) && <Select quiet aria-label={t("levelIn", { team: name })} value={into.get(id)!} options={levels(mayMakeAdmins)} onChange={(next) => set(id, next)} />}
             </li>
           ))}
-        </ul>
+        </ul>}
         {noAdmins.length > 0 && <p className="text-caption text-muted">{t("noAdmins", { teams: noAdmins.join(", ") })}</p>}
         {into.size === 0 && !already && !has && <Notice tone="warning">{t("noTeamYet")}</Notice>}
       </div>

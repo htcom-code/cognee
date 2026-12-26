@@ -11,7 +11,11 @@ export function useFresh(again: () => void) {
   }, [again]);
 }
 
+/** The time, which goes on while the page is open. Without the interval it would stay at the moment the page was opened. */
+export const useClock = () => useNow({ updateInterval: 10_000 });
+
+/** How long ago something happened. What came in since the clock last moved happened now, and not in some seconds. */
 export function useAgo() {
-  const format = useFormatter(), now = useNow();
-  return (time: string) => format.relativeTime(new Date(time), now);
+  const format = useFormatter(), now = useClock();
+  return (time: string) => { const then = new Date(time); return format.relativeTime(then, then > now ? then : now); };
 }

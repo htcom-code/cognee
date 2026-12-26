@@ -10,6 +10,7 @@ export interface AccountBody {
   team_id: string | null;
   has_asked: boolean;
   has_connected: boolean;
+  is_administrator: boolean;
 }
 interface TeamBody { id: string; name: string }
 interface JoinBody { team_id: string; state: "waiting" | "accepted" | "rejected" | "withdrawn" }
@@ -27,12 +28,12 @@ async function standing(): Promise<StartAnswer<Standing>> {
   if (!account.ok) return failed(account.status);
   if (!open.ok) return failed(open.status);
   if (!asked.ok) return failed(asked.status);
-  const { status, since, reason } = account.body;
+  const { status, since, reason, is_administrator } = account.body;
   // An account that waits is in no team that it could see.
   const teams = status === "approved" ? await ask<TeamBody[]>("GET", "/v1/permissions/tenants/me") : { ok: true as const, body: [] };
   if (!teams.ok) return failed(teams.status);
   return { ok: true, value: {
-    state: status, askedAt: since ?? "", reason,
+    state: status, askedAt: since ?? "", reason, isAdministrator: is_administrator,
     teams: teams.body.map(({ id, name }) => ({ id, name })),
     openTeams: open.body.map(({ id, name }) => {
       // The newest request comes first.
@@ -42,7 +43,7 @@ async function standing(): Promise<StartAnswer<Standing>> {
   } };
 }
 
-async function change(path: string, body: unknown): Promise<StartAnswer<Standing>> {
+async function change(path: string, body?: unknown): Promise<StartAnswer<Standing>> {
   const answer = await ask("POST", path, body);
   return answer.ok ? standing() : failed(answer.status);
 }
@@ -78,4 +79,6 @@ export const startServer: StartServer = {
   home,
   askAgain: (message) => change("/v1/account/request", { message }),
   askToJoin: (teamId) => change("/v1/account/team-requests", { teamIds: [teamId] }),
+  // The server puts whoever makes a team into it, and lets two teams have the same name.
+  createTeam: (name) => change(`/v1/permissions/tenants?${new URLSearchParams({ tenant_name: name })}`),
 };

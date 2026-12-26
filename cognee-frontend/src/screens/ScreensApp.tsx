@@ -1,10 +1,10 @@
 "use client";
 
 import { Button, Loading, Notice } from "@cognee-ui/core";
-import { AppProvider, AppShell, type AppContext, type LinkProps, type Theme } from "@cognee-ui/screens";
+import { AccountsFrame, AppProvider, AppShell, type AppContext, type LinkProps, type Theme } from "@cognee-ui/screens";
 import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import { IntlProvider, useTranslations } from "use-intl";
 import { localeCookie, type Locale } from "@/i18n/locale";
 import loadPage from "@/utils/loadPage";
@@ -28,16 +28,29 @@ export default function ScreensApp({ locale, messages, children }: { locale: Loc
 }
 
 /** The page for somebody the server has nothing for yet. It has no menu, because nothing in it would open. */
-const START = "/start";
+const START = "/welcome";
+/** An administrator opens these without a team too: on a new server there is none yet. */
+const ACCOUNTS = "/settings/accounts";
+
+type Place = "start" | "accounts" | "inside";
+
+function placeOf(path: string): Place {
+  if (path === START) return "start";
+  return path === ACCOUNTS || path.startsWith(`${ACCOUNTS}/`) ? "accounts" : "inside";
+}
 
 /** Whether somebody cannot go in: the account is not approved, or is in no team. */
 const isOutside = ({ status, team_id }: AccountBody) => status !== "approved" || team_id === null;
+
+function mayStay(account: AccountBody, place: Place): boolean {
+  return place === "start" || !isOutside(account) || (place === "accounts" && account.status === "approved" && account.is_administrator);
+}
 
 function SignedIn({ locale, children }: { locale: Locale; children: ReactNode }) {
   const t = useTranslations("team");
   const tLoad = useTranslations("loadProblems");
   const router = useRouter();
-  const atStart = usePathname() === START;
+  const place = placeOf(usePathname());
   const [start, setStart] = useState<Start | null>(null);
   const [problem, setProblem] = useState<"offline" | "unknown" | null>(null);
 
@@ -54,17 +67,19 @@ function SignedIn({ locale, children }: { locale: Locale; children: ReactNode })
       return chosen.ok ? load() : setProblem(problemOf(chosen.status, {}));
     }
     setStart({ account: account.body, teams: teams.body.map(({ id, name }) => ({ id, name })) });
-    if (isOutside(account.body)) router.replace(START);
-  }, [router]);
+    if (!mayStay(account.body, place)) router.replace(START);
+  }, [router, place]);
   // Asked again on the way in from the start page, where the account has changed meanwhile.
-  useEffect(() => void load(), [load, atStart]);
+  useEffect(() => void load(), [load]);
 
   if (problem) {
     return <main className="mx-auto max-w-xl p-6"><Notice tone="danger" action={<Button onClick={() => void load()}>{t("retry")}</Button>}>{tLoad(problem)}</Notice></main>;
   }
-  if (!start || (isOutside(start.account) && !atStart)) return <main className="p-6"><Loading>{t("loading")}</Loading></main>;
+  if (!start || !mayStay(start.account, place)) return <main className="p-6"><Loading>{t("loading")}</Loading></main>;
   return <Screens start={start} locale={locale}>{children}</Screens>;
 }
+
+const FRAMES = { start: Fragment, accounts: AccountsFrame, inside: AppShell } satisfies Record<Place, unknown>;
 
 function Screens({ start: { account, teams }, locale, children }: { start: Start; locale: Locale; children: ReactNode }) {
   const router = useRouter();
@@ -87,5 +102,6 @@ function Screens({ start: { account, teams }, locale, children }: { start: Start
     signOut: () => window.location.assign(withBasePath("/local-signout")),
   }), [account, teams, locale, path, router, theme]);
 
-  return <AppProvider value={app}>{path === START ? children : <AppShell>{children}</AppShell>}</AppProvider>;
+  const Frame = FRAMES[placeOf(path)];
+  return <AppProvider value={app}><Frame>{children}</Frame></AppProvider>;
 }

@@ -1,6 +1,5 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { useTranslations } from "next-intl";
 import { withBasePath } from "@/utils/withBasePath";
 import { usePathname } from "next/navigation";
@@ -11,7 +10,7 @@ import { TenantContext, localInstance } from "./TenantContext";
 import { tokens } from "@/ui/theme/tokens";
 
 import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
-import { isShutOut, toAccount, type Account } from "@/modules/accounts/accounts";
+import { isShutOut, toAccount } from "@/modules/accounts/accounts";
 import { selectTeam } from "@/modules/permissions/teams";
 import { myTeamsQuery } from "@/modules/permissions/useMyTeams";
 import { UserContext, useUser } from "@/modules/users/UserContext";
@@ -19,9 +18,6 @@ import refreshLocalSession from "@/modules/users/refreshLocalSession";
 import { errorText } from "@/i18n/errorText";
 import loadPage from "@/utils/loadPage";
 import { notifyError } from "@/utils/notifyError";
-
-// Loaded when somebody needs it, which on most servers is nobody.
-const AccountGate = dynamic(() => import("@/ui/layout/AccountGate"));
 
 const OWN_SPACE = { id: NO_TEAM_ID, name: "local", isOwner: true, ownerHasSubscription: true };
 
@@ -39,7 +35,6 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
   const [tenant, setTenant] = useState<Tenant | null>(null);
   // A server that approves accounts has no space outside of teams.
   const [hasOwnSpace, setHasOwnSpace] = useState(false);
-  const [shutOut, setShutOut] = useState<Account | null>(null);
   const user = useUser();
   const [isInitializing, setIsInitializing] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -77,7 +72,8 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
 
         const me = toAccount(await meResponse.json());
         if (isShutOut(me)) {
-          if (!cancelled) setShutOut(me);
+          // The page that says what is missing, and what can be done about it.
+          if (!cancelled) loadPage("/welcome");
           return;
         }
         const team = (await queryClient.fetchQuery(myTeamsQuery)).find(({ id }) => id === me.teamId);
@@ -164,7 +160,7 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
       nameModalOpen: false,
       releaseLoader: () => {},
     }}>
-      <UserContext.Provider value={userValue}>{shutOut ? <AccountGate account={shutOut} /> : children}</UserContext.Provider>
+      <UserContext.Provider value={userValue}>{children}</UserContext.Provider>
     </TenantContext.Provider>
   );
 }

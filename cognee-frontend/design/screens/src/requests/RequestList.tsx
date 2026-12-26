@@ -1,10 +1,11 @@
 import { Avatar, Button, Loading, Notice, Select, Textarea } from "@cognee-ui/core";
 import { useId, useState } from "react";
-import { useFormatter, useNow, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
 import { MemberLevelSelect } from "../members/parts";
 import type { MemberLevel } from "../members/types";
 import type { DatasetLevel } from "../share/types";
 import { useAnswer } from "../shell/context";
+import { useAgo } from "../shell/time";
 import type { Given, RequestAnswer, RequestProblem, RequestsServer, TeamRequest, TeamRequests } from "./types";
 
 const LEVELS: DatasetLevel[] = ["view", "edit"];
@@ -54,14 +55,14 @@ const called = ({ person }: TeamRequest) => person.name ?? person.email;
 function Head({ request, open, choose }: { request: TeamRequest; open: boolean; choose: (what: "accept" | "reject") => void }) {
   const t = useTranslations("requests");
   const level = useTranslations("team.levels");
-  const format = useFormatter(), now = useNow();
+  const ago = useAgo();
   const { person, wanted, message } = request;
   return (
     <div className="flex flex-wrap items-start gap-x-3 gap-y-3">
       <Avatar kind="person" name={called(request)} />
       <div className="min-w-0 flex-1 basis-60">
         <p className="break-words text-control font-semibold">{called(request)}</p>
-        <p className="break-words text-caption text-muted">{person.name && `${person.email} · `}{request.level ? t("now", { level: level(request.level) }) : t("outside")} · {format.relativeTime(new Date(request.askedAt), now)}</p>
+        <p className="break-words text-caption text-muted">{person.name && `${person.email} · `}{request.level ? t("now", { level: level(request.level) }) : t("outside")} · {ago(request.askedAt)}</p>
         <p className="mt-2 break-words text-body font-medium">{wanted.kind === "join" ? t("wantsJoin") : wanted.kind === "level" ? t("wantsLevel", { level: level(wanted.level) }) : t("wantsDataset", { about: wanted.about })}</p>
         {message && <p className="mt-1 max-w-prose break-words border-l-2 border-line-strong pl-3 text-control text-muted">{message}</p>}
       </div>

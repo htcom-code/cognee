@@ -1,8 +1,9 @@
 import { Badge, Button, ChoiceCards, Dialog, Input, Loading, Notice, Select, Textarea } from "@cognee-ui/core";
 import { Check, Copy } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
-import { useFormatter, useNow, useTranslations } from "use-intl";
+import { useFormatter, useTranslations } from "use-intl";
 import { useAnswer } from "../shell/context";
+import { useAgo, useClock } from "../shell/time";
 import type { Access, Connection, ConnectionAnswer, ConnectionProblem, ConnectionRequest, Connections, ConnectionsServer, ConnectionTerms, Method } from "./types";
 
 const DAY = 86_400_000;
@@ -10,12 +11,11 @@ export const DAYS = [7, 30, 90, 365, null] as const;
 export interface ListProps { data: Connections; onManage: (id: string) => void; onEnd: (id: string) => void }
 
 export function useWhen() {
-  const format = useFormatter(), now = useNow(), t = useTranslations("connections");
-  const ago = (time: string) => format.relativeTime(new Date(time), now);
+  const format = useFormatter(), now = useClock(), ago = useAgo(), t = useTranslations("connections");
   return {
     ago, day: (time: string) => format.dateTime(new Date(time), { dateStyle: "medium" }),
     used: ({ lastUsedAt }: Connection) => (lastUsedAt ? ago(lastUsedAt) : t("neverUsed")),
-    ends: ({ expiresAt, state }: Connection) => (!expiresAt ? t("noExpiry") : t(state === "expired" ? "expiredWhen" : "expiresWhen", { time: ago(expiresAt) })),
+    ends: ({ expiresAt, state }: Connection) => (!expiresAt ? t("noExpiry") : t(state === "expired" ? "expiredWhen" : "expiresWhen", { time: format.relativeTime(new Date(expiresAt), now) })),
     /** Why somebody should look at it, the most urgent reason alone. */
     look: ({ state, expiresAt, lastUsedAt, issuedAt }: Connection) => state === "expired" ? "expired" as const : expiresAt && Date.parse(expiresAt) - now.getTime() < 7 * DAY ? "soon" as const
       : now.getTime() - Date.parse(lastUsedAt ?? issuedAt) > 30 * DAY ? "unused" as const : null,

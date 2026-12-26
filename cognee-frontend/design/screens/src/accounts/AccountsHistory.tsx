@@ -26,7 +26,7 @@ export function AccountsHistory({ server }: { server: AccountsServer }) {
     setBusy(false);
     if (result.ok) setMore((all) => [...all, ...result.value.events.filter(({ id }) => !all.some((one) => one.id === id))]); else setProblem(result.problem);
   }
-  const about = ({ userEmail, team, level: its }: AccountEvent) => [userEmail, team, its && level(`levels.${its}`)].filter(Boolean).join(" · ");
+  const about = ({ userEmail, team, level: its }: AccountEvent) => [userEmail, team, its && (its === "off" || its === "default" ? t(`toolLevels.${its}`) : level(`levels.${its}`))].filter(Boolean).join(" · ");
   const by = ({ actorEmail, via }: AccountEvent) => (!actorEmail ? t("byServer") : t(via === "mcp" ? "byTool" : "by", { email: actorEmail }));
 
   return (

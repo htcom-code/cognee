@@ -1,12 +1,15 @@
-import { Avatar, Badge, Button, cn, Loading, Notice, Textarea } from "@cognee-ui/core";
+import { Avatar, Badge, Button, cn, Input, Loading, Notice, Textarea } from "@cognee-ui/core";
 import { useId, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useAnswer, useApp } from "../shell/context";
+import { linkButton } from "../shell/link-button";
 import { useFresh } from "../shell/time";
 import type { Home, Standing, StartAnswer, StartProblem, StartServer } from "./types";
 
 export interface WaitingProps { server: StartServer }
 export interface HomeProps { server: StartServer; teamId: string }
+
+const loadProblem = (problem: StartProblem) => (problem === "alreadyAsked" || problem === "nameTaken" ? "unknown" : problem);
 
 export function useStanding(server: StartServer) {
   const { answer, retry, look, show } = useAnswer(() => server.standing(), "standing");
@@ -23,8 +26,9 @@ export function useStanding(server: StartServer) {
     if (result.ok) show(result); else setProblem(result.problem);
   }
   return {
-    standing: answer?.ok ? answer.value : null, outside: { failed: answer && !answer.ok ? tLoad(answer.problem === "alreadyAsked" ? "unknown" : answer.problem) : null, retry, ready: !!answer?.ok }, busy, problem,
+    standing: answer?.ok ? answer.value : null, outside: { failed: answer && !answer.ok ? tLoad(loadProblem(answer.problem)) : null, retry, ready: !!answer?.ok }, busy, problem,
     askAgain: (message: string) => run(() => server.askAgain(message.trim() || null)), askToJoin: (teamId: string) => run(() => server.askToJoin(teamId)),
+    createTeam: (name: string) => run(() => server.createTeam(name.trim())),
   };
 }
 export type StandingState = ReturnType<typeof useStanding>;
@@ -49,6 +53,25 @@ export function AskAgain({ state, standing }: { state: StandingState; standing: 
       <Problem state={state} />
       <Button type="submit" variant="primary" busy={state.busy} className="justify-self-start">{t("askAgain")}</Button>
     </form>
+  );
+}
+
+/** The first administrator of a new server: nobody else could make the first team, or let anybody in. */
+export function FirstTeam({ state, standing }: { state: StandingState; standing: Standing }) {
+  const t = useTranslations("start");
+  const { Link } = useApp();
+  const [name, setName] = useState("");
+  const id = useId();
+  return (
+    <div className="grid gap-6">
+      <form className="grid gap-4 rounded-card border border-line bg-surface p-4" onSubmit={(event) => { event.preventDefault(); void state.createTeam(name); }}>
+        <div className="grid gap-1.5"><label htmlFor={id} className="text-control font-semibold">{t("teamName")}</label><Input id={id} required maxLength={80} value={name} placeholder={t("teamNameExample")} onChange={(event) => setName(event.target.value)} /></div>
+        <Problem state={state} />
+        <Button type="submit" variant="primary" busy={state.busy} disabled={!name.trim()} className="justify-self-start">{t("createTeam")}</Button>
+      </form>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3"><p className="min-w-0 flex-1 basis-60 text-control text-muted">{t("accountsNote")}</p><Link href="/settings/accounts" className={linkButton(false)}>{t("toAccounts")}</Link></div>
+      {standing.openTeams.length > 0 && <div className="grid gap-3"><p className="text-control font-semibold">{t("orJoin")}</p><JoinTeams state={{ ...state, problem: null }} standing={standing} /></div>}
+    </div>
   );
 }
 
@@ -82,7 +105,7 @@ export function useHome({ server, teamId }: HomeProps) {
 
 export function HomeFailed({ failed, retry }: { failed: StartProblem | null; retry: () => void }) {
   const t = useTranslations("start"), tLoad = useTranslations("loadProblems");
-  return failed ? <><h1 className="sr-only">{t("failedTitle")}</h1><Notice tone="danger" action={<Button onClick={retry}>{t("retry")}</Button>}>{tLoad(failed === "alreadyAsked" ? "unknown" : failed)}</Notice></> : <Loading>{t("loading")}</Loading>;
+  return failed ? <><h1 className="sr-only">{t("failedTitle")}</h1><Notice tone="danger" action={<Button onClick={retry}>{t("retry")}</Button>}>{tLoad(loadProblem(failed))}</Notice></> : <Loading>{t("loading")}</Loading>;
 }
 
 /** Which team this is, who leads it and what the person may do in it. */

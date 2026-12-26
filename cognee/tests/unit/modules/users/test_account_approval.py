@@ -509,7 +509,7 @@ def test_an_approved_account_is_put_in_teams_later(client, world):
     # It was not approved a second time.
     assert _actions(client, user_id=world.teamless.id) == [*before, "member_added"]
     added = client.portal.call(lambda: _events(user_id=world.teamless.id))[-1]
-    assert (added.team_name, added.access) == ("Docs", "write")
+    assert (added.tenant_id, added.access) == (world.team_id, "write")
     account = _as(client, world.teamless)("GET", ACCOUNT).json()
     assert (account["status"], account["team_id"]) == ("approved", str(world.team_id))
 

@@ -18,7 +18,7 @@ interface HistoryBody {
 
 const PROBLEMS = { 403: "notAllowed", 404: "decided", 409: "decided" } as const;
 const PAGE = 50;
-const LEVELS = ["read", "write", "admin"] as const;
+const LEVELS = ["off", "default", "read", "write", "admin"] as const;
 const about = (id: string, what: string) => `/v1/accounts/${id}/${what}`;
 
 function failed({ status, code }: Extract<Asked<unknown>, { ok: false }>): { ok: false; problem: AccountsProblem } {

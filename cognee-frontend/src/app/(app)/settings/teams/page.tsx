@@ -6,5 +6,5 @@ import TeamsWidget from "../elements/TeamsWidget";
 
 export default function Page() {
   selfHostedOnly();
-  return <SettingsSection section="team"><TeamsWidget /></SettingsSection>;
+  return <SettingsSection><TeamsWidget /></SettingsSection>;
 }
