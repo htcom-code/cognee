@@ -47,6 +47,9 @@ MANAGING = {
     f"GET {P}/tenants/{{tenant_id}}/users": lambda t, who: {},
     # The address may not log in here, which is a 400 for whoever may add people.
     f"POST {P}/tenants/{{tenant_id}}/users": lambda t, who: {"json": {"email": "a@example.com"}},
+    f"GET {P}/tenants/{{tenant_id}}/new-members": lambda t, who: {},
+    # Nobody is named, which is a 400 for whoever may add people.
+    f"POST {P}/tenants/{{tenant_id}}/new-members": lambda t, who: {"json": {"members": []}},
     f"POST {P}/users/{{user_id}}/tenants": lambda t, who: {
         "user_id": t.outsider,
         "params": {"tenant_id": str(t.id)},
@@ -111,6 +114,7 @@ NAMES_NO_TEAM = {f"POST {P}/tenants", f"POST {P}/roles"}
 # Who has a dataset is for whoever may share it, a plain member with a dataset of their own
 # included, so it is not managing. Through MCP it asks for the admin scope all the same, and
 # agents and system accounts are refused: test_dataset_shares.py.
+# Who is in a team is for everybody in it, with the same limits: test_new_members.py.
 # Ending a team share is allowed to the dataset's owner as well (test_team_access.py), and the
 # list of roles leaves out those the caller is not in.
 NOT_MANAGING = """\
@@ -118,6 +122,7 @@ GET /
 GET /api/v1/permissions/datasets/{dataset_id}/grants
 GET /api/v1/permissions/datasets/{dataset_id}/sharing
 PUT /api/v1/permissions/datasets/{dataset_id}/sharing
+GET /api/v1/permissions/tenants/{tenant_id}/members
 GET /api/v1/permissions/datasets/{dataset_id}/system-accounts
 GET /api/v1/system-accounts
 POST /api/v1/system-accounts

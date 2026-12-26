@@ -299,6 +299,32 @@ def test_share_is_one_row_with_its_target(team):
     assert all(c["datasets"] == [{"state": "readable", "name": "shared"}] for c in shares)
 
 
+def test_sharing_and_adding_several_at_once_names_all_of_them(team):
+    owner, admin, member, stranger, team_id = team
+    created = owner.api.post("/api/v1/datasets", json={"name": "shared at once"})
+    dataset_id = created.json()["id"]
+    changes = [{"principalId": str(id_), "permissions": ["read"]} for id_ in (member.id, team_id)]
+    shared = owner.api.put(
+        f"/api/v1/permissions/datasets/{dataset_id}/sharing", json={"changes": changes}
+    )
+    assert shared.status_code == 200, shared.text
+    added = owner.api.post(
+        f"/api/v1/permissions/tenants/{team_id}/new-members",
+        json={
+            "members": [{"userId": str(stranger.id)}],
+            "shares": [{"datasetId": dataset_id, "permissions": ["read"]}],
+        },
+    )
+    assert added.status_code == 200, added.text
+
+    calls = {c["action"]: c for c in owner.log()["calls"]}
+    assert calls["share_dataset"]["target"] == ", ".join(sorted([member.email, "Example"]))
+    assert calls["add_team_member"]["target"] == stranger.email
+    for action in ("share_dataset", "add_team_member"):
+        assert calls[action]["team"] == "Example"
+        assert [one["name"] for one in calls[action]["datasets"]] == ["shared at once"]
+
+
 def test_member_changes_go_to_the_team_they_change(team):
     owner, _, _, stranger, team_id = team
     refused = stranger.api.delete(f"/api/v1/permissions/tenants/{team_id}/users/{owner.id}")
