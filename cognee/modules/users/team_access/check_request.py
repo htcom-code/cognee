@@ -51,6 +51,10 @@ _READ_ROUTES = _ALWAYS | {
     ("POST", "/agents/register"),
     ("POST", "/agents/unregister"),
     ("DELETE", "/agents/{agent_id}"),
+    # Asking for more than reading is for those who may only read.
+    ("POST", "/permissions/tenants/{tenant_id}/my-access/requests"),
+    ("DELETE", "/permissions/tenants/{tenant_id}/my-access/requests/{request_id}"),
+    ("POST", "/permissions/tenants/{tenant_id}/my-access/requests/{request_id}/close"),
     # About accounts, which are no team's: for the server's administrators.
     ("POST", "/accounts/{user_id}/approve"),
     ("POST", "/accounts/{user_id}/reject"),

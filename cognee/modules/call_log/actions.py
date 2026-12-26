@@ -20,6 +20,10 @@ MEMBER_ACTIONS = frozenset(
         "change_team_requests",
         "accept_team_request",
         "reject_team_request",
+        "request_access",
+        "withdraw_access_request",
+        "accept_access_request",
+        "reject_access_request",
     }
 )
 
@@ -60,6 +64,16 @@ ACTIONS: dict[tuple[str, str], str] = {
     ),
     ("POST", "/permissions/tenants/{tenant_id}/requests/{request_id}/reject"): (
         "reject_team_request"
+    ),
+    ("POST", "/permissions/tenants/{tenant_id}/my-access/requests"): "request_access",
+    ("DELETE", "/permissions/tenants/{tenant_id}/my-access/requests/{request_id}"): (
+        "withdraw_access_request"
+    ),
+    ("POST", "/permissions/tenants/{tenant_id}/access-requests/{request_id}/accept"): (
+        "accept_access_request"
+    ),
+    ("POST", "/permissions/tenants/{tenant_id}/access-requests/{request_id}/reject"): (
+        "reject_access_request"
     ),
     ("POST", "/account/request"): "request_account",
     ("POST", "/account/team-requests"): "request_team",

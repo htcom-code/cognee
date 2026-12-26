@@ -20,7 +20,7 @@ from cognee.modules.data.methods import create_authorized_dataset
 from cognee.modules.users.api_key import hash_api_key as hashing
 from cognee.modules.users.capabilities.methods import grant_capability
 from cognee.modules.users.methods import get_user
-from cognee.modules.users.models import TeamJoinRequest
+from cognee.modules.users.models import AccessRequest, TeamJoinRequest
 from cognee.modules.users.roles.methods import add_user_to_role, create_role
 from cognee.modules.users.team_access.mcp_tools import MCP_TOOLS
 from cognee.modules.users.tenants.methods import add_user_to_tenant
@@ -79,6 +79,15 @@ MANAGING = {
         "json": {"access": "read"}
     },
     f"POST {P}/tenants/{{tenant_id}}/requests/{{request_id}}/reject": lambda t, who: {"json": {}},
+    f"GET {P}/tenants/{{tenant_id}}/access-requests": lambda t, who: {},
+    f"POST {P}/tenants/{{tenant_id}}/access-requests/{{request_id}}/accept": lambda t, who: {
+        "request_id": t.access_request,
+        "json": {"access": "write"},
+    },
+    f"POST {P}/tenants/{{tenant_id}}/access-requests/{{request_id}}/reject": lambda t, who: {
+        "request_id": t.access_request,
+        "json": {},
+    },
     # Everybody asks about themselves; only a manager about somebody else.
     f"GET {P}/principals/{{principal_id}}/datasets": lambda t, who: {
         "principal_id": t.other,
@@ -123,6 +132,10 @@ GET /api/v1/permissions/datasets/{dataset_id}/grants
 GET /api/v1/permissions/datasets/{dataset_id}/sharing
 PUT /api/v1/permissions/datasets/{dataset_id}/sharing
 GET /api/v1/permissions/tenants/{tenant_id}/members
+GET /api/v1/permissions/tenants/{tenant_id}/my-access
+POST /api/v1/permissions/tenants/{tenant_id}/my-access/requests
+DELETE /api/v1/permissions/tenants/{tenant_id}/my-access/requests/{request_id}
+POST /api/v1/permissions/tenants/{tenant_id}/my-access/requests/{request_id}/close
 GET /api/v1/permissions/datasets/{dataset_id}/system-accounts
 GET /api/v1/system-accounts
 POST /api/v1/system-accounts
@@ -327,9 +340,10 @@ async def _prepare() -> SimpleNamespace:
     outsider = await _person()
     async with get_relational_engine().get_async_session() as session:
         request = TeamJoinRequest(user_id=outsider.id, tenant_id=team.id)
-        session.add(request)
+        asked = AccessRequest(user_id=other.id, tenant_id=team.id, kind="access", access="write")
+        session.add_all([request, asked])
         await session.commit()
-        request_id = request.id
+        request_id, access_request_id = request.id, asked.id
     datasets = {}
     for who in ("owner", "admin", "member"):
         dataset = await create_authorized_dataset(f"of {who}", getattr(team, who))
@@ -342,6 +356,7 @@ async def _prepare() -> SimpleNamespace:
         empty_role=await create_role(f"group {uuid4()}", team.owner.id),
         outsider=outsider.id,
         request=request_id,
+        access_request=access_request_id,
         datasets=datasets,
     )
 

@@ -1,3 +1,4 @@
+from collections.abc import Awaitable, Callable
 from uuid import UUID
 
 from fastapi import status
@@ -71,10 +72,12 @@ async def _record(
         record_event(session, "member_mcp_scope_changed", access=scope, **people)
 
 
-async def set_member_access(
+async def prepare_member_access(
     tenant_id: UUID, user_id: UUID, requester_id: UUID, limits: dict[str, str | None]
-) -> None:
-    """Change what a member of the team may do at most.
+) -> Callable[[AsyncSession], Awaitable[None]]:
+    """Check a change of what a member of the team may do at most.
+
+    Returns what makes the change in a transaction of the caller's.
 
     ``limits`` holds the ones to change: ``access`` ("read", "write" or "admin") and
     ``mcp_scope`` ("off", "read", "write", "admin", or None for the team's default).
@@ -86,7 +89,7 @@ async def set_member_access(
     Raises:
         PermissionDeniedError: If the requester cannot manage users in the team, or is not
             its owner and the change is about the owner or an admin, or makes one.
-        EntityNotFoundError: If the person is not in the team.
+        EntityNotFoundError: If the person is not in the team. Raised by the change itself.
         CogneeValidationError: If ``access`` is set for the owner, who always manages; if an
             admin is one through a role, which this cannot take away; if the "admin" scope
             is set for somebody who may not manage; or anything is set for an agent, which
@@ -133,7 +136,7 @@ async def set_member_access(
         # Their AI tools stop managing with them, and do not start again by themselves.
         values["mcp_admin"] = None
 
-    async with get_relational_engine().get_async_session() as session:
+    async def change(session: AsyncSession) -> None:
         result = await session.execute(
             update(UserTenant)
             .where(UserTenant.user_id == user_id, UserTenant.tenant_id == tenant_id)
@@ -155,4 +158,15 @@ async def set_member_access(
             )
         if is_system(user) or account_approval_enabled():
             await _record(session, user_id, tenant_id, requester_id, limits)
+
+    return change
+
+
+async def set_member_access(
+    tenant_id: UUID, user_id: UUID, requester_id: UUID, limits: dict[str, str | None]
+) -> None:
+    """Change what a member of the team may do at most, as ``prepare_member_access`` says."""
+    change = await prepare_member_access(tenant_id, user_id, requester_id, limits)
+    async with get_relational_engine().get_async_session() as session:
+        await change(session)
         await session.commit()

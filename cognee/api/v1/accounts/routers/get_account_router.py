@@ -42,6 +42,8 @@ def get_account_router() -> APIRouter:
         - **waiting_accounts** (Optional[int]): Accounts to decide about, for an administrator
         - **waiting_team_requests** (Optional[int]): Requests to join the caller's current team,
           for its owner and admins
+        - **waiting_access_requests** (Optional[int]): What the members of that team ask for,
+          likewise
 
         ## Error Codes
         - **401 Unauthorized**: Not signed in, or an account that was switched off
@@ -51,12 +53,12 @@ def get_account_router() -> APIRouter:
         from cognee.modules.users.approval.config import account_approval_enabled
         from cognee.modules.users.approval.team_requests import count_team_requests
         from cognee.modules.users.permissions.methods import may_manage_users
+        from cognee.modules.users.tenants.methods.access_requests import count_access_requests
 
         enabled = account_approval_enabled()
         administrator = is_administrator(user)
         manages = (
-            enabled
-            and user.is_active
+            user.is_active
             and user.tenant_id is not None
             and await may_manage_users(user.id, user.tenant_id)
         )
@@ -71,7 +73,12 @@ def get_account_router() -> APIRouter:
             "team_id": user.tenant_id if user.is_active else None,
             "is_administrator": administrator,
             "waiting_accounts": await count_waiting_accounts() if administrator else None,
-            "waiting_team_requests": await count_team_requests(user.tenant_id) if manages else None,
+            "waiting_team_requests": (
+                await count_team_requests(user.tenant_id) if enabled and manages else None
+            ),
+            "waiting_access_requests": (
+                await count_access_requests(user.tenant_id) if manages else None
+            ),
         }
 
     @router.post("/request")
