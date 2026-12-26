@@ -124,6 +124,7 @@ NAMES_NO_TEAM = {f"POST {P}/tenants", f"POST {P}/roles"}
 # included, so it is not managing. Through MCP it asks for the admin scope all the same, and
 # agents and system accounts are refused: test_dataset_shares.py.
 # Who is in a team is for everybody in it, with the same limits: test_new_members.py.
+# The messages of a team are for who manages it, in the web UI only: test_notifications.py.
 # Ending a team share is allowed to the dataset's owner as well (test_team_access.py), and the
 # list of roles leaves out those the caller is not in.
 NOT_MANAGING = """\
@@ -152,6 +153,17 @@ POST /api/v1/auth/password-link/read
 POST /api/v1/auth/sign-up
 POST /api/v1/auth/sign-up/again
 POST /api/v1/auth/sign-up/confirm
+GET /api/v1/mail
+PUT /api/v1/mail
+POST /api/v1/mail/test
+GET /api/v1/notifications
+PUT /api/v1/notifications/events/{event}
+POST /api/v1/notifications/failures/{failure_id}/retry
+POST /api/v1/notifications/read
+POST /api/v1/notifications/test
+POST /api/v1/notifications/tools
+PUT /api/v1/notifications/ways
+DELETE /api/v1/notifications/ways/{way_id}
 GET /api/v1/records/audit
 GET /api/v1/records/log
 GET /api/v1/records/keeping
@@ -452,6 +464,13 @@ def client():
 @pytest.fixture
 def prepared(client):
     return client.portal.call(_prepare)
+
+
+def test_the_snapshot_has_every_route(client):
+    """The journey that writes it needs a language model, and seldom runs."""
+    paths = client.get("/openapi.json").json()["paths"]
+    served = {f"{method.upper()} {path}" for path, methods in paths.items() for method in methods}
+    assert served == set(json.loads(_ROUTES.read_text()))
 
 
 def test_every_route_is_classified():
