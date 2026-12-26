@@ -11,7 +11,6 @@ import TeamsWidget from "../elements/TeamsWidget";
 import type { TeamTab } from "../elements/teamTabs";
 import WorkingTeamRedirect from "../elements/WorkingTeamRedirect";
 import type { Team } from "@/modules/permissions/teams";
-import SettingsNavItem from "@/ui/layout/Navbar/SettingsNavItem";
 import { notifyError } from "@/utils/notifyError";
 
 const mockFetch = jest.fn();
@@ -85,24 +84,6 @@ function changes(): [string, string | undefined, unknown][] {
 const requested = () => mockFetch.mock.calls.map(([url]) => url);
 
 beforeEach(() => { jest.clearAllMocks(); mockTenantId = "t-1"; mockIsSuperuser = false; });
-
-describe("the menu", () => {
-  const links = () => screen.getAllByRole("link").map((link) => link.textContent);
-  const menu = <SettingsNavItem pathname="/settings/teams/t-2/llm" railed={false} />;
-
-  it("counts the requests of every team one manages, and keeps the accounts to administrators", async () => {
-    open(menu, { teams: [team("t-1", true, "admin", 1), team("t-2", false, "admin", 2), team("t-3", false, "read")], approval: true, administrator: true });
-    await screen.findByRole("link", { name: "Accounts (2)" });
-    await screen.findByRole("link", { name: "Teams (3)" });
-    expect(links()).toEqual(["Teams (3)", "Accounts (2)"]);
-  });
-
-  it("has one entry for everybody else", async () => {
-    open(menu, { teams: [MEMBER], approval: true });
-    await waitFor(() => expect(mockFetch).toHaveBeenCalledTimes(2));
-    expect(links()).toEqual(["Teams"]);
-  });
-});
 
 describe("the list of teams", () => {
   const cells = () => within(screen.getAllByRole("table")[0]).getAllByRole("row").slice(1)

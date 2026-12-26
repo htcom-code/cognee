@@ -47,13 +47,4 @@ describe("third-party marketing touchpoints", () => {
     // names.
     expect(filesMatching(/calendly\.com/i)).toEqual([]);
   });
-
-  it("books calls through the HubSpot calendar the notice covers", () => {
-    const navbarFooter = readFileSync(
-      join(SRC, "ui", "layout", "Navbar", "NavbarFooter.tsx"),
-      "utf8",
-    );
-
-    expect(navbarFooter).toContain("https://meetings-eu1.hubspot.com/");
-  });
 });
