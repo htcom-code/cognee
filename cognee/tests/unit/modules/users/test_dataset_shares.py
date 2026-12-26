@@ -421,7 +421,8 @@ def test_the_overview_says_with_whom_a_dataset_is_shared_to_whom_may_share_it(cl
     assert dataset["shared"] == {"team_permissions": ["read"], "others": 3}
     _, dataset = _overview(_as(client, shared.reader), shared.id)
     assert (dataset["permissions"], dataset["shared"]) == (["read"], None)
-    assert _overview(_as(client, world.teamless), shared.id) == (False, None)
+    without_team = _as(client, world.teamless)("GET", "/api/v1/datasets/overview")
+    assert without_team.status_code == 403
 
     # What sharing it asks for: a person, and the admin scope through MCP.
     key = _key_of(client, world.owner)

@@ -300,7 +300,7 @@ def test_share_is_one_row_with_its_target(team):
 
 
 def test_sharing_and_adding_several_at_once_names_all_of_them(team):
-    owner, admin, member, stranger, team_id = team
+    owner, _, member, stranger, team_id = team
     created = owner.api.post("/api/v1/datasets", json={"name": "shared at once"})
     dataset_id = created.json()["id"]
     changes = [{"principalId": str(id_), "permissions": ["read"]} for id_ in (member.id, team_id)]
@@ -318,6 +318,8 @@ def test_sharing_and_adding_several_at_once_names_all_of_them(team):
     assert added.status_code == 200, added.text
 
     calls = {c["action"]: c for c in owner.log()["calls"]}
+    # The team is the one of all tests here.
+    owner.api.delete(f"/api/v1/permissions/tenants/{team_id}/users/{stranger.id}")
     assert calls["share_dataset"]["target"] == ", ".join(sorted([member.email, "Example"]))
     assert calls["add_team_member"]["target"] == stranger.email
     for action in ("share_dataset", "add_team_member"):

@@ -162,7 +162,7 @@ def test_one_refusal_adds_nobody(client, team):
 
 def test_everybody_in_the_team_sees_who_is_in_it(client, team):
     world = team.world
-    account = _system_account(client, world)
+    account = _system_account(client, world, access="read")
     answer = _as(client, world.member)("GET", _path(team, "members"))
     assert answer.status_code == 200, answer.text
     seen = answer.json()
@@ -174,7 +174,7 @@ def test_everybody_in_the_team_sees_who_is_in_it(client, team):
         str(world.owner.id): ("person", "admin"),
         str(world.admin.id): ("person", "admin"),
         str(world.member.id): ("person", "write"),
-        account["id"]: ("system", account["access"]),
+        account["id"]: ("system", "read"),
     }
     assert [one["id"] for one in seen["members"] if one["is_you"]] == [str(world.member.id)]
     assert set(seen["members"][0]) == {"id", "name", "kind", "is_owner", "is_you", "access"}
