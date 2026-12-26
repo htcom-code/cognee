@@ -10,7 +10,7 @@ export interface SameNameSkill {
 }
 
 /** The server identifies a skill by its folder as well; uploads go to `cognee-skills-<hash>/<slug>`. */
-function isUploadedAs(slug: string, skill: Skill): boolean {
+export function isUploadedAs(slug: string, skill: Pick<Skill, "sourceDir">): boolean {
   const [root, folder] = (skill.sourceDir ?? "").normalize("NFC").split(/[\\/]/).slice(-2);
   return folder === slug && /^cognee-skills-[0-9a-f]{16}$/.test(root);
 }

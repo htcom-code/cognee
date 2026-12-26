@@ -124,6 +124,8 @@ export type OntologyAssignmentsMap = Record<string, string>;
 export interface GraphModelsConfig {
   models: GraphModel[];
   customPrompts?: CustomPromptsMap;
+  /** When each prompt was saved. One that was saved before this was kept has none. */
+  promptChangedAt?: Record<string, string>;
   promptAssignments?: PromptAssignmentsMap;
   ontologyAssignments?: OntologyAssignmentsMap;
   outdatedDatasets?: string[];
@@ -133,7 +135,7 @@ function toGraphModelsConfig(all: UserConfiguration[]): GraphModelsConfig {
   const entry = all.find((c) => c.name === GRAPH_MODELS_CONFIG_NAME);
   if (!entry?.config) return { models: [], customPrompts: {}, promptAssignments: {}, ontologyAssignments: {}, outdatedDatasets: [] };
   const cfg = entry.config as GraphModelsConfig;
-  return { models: cfg.models ?? [], customPrompts: cfg.customPrompts ?? {}, promptAssignments: cfg.promptAssignments ?? {}, ontologyAssignments: cfg.ontologyAssignments ?? {}, outdatedDatasets: cfg.outdatedDatasets ?? [] };
+  return { models: cfg.models ?? [], customPrompts: cfg.customPrompts ?? {}, promptChangedAt: cfg.promptChangedAt ?? {}, promptAssignments: cfg.promptAssignments ?? {}, ontologyAssignments: cfg.ontologyAssignments ?? {}, outdatedDatasets: cfg.outdatedDatasets ?? [] };
 }
 
 /** Empty config when the read fails. Only for readers that can do without it:
@@ -164,6 +166,7 @@ function buildGraphModelsPayload(cfg: GraphModelsConfig): object {
   return {
     models: cfg.models,
     customPrompts: cfg.customPrompts ?? {},
+    promptChangedAt: cfg.promptChangedAt ?? {},
     promptAssignments: cfg.promptAssignments ?? {},
     ontologyAssignments: cfg.ontologyAssignments ?? {},
     outdatedDatasets: cfg.outdatedDatasets ?? [],
@@ -352,19 +355,23 @@ export function assignOntologyToDataset(
   });
 }
 
+/** `before` is the name it had. Datasets that use it go on with it under the new one. */
 export function saveCustomPrompt(
   instance: CogneeInstance,
   name: string,
   promptText: string,
+  before: string = name,
 ): Promise<void> {
   return updateConfig(instance, (cfg) => {
-    const previousText = cfg.customPrompts?.[name];
-    cfg.customPrompts = { ...(cfg.customPrompts ?? {}), [name]: promptText };
+    const { [before]: previousText, ...prompts } = cfg.customPrompts ?? {};
+    const { [before]: _time, ...times } = cfg.promptChangedAt ?? {};
+    const users = datasetsAssignedTo(cfg.promptAssignments, before);
+    cfg.customPrompts = { ...prompts, [name]: promptText };
+    cfg.promptChangedAt = { ...times, [name]: new Date().toISOString() };
+    cfg.promptAssignments = { ...cfg.promptAssignments, ...Object.fromEntries(users.map((datasetId) => [datasetId, name])) };
     // New wording makes every graph built from the old one outdated, in each
     // dataset that uses this prompt, not only the one being edited.
-    if (previousText !== undefined && previousText !== promptText) {
-      flagOutdated(cfg, datasetsAssignedTo(cfg.promptAssignments, name));
-    }
+    if (previousText !== undefined && previousText !== promptText) flagOutdated(cfg, users);
   });
 }
 
@@ -376,6 +383,7 @@ export function deleteCustomPrompt(
     const prompts = { ...(cfg.customPrompts ?? {}) };
     delete prompts[name];
     cfg.customPrompts = prompts;
+    delete cfg.promptChangedAt?.[name];
     // A dataset must not keep pointing at a prompt that no longer exists; its
     // next build falls back to the default, so its graph is outdated.
     flagOutdated(cfg, datasetsAssignedTo(cfg.promptAssignments, name));

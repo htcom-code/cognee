@@ -18,6 +18,8 @@ export interface Skill {
   sourceDir?: string;
   /** Full skill instruction body. Only populated by the detail endpoint. */
   procedure?: string;
+  /** The whole SKILL.md. Only populated by the detail endpoint. */
+  text?: string;
 }
 
 /** Raw shape returned by GET /v1/skills (snake_case from the cognee pod). */
@@ -37,6 +39,7 @@ export interface SkillRaw {
   source_dir?: string;
   /** Present only on GET /v1/skills/{id} (the detail endpoint). */
   procedure?: string;
+  text?: string;
 }
 
 export function mapSkill(raw: SkillRaw): Skill {
@@ -55,5 +58,6 @@ export function mapSkill(raw: SkillRaw): Skill {
     sourceRepoUrl: raw.source_repo_url || undefined,
     sourceDir: raw.source_dir || undefined,
     procedure: raw.procedure || undefined,
+    text: raw.text || undefined,
   };
 }

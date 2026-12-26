@@ -1,6 +1,6 @@
-import type { Build, Contents, Dataset, DatasetLevel, DatasetsAnswer, DatasetsServer, DatasetWorkServer, DocumentPage, GraphMethods, OpenDocument, StoredDocument, WorkAnswer } from "@cognee-ui/screens";
+import type { Build, Contents, Dataset, DatasetLevel, DatasetsServer, DatasetWorkServer, DocumentPage, GraphMethods, OpenDocument, StoredDocument, WorkAnswer } from "@cognee-ui/screens";
 import { buildCognifyOptionsForDataset } from "@/modules/configuration/buildCognifyOptionsForDataset";
-import { getPipelineSettingsFromStorage } from "@/modules/configuration/pipelineSettings";
+import { DEFAULT_PIPELINE_SETTINGS, fetchPipelineSettings } from "@/modules/configuration/pipelineSettings";
 import {
   assignGraphModelToDataset, assignOntologyToDataset, assignPromptToDataset, clearDatasetOutdated, fetchGraphModelsConfig,
   findModelForDataset, findOntologyForDataset, findPromptForDataset,
@@ -10,16 +10,10 @@ import { localInstance } from "@/modules/tenant/TenantContext";
 import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
 import { ask, asked, problemOf, type Asked } from "./ask";
 import { teamLevelOf } from "./levels";
+import type { OverviewBody } from "./team";
 
-interface OverviewBody {
-  may_create: boolean;
-  datasets: {
-    id: string; name: string; owner: string | null; is_yours: boolean; permissions: string[];
-    shared: { team_permissions: string[]; others: number } | null; document_count: number; updated_at: string;
-  }[];
-}
 interface ThingBody { id: string; name: string; type: string }
-interface PageBody { documents: (Omit<StoredDocument, "addedAt"> & { addedAt: string | null })[]; hasMore: boolean }
+export interface PageBody { documents: (Omit<StoredDocument, "addedAt"> & { addedAt: string | null })[]; hasMore: boolean }
 interface ContentsBody extends PageBody { build: Build; topics: ThingBody[]; topicLinks: [string, string][] }
 interface OpenBody extends Omit<OpenDocument, "document" | "file"> { document: PageBody["documents"][number]; hasFile: boolean; isPdf: boolean }
 
@@ -35,12 +29,15 @@ function strongest(permissions: readonly string[]): DatasetLevel {
 }
 
 const toDataset = (one: OverviewBody["datasets"][number]): Dataset => ({
-  id: one.id, name: one.name, owner: { email: one.owner ?? "", isYou: one.is_yours }, level: strongest(one.permissions), mayShare: one.shared !== null,
+  id: one.id, name: one.name, owner: { email: one.owner, isYou: one.is_yours }, level: strongest(one.permissions), mayShare: one.shared !== null,
   shared: one.shared && { team: teamLevelOf(one.shared.team_permissions), others: one.shared.others },
   documentCount: one.document_count, updatedAt: one.updated_at,
 });
 
-async function list(): Promise<DatasetsAnswer<{ datasets: Dataset[]; mayCreate: boolean }>> {
+type Listed = { ok: true; value: { datasets: Dataset[]; mayCreate: boolean } } | { ok: false; problem: "notAllowed" | "offline" | "unknown" };
+
+/** The datasets of the team that this person may read. */
+export async function listDatasets(): Promise<Listed> {
   const answer = await ask<OverviewBody>("GET", "/v1/datasets/overview");
   return answer.ok
     ? { ok: true, value: { datasets: answer.body.datasets.map(toDataset), mayCreate: answer.body.may_create } }
@@ -48,11 +45,11 @@ async function list(): Promise<DatasetsAnswer<{ datasets: Dataset[]; mayCreate: 
 }
 
 export const datasetsServer: DatasetsServer = {
-  list,
+  list: listDatasets,
   async create(name) {
     const made = await ask<{ id: string }>("POST", "/v1/datasets", { name, mustBeNew: true });
     if (!made.ok) return { ok: false, problem: problemOf(made.status, { 403: "notAllowed", 409: "nameTaken" }) };
-    const all = await list();
+    const all = await listDatasets();
     if (!all.ok) return all;
     const dataset = all.value.datasets.find(({ id }) => id === made.body.id);
     return dataset ? { ok: true, value: dataset } : { ok: false, problem: "unknown" };
@@ -60,7 +57,7 @@ export const datasetsServer: DatasetsServer = {
 };
 
 const toDocument = (one: PageBody["documents"][number]): StoredDocument => ({ ...one, addedAt: one.addedAt ?? "" });
-const toPage = ({ documents, hasMore }: PageBody): DocumentPage => ({ documents: documents.map(toDocument), hasMore });
+export const toPage = ({ documents, hasMore }: PageBody): DocumentPage => ({ documents: documents.map(toDocument), hasMore });
 
 const pathOf = (datasetId: string, rest = "") => `/v1/datasets/${datasetId}${rest}`;
 
@@ -83,10 +80,11 @@ async function open(datasetId: string): Promise<WorkAnswer<Contents>> {
 
 /** Build the graph with the methods of the dataset. The answer comes when it has begun. */
 async function build(datasetId: string): Promise<WorkAnswer<Contents>> {
-  const options = await asked(() => buildCognifyOptionsForDataset(localInstance, datasetId));
-  if (!options.ok) return failed(options);
-  const { chunkSize, chunksPerBatch } = getPipelineSettingsFromStorage();
-  const begun = await ask("POST", "/v1/cognify", { datasetIds: [datasetId], runInBackground: true, chunkSize, chunksPerBatch, ...options.body });
+  const methods = await asked(() => Promise.all([buildCognifyOptionsForDataset(localInstance, datasetId), fetchPipelineSettings(localInstance)]));
+  if (!methods.ok) return failed(methods);
+  const [options, settings] = methods.body;
+  const { chunkSize, chunksPerBatch } = settings ?? DEFAULT_PIPELINE_SETTINGS;
+  const begun = await ask("POST", "/v1/cognify", { datasetIds: [datasetId], runInBackground: true, chunkSize, chunksPerBatch, ...options });
   if (!begun.ok) return failed(begun);
   const contents = await open(datasetId);
   // The run is accepted before it writes that it runs. The next look tells how far it is.

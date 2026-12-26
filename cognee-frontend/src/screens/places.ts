@@ -16,3 +16,9 @@ export function datasetPlace([datasetId, named = "documents", documentId, ...mor
 export function graphPlace([datasetId, thingId, ...more]: string[]): { datasetId: string | null; thingId: string | null } | null {
   return more.length > 0 ? null : { datasetId: datasetId ?? null, thingId: thingId ?? null };
 }
+
+/** What an address below /skills names: `<dataset>/<skill>`. Undefined when it names nothing, and null for the list. */
+export function skillPlace([datasetId, skillId, ...more]: string[]): { datasetId: string; skillId: string } | null | undefined {
+  if (datasetId === undefined) return null;
+  return skillId === undefined || more.length > 0 ? undefined : { datasetId, skillId };
+}
