@@ -45,6 +45,8 @@ class Message:
     # Why this person gets it.
     why: str
     subject: str | None = None
+    # How long the link works.
+    until: str = ""
 
 
 def say(language: str, key: str, **values: str | None) -> str:

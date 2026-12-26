@@ -51,6 +51,7 @@ from cognee.api.v1.health.routers import get_health_router
 from cognee.api.v1.improve.routers import get_improve_router
 from cognee.api.v1.integrations.routers import get_integrations_router
 from cognee.api.v1.llm.routers import get_llm_router
+from cognee.api.v1.login_settings.get_login_settings_router import get_login_settings_router
 from cognee.api.v1.memify.routers import get_memify_router
 from cognee.api.v1.notifications.routers import get_mail_router, get_notifications_router
 from cognee.api.v1.omp.routers import get_omp_router
@@ -75,6 +76,7 @@ from cognee.api.v1.update.routers import get_update_router
 from cognee.api.v1.users.routers import (
     get_auth_router,
     get_configuration_router,
+    get_password_accounts_router,
     get_register_router,
     get_reset_password_router,
     get_user_id_by_email_router,
@@ -179,14 +181,17 @@ async def lifespan(app: FastAPI):
     from cognee.modules.users.authentication.provider_login import get_provider_login_config
 
     get_mcp_login_config()
-    provider_login_config = get_provider_login_config()
+    provider_login_config = await get_provider_login_config()
     # Before the login team, whose owner's account must not pass for the oldest one in use.
     from cognee.modules.users.approval.startup import (
         prepare_account_approval,
         report_datasets_without_team,
     )
+    from cognee.modules.users.authentication.login_settings import sign_up_is_open
 
-    await prepare_account_approval(can_log_in=provider_login_config is not None)
+    await prepare_account_approval(
+        can_log_in=provider_login_config is not None or await sign_up_is_open()
+    )
     if provider_login_config is not None:
         from cognee.modules.users.tenants.methods import ensure_login_team
 
@@ -475,6 +480,7 @@ async def exception_handler(request: Request, exc: CogneeApiError) -> JSONRespon
 
 
 app.include_router(get_auth_router(), prefix="/api/v1/auth", tags=["auth"])
+app.include_router(get_password_accounts_router(), prefix="/api/v1/auth", tags=["auth"])
 
 app.include_router(
     get_register_router(),
@@ -510,6 +516,9 @@ app.include_router(
     get_notifications_router(), prefix="/api/v1/notifications", tags=["notifications"]
 )
 
+app.include_router(
+    get_login_settings_router(), prefix="/api/v1/login-settings", tags=["login settings"]
+)
 app.include_router(get_mail_router(), prefix="/api/v1/mail", tags=["notifications"])
 
 app.include_router(get_add_router(), prefix="/api/v1/add", tags=["add"])

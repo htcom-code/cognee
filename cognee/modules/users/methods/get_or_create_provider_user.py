@@ -3,8 +3,9 @@ from uuid import UUID
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.authentication.provider_login import ProviderLoginError
 from cognee.modules.users.get_user_db import get_user_db_context
-from cognee.modules.users.models import User, UserTenant
+from cognee.modules.users.models import User
 
+from .add_verified_account import add_verified_account
 from .create_user import NO_PASSWORD_SENTINEL
 
 
@@ -19,7 +20,7 @@ async def get_or_create_provider_user(
 
     The address is the identity, so the same person gets one account through every provider.
     Accounts created here have no password. One that has a password is refused, not taken
-    over: sign-up does not check addresses, so whoever created it may not own the address
+    over: not every way to make one checks the address, so whoever created it may not own it
     and would keep their password to it. An agent's address is assigned by the server and
     names no person.
 
@@ -31,39 +32,17 @@ async def get_or_create_provider_user(
     person who made it for somebody else. A waiting or rejected account is returned too; what it
     may do is up to ``approval/access.py``.
     """
-    from cognee.modules.users.approval.access import WAITING, may_sign_in
-    from cognee.modules.users.approval.config import account_approval_enabled
-    from cognee.modules.users.approval.history import record_event
+    from cognee.modules.users.approval.access import may_sign_in
 
-    enabled = account_approval_enabled()
-    waits = enabled and not approved
     async with (
         get_relational_engine().get_async_session() as session,
         get_user_db_context(session) as user_db,
     ):
         user = await user_db.get_by_email(email)
         if user is None:
-            user = User(
-                email=email.lower(),
-                hashed_password=NO_PASSWORD_SENTINEL,
-                is_verified=True,
-                tenant_id=team_id,
-                is_active=not waits,
-                account_status=WAITING if waits else None,
+            user = await add_verified_account(
+                session, email, NO_PASSWORD_SENTINEL, team_id, approved=approved, added_by=added_by
             )
-            session.add(user)
-            await session.flush()
-            if team_id is not None:
-                session.add(UserTenant(user_id=user.id, tenant_id=team_id))
-            if enabled:
-                by_themselves = waits and added_by is None
-                actor = await session.get(User, added_by) if added_by else None
-                record_event(
-                    session,
-                    "account_requested" if by_themselves else "account_added",
-                    user=user,
-                    actor=user if by_themselves else actor,
-                )
             await session.commit()
             await session.refresh(user)
             return user

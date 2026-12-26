@@ -1,4 +1,5 @@
 from .get_auth_router import get_auth_router
+from .get_password_accounts_router import get_password_accounts_router
 from .get_register_router import get_register_router
 from .get_reset_password_router import get_reset_password_router
 from .get_users_router import get_users_router

@@ -14,3 +14,4 @@ from .AccessRequest import AccessRequest
 from .McpConnection import McpConnection
 from .ConnectionRequest import ConnectionRequest
 from .ServerSetting import ServerSetting
+from .SignUp import SignUp

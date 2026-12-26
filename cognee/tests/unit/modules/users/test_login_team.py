@@ -86,12 +86,12 @@ def _address() -> str:
 
 async def _first_login(email: str):
     return await get_or_create_provider_user(
-        email, await get_login_team_id(get_provider_login_config())
+        email, await get_login_team_id(await get_provider_login_config())
     )
 
 
 async def _team() -> UUID:
-    config = get_provider_login_config()
+    config = await get_provider_login_config()
     await ensure_login_team(config)
     return await get_login_team_id(config)
 
@@ -182,13 +182,13 @@ def test_without_the_settings_a_new_account_belongs_to_no_team(client, monkeypat
 def test_half_of_the_team_settings_is_refused(monkeypatch, name):
     monkeypatch.delenv(name)
     with pytest.raises(ValueError, match="set together"):
-        get_provider_login_config()
+        asyncio.run(get_provider_login_config())
 
 
 def test_an_owner_who_may_not_log_in_is_refused(monkeypatch):
     monkeypatch.setenv("LOGIN_TEAM_OWNER", "owner@example.org")
     with pytest.raises(ValueError, match="LOGIN_TEAM_OWNER"):
-        get_provider_login_config()
+        asyncio.run(get_provider_login_config())
 
 
 def test_an_owner_whose_account_has_a_password_stops_the_startup(client, monkeypatch):

@@ -39,6 +39,7 @@ from cognee.modules.users.models.UserRefreshToken import UserRefreshToken
 
 # The routers package re-exports get_auth_router under the module's name, so look the module up.
 ROUTER = importlib.import_module("cognee.api.v1.users.routers.get_auth_router")
+COOKIES = importlib.import_module("cognee.api.v1.users.session_cookies")
 
 _SYSTEM_ROOT = str(
     pathlib.Path(
@@ -360,7 +361,7 @@ def _client() -> TestClient:
 def _access_tokens(token: str):
     strategy = MagicMock(write_token=AsyncMock(return_value=token))
     return patch.object(
-        ROUTER,
+        COOKIES,
         "get_client_auth_backend",
         return_value=MagicMock(get_strategy=MagicMock(return_value=strategy)),
     )

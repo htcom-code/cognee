@@ -6,7 +6,11 @@ the settings and everything said to the providers.
 
 Both providers have accounts for anyone, so signing in there proves an email address and
 not that its owner belongs here. ``LOGIN_ALLOWED_EMAILS`` decides that, or for GitHub
-membership of ``LOGIN_GITHUB_ORGANIZATION``, and login is not available without either.
+membership of ``LOGIN_GITHUB_ORGANIZATION``, and the environment has to name one of them.
+
+What a server administrator saved in the web UI (``login_settings.py``) wins over the
+environment, value by value. Only there the list can be left empty on purpose, which lets in
+everybody with a verified address.
 """
 
 import asyncio
@@ -16,6 +20,7 @@ import hmac
 import os
 import re
 import secrets
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlencode
@@ -23,9 +28,11 @@ from urllib.parse import urlencode
 import aiohttp
 import jwt
 
+from cognee.modules.users.server_settings import read_server_setting
+
 from .get_auth_secret import get_auth_secret
 
-_TIMEOUT = aiohttp.ClientTimeout(total=30)
+TIMEOUT = aiohttp.ClientTimeout(total=30)
 _TRANSACTION_AUDIENCE = "cognee:provider-login"
 
 
@@ -63,7 +70,9 @@ GITHUB = LoginProvider(
     emails_url="https://api.github.com/user/emails",
     scope="user:email",
 )
-_PROVIDERS = (GOOGLE, GITHUB)
+PROVIDERS = (GOOGLE, GITHUB)
+# Where the web UI keeps what administrators set. See login_settings.py.
+LOGIN_SETTING = "login"
 _GITHUB_MEMBERSHIP_URL = "https://api.github.com/user/memberships/orgs/{}"
 
 
@@ -73,7 +82,15 @@ class LoginClient:
 
     provider: LoginProvider
     client_id: str
-    client_secret: str = field(repr=False)
+    # As in the environment, or encrypted as an administrator saved it.
+    secret: str | dict[str, Any] = field(repr=False)
+
+    @property
+    def client_secret(self) -> str:
+        """Decrypted when a login needs it: a lost key must not close the login page as well."""
+        from cognee.modules.notifications.secret_box import unlock
+
+        return self.secret if isinstance(self.secret, str) else unlock(self.secret) or ""
 
 
 @dataclass(frozen=True)
@@ -81,7 +98,7 @@ class ProviderLoginConfig:
     clients: dict[str, LoginClient]
     redirect_uri: str
     ui_url: str
-    # Lowercase addresses, and domains with their leading "@".
+    # Lowercase addresses, and domains with their leading "@". Empty lets in every address.
     allowed_emails: frozenset[str]
     # The team every account made by this login joins, and who owns it. Both or neither.
     team_name: str | None = None
@@ -90,11 +107,7 @@ class ProviderLoginConfig:
     github_organization: str | None = None
 
     def allows(self, email: str) -> bool:
-        address = email.lower()
-        return (
-            address in self.allowed_emails
-            or f"@{address.rpartition('@')[2]}" in self.allowed_emails
-        )
+        return is_allowed(email, self.allowed_emails)
 
     def may_allow(self, email: str) -> bool:
         """Whether some login could admit this address.
@@ -115,12 +128,17 @@ class LoginTransaction:
     mcp_login: str | None = None
 
 
-def _setting(name: str) -> str:
+def read_variable(name: str) -> str:
     return os.getenv(name, "").strip()
 
 
-def _parse_allowed_emails(value: str) -> frozenset[str]:
-    entries = frozenset(entry.strip().lower() for entry in value.split(",") if entry.strip())
+def is_allowed(email: str, allowed: frozenset[str]) -> bool:
+    address = email.lower()
+    return not allowed or address in allowed or f"@{address.rpartition('@')[2]}" in allowed
+
+
+def parse_allowed_emails(entries: Iterable[str]) -> frozenset[str]:
+    entries = frozenset(entry.strip().lower() for entry in entries if entry.strip())
     for entry in entries:
         # "example.com" could be meant as a domain, but so could a mistyped address.
         if entry.count("@") != 1 or entry.endswith("@"):
@@ -131,43 +149,64 @@ def _parse_allowed_emails(value: str) -> frozenset[str]:
     return entries
 
 
-def get_provider_login_config() -> ProviderLoginConfig | None:
-    """The settings, or None when no provider is set. A partial configuration raises."""
+def is_organization_name(value: str) -> bool:
+    return re.fullmatch(r"[A-Za-z0-9-]+", value) is not None
+
+
+async def get_provider_login_config() -> ProviderLoginConfig | None:
+    """The settings, or None when no provider is on. A partial configuration raises."""
+    stored, _ = await read_server_setting(LOGIN_SETTING)
+    return build_provider_login_config(stored)
+
+
+def build_provider_login_config(stored: dict[str, Any]) -> ProviderLoginConfig | None:
+    """The settings with what is ``stored`` before the environment."""
     clients = {}
     missing = []
-    for provider in _PROVIDERS:
+    for provider in PROVIDERS:
+        saved = stored.get(provider.key, {})
+        if saved.get("on") is False:
+            continue
         prefix = f"LOGIN_{provider.key.upper()}_CLIENT"
-        client_id, client_secret = _setting(f"{prefix}_ID"), _setting(f"{prefix}_SECRET")
-        if client_id and client_secret:
-            clients[provider.key] = LoginClient(provider, client_id, client_secret)
-        elif client_id or client_secret:
+        client_id = saved.get("client_id") or read_variable(f"{prefix}_ID")
+        secret = saved.get("secret") or read_variable(f"{prefix}_SECRET")
+        if client_id and secret:
+            clients[provider.key] = LoginClient(provider, client_id, secret)
+        elif client_id or secret:
             missing.append(f"{prefix}_SECRET" if client_id else f"{prefix}_ID")
 
     if not clients and not missing:
         return None
 
-    organization = _setting("LOGIN_GITHUB_ORGANIZATION") if GITHUB.key in clients else ""
-    if organization and not re.fullmatch(r"[A-Za-z0-9-]+", organization):
+    organization = ""
+    if GITHUB.key in clients:
+        saved_organization = stored.get(GITHUB.key, {}).get("organization")
+        organization = (
+            read_variable("LOGIN_GITHUB_ORGANIZATION")
+            if saved_organization is None
+            else saved_organization
+        )
+    if organization and not is_organization_name(organization):
         raise ValueError(
             "LOGIN_GITHUB_ORGANIZATION takes the name in the organization's address "
             f"(github.com/NAME), got {organization!r}"
         )
 
-    shared = {
-        name: _setting(name)
-        for name in ("LOGIN_REDIRECT_URI", "LOGIN_UI_URL", "LOGIN_ALLOWED_EMAILS")
-    }
-    # The list has nobody to decide about when GitHub is the only provider.
-    list_is_optional = bool(organization) and GOOGLE.key not in clients
-    missing += [
-        name
-        for name, value in shared.items()
-        if not value and not (name == "LOGIN_ALLOWED_EMAILS" and list_is_optional)
-    ]
+    shared = {name: read_variable(name) for name in ("LOGIN_REDIRECT_URI", "LOGIN_UI_URL")}
+    missing += [name for name, value in shared.items() if not value]
+    allowed_emails = read_allowed_emails(stored)
+    # The list has nobody to decide about when GitHub is the only provider. An administrator who
+    # turned a provider on in the web UI was told there what an empty list means.
+    list_is_optional = (bool(organization) and GOOGLE.key not in clients) or any(
+        "on" in stored.get(key, {}) for key in clients
+    )
+    if not allowed_emails and not list_is_optional and "allowed" not in stored:
+        missing.append("LOGIN_ALLOWED_EMAILS")
     if missing:
         raise ValueError(f"Provider login is partly configured. Also set: {', '.join(missing)}")
 
-    team_name, team_owner = _setting("LOGIN_TEAM_NAME"), _setting("LOGIN_TEAM_OWNER").lower()
+    team_name = read_variable("LOGIN_TEAM_NAME")
+    team_owner = read_variable("LOGIN_TEAM_OWNER").lower()
     if bool(team_name) != bool(team_owner):
         raise ValueError("LOGIN_TEAM_NAME and LOGIN_TEAM_OWNER must be set together")
 
@@ -175,14 +214,22 @@ def get_provider_login_config() -> ProviderLoginConfig | None:
         clients=clients,
         redirect_uri=shared["LOGIN_REDIRECT_URI"],
         ui_url=shared["LOGIN_UI_URL"].rstrip("/"),
-        allowed_emails=_parse_allowed_emails(shared["LOGIN_ALLOWED_EMAILS"]),
+        allowed_emails=allowed_emails,
         team_name=team_name or None,
         team_owner=team_owner or None,
         github_organization=organization or None,
     )
-    if team_owner and not config.may_allow(team_owner):
+    if team_owner and "allowed" not in stored and not config.may_allow(team_owner):
         raise ValueError("LOGIN_TEAM_OWNER must be an address LOGIN_ALLOWED_EMAILS lets in")
     return config
+
+
+def read_allowed_emails(stored: dict[str, Any]) -> frozenset[str]:
+    """The addresses and domains that may get in, in any way. Empty is every one."""
+    saved = stored.get("allowed")
+    if saved is not None:
+        return frozenset(saved["addresses"])
+    return parse_allowed_emails(read_variable("LOGIN_ALLOWED_EMAILS").split(","))
 
 
 def new_transaction(client: LoginClient, mcp_login: str | None = None) -> LoginTransaction:
@@ -289,7 +336,7 @@ async def fetch_allowed_email(
         raise ProviderLoginError("login_expired")
 
     async with aiohttp.ClientSession(
-        timeout=_TIMEOUT, headers={"Accept": "application/json"}
+        timeout=TIMEOUT, headers={"Accept": "application/json"}
     ) as session:
         tokens = await _request_json(
             session,

@@ -140,10 +140,20 @@ def _write(server: MailServer, to: str, message: Message, language: str) -> Emai
     mail["Date"] = formatdate(localtime=True)
     mail["Message-ID"] = make_msgid(domain=address.rpartition("@")[2])
     mail["Auto-Submitted"] = "auto-generated"
-    paragraphs = [message.title, message.text, f"{message.button}: {link}", message.why]
+    paragraphs = [
+        message.title,
+        message.text,
+        f"{message.button}: {link}",
+        message.until,
+        message.why,
+    ]
     mail.set_content("\n\n".join(one for one in paragraphs if one) + "\n")
     text = f'<p style="margin:12px 0 0">{escape(message.text)}</p>' if message.text else ""
-    why = f'<p style="margin:0 0 12px">{escape(message.why)}</p>' if message.why else ""
+    below = "".join(
+        f'<p style="margin:0 0 12px">{escape(one)}</p>'
+        for one in (message.until, message.why)
+        if one
+    )
     mail.add_alternative(
         f"""<!doctype html>
 <html lang="{language}"><body style="margin:0;padding:24px 16px;background:#f5f5f4;\
@@ -157,7 +167,7 @@ border:1px solid #e7e5e4;border-radius:12px;overflow-wrap:anywhere">
 padding:10px 18px;border-radius:8px;background:#1c1917;color:#ffffff;\
 text-decoration:none;font-weight:600">{escape(message.button)}</a></p>
 <div style="border-top:1px solid #e7e5e4;padding-top:16px;font-size:13px;color:#57534e">
-{why}<p style="margin:0">{escape(copy_link)}<br><a href="{escape(link)}" \
+{below}<p style="margin:0">{escape(copy_link)}<br><a href="{escape(link)}" \
 style="color:#57534e">{escape(link)}</a></p></div>
 </div></body></html>
 """,

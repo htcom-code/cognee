@@ -62,7 +62,7 @@ async def lock_accounts(session: AsyncSession) -> None:
         await session.execute(update(User.__table__).where(text("0")).values(is_superuser=True))
 
 
-def _are_administrators():
+def are_administrators():
     """The rows of ``is_administrator`` that somebody can sign in to.
 
     A default user without a password is a superuser nobody logs in as: the SDK acts as it.
@@ -85,12 +85,12 @@ def _are_administrators():
 
 async def list_administrator_ids() -> list[UUID]:
     async with get_relational_engine().get_async_session() as session:
-        return list(await session.scalars(select(User.id).where(_are_administrators())))
+        return list(await session.scalars(select(User.id).where(are_administrators())))
 
 
 async def require_another_administrator(session: AsyncSession, user_id: UUID) -> None:
     """Keep the last one. Call after ``lock_accounts``."""
-    others = select(User.id).where(_are_administrators(), User.id != user_id).limit(1)
+    others = select(User.id).where(are_administrators(), User.id != user_id).limit(1)
     if await session.scalar(others) is None:
         raise LastAdministratorError()
 
@@ -108,7 +108,7 @@ async def claim_first_administrator(user: User) -> bool:
     """Make the person who logs in the administrator when there is none yet."""
     async with get_relational_engine().get_async_session() as session:
         await lock_accounts(session)
-        if await session.scalar(select(User.id).where(_are_administrators()).limit(1)):
+        if await session.scalar(select(User.id).where(are_administrators()).limit(1)):
             return False
         await _promote(session, user, None)
         await session.commit()
@@ -130,7 +130,7 @@ async def ensure_administrator(can_log_in: bool) -> None:
         return
     async with get_relational_engine().get_async_session() as session:
         await lock_accounts(session)
-        if await session.scalar(select(User.id).where(_are_administrators()).limit(1)):
+        if await session.scalar(select(User.id).where(are_administrators()).limit(1)):
             return
         if await session.scalar(select(AccessEvent.id).limit(1)) is None:
             from cognee.modules.users.methods.create_default_user import NO_PASSWORD_SENTINEL

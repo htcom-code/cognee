@@ -221,7 +221,7 @@ def _routes() -> list[tuple[str, str]]:
 _PUBLIC = re.compile(
     r"/|/health.*|/omp/info|/api/v1/slack/.*|/api/v1/auth/(login|logout|refresh|register|providers"
     r"|provider-login|provider-callback|mcp-login|mcp-token|forgot-password|reset-password"
-    r"|request-verify-token|verify)"
+    r"|request-verify-token|verify|options|sign-up(/again|/confirm)?|password-link(/read)?)"
 )
 _OWN_ACCOUNT = re.compile(r"/api/v1/account(/.*)?")
 
@@ -264,7 +264,7 @@ def test_an_account_that_is_not_approved_can_use_nothing(client, world, state, h
 
 # What somebody in no team may do: read and change their own account, and get into a team.
 _WITHOUT_TEAM = re.compile(
-    r"(GET|PATCH) /api/v1/users/me|GET /api/v1/auth/me|GET /api/v1/permissions/tenants/me"
+    r"(GET|PATCH) /api/v1/users/me|GET /api/v1/auth/me|PUT /api/v1/auth/password|GET /api/v1/permissions/tenants/me"
     r"|POST /api/v1/permissions/tenants/select|POST /api/v1/activity/calls"
 )
 
@@ -396,9 +396,9 @@ def test_an_account_the_settings_name_is_not_the_first_person(empty_server, monk
         from cognee.modules.users.tenants.methods import ensure_login_team, get_login_team_id
 
         await prepare_account_approval(can_log_in=True)
-        await ensure_login_team(get_provider_login_config())
+        await ensure_login_team(await get_provider_login_config())
         # Nobody joins it by logging in.
-        assert await get_login_team_id(get_provider_login_config()) is None
+        assert await get_login_team_id(await get_provider_login_config()) is None
 
     async def _run():
         await _start()

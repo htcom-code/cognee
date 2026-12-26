@@ -65,6 +65,10 @@ def _settings(monkeypatch):
         monkeypatch.setenv(name, value)
 
 
+def _read_config():
+    return asyncio.run(provider_login.get_provider_login_config())
+
+
 class Providers:
     """The providers' HTTP endpoints. A test changes what they answer."""
 
@@ -128,7 +132,7 @@ def _assert_logged_in(client, response, email):
 
 def _assert_refused(client, response, code):
     assert response.status_code == 303
-    assert response.headers["location"] == f"https://ui.example.test/local-login?login_error={code}"
+    assert response.headers["location"] == f"https://ui.example.test/sign-in?login_error={code}"
     assert "auth_token" not in client.cookies
     assert "auth_token_refresh" not in client.cookies
 
@@ -313,7 +317,7 @@ def test_a_partial_configuration_names_what_is_missing(monkeypatch, name):
     monkeypatch.delenv(name)
 
     with pytest.raises(ValueError, match=name):
-        provider_login.get_provider_login_config()
+        _read_config()
 
 
 @pytest.mark.parametrize("entry", ["example.com", "someone@", "a@b@example.com"])
@@ -321,11 +325,11 @@ def test_an_ambiguous_list_entry_is_refused(monkeypatch, entry):
     monkeypatch.setenv("LOGIN_ALLOWED_EMAILS", f"@example.com,{entry}")
 
     with pytest.raises(ValueError, match="LOGIN_ALLOWED_EMAILS"):
-        provider_login.get_provider_login_config()
+        _read_config()
 
 
 def test_the_client_secrets_are_not_in_the_configuration_repr():
-    assert "-secret" not in repr(provider_login.get_provider_login_config())
+    assert "-secret" not in repr(_read_config())
 
 
 @pytest.fixture
@@ -384,18 +388,18 @@ def test_membership_is_asked_for_only_with_an_organization(client, providers, mo
 def test_the_list_may_be_left_out_only_without_google(monkeypatch, organization):
     monkeypatch.delenv("LOGIN_ALLOWED_EMAILS")
     with pytest.raises(ValueError, match="LOGIN_ALLOWED_EMAILS"):
-        provider_login.get_provider_login_config()
+        _read_config()
 
     monkeypatch.delenv("LOGIN_GOOGLE_CLIENT_ID")
     monkeypatch.delenv("LOGIN_GOOGLE_CLIENT_SECRET")
-    assert provider_login.get_provider_login_config().github_organization == "example-org"
+    assert _read_config().github_organization == "example-org"
 
 
 def test_an_organization_does_not_open_a_server_without_github(monkeypatch, organization):
     monkeypatch.delenv("LOGIN_GITHUB_CLIENT_ID")
     monkeypatch.delenv("LOGIN_GITHUB_CLIENT_SECRET")
 
-    config = provider_login.get_provider_login_config()
+    config = _read_config()
     assert config.github_organization is None
     assert not config.may_allow("someone@home.test")
 
@@ -404,7 +408,7 @@ def test_an_organization_does_not_open_a_server_without_github(monkeypatch, orga
 def test_an_organization_that_is_not_a_name_is_refused(monkeypatch, name):
     monkeypatch.setenv("LOGIN_GITHUB_ORGANIZATION", name)
     with pytest.raises(ValueError, match="LOGIN_GITHUB_ORGANIZATION"):
-        provider_login.get_provider_login_config()
+        _read_config()
 
 
 @pytest.mark.parametrize(

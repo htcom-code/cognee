@@ -80,9 +80,10 @@ def works_without_team(user: User) -> bool:
     return user.tenant_id is None and (account_approval_enabled() or is_system(user))
 
 
-# What is left without a team: the way into one.
+# What is left without a team: the way into one, and one's own password.
 _WITHOUT_TEAM = {
     ("GET", "/auth/me"),
+    ("PUT", "/auth/password"),
     ("GET", "/permissions/tenants/me"),
     ("POST", "/permissions/tenants/select"),
     ("POST", "/activity/calls"),
@@ -90,7 +91,7 @@ _WITHOUT_TEAM = {
 # A server administrator also decides about accounts and connections, sets how the server sends
 # messages, and creates the first team.
 _ADMINISTRATOR_WITHOUT_TEAM = re.compile(
-    "/api/v1/(((system-)?accounts|connections|notifications|mail)(/.*)?|permissions/tenants/?)"
+    "/api/v1/(((system-)?accounts|connections|notifications|mail|login-settings)(/.*)?|permissions/tenants/?)"
 )
 
 

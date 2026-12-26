@@ -5,6 +5,13 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request, Res
 from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.security import OAuth2PasswordRequestForm
 
+from cognee.api.v1.users.session_cookies import (
+    delete_cookie,
+    refresh_cookie_name,
+    refresh_cookie_path,
+    set_cookie,
+    write_session,
+)
 from cognee.infrastructure.databases.exceptions import EntityNotFoundError
 from cognee.modules.users.approval.access import may_sign_in
 from cognee.modules.users.approval.administrators import claim_first_administrator
@@ -34,7 +41,6 @@ from cognee.modules.users.authentication.provider_login import (
 from cognee.modules.users.authentication.refresh_token import (
     create_refresh_token,
     delete_refresh_token,
-    get_refresh_token_lifetime,
     redeem_refresh_token,
 )
 from cognee.modules.users.connections.browser import (
@@ -52,80 +58,12 @@ from cognee.shared.logging_utils import get_logger
 logger = get_logger()
 
 
-def _refresh_cookie_name() -> str:
-    return f"{default_transport.cookie_name}_refresh"
-
-
-def _refresh_cookie_path(request: Request) -> str:
-    """The path login, refresh and logout share, as this request addressed it.
-
-    The refresh cookie is limited to it, so the browser sends the long-lived
-    token to these routes only and not with every API request.
-    """
-    return request.url.path.rsplit("/", 1)[0]
-
-
-def _set_cookie(response: Response, name: str, value: str, max_age: int | None, path: str) -> None:
-    response.set_cookie(
-        key=name,
-        value=value,
-        max_age=max_age,
-        path=path,
-        domain=default_transport.cookie_domain,
-        secure=default_transport.cookie_secure,
-        httponly=default_transport.cookie_httponly,
-        samesite=default_transport.cookie_samesite,
-    )
-
-
-def _delete_cookie(response: Response, name: str, path: str) -> None:
-    # Same attributes as _set_cookie: a deletion is a Set-Cookie with a past
-    # expiry, and a browser only drops the stored cookie when its name, path
-    # and domain match.
-    response.delete_cookie(
-        key=name,
-        path=path,
-        domain=default_transport.cookie_domain,
-        secure=default_transport.cookie_secure,
-        httponly=default_transport.cookie_httponly,
-        samesite=default_transport.cookie_samesite,
-    )
-
-
-async def _write_session(
-    request: Request, response: Response, user: User, refresh_token: str
-) -> dict[str, str]:
-    """Set a new access token and the refresh token as cookies; return the token body.
-
-    The refresh cookie is written on every call, so the browser keeps it for as
-    long as the server keeps the token: its age restarts with each use.
-    """
-    token = await get_client_auth_backend().get_strategy().write_token(user)
-
-    _set_cookie(
-        response,
-        default_transport.cookie_name,
-        token,
-        default_transport.cookie_max_age,
-        default_transport.cookie_path,
-    )
-    _set_cookie(
-        response,
-        _refresh_cookie_name(),
-        refresh_token,
-        int(get_refresh_token_lifetime().total_seconds()),
-        _refresh_cookie_path(request),
-    )
-
-    return {"access_token": token, "token_type": "bearer"}
-
-
 def _transaction_cookie_name() -> str:
     return f"{default_transport.cookie_name}_provider_login"
 
 
-def _require_provider_login_config() -> ProviderLoginConfig:
-    config = get_provider_login_config()
+async def _require_provider_login_config() -> ProviderLoginConfig:
+    config = await get_provider_login_config()
     if config is None:
         raise HTTPException(status_code=404, detail="PROVIDER_LOGIN_NOT_CONFIGURED")
     return config
@@ -162,7 +100,7 @@ def get_auth_router():
         if user is None:
             raise HTTPException(status_code=400, detail="LOGIN_BAD_CREDENTIALS")
 
-        return await _write_session(request, response, user, await create_refresh_token(user))
+        return await write_session(request, response, user, await create_refresh_token(user))
 
     @router.post("/refresh")
     async def refresh(request: Request, response: Response):
@@ -176,13 +114,13 @@ def get_auth_router():
         user is inactive or has changed their password since logging in, and one issued
         under another FASTAPI_USERS_JWT_SECRET.
         """
-        refresh_token = request.cookies.get(_refresh_cookie_name(), "")
+        refresh_token = request.cookies.get(refresh_cookie_name(), "")
         user = await redeem_refresh_token(refresh_token)
 
         if user is None:
             raise HTTPException(status_code=401, detail="REFRESH_BAD_TOKEN")
 
-        return await _write_session(request, response, user, refresh_token)
+        return await write_session(request, response, user, refresh_token)
 
     @router.post("/logout")
     async def logout(request: Request, response: Response):
@@ -194,24 +132,24 @@ def get_auth_router():
         that has expired. The access token itself is not otherwise invalidated: a copy of it
         works until it expires.
         """
-        refresh_token = request.cookies.get(_refresh_cookie_name())
+        refresh_token = request.cookies.get(refresh_cookie_name())
         if refresh_token:
             await delete_refresh_token(refresh_token)
 
-        _delete_cookie(response, default_transport.cookie_name, default_transport.cookie_path)
-        _delete_cookie(response, _refresh_cookie_name(), _refresh_cookie_path(request))
+        delete_cookie(response, default_transport.cookie_name, default_transport.cookie_path)
+        delete_cookie(response, refresh_cookie_name(), refresh_cookie_path(request))
 
         return {}
 
     # These routes sit beside login and refresh, not below a path of their own: the refresh
-    # cookie is limited to the path of the route that sets it (_refresh_cookie_path).
+    # cookie is limited to the path of the route that sets it (refresh_cookie_path).
     @router.get("/providers")
     async def login_providers():
         """List the providers the login page offers beside the password form.
 
         Returns the key and the name of each, or an empty list when none is configured.
         """
-        config = get_provider_login_config()
+        config = await get_provider_login_config()
         clients = config.clients.values() if config else ()
         return [{"key": client.provider.key, "name": client.provider.name} for client in clients]
 
@@ -224,7 +162,7 @@ def get_auth_router():
         step of it, and the browser then returns there. Returns 404 when the provider is not
         configured.
         """
-        config = _require_provider_login_config()
+        config = await _require_provider_login_config()
         client = config.clients.get(provider)
         if client is None:
             raise HTTPException(status_code=404, detail="PROVIDER_LOGIN_NOT_CONFIGURED")
@@ -233,12 +171,12 @@ def get_auth_router():
         response = RedirectResponse(
             get_authorization_url(config, client, transaction), status_code=303
         )
-        _set_cookie(
+        set_cookie(
             response,
             _transaction_cookie_name(),
             encode_transaction(transaction),
             None,
-            _refresh_cookie_path(request),
+            refresh_cookie_path(request),
         )
         return response
 
@@ -258,7 +196,7 @@ def get_auth_router():
         person to log in becomes one.
         Returns 404 when no provider is configured.
         """
-        config = _require_provider_login_config()
+        config = await _require_provider_login_config()
         response: Response
         mcp_login = None
         try:
@@ -275,14 +213,14 @@ def get_auth_router():
             query = urlencode(
                 {"login_error": login_error.code} | ({"mcp_login": mcp_login} if mcp_login else {})
             )
-            response = RedirectResponse(f"{config.ui_url}/local-login?{query}", status_code=303)
+            response = RedirectResponse(f"{config.ui_url}/sign-in?{query}", status_code=303)
         else:
             # Relative to this route, so that it holds behind a path prefix.
             target = f"mcp-login?{mcp_login}" if mcp_login else f"{config.ui_url}/"
             response = RedirectResponse(target, status_code=303)
-            await _write_session(request, response, user, await create_refresh_token(user))
+            await write_session(request, response, user, await create_refresh_token(user))
 
-        _delete_cookie(response, _transaction_cookie_name(), _refresh_cookie_path(request))
+        delete_cookie(response, _transaction_cookie_name(), refresh_cookie_path(request))
         return response
 
     @router.get("/mcp-login")
@@ -307,10 +245,10 @@ def get_auth_router():
         if client_id != MCP_CLIENT_ID or redirect_uri != config.redirect_uri:
             raise HTTPException(status_code=400, detail="MCP_LOGIN_UNKNOWN_CLIENT")
 
-        user = await redeem_refresh_token(request.cookies.get(_refresh_cookie_name(), ""))
+        user = await redeem_refresh_token(request.cookies.get(refresh_cookie_name(), ""))
         if user is None:
             query = urlencode({"mcp_login": request.url.query})
-            return RedirectResponse(f"{config.ui_url}/local-login?{query}", status_code=303)
+            return RedirectResponse(f"{config.ui_url}/sign-in?{query}", status_code=303)
 
         try:
             asking = read_statement(request_statement, config.client_secret, state, code_challenge)

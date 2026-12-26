@@ -160,7 +160,7 @@ def test_a_browser_without_a_login_passes_the_login_page_and_comes_back(client):
     email = f"{uuid4()}@example.com"
 
     to_login = client.get("/api/v1/auth/mcp-login", params=_request())
-    assert to_login.headers["location"].startswith("https://ui.example.test/local-login?")
+    assert to_login.headers["location"].startswith("https://ui.example.test/sign-in?")
     logged_in = _provider_login(client, email, _query(to_login)["mcp_login"])
     assert logged_in.status_code == 303
     # Relative, so that a proxy's path prefix stays.
