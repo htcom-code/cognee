@@ -5,7 +5,7 @@ from typing import Any
 from uuid import UUID
 
 from fastapi import status
-from sqlalchemy import select, update
+from sqlalchemy import func, select
 from sqlalchemy.exc import NoResultFound
 from sqlalchemy.orm import aliased
 
@@ -15,15 +15,15 @@ from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.call_log.current_call import note_call
 from cognee.modules.data.models.Dataset import Dataset
 from cognee.modules.users.exceptions import CapabilityDeniedError, PermissionDeniedError
-from cognee.modules.users.models import ACL, Permission, User
+from cognee.modules.users.models import ACL, Permission, Role, User, UserRole
 from cognee.modules.users.permissions.permission_types import MANAGE_USERS
 
 from .authorized_get_personal_grants import authorized_get_personal_grants, get_dataset_to_share
 from .authorized_give_permission_on_datasets import shared_team_id
-from .delete_grants import delete_grants
 from .get_principal import get_principal
 from .get_tenant import get_tenant
 from .has_user_management_permission import may_manage_users
+from .set_grants import set_grants
 
 
 class InvalidShareChangeError(CogneeValidationError):
@@ -87,6 +87,32 @@ async def _describe_team(dataset: Dataset, requester: User, member_count: int) -
     }
 
 
+async def _describe_roles(dataset_id: UUID) -> list[dict[str, Any]]:
+    """The roles that have the dataset, by name: people reach it through them without a grant."""
+    async with get_relational_engine().get_async_session() as session:
+        rows = await session.execute(
+            select(Role.id, Role.name, Permission.name)
+            .join(ACL, ACL.principal_id == Role.id)
+            .join(Permission, Permission.id == ACL.permission_id)
+            .where(ACL.dataset_id == dataset_id)
+            .distinct()
+            .order_by(Role.name, Role.id, Permission.name)
+        )
+        roles: dict[UUID, dict[str, Any]] = {}
+        for role_id, name, permission in rows:
+            role = roles.setdefault(
+                role_id, {"id": str(role_id), "name": name, "member_count": 0, "permissions": []}
+            )
+            role["permissions"].append(permission)
+        for role_id, count in await session.execute(
+            select(UserRole.role_id, func.count())
+            .where(UserRole.role_id.in_(roles))
+            .group_by(UserRole.role_id)
+        ):
+            roles[role_id]["member_count"] = count
+    return list(roles.values())
+
+
 async def authorized_get_dataset_sharing(dataset_id: UUID, requester: User) -> dict[str, Any]:
     """Who has the dataset, and whom in its tenant it can be shared with.
 
@@ -121,6 +147,7 @@ async def authorized_get_dataset_sharing(dataset_id: UUID, requester: User) -> d
             }
             for grant in grants
         ],
+        "roles": await _describe_roles(dataset_id),
         "candidates": sorted(
             (account for id_, account in accounts.items() if id_ not in given),
             key=lambda account: (account["name"], account["id"]),
@@ -164,15 +191,20 @@ async def authorized_change_dataset_sharing(
         raise InvalidShareChangeError("Name each principal once.")
     if dataset.owner_id in wanted:
         raise InvalidShareChangeError("The owner of a dataset always keeps their rights on it.")
-    managed_by = {}
+    managed_by, names = {}, []
     for principal_id in wanted:
         try:
-            managed_by[principal_id] = shared_team_id(await get_principal(principal_id))
+            principal = await get_principal(principal_id)
         except NoResultFound as error:
             raise EntityNotFoundError(
                 message=f"There is nobody with the id {principal_id}."
             ) from error
-    note_call(dataset_ids=[dataset_id], tenant_id=dataset.tenant_id)
+        managed_by[principal_id] = shared_team_id(principal)
+        # A person and an agent have an address; the others are shown by their name.
+        names.append(principal.name or principal.email)
+    note_call(
+        dataset_ids=[dataset_id], tenant_id=dataset.tenant_id, target=", ".join(sorted(names))
+    )
 
     # Asked before the transaction: it holds a lock, and the answers need sessions of their own.
     manages = {
@@ -180,44 +212,11 @@ async def authorized_change_dataset_sharing(
         for tenant_id in {id_ for id_ in managed_by.values() if id_ is not None}
     }
     async with get_relational_engine().get_async_session() as session:
-        # Two people saving at once: the second one waits, and sees what the first one left.
-        await session.execute(select(Dataset.id).where(Dataset.id == dataset_id).with_for_update())
-        rows = await session.execute(
-            select(ACL.principal_id, Permission.name)
-            .join(Permission, Permission.id == ACL.permission_id)
-            .where(ACL.dataset_id == dataset_id, ACL.principal_id.in_(wanted))
-        )
-        held = set(rows.tuples())
-        given = {
-            (principal_id, name) for principal_id, names in wanted.items() for name in names
-        } - held
-        for principal_id, _ in given:
+        given = await set_grants(session, dataset_id, wanted)
+        for principal_id in given:
             tenant_id = managed_by[principal_id]
             if tenant_id is not None and not manages[tenant_id]:
                 raise CapabilityDeniedError(MANAGE_USERS)
-
-        permissions = {
-            permission.name: permission for permission in await session.scalars(select(Permission))
-        }
-        for principal_id, names in wanted.items():
-            kept = [permissions[name].id for name in names if name in permissions]
-            await delete_grants(
-                session,
-                ACL.dataset_id == dataset_id,
-                ACL.principal_id == principal_id,
-                ACL.permission_id.not_in(kept),
-            )
-        for principal_id, name in given:
-            permission = permissions.setdefault(name, Permission(name=name))
-            session.add(
-                ACL(principal_id=principal_id, dataset_id=dataset_id, permission=permission)
-            )
-        if given:
-            await session.execute(
-                update(Dataset)
-                .where(Dataset.id == dataset_id)
-                .values(acl_version=Dataset.acl_version + 1)
-            )
         await session.commit()
 
     if requester.id in wanted and "share" not in wanted[requester.id]:

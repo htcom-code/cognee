@@ -19,6 +19,7 @@ from .require_tenant_membership import require_tenant_membership
 from .get_readable_datasets import get_readable_datasets
 from .get_permitted_dataset_ids import get_permitted_dataset_ids
 from .get_dataset_grants import get_dataset_grants
+from .get_datasets_overview import get_datasets_overview
 from .get_dataset_space import DatasetSpace, get_dataset_space
 from .dataset_sharing import (
     ShareChange,

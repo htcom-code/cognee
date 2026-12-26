@@ -50,6 +50,23 @@ class ChangeDatasetSharingDTO(InDTO):
     changes: list[ShareChangeDTO]
 
 
+class NewMemberDTO(InDTO):
+    user_id: UUID
+    access: Literal["read", "write", "admin"] = "read"
+
+
+class NewMemberShareDTO(InDTO):
+    dataset_id: UUID
+    permissions: list[Literal["read", "write", "delete", "share"]] = Field(min_length=1)
+
+
+class AddNewMembersDTO(InDTO):
+    members: list[NewMemberDTO]
+    shares: list[NewMemberShareDTO] = Field(
+        default=[], description="What every new member gets, by dataset."
+    )
+
+
 def get_permissions_router() -> APIRouter:
     permissions_router = APIRouter()
 
@@ -627,6 +644,8 @@ def get_permissions_router() -> APIRouter:
           `may_share` whether the caller can give it to everybody
         - **grants**: as `GET /datasets/{dataset_id}/grants`, with `is_you`, `created_by` (who
           made an agent) and `reads_only` (their level in the tenant lets them only read)
+        - **roles**: the roles that have the dataset, whose members reach it without a grant of
+          their own, by name: `{"id", "name", "member_count", "permissions"}`
         - **candidates**: the members, agents and system accounts of the tenant without a grant
           of their own, by name: `{"id", "name", "kind", "created_by", "reads_only"}`
 
@@ -842,6 +861,94 @@ def get_permissions_router() -> APIRouter:
         await add_email_to_tenant(str(body.email), tenant_id, user.id)
 
         return JSONResponse(status_code=200, content={"message": "User added to tenant"})
+
+    @permissions_router.get("/tenants/{tenant_id}/members")
+    async def get_team_members(tenant_id: UUID, user: User = Depends(get_authenticated_user)):
+        """
+        Who is in a tenant, for everybody in it: a member needs to know whom to ask.
+
+        ## Response
+        - **team**: `{"id", "name"}`
+        - **may_manage**: whether the caller adds and removes people and sets what they may do
+        - **may_make_admins**: whether the caller owns the tenant
+        - **members**: people and system accounts, the owner first, then by name:
+          `{"id", "name", "kind", "is_owner", "is_you", "access"}`
+
+        `GET /tenants/{tenant_id}/users` tells those who manage the tenant more.
+
+        ## Error Codes
+        - **403 Forbidden**: Caller is not in the tenant, is an agent or a system account, or
+          asks through MCP without the admin scope
+        """
+        from cognee.modules.users.tenants.methods import get_team_members as get_members
+
+        return JSONResponse(status_code=200, content=await get_members(tenant_id, user))
+
+    @permissions_router.get("/tenants/{tenant_id}/new-members")
+    async def get_new_member_choices(tenant_id: UUID, user: User = Depends(get_authenticated_user)):
+        """
+        Everything a dialog to add people to a tenant shows, in one answer.
+
+        ## Response
+        - **team**: `{"id", "name"}`
+        - **accounts**: the approved accounts of people outside of the tenant: `{"id", "email"}`
+        - **may_make_admins**: whether the caller owns the tenant
+        - **datasets**: those of the tenant that the caller may share, by name: `{"id", "name",
+          "owner", "team_permissions"}`. `team_permissions` is what everybody in the tenant has.
+          Empty while the caller works in another tenant
+
+        ## Error Codes
+        - **403 Forbidden**: Caller cannot manage users in the tenant
+        """
+        from cognee.modules.users.tenants.methods import get_new_member_choices as get_choices
+
+        return JSONResponse(status_code=200, content=await get_choices(tenant_id, user))
+
+    @permissions_router.post("/tenants/{tenant_id}/new-members")
+    async def add_new_members(
+        tenant_id: UUID, payload: AddNewMembersDTO, user: User = Depends(get_authenticated_user)
+    ):
+        """
+        Add people who have an account to a tenant, with their levels and datasets: all, or nothing.
+
+        ## Request Parameters
+        - **members**: who, and what each may do in the tenant at most
+        - **shares**: the datasets that each of them gets personally, and with which permissions
+
+        ## Response
+        The members afterwards, as `GET /tenants/{tenant_id}/members` gives them.
+
+        ## Error Codes
+        - **400 Bad Request**: Nobody is named, or somebody or a dataset twice
+        - **403 Forbidden**: Caller cannot manage users in the tenant, or names an admin
+          without owning it
+        - **404 Not Found**: An account does not exist or is not approved
+        - **409 Conflict**: Somebody is in the tenant already
+        - **410 Gone**: A dataset does not exist, or the caller cannot share it in the tenant
+        """
+        from cognee.modules.users.tenants.methods import NewMember, NewMemberShare
+        from cognee.modules.users.tenants.methods import add_new_members as add_members
+        from cognee.modules.users.tenants.methods import get_team_members as get_members
+
+        send_telemetry(
+            "Permissions API Endpoint Invoked",
+            user,
+            additional_properties={
+                "endpoint": f"POST /v1/permissions/tenants/{tenant_id!s}/new-members",
+                "tenant_id": str(tenant_id),
+                "cognee_version": cognee_version,
+            },
+        )
+        await add_members(
+            tenant_id,
+            [NewMember(member.user_id, member.access) for member in payload.members],
+            [
+                NewMemberShare(share.dataset_id, frozenset(share.permissions))
+                for share in payload.shares
+            ],
+            user,
+        )
+        return JSONResponse(status_code=200, content=await get_members(tenant_id, user))
 
     @permissions_router.get("/tenants/me")
     async def get_my_tenants(

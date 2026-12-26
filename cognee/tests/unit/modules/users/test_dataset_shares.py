@@ -315,6 +315,28 @@ def test_a_member_who_may_share_it_can_pick_from_the_whole_team(client, shared):
     assert _sharing(client, shared, world.owner)["team"]["may_share"] is True
 
 
+def test_the_sharing_names_the_roles_that_reach_the_dataset_without_a_grant(client, shared):
+    world = shared.world
+    assert _sharing(client, shared, shared.sharer)["roles"] == []
+
+    async def _through_a_role():
+        role = await create_role(f"group {uuid4()}", world.owner.id)
+        await add_user_to_tenant(world.teamless.id, world.team_id, world.owner.id)
+        await add_user_to_role(world.teamless.id, role, world.owner.id)
+        await _give(world.owner, role, shared.id, "read", "write")
+        return role
+
+    role = str(client.portal.call(_through_a_role))
+    sharing = _sharing(client, shared, shared.sharer)
+    assert [(one["id"], one["member_count"], one["permissions"]) for one in sharing["roles"]] == [
+        (role, 1, ["read", "write"])
+    ]
+    assert str(world.teamless.id) not in {grant["id"] for grant in sharing["grants"]}
+
+    # Whoever may share the dataset ends that too, also without managing the team.
+    assert _change(client, shared, shared.sharer, (role, [])).json()["roles"] == []
+
+
 def test_somebody_outside_of_the_team_learns_nobody_in_it(client, shared):
     world = shared.world
 
@@ -397,3 +419,44 @@ def test_the_sharing_is_for_people_only(client, shared):
     for send in (_with_key(client, agent_key), _with_key(client, key, FROM_MCP)):
         assert send("GET", path).status_code == 403
         assert send("PUT", path, json={"changes": []}).status_code == 403
+
+
+def _overview(send, dataset_id) -> tuple[bool, dict | None]:
+    answer = send("GET", "/api/v1/datasets/overview")
+    assert answer.status_code == 200, answer.text
+    listed = {dataset["id"]: dataset for dataset in answer.json()["datasets"]}
+    return answer.json()["may_create"], listed.get(str(dataset_id))
+
+
+def test_the_overview_says_with_whom_a_dataset_is_shared_to_whom_may_share_it(client, shared):
+    world = shared.world
+    may_create, dataset = _overview(_as(client, world.owner), shared.id)
+    assert may_create is True
+    assert dataset["owner"] == world.owner.email
+    assert (dataset["is_yours"], dataset["permissions"]) == (True, list(ALL))
+    assert dataset["shared"] == {"team_permissions": [], "others": 3}
+    assert dataset["document_count"] == 0
+
+    assert _change(client, shared, world.owner, (world.team_id, ["read"])).status_code == 200
+    _, dataset = _overview(_as(client, shared.sharer), shared.id)
+    assert dataset["is_yours"] is False
+    assert dataset["shared"] == {"team_permissions": ["read"], "others": 3}
+    _, dataset = _overview(_as(client, shared.reader), shared.id)
+    assert (dataset["permissions"], dataset["shared"]) == (["read"], None)
+    without_team = _as(client, world.teamless)("GET", "/api/v1/datasets/overview")
+    assert without_team.status_code == 403
+
+    # What sharing it asks for: a person, and the admin scope through MCP.
+    key = _key_of(client, world.owner)
+    _, dataset = _overview(_with_key(client, key, FROM_MCP), shared.id)
+    assert dataset["shared"] is None
+    _, dataset = _overview(_with_key(client, _agent_key_of(client, world.owner)), shared.id)
+    assert dataset is None or dataset["shared"] is None
+
+
+def test_the_overview_says_who_may_not_create_a_dataset(client, shared):
+    world = shared.world
+    limit = {"access": "read"}
+    client.portal.call(set_member_access, world.team_id, shared.sharer.id, world.owner.id, limit)
+    may_create, dataset = _overview(_as(client, shared.sharer), shared.id)
+    assert (may_create, dataset["permissions"], dataset["shared"]) == (False, ["read"], None)

@@ -9,4 +9,6 @@ from .get_user_roles import get_user_roles
 from .get_users_in_tenant import get_users_in_tenant
 from .remove_user_from_tenant import remove_user_from_tenant
 from .add_email_to_tenant import add_email_to_tenant
+from .new_members import NewMember, NewMemberShare, add_new_members, get_new_member_choices
+from .get_team_members import get_team_members
 from .login_team import ensure_login_team, get_login_team_id
