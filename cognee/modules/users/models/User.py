@@ -36,6 +36,9 @@ class User(SQLAlchemyBaseUserTableUUID, Principal):
     api_access = Column(Boolean, nullable=True)
     renews_keys = Column(Boolean, nullable=True)
 
+    # Of the web UI when the person last used it, for what is sent to them. NULL before that.
+    language = Column(String(length=8), nullable=True)
+
     # Many-to-Many Relationship with Roles
     roles: Mapped[list["Role"]] = relationship(
         "Role",

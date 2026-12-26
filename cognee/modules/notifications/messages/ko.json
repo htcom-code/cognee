@@ -1,0 +1,129 @@
+{
+  "levels": {
+    "team": {
+      "read": "읽기",
+      "write": "만들기와 편집",
+      "admin": "관리"
+    },
+    "share": {
+      "none": "공유 안 함",
+      "view": "보기",
+      "edit": "편집",
+      "editAndDelete": "편집과 삭제"
+    }
+  },
+  "mails": {
+    "subject": "제목",
+    "from": "보낸 곳",
+    "to": "받는 곳",
+    "copyLink": "버튼이 눌리지 않으면 이 주소를 브라우저에 붙여 넣으세요:",
+    "confirm": {
+      "subject": "cognee 계정의 주소를 확인해 주세요",
+      "title": "주소를 확인해 주세요",
+      "body": "{email} 주소로 cognee 계정을 만들었습니다. 본인의 주소인지 확인해 주세요.",
+      "button": "주소 확인하기",
+      "until": "링크는 24시간 동안 쓸 수 있습니다.",
+      "notYou": "직접 하지 않았다면 그냥 두세요. 확인하지 않으면 계정이 생기지 않습니다."
+    },
+    "hasAccount": {
+      "subject": "이미 cognee 계정이 있습니다",
+      "title": "이미 계정이 있습니다",
+      "body": "누군가 {email} 주소로 cognee 계정을 만들려고 했지만 이미 계정이 있습니다. 비밀번호를 잊었다면 새로 정하세요.",
+      "button": "새 비밀번호 정하기",
+      "until": "계정은 바뀌지 않았습니다.",
+      "notYou": "직접 하지 않았다면 그냥 두세요. 아무도 계정에 들어오지 못했습니다."
+    },
+    "reset": {
+      "subject": "cognee 비밀번호를 새로 정하세요",
+      "title": "비밀번호를 새로 정하세요",
+      "body": "{email} 계정의 새 비밀번호를 정하는 요청이 있었습니다.",
+      "button": "새 비밀번호 정하기",
+      "until": "링크는 1시간 동안 한 번만 쓸 수 있습니다.",
+      "notYou": "직접 하지 않았다면 그냥 두세요. 비밀번호는 그대로입니다."
+    },
+    "whyDecide": "cognee 를 관리하거나 팀을 관리하는 사람에게 보냅니다. 같은 요청을 다른 사람이 먼저 결정했을 수 있습니다.",
+    "whyYou": "내 계정에 생긴 일이라서 보냅니다.",
+    "notify": {
+      "signUp": {
+        "title": "{person} 님이 계정 승인을 기다립니다",
+        "text": "새 사람이 가입했습니다. 승인하면서 팀과 권한을 정할 수 있습니다.",
+        "button": "요청 보기"
+      },
+      "joinRequest": {
+        "title": "{person} 님이 {team} 팀에 들어오고 싶어 합니다",
+        "text": "남긴 말: {message}",
+        "button": "요청 보기"
+      },
+      "levelRequest": {
+        "title": "{person} 님이 {team} 팀에서 {level} 권한을 요청했습니다",
+        "text": "남긴 말: {message}",
+        "button": "요청 보기"
+      },
+      "datasetRequest": {
+        "title": "{person} 님이 데이터셋을 요청했습니다",
+        "text": "찾는 것: {about}",
+        "button": "요청 보기"
+      },
+      "connectionRequest": {
+        "title": "{person} 님이 {tool} 연결을 요청했습니다",
+        "text": "요청한 권한: {level}. 일할 팀: {team}. 쓰는 이유: {message}",
+        "button": "요청 보기"
+      },
+      "accountApproved": {
+        "title": "계정이 승인됐습니다",
+        "text": "이제 cognee 를 쓸 수 있습니다. {team} 팀에 {level} 권한으로 들어갔습니다.",
+        "button": "시작하기"
+      },
+      "accountRefused": {
+        "title": "계정이 승인되지 않았습니다",
+        "text": "이유: {reason}",
+        "button": "다시 요청하기"
+      },
+      "requestAnswered": {
+        "title": "{actor} 님이 요청에 답했습니다",
+        "text": "{answer}",
+        "button": "요청 보기"
+      },
+      "addedToTeam": {
+        "title": "{team} 팀에 들어갔습니다",
+        "text": "{actor} 님이 {level} 권한으로 넣었습니다.",
+        "button": "팀 열기"
+      },
+      "datasetShared": {
+        "title": "{dataset} 데이터셋을 공유받았습니다",
+        "text": "{actor} 님이 {level} 권한으로 공유했습니다.",
+        "button": "데이터셋 열기"
+      },
+      "newConnection": {
+        "title": "새 AI 도구가 내 계정에 연결됐습니다",
+        "text": "{tool} 도구가 {level} 권한으로 연결됐습니다. 직접 하지 않았다면 연결을 끊으세요.",
+        "button": "연결 보기"
+      }
+    },
+    "answers": {
+      "joined": "「{team}」 팀에 들어갔습니다. 권한: {level}. 남긴 말: {reason}",
+      "joinRefused": "「{team}」 팀에 들어가는 요청이 거절됐습니다. 이유: {reason}",
+      "level": "「{team}」 팀에서 권한이 바뀌었습니다. 지금 권한: {level}. 남긴 말: {reason}",
+      "levelRefused": "「{team}」 팀의 권한 요청이 거절됐습니다. 권한은 그대로입니다. 이유: {reason}",
+      "dataset": "「{dataset}」 데이터셋을 공유받았습니다. 권한: {level}. 남긴 말: {reason}",
+      "datasetRefused": "데이터셋 요청이 거절됐습니다. 찾던 것: {about}. 이유: {reason}",
+      "connection": "{tool} 연결이 승인됐습니다. 권한: {level}. 도구에서 연결을 다시 시작하거나, 키로 연결한다면 「연결」 화면에서 키를 받으세요. 남긴 말: {reason}",
+      "connectionRefused": "{tool} 연결 요청이 거절됐습니다. 이유: {reason}"
+    },
+    "test": {
+      "title": "cognee 시험 알림",
+      "text": "cognee 의 알림이 여기로 잘 오는지 확인하려고 보낸 시험입니다. 아무것도 하지 않아도 됩니다.",
+      "button": "cognee 열기"
+    }
+  },
+  "ticket": {
+    "howTo": "「승인」이라고 답하면 승인하고, 「거절: 이유」라고 답하면 거절합니다. 결정할 수 있는 사람이 cognee 와 같은 이메일로 답해야 합니다.",
+    "howToDataset": "「승인: 데이터셋 이름」이라고 답하면 읽기로 공유하고, 「거절: 이유」라고 답하면 거절합니다. 결정할 수 있는 사람이 cognee 와 같은 이메일로 답해야 합니다.",
+    "notCounted": "{email} 님의 답은 결정으로 세지 않았습니다. 이 요청을 결정할 수 있는 cognee 계정이 아닙니다.",
+    "notUnderstood": "답을 알아듣지 못해서 결정하지 않았습니다.",
+    "approved": "{email} 님이 승인했습니다.",
+    "refused": "{email} 님이 거절했습니다. 이유: {reason}",
+    "already": "이미 결정된 요청입니다.",
+    "withdrawn": "{email} 님이 요청을 거둬들였습니다. 더 할 일이 없습니다."
+  }
+}

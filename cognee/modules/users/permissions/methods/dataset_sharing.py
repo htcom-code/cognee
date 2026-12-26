@@ -23,6 +23,7 @@ from .authorized_give_permission_on_datasets import shared_team_id
 from .get_principal import get_principal
 from .get_tenant import get_tenant
 from .has_user_management_permission import may_manage_users
+from .record_shares import record_shares
 from .set_grants import set_grants
 
 
@@ -217,6 +218,7 @@ async def authorized_change_dataset_sharing(
             tenant_id = managed_by[principal_id]
             if tenant_id is not None and not manages[tenant_id]:
                 raise CapabilityDeniedError(MANAGE_USERS)
+        await record_shares(session, dataset, {id_: wanted[id_] for id_ in given}, requester)
         await session.commit()
 
     if requester.id in wanted and "share" not in wanted[requester.id]:

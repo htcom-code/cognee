@@ -74,4 +74,4 @@ def require_web_login() -> None:
         ConnectionLimitError: The request was made with a key or a connection.
     """
     if current_credential.get() is not None:
-        raise ConnectionLimitError("Connections are managed in the web UI only.")
+        raise ConnectionLimitError("This is done in the web UI only.")

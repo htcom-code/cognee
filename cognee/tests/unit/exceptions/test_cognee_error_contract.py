@@ -65,6 +65,8 @@ SAMPLE_ARGUMENTS = {
     # MethodRefusedError: the way of connecting, and whether it is off or needs an approval.
     "method": "key",
     "settings": SimpleNamespace(on=False),
+    # SendingError: which of the known problems a mail or MCP server had.
+    "problem": "no_answer",
     # UnknownRecallScopeError names the scopes it rejected.
     "unknown": ["sample_scope"],
     # SyncPausedError names the row that holds the connection paused.

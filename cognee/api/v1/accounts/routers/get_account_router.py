@@ -1,10 +1,12 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import Field
 
 from cognee.api.DTO import InDTO
+from cognee.api.v1.notifications.request_language import find_request_language
 from cognee.modules.users.methods.get_authenticated_user import get_account_holder, get_any_account
+from cognee.modules.users.methods.set_language import set_language
 from cognee.modules.users.models import User
 from cognee.modules.users.system_accounts.kind import account_kind
 
@@ -23,12 +25,13 @@ def get_account_router() -> APIRouter:
     router = APIRouter()
 
     @router.get("")
-    async def get_account(user: User = Depends(get_any_account)):
+    async def get_account(request: Request, user: User = Depends(get_any_account)):
         """
         Tell the caller what state their account is in.
 
         Answers an account that is waiting for approval or was rejected too, which every other
-        route refuses.
+        route refuses. The web UI asks this when it starts, so the language it is shown in is
+        kept here, for the messages that are sent to the person.
 
         ## Response
         - **id**, **email**: The account
@@ -59,6 +62,9 @@ def get_account_router() -> APIRouter:
         from cognee.modules.users.permissions.methods import may_manage_users
         from cognee.modules.users.tenants.methods.access_requests import count_access_requests
 
+        language = find_request_language(request)
+        if language is not None and language != user.language:
+            await set_language(user.id, language)
         enabled = account_approval_enabled()
         used = await get_first_uses(user.id)
         administrator = is_administrator(user)

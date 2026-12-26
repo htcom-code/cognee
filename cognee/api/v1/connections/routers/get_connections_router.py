@@ -19,7 +19,6 @@ from cognee.modules.users.connections.connections import (
     set_connection_expiry,
 )
 from cognee.modules.users.connections.consent import allow_tool, get_consent, read_ticket
-from cognee.modules.users.connections.credential import require_web_login
 from cognee.modules.users.connections.methods import MethodSettings, set_connection_method
 from cognee.modules.users.connections.requests import (
     ask_for_key,
@@ -27,7 +26,7 @@ from cognee.modules.users.connections.requests import (
     collect_key,
     decide_request,
 )
-from cognee.modules.users.methods import get_authenticated_user
+from cognee.modules.users.connections.web_user import get_web_user
 from cognee.modules.users.models import User
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
@@ -75,12 +74,6 @@ class AllowedDTO(TicketDTO):
     purpose: str | None = None
 
 
-async def _get_person(user: User = Depends(get_authenticated_user)) -> User:
-    """Whoever is signed in to the web UI. No key and no tool decides about connections."""
-    require_web_login()
-    return user
-
-
 def _back_to_mcp_server(**answer: str) -> dict[str, str]:
     config = get_mcp_login_config()
     if config is None:
@@ -97,7 +90,7 @@ def get_connections_router() -> APIRouter:
     router = APIRouter()
 
     @router.get("")
-    async def get_connections(user: User = Depends(_get_person)) -> dict[str, Any]:
+    async def get_connections(user: User = Depends(get_web_user)) -> dict[str, Any]:
         """List the caller's connections: tools let in through the browser, and API keys.
 
         With them come their open and answered requests, the ways of connecting this server
@@ -107,7 +100,7 @@ def get_connections_router() -> APIRouter:
         return await list_connections(user)
 
     @router.post("/keys")
-    async def ask_key(asked: AskedKeyDTO, user: User = Depends(_get_person)):
+    async def ask_key(asked: AskedKeyDTO, user: User = Depends(get_web_user)):
         """Make an API key for one team, or ask for it where an administrator approves keys.
 
         Returns the key, which is only in this response, or null when the request waits; then
@@ -126,27 +119,27 @@ def get_connections_router() -> APIRouter:
         return {"key": key}
 
     @router.get("/everybody")
-    async def get_everybodys_connections(user: User = Depends(_get_person)):
+    async def get_everybodys_connections(user: User = Depends(get_web_user)):
         """List the connections of everybody and the open requests, for administrators."""
         return await list_everybodys_connections(user)
 
     @router.delete("/everybody/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
-    async def end_anybodys_connection(connection_id: UUID, user: User = Depends(_get_person)):
+    async def end_anybodys_connection(connection_id: UUID, user: User = Depends(get_web_user)):
         """End a connection of anybody, for administrators. The next request with it is refused."""
         await end_connection(connection_id, user, of_anybody=True)
 
     @router.post("/requests/{request_id}/key")
-    async def collect(request_id: UUID, user: User = Depends(_get_person)):
+    async def collect(request_id: UUID, user: User = Depends(get_web_user)):
         """Make the key of the caller's approved request. It is only in this response, once."""
         return {"key": await collect_key(request_id, user)}
 
     @router.delete("/requests/{request_id}", status_code=status.HTTP_204_NO_CONTENT)
-    async def withdraw(request_id: UUID, user: User = Depends(_get_person)):
+    async def withdraw(request_id: UUID, user: User = Depends(get_web_user)):
         """Take back an open request of the caller, or put an answered one away."""
         await close_request(request_id, user)
 
     @router.post("/requests/{request_id}/approve", status_code=status.HTTP_204_NO_CONTENT)
-    async def approve(request_id: UUID, given: ApprovalDTO, user: User = Depends(_get_person)):
+    async def approve(request_id: UUID, given: ApprovalDTO, user: User = Depends(get_web_user)):
         """Approve a request as asked or with less, for administrators.
 
         More than was asked for is a 400 with code too_wide; a request that was decided or
@@ -157,13 +150,13 @@ def get_connections_router() -> APIRouter:
         )
 
     @router.post("/requests/{request_id}/reject", status_code=status.HTTP_204_NO_CONTENT)
-    async def reject(request_id: UUID, answer: RejectionDTO, user: User = Depends(_get_person)):
+    async def reject(request_id: UUID, answer: RejectionDTO, user: User = Depends(get_web_user)):
         """Reject a request, for administrators."""
         await decide_request(request_id, user, given=None, reason=answer.reason)
 
     @router.put("/methods/{method}", status_code=status.HTTP_204_NO_CONTENT)
     async def set_method(
-        method: Literal["browser", "key"], settings: MethodDTO, user: User = Depends(_get_person)
+        method: Literal["browser", "key"], settings: MethodDTO, user: User = Depends(get_web_user)
     ):
         """Switch a way of connecting on or off, and whether each is approved first.
 
@@ -172,7 +165,7 @@ def get_connections_router() -> APIRouter:
         await set_connection_method(method, MethodSettings(**settings.model_dump()), user)
 
     @router.post("/consent")
-    async def show_consent(asked: TicketDTO, user: User = Depends(_get_person)):
+    async def show_consent(asked: TicketDTO, user: User = Depends(get_web_user)):
         """What a tool that sent the browser here asks for. 410 when the login took too long."""
         try:
             return await get_consent(user, asked.ticket)
@@ -180,7 +173,7 @@ def get_connections_router() -> APIRouter:
             raise _expired() from None
 
     @router.post("/consent/allow")
-    async def allow(given: AllowedDTO, user: User = Depends(_get_person)):
+    async def allow(given: AllowedDTO, user: User = Depends(get_web_user)):
         """Let the tool in with what the caller chose, which can be less than it asks for.
 
         Returns go_to, where the browser takes the answer, or the state "waiting" when an
@@ -203,7 +196,7 @@ def get_connections_router() -> APIRouter:
         return _back_to_mcp_server(code=code, state=asking.state)
 
     @router.post("/consent/refuse")
-    async def refuse(asked: TicketDTO, user: User = Depends(_get_person)):
+    async def refuse(asked: TicketDTO, user: User = Depends(get_web_user)):
         """Tell the tool no. Returns go_to, where the browser takes the answer."""
         try:
             asking = read_ticket(asked.ticket)
@@ -213,7 +206,7 @@ def get_connections_router() -> APIRouter:
 
     # Last: the paths above are no ids.
     @router.patch("/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
-    async def change(connection_id: UUID, changes: ChangeDTO, user: User = Depends(_get_person)):
+    async def change(connection_id: UUID, changes: ChangeDTO, user: User = Depends(get_web_user)):
         """Rename a connection of the caller, or let it end the given days from now.
 
         Where an administrator approves connections, a longer life is a 400 with code too_wide.
@@ -224,7 +217,7 @@ def get_connections_router() -> APIRouter:
             await rename_connection(connection_id, changes.name, user)
 
     @router.delete("/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)
-    async def end(connection_id: UUID, user: User = Depends(_get_person)):
+    async def end(connection_id: UUID, user: User = Depends(get_web_user)):
         """End a connection of the caller. The next request made with it is refused."""
         await end_connection(connection_id, user)
 

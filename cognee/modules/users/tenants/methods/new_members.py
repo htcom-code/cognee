@@ -27,6 +27,7 @@ from cognee.modules.users.permissions.methods import (
     get_tenant,
     has_user_management_permission,
 )
+from cognee.modules.users.permissions.methods.record_shares import record_shares
 from cognee.modules.users.permissions.methods.set_grants import set_grants
 from cognee.modules.users.permissions.permission_types import MANAGE_USERS
 
@@ -200,5 +201,8 @@ async def add_new_members(
         # In one order, so that two of these at once do not wait for each other.
         for dataset_id in sorted(permissions):
             wanted = dict.fromkeys(user_ids, permissions[dataset_id])
-            await set_grants(session, dataset_id, wanted)
+            given = await set_grants(session, dataset_id, wanted)
+            await record_shares(
+                session, may_share[dataset_id], {id_: wanted[id_] for id_ in given}, requester
+            )
         await session.commit()

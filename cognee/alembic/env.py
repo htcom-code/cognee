@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 import cognee.modules.call_log.models
 import cognee.modules.memory_revisions.models
 import cognee.modules.migrations.models
+import cognee.modules.notifications.models
 import cognee.modules.provenance.edge_evidence.models
 import cognee.modules.provenance.models
 import cognee.modules.session_lifecycle.models

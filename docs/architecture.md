@@ -204,5 +204,6 @@ Multi-tenant architecture with users, roles, and Access Control Lists (ACLs):
 - Enable with `ENABLE_BACKEND_ACCESS_CONTROL=True`
 - Each person has a level in a team: read, write, or admin, which is managing it (`cognee/modules/users/team_access/`). Their MCP connections have one too, and the smaller counts. A limit is a ceiling over the ACLs: it takes no grant away
 - With `ACCOUNT_APPROVAL` on, server administrators approve accounts, people ask to join teams, and every decision is kept in a history (`cognee/modules/users/approval/`)
+- What needs a decision or was decided is sent by mail and to MCP servers, which can also bring a decision back from a ticket (`cognee/modules/notifications/`)
 - An account is a person, an agent acting for one, or a system account: a tool with keys and no sign-in (`cognee/modules/users/system_accounts/`)
 - Supports isolated graph/vector databases per user+dataset — backend support varies; see the multi-tenancy support matrix under "Multi-Tenant Access Control" above

@@ -3,7 +3,7 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import status
 from sqlalchemy import select, update
@@ -76,7 +76,11 @@ async def record_connection(
     tenant_id: UUID | None,
     name: str | None,
     access: str | None = None,
+    *,
+    request_id: UUID | None = None,
+    names: dict[str, Any] | None = None,
 ) -> None:
+    """``names`` is what a notification says that the history does not (``record_event``)."""
     if account_approval_enabled():
         record_event(
             session,
@@ -86,6 +90,8 @@ async def record_connection(
             team=await session.get(Tenant, tenant_id) if tenant_id else None,
             access=access,
             reason=name,
+            request_id=request_id,
+            names=names,
         )
 
 
@@ -108,21 +114,29 @@ async def add_request(
             status_code=status.HTTP_400_BAD_REQUEST,
         )
     async with get_relational_engine().get_async_session() as session:
-        session.add(
-            ConnectionRequest(
-                user_id=user.id,
-                tenant_id=tenant_id,
-                method=method,
-                name=name,
-                returns_to=returns_to,
-                purpose=purpose,
-                access=access,
-                days=days,
-            )
+        request = ConnectionRequest(
+            id=uuid4(),
+            user_id=user.id,
+            tenant_id=tenant_id,
+            method=method,
+            name=name,
+            returns_to=returns_to,
+            purpose=purpose,
+            access=access,
+            days=days,
         )
+        session.add(request)
         note_call(target=name)
         await record_connection(
-            session, "connection_requested", user, user, tenant_id, name, access
+            session,
+            "connection_requested",
+            user,
+            user,
+            tenant_id,
+            name,
+            access,
+            request_id=request.id,
+            names={"tool": name, "message": purpose},
         )
         await session.commit()
 
@@ -332,6 +346,8 @@ async def decide_request(
             request.tenant_id,
             request.name,
             given[0] if given else None,
+            request_id=request.id,
+            names={"tool": request.name, "reason": reason},
         )
         await session.commit()
 
