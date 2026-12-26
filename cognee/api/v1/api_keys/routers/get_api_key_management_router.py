@@ -11,6 +11,7 @@ from cognee.modules.users.api_key.create_api_key import create_api_key
 from cognee.modules.users.api_key.delete_api_key import delete_api_key
 from cognee.modules.users.api_key.exceptions import ApiKeyCreationError, ApiKeyNotFoundError
 from cognee.modules.users.api_key.get_managed_api_keys import get_managed_api_keys
+from cognee.modules.users.connections.methods import require_method
 from cognee.modules.users.methods import get_authenticated_user
 from cognee.modules.users.models import User
 from cognee.modules.users.models.UserApiKey import UserApiKey
@@ -88,7 +89,8 @@ def get_api_key_management_router():
         with an error.message body.
 
         A system account needs an administrator's permission to renew its keys, or gets 403.
-        So does a person's AI tool: through MCP only system accounts make keys.
+        So does a person's AI tool: through MCP only system accounts make keys. A person also
+        gets 403 where administrators switched keys off, or want to be asked first.
 
         ## Request Parameters
         - **name** (Optional[str]): Human-readable label to store with the generated API
@@ -106,6 +108,7 @@ def get_api_key_management_router():
         if is_system(user):
             issued = await issue_own_key(user, payload.name)
             return {field: issued[field] for field in ("key", "label", "name", "id")}
+        await require_method("key")
         try:
             api_key = await create_api_key(user, name=payload.name)
 

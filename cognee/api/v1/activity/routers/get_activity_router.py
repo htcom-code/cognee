@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, status
 from fastapi.responses import JSONResponse
 from pydantic import Field
 
@@ -75,6 +75,9 @@ def get_activity_router() -> APIRouter:
         source: Literal["web", "mcp", "api"] | None = Query(None),
         success: bool | None = Query(None),
         user_id: UUID | None = Query(None, description="Only the calls of this user."),
+        connection_id: UUID | None = Query(
+            None, description="Only the calls made with this API key or connection."
+        ),
         limit: int = Query(50, ge=1, le=200),
         offset: int = Query(0, ge=0),
         user: User = Depends(get_authenticated_user),
@@ -96,12 +99,15 @@ def get_activity_router() -> APIRouter:
             source=source,
             success=success,
             user_id=user_id,
+            connection_id=connection_id,
             limit=limit,
             offset=offset,
         )
 
     @router.post("/calls", status_code=status.HTTP_204_NO_CONTENT)
-    async def add_tool_call(call: ToolCallDTO, user: User = Depends(get_authenticated_user)):
+    async def add_tool_call(
+        call: ToolCallDTO, request: Request, user: User = Depends(get_authenticated_user)
+    ):
         """
         Record a tool call of the MCP server that reads only, as a call of the caller.
 
@@ -110,6 +116,7 @@ def get_activity_router() -> APIRouter:
         """
         await record_call(
             user_id=user.id,
+            connection_id=getattr(request.state, "connection_id", None),
             tenant_id=user.tenant_id,
             source="mcp",
             action=call.tool,

@@ -23,6 +23,8 @@ dependencies = [
     "mcp>=2.3.0,<3.0.0",
     # File store for the sign-in state (src/oauth.py). FastMCP depends on it
     # too; declared because this server imports it directly.
+    # Signs what it tells the API about a tool that signs in.
+    "pyjwt>=2.10.0,<3.0.0",
     "py-key-value-aio[filetree]>=0.4.6,<1.0.0",
     "uv>=0.6.3,<1.0.0",
     "httpx>=0.27.0,<1.0.0",

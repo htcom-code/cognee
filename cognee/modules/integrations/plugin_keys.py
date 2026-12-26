@@ -18,6 +18,8 @@ from sqlalchemy import delete, func, select, update
 
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.api_key.create_api_key import apiKeySettings, build_api_key_row
+from cognee.modules.users.connections.credential import require_unlimited_credential
+from cognee.modules.users.connections.methods import require_method
 from cognee.modules.users.models import User
 from cognee.modules.users.models.UserApiKey import UserApiKey
 
@@ -56,6 +58,8 @@ async def add_plugin_agent_key(agent_user_id: UUID, plugin_key: str) -> UserApiK
         PluginAgentKeyLimitError: the agent already holds ``MAX_USER_API_KEYS``
         keys; nothing was added.
     """
+    require_unlimited_credential()
+    await require_method("key")
     # Built before the transaction: with HASH_API_KEY on, hashing is a slow
     # PBKDF2 run that must not hold the agent's row lock (or SQLite's write
     # lock), nor block the event loop.

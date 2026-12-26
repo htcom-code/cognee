@@ -16,7 +16,7 @@ from ..get_user_manager import get_user_manager_context
 from ..models import User
 from .get_authenticated_user import REQUIRE_AUTHENTICATION
 from .get_default_user import get_default_user
-from .get_user import get_user
+from .get_user import get_signed_in_user
 
 logger = get_logger("get_authenticated_websocket_user")
 
@@ -152,4 +152,4 @@ async def get_authenticated_websocket_user(websocket: WebSocket) -> User | None:
     # Re-fetch for the same reason get_authenticated_user does: the instance a
     # strategy returns has no eagerly loaded relationships, and a long-lived
     # socket outlives the session it was read in.
-    return await get_user(user.id)
+    return await get_signed_in_user(user.id)

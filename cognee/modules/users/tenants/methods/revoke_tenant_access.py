@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from cognee.modules.data.models.Dataset import Dataset
 from cognee.modules.users.methods.get_agent_user_ids import get_agent_user_ids
-from cognee.modules.users.models import User
+from cognee.modules.users.models import ConnectionRequest, McpConnection, User
 from cognee.modules.users.models.AccessRequest import AccessRequest
 from cognee.modules.users.models.ACL import ACL
 from cognee.modules.users.models.PrincipalCapability import PrincipalCapability
@@ -94,6 +94,12 @@ async def revoke_tenant_access(session: AsyncSession, user_id: UUID, tenant_id: 
             )
         )
     )
+
+    # The connections and keys made for this tenant, and what was asked for.
+    for model in (McpConnection, ConnectionRequest, UserApiKey):
+        await session.execute(
+            delete(model).where(model.user_id.in_(principal_ids), model.tenant_id == tenant_id)
+        )
 
     await session.execute(
         update(User)

@@ -23,6 +23,7 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import httpx
+import jwt
 import pytest
 import uvicorn
 from fastmcp.server.auth import AccessToken
@@ -1604,19 +1605,31 @@ def test_api_mode_sign_in_goes_through_the_api_and_calls_it_as_the_user(api_sign
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest())
     with _browser() as http:
-        client_id = http.post("/register", json={"redirect_uris": [REDIRECT_URI]}).json()[
-            "client_id"
-        ]
-        consent = _authorize(http, client_id, challenge.rstrip(b"=").decode()).headers["location"]
-        page = http.get(consent).text
-        form = dict(re.findall(r'<input[^>]*name="([^"]+)"[^>]*value="([^"]*)"', page))
-        to_api = http.post(consent, data={**form, "action": "approve"}).headers["location"]
+        client = {"redirect_uris": [REDIRECT_URI], "client_name": "A tool"}
+        client_id = http.post("/register", json=client).json()["client_id"]
+        to_api = _authorize(http, client_id, challenge.rstrip(b"=").decode()).headers["location"]
 
         assert to_api.startswith("https://api.example.com/brain/api/v1/auth/mcp-login?")
         request = parse_qs(urlsplit(to_api).query)
         assert request["client_id"] == ["cognee-mcp"]
         assert request["redirect_uri"] == [f"{BASE_URL}/auth/callback"]
         assert request["code_challenge_method"] == ["S256"]
+        # The API asks for consent, and takes the name of the tool from this server alone.
+        said = jwt.decode(
+            request["request"][0],
+            "mcp-secret",
+            algorithms=["HS256"],
+            audience="cognee:mcp-tool",
+            issuer="cognee-mcp",
+        )
+        assert said.pop("exp") > time.time()
+        assert said == {
+            "iss": "cognee-mcp",
+            "aud": "cognee:mcp-tool",
+            "state": request["state"][0],
+            "tool": "A tool",
+            "redirect_uri": REDIRECT_URI,
+        }
         back = http.get("/auth/callback", params={"code": "c", "state": request["state"][0]})
         tokens = _redeem(http, client_id, verifier, back)
 

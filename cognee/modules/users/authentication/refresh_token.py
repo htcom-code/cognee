@@ -64,13 +64,13 @@ def get_refresh_token_max_lifetime() -> timedelta:
     return _seconds_setting("REFRESH_TOKEN_MAX_LIFETIME_SECONDS", "2592000")
 
 
-def _hash_token(token: str) -> str:
+def hash_token(token: str) -> str:
     # A fast hash is enough: the token is 256 random bits, so unlike a
     # password it cannot be guessed from its hash.
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def _fingerprint_password(hashed_password: str | None) -> str:
+def fingerprint_password(hashed_password: str | None) -> str:
     return password_fingerprint(get_auth_secret("FASTAPI_USERS_JWT_SECRET"), hashed_password)
 
 
@@ -90,8 +90,8 @@ async def create_refresh_token(user: User) -> str:
         session.add(
             UserRefreshToken(
                 user_id=user.id,
-                token_hash=_hash_token(token),
-                password_fingerprint=_fingerprint_password(user.hashed_password),
+                token_hash=hash_token(token),
+                password_fingerprint=fingerprint_password(user.hashed_password),
                 created_at=now,
                 expires_at=now + get_refresh_token_lifetime(),
             )
@@ -118,7 +118,7 @@ async def redeem_refresh_token(token: str) -> User | None:
         refresh_token = (
             await session.execute(
                 select(UserRefreshToken).where(
-                    UserRefreshToken.token_hash == _hash_token(token),
+                    UserRefreshToken.token_hash == hash_token(token),
                     UserRefreshToken.expires_at > now,
                     UserRefreshToken.created_at > now - get_refresh_token_max_lifetime(),
                 )
@@ -132,7 +132,7 @@ async def redeem_refresh_token(token: str) -> User | None:
             user is None
             or not may_sign_in(user)
             or not hmac.compare_digest(
-                refresh_token.password_fingerprint, _fingerprint_password(user.hashed_password)
+                refresh_token.password_fingerprint, fingerprint_password(user.hashed_password)
             )
         ):
             await session.delete(refresh_token)
@@ -155,6 +155,6 @@ async def delete_refresh_token(token: str) -> None:
     """End the login ``token`` belongs to. An unknown token is not an error."""
     async with get_relational_engine().get_async_session() as session:
         await session.execute(
-            delete(UserRefreshToken).where(UserRefreshToken.token_hash == _hash_token(token))
+            delete(UserRefreshToken).where(UserRefreshToken.token_hash == hash_token(token))
         )
         await session.commit()

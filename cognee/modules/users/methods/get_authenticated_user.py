@@ -5,10 +5,11 @@ from fastapi import Depends, HTTPException, Request
 from cognee.modules.observability.tracing import bind_trace_owner
 from cognee.shared.logging_utils import get_logger
 
+from ..connections.credential import current_credential
 from ..get_fastapi_users import get_fastapi_users
 from ..models import User
 from .get_default_user import get_default_user
-from .get_user import get_user
+from .get_user import get_signed_in_user
 
 logger = get_logger("get_authenticated_user")
 
@@ -98,7 +99,7 @@ async def get_any_account(request: Request, user: User = Depends(_account_depend
     if not user.is_active and user.account_status is None:
         raise HTTPException(status_code=401)
     _note_mcp(request)
-    user = await get_user(user.id)
+    user = await get_signed_in_user(user.id)
     request.state.user = user
     return user
 
@@ -114,7 +115,7 @@ async def get_account_holder(request: Request, user: User = Depends(_account_dep
     if not may_sign_in(user) or user.parent_user_id is not None:
         raise HTTPException(status_code=401)
     _note_mcp(request)
-    user = await get_user(user.id)
+    user = await get_signed_in_user(user.id)
     request.state.user = user
     return user
 
@@ -169,13 +170,15 @@ async def get_authenticated_user(
         # relationships. Re-fetch so callers (including background tasks that
         # outlive the request) can access user.tenants / user.roles without
         # DetachedInstanceError.
-        user = await get_user(user.id)
+        user = await get_signed_in_user(user.id)
 
     # Who the request is, for code with the request but not this dependency's
     # result: the exception middleware, which runs outside the handler's
     # context, reads it to attribute error telemetry.
     if request is not None:
         request.state.user = user
+        credential = current_credential.get()
+        request.state.connection_id = credential.id if credential else None
 
     await require_approved_account(user)
     if request is not None:

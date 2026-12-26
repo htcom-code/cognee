@@ -55,6 +55,7 @@ async def record_call(
     target: str | None = None,
     target_id: UUID | None = None,
     call_id: str | None = None,
+    connection_id: UUID | None = None,
 ) -> None:
     """Write one row. A failure is logged and goes no further: the call itself is done.
 
@@ -78,6 +79,7 @@ async def record_call(
             session.add(
                 CallLog(
                     user_id=user_id,
+                    connection_id=connection_id,
                     tenant_id=tenant_id,
                     source=source,
                     action=action,

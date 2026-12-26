@@ -14,6 +14,7 @@ class CallLog(Base):
         Index("ix_call_logs_user_created_at", "user_id", "created_at"),
         Index("ix_call_logs_tenant_created_at", "tenant_id", "created_at"),
         Index("ix_call_logs_created_at", "created_at"),
+        Index("ix_call_logs_connection_created_at", "connection_id", "created_at"),
     )
 
     id = Column(Uuid, primary_key=True, default=uuid4)
@@ -26,6 +27,8 @@ class CallLog(Base):
     # "web", "mcp" or "api". What the client says of itself: a label, not a proof.
     source = Column(String(8), nullable=False)
     action = Column(String(64), nullable=False)
+    # The API key or the connection of an AI tool it was made with. NULL for a web login.
+    connection_id = Column(Uuid, nullable=True)
     # The MCP tool, as the MCP server names it.
     tool = Column(String(64), nullable=True)
     dataset_ids = Column(JSON, nullable=False, default=list)

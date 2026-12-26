@@ -8,6 +8,7 @@ from pydantic import EmailStr, Field
 from cognee import __version__ as cognee_version
 from cognee.api.DTO import InDTO
 from cognee.modules.call_log.current_call import note_call
+from cognee.modules.users.connections.credential import ConnectionLimitError, current_credential
 from cognee.modules.users.methods import get_authenticated_user
 from cognee.modules.users.models import User
 from cognee.modules.users.permissions.methods import (
@@ -581,6 +582,11 @@ def get_permissions_router() -> APIRouter:
 
         from cognee.modules.users.tenants.methods import select_tenant as select_tenant_method
 
+        credential = current_credential.get()
+        if credential is not None and credential.tenant_id is not None:
+            raise ConnectionLimitError(
+                "This connection works in one team only. Make another one for another team."
+            )
         note_call(target_id=payload.tenant_id)
         await select_tenant_method(user_id=user.id, tenant_id=payload.tenant_id)
 

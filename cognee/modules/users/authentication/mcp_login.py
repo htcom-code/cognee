@@ -3,20 +3,25 @@
 The MCP server in API mode (``cognee-mcp/src/api_sign_in.py``) is an OAuth client of this
 API, and the only one: it has a fixed id and redirect address and proves itself with a
 secret. The routes are in ``cognee/api/v1/users/routers/get_auth_router.py``. What a client
-of the MCP server registers, and the consent of its user, is handled there.
+of the MCP server registers is handled there; the consent of its user is asked for here
+(``cognee/modules/users/connections/consent.py``).
 """
 
 import base64
 import hashlib
 import hmac
 import os
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 import jwt
 
 from .get_auth_secret import get_auth_secret
+
+if TYPE_CHECKING:
+    from cognee.modules.users.connections.browser import ToolGrant
 
 MCP_CLIENT_ID = "cognee-mcp"
 _CODE_AUDIENCE = "cognee:mcp-login-code"
@@ -53,17 +58,21 @@ def get_mcp_login_config() -> McpLoginConfig | None:
     return McpLoginConfig(secret, redirect_uri, ui_url.rstrip("/"))
 
 
-def create_login_code(user_id: UUID, code_challenge: str) -> str:
-    """The code the browser carries to the MCP server.
+def create_login_code(user_id: UUID, code_challenge: str, grant: "ToolGrant") -> str:
+    """The code the browser carries to the MCP server, with what the person allowed the tool.
 
-    Nothing is stored, so within its minute a code can be exchanged again. That takes the
-    client secret and the PKCE verifier, which only the MCP server has.
+    Nothing is stored until it is exchanged, which works once: the connection it makes has the
+    id of the grant.
     """
     return jwt.encode(
         {
             "aud": _CODE_AUDIENCE,
             "sub": str(user_id),
             "code_challenge": code_challenge,
+            "grant": {
+                key: str(value) if isinstance(value, UUID) else value
+                for key, value in asdict(grant).items()
+            },
             "exp": datetime.now(timezone.utc) + _CODE_LIFETIME,
         },
         get_auth_secret("FASTAPI_USERS_JWT_SECRET"),
@@ -71,8 +80,10 @@ def create_login_code(user_id: UUID, code_challenge: str) -> str:
     )
 
 
-def redeem_login_code(code: str, code_verifier: str) -> UUID:
-    """Return the user who logged in, checked against the PKCE verifier."""
+def redeem_login_code(code: str, code_verifier: str) -> tuple[UUID, "ToolGrant"]:
+    """The user who logged in and what they allowed, checked against the PKCE verifier."""
+    from cognee.modules.users.connections.browser import ToolGrant
+
     try:
         data = jwt.decode(
             code,
@@ -86,7 +97,10 @@ def redeem_login_code(code: str, code_verifier: str) -> UUID:
     challenge = base64.urlsafe_b64encode(digest).rstrip(b"=")
     if not hmac.compare_digest(challenge, data["code_challenge"].encode()):
         raise McpLoginError("invalid_grant")
-    return UUID(data["sub"])
+    grant = data["grant"]
+    for name in ("id", "tenant_id", "approval_id"):
+        grant[name] = grant[name] and UUID(grant[name])
+    return UUID(data["sub"]), ToolGrant(**grant)
 
 
 def check_mcp_client(config: McpLoginConfig, client_id: str, client_secret: str) -> None:

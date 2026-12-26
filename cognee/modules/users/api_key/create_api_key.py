@@ -42,11 +42,14 @@ def build_api_key_row(user_id: UUID, name: str | None) -> tuple[UserApiKey, str]
     return user_api_key, api_key
 
 
-async def create_api_key(user: User, name: str | None = None):
-    existing_api_keys = await get_api_keys(user)
-
-    if len(existing_api_keys) >= apiKeySettings.max_user_api_keys:
+async def require_room_for_key(user: User) -> None:
+    """Raises ApiKeyCreationError if the user has as many keys as they may."""
+    if len(await get_api_keys(user)) >= apiKeySettings.max_user_api_keys:
         raise ApiKeyCreationError("You have reached the maximum number of API keys.")
+
+
+async def create_api_key(user: User, name: str | None = None):
+    await require_room_for_key(user)
 
     relational_engine = get_relational_engine()
 

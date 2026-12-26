@@ -1,3 +1,4 @@
+from cognee.modules.users.connections.credential import require_unlimited_credential
 from cognee.modules.users.models import User
 
 from .kind import SystemAccountError, is_system
@@ -11,6 +12,7 @@ def require_own_keys(user: User) -> None:
 
     Raises:
         SystemAccountError: If not.
+        ConnectionLimitError: If the request was made with a key that has limits.
     """
     from cognee.modules.users.team_access import via_mcp
 
@@ -21,3 +23,4 @@ def require_own_keys(user: User) -> None:
             )
     elif via_mcp.get():
         raise SystemAccountError("Only a system account renews its keys through MCP.")
+    require_unlimited_credential()
