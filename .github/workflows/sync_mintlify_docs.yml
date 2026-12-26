@@ -26,7 +26,8 @@ permissions:
 
 jobs:
   sync-mintlify-docs:
-    if: ${{ github.event_name != 'release' || github.event.release.prerelease == false }}
+    # Not in a fork: the documentation is upstream's.
+    if: ${{ github.repository == 'topoteretes/cognee' && (github.event_name != 'release' || github.event.release.prerelease == false) }}
     runs-on: ubuntu-22.04
     timeout-minutes: 20
 

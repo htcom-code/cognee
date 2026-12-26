@@ -1,9 +1,11 @@
 name: Fork GHCR Images
 
+# Merging to main builds nothing. This fork tags its own releases v<upstream version>-fork.<n>;
+# upstream's tags (v1.6.19) do not match.
 on:
   push:
-    branches:
-      - main
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+-fork.[0-9]+"
   workflow_dispatch:
     inputs:
       ref:
@@ -53,10 +55,30 @@ jobs:
         id: commit
         env:
           SUFFIX: ${{ matrix.suffix }}
+          VERSION: ${{ github.event_name == 'push' && github.ref_name || '' }}
         run: |
           SHA="$(git rev-parse HEAD)"
-          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
-          echo "image=ghcr.io/${GITHUB_REPOSITORY,,}${SUFFIX}:${SHA:0:7}" >> "$GITHUB_OUTPUT"
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}${SUFFIX}"
+          {
+            echo "sha=$SHA"
+            echo "tags<<EOF"
+            echo "$IMAGE:${SHA:0:7}"
+            if [ -n "$VERSION" ]; then echo "$IMAGE:$VERSION"; fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Refuse a tag outside main
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          # How the commit stands to main: "behind" and "identical" are the ones main contains.
+          STATUS="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$SHA" --jq .status)"
+          if [ "$STATUS" != "behind" ] && [ "$STATUS" != "identical" ]; then
+            echo "::error::$GITHUB_REF_NAME points to $SHA, which is not on main ($STATUS)"
+            exit 1
+          fi
 
       - name: Login to GitHub Container Registry
         uses: docker/login-action@v4
@@ -75,7 +97,7 @@ jobs:
           platforms: linux/amd64
           push: true
           provenance: false
-          tags: ${{ steps.commit.outputs.image }}
+          tags: ${{ steps.commit.outputs.tags }}
           labels: |
             org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
@@ -87,14 +109,16 @@ jobs:
 
       - name: Verify revision label
         env:
-          IMAGE: ${{ steps.commit.outputs.image }}
+          IMAGES: ${{ steps.commit.outputs.tags }}
           EXPECTED: ${{ steps.commit.outputs.sha }}
         run: |
-          docker pull "$IMAGE"
-          ACTUAL="$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE")"
-          if [ "$ACTUAL" != "$EXPECTED" ]; then
-            echo "::error::revision label is '$ACTUAL', expected '$EXPECTED'"
-            exit 1
-          fi
-          echo "### $IMAGE" >> "$GITHUB_STEP_SUMMARY"
+          for IMAGE in $IMAGES; do
+            docker pull "$IMAGE"
+            ACTUAL="$(docker inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$IMAGE")"
+            if [ "$ACTUAL" != "$EXPECTED" ]; then
+              echo "::error::revision label of $IMAGE is '$ACTUAL', expected '$EXPECTED'"
+              exit 1
+            fi
+            echo "### $IMAGE" >> "$GITHUB_STEP_SUMMARY"
+          done
           echo "revision: \`$EXPECTED\`" >> "$GITHUB_STEP_SUMMARY"
