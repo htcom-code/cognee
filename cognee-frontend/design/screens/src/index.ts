@@ -58,6 +58,7 @@ export { useAgo, useFresh } from "./shell/time";
 export { LANGUAGES, type AppContext, type Help, type HelpLink, type Language, type LinkProps, type Theme } from "./shell/types";
 export { ProfilePage } from "./sign-in/ProfilePage";
 export { SignInPages, type SignInFrameProps, type SignInScreen } from "./sign-in/SignInPages";
+export { SignOutPage } from "./sign-in/SignOutPage";
 export type * from "./sign-in/types";
 export * from "./records/types";
 export { useChange } from "./records/changes";

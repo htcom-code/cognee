@@ -35,6 +35,11 @@ export interface SignInServer {
   reset(token: string, password: string): Promise<SignInAnswer<null>>;
 }
 
+export interface SignOutServer {
+  /** Fails unless the server confirmed that the login has ended. "offline": it did not answer. */
+  signOut(): Promise<{ ok: true } | { ok: false; problem: "offline" | "unknown" }>;
+}
+
 export interface Profile { email: string; /** Without one the person came with a provider. */ hasPassword: boolean; passwordLength: number }
 
 export interface ProfileServer {

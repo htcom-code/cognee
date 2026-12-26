@@ -93,7 +93,7 @@ jobs:
           # Sign-out is a request from the browser to the backend: the refresh
           # cookie is sent to the backend's auth routes only. So the page that
           # makes the request has to be served, and has to carry the backend URL.
-          curl -fsS http://localhost:3000/local-signout -o /tmp/signout.html || {
+          curl -fsS http://localhost:3000/sign-out -o /tmp/signout.html || {
             echo "::error::the sign-out page was not served"
             exit 1
           }

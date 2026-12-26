@@ -30,8 +30,8 @@ export default function ScreensApp({ locale, messages, children }: { locale: Loc
   );
 }
 
-/** The pages before somebody is in. They ask nothing about an account. */
-const SIGNED_OUT = ["sign-in", "sign-up", "confirm", "forgot", "reset"];
+/** The pages before somebody is in, and on the way out. They ask nothing about an account. */
+const SIGNED_OUT = ["sign-in", "sign-up", "confirm", "forgot", "reset", "sign-out"];
 
 const never = () => () => {};
 
@@ -156,7 +156,7 @@ function Screens({ start: { account, teams }, locale, children }: { start: Start
     teamId: account.team_id,
     // Everything on the screen belongs to the team one works in, so another one starts over.
     selectTeam: (teamId) => void ask("POST", "/v1/permissions/tenants/select", { tenantId: teamId }).then(() => loadPage(`/${path.split("/")[1]}`)),
-    signOut: () => window.location.assign(withBasePath("/local-signout")),
+    signOut: () => window.location.assign(withBasePath("/sign-out")),
     help: { links: HELP, version },
   }), [account, teams, path, router, shared, version]);
 

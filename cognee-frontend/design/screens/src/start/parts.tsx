@@ -9,7 +9,7 @@ import type { Home, Standing, StartAnswer, StartProblem, StartServer } from "./t
 export interface WaitingProps { server: StartServer }
 export interface HomeProps { server: StartServer; teamId: string }
 
-const loadProblem = (problem: StartProblem) => (problem === "alreadyAsked" || problem === "nameTaken" ? "unknown" : problem);
+const loadProblem = (problem: StartProblem) => (problem === "alreadyAsked" ? "unknown" : problem);
 
 export function useStanding(server: StartServer) {
   const { answer, retry, look, show } = useAnswer(() => server.standing(), "standing");

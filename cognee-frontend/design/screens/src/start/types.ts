@@ -3,7 +3,7 @@ import type { DatasetLevel } from "../share/types";
 
 /** What somebody needs between signing up and their first dataset. */
 
-export type StartProblem = "notAllowed" | "alreadyAsked" | "gone" | "nameTaken" | "offline" | "unknown";
+export type StartProblem = "notAllowed" | "alreadyAsked" | "gone" | "offline" | "unknown";
 export type StartAnswer<Value> = { ok: true; value: Value } | { ok: false; problem: StartProblem };
 
 export interface Standing {

@@ -145,11 +145,6 @@
     "title": "Something went wrong",
     "unexpected": "An unexpected error occurred. Please try again."
   },
-  "signOut": {
-    "title": "Sign-out failed",
-    "stillSignedIn": "You are still signed in: the backend at {url} did not confirm the sign-out.",
-    "tryAgain": "Try again"
-  },
   "codeSearch": {
     "kinds": {
       "module": {

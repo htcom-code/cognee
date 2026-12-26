@@ -9,7 +9,7 @@ import OlderPages from "@/ui/layout/OlderPages";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Cognee", description: "Build AI memory with knowledge graphs." };
 
-/** Around the search and the settings of a team, until they are screens of the design system too. */
+/** Around the search, until it is a screen of the design system too. */
 export default async function AppLayout({ children }: { children: ReactNode }): Promise<ReactElement> {
   const t = await getTranslations("notFound");
   return (

@@ -1,12 +1,12 @@
-/** @jest-environment-options {"url": "https://ui.example.test/local-signout"} */
+/** @jest-environment-options {"url": "https://ui.example.test/sign-out"} */
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MantineProvider } from "@mantine/core";
-import LocalSignOutPage from "../page";
-import { navigateTo } from "@/utils/navigateTo";
+import en from "@cognee-ui/screens/messages/en.json";
+import loadPage from "@/utils/loadPage";
+import { SignOutScreen } from "../SignIn";
+import ScreensApp from "../ScreensApp";
 
-jest.mock("@/utils/navigateTo", () => ({ navigateTo: jest.fn() }));
-// The canvas animation behind the auth pages; jsdom has no canvas.
-jest.mock("@/ui/elements/Auth/TetrisBackground", () => () => null);
+jest.mock("@/utils/loadPage");
+jest.mock("next/navigation", () => ({ usePathname: () => "/sign-out", useRouter: () => ({}) }));
 
 // The refresh cookie is sent to the backend's auth routes only, so signing out
 // has to be a request from the browser to the backend. Through the UI server,
@@ -16,17 +16,21 @@ jest.mock("@/ui/elements/Auth/TetrisBackground", () => () => null);
 // For the same reason only the backend can end the login: its cookies are not
 // readable by the page. A sign-out it did not confirm leaves the user signed in.
 
-const renderPage = () => render(<MantineProvider><LocalSignOutPage /></MantineProvider>);
+const renderPage = () => render(<ScreensApp locale="en" messages={en}><SignOutScreen /></ScreensApp>);
 
-describe("local sign-out", () => {
-  beforeEach(() => fetchMock.resetMocks());
+describe("sign-out", () => {
+  beforeEach(() => {
+    fetchMock.resetMocks();
+    // jsdom has none; the header asks it which theme is on.
+    window.matchMedia = jest.fn().mockReturnValue({ matches: false });
+  });
 
   it("asks the backend to end the login, with the browser's cookies, then opens the login page", async () => {
     fetchMock.mockResponseOnce("{}");
 
     renderPage();
 
-    await waitFor(() => expect(navigateTo).toHaveBeenCalledWith("/sign-in"));
+    await waitFor(() => expect(loadPage).toHaveBeenCalledWith("/sign-in"));
     expect(fetchMock.mock.calls).toEqual([
       ["https://ui.example.test:8000/api/v1/auth/logout", { method: "POST", credentials: "include" }],
     ]);
@@ -40,9 +44,9 @@ describe("local sign-out", () => {
     renderPage();
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
-    expect(navigateTo).not.toHaveBeenCalled();
+    expect(loadPage).not.toHaveBeenCalled();
     answer();
-    await waitFor(() => expect(navigateTo).toHaveBeenCalledWith("/sign-in"));
+    await waitFor(() => expect(loadPage).toHaveBeenCalledWith("/sign-in"));
   });
 
   it.each([
@@ -53,8 +57,8 @@ describe("local sign-out", () => {
 
     renderPage();
 
-    expect((await screen.findByRole("alert")).textContent).toContain("You are still signed in");
-    expect(navigateTo).not.toHaveBeenCalled();
+    expect(await screen.findByRole("heading", { name: "You are still signed in" })).toBeTruthy();
+    expect(loadPage).not.toHaveBeenCalled();
   });
 
   it("signs out when the user tries again and the backend confirms it", async () => {
@@ -63,7 +67,7 @@ describe("local sign-out", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
 
-    await waitFor(() => expect(navigateTo).toHaveBeenCalledWith("/sign-in"));
+    await waitFor(() => expect(loadPage).toHaveBeenCalledWith("/sign-in"));
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

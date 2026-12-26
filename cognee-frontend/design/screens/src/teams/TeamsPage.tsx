@@ -38,7 +38,7 @@ export function TeamsPage({ server, onTeams }: { server: TeamsServer; onTeams: (
     <div className="mx-auto grid max-w-2xl gap-8">
       <div><h1 className="text-title">{t("title")}</h1><p className="mt-1 text-body text-muted">{t("note")}</p></div>
       {!answer && <Loading>{t("loading")}</Loading>}
-      {answer && !answer.ok && <Notice tone="danger" action={<Button onClick={retry}>{t("retry")}</Button>}>{tLoad(answer.problem === "alreadyAsked" || answer.problem === "nameTaken" ? "unknown" : answer.problem)}</Notice>}
+      {answer && !answer.ok && <Notice tone="danger" action={<Button onClick={retry}>{t("retry")}</Button>}>{tLoad(answer.problem === "alreadyAsked" ? "unknown" : answer.problem)}</Notice>}
       {data && (
         <>
           <section className="grid gap-3">

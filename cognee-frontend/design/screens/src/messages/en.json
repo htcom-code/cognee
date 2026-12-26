@@ -441,8 +441,7 @@
       "alreadyAsked": "You asked already. Wait for the answer.",
       "gone": "This team takes no requests any more.",
       "offline": "The server cannot be reached. Nothing was sent.",
-      "unknown": "Something went wrong on the server. Nothing was sent.",
-      "nameTaken": "There is a team with this name already."
+      "unknown": "Something went wrong on the server. Nothing was sent."
     },
     "failedTitle": "The page did not load",
     "firstTeamTitle": "Create the first team",
@@ -874,6 +873,15 @@
         "b": "All devices and connected tools are signed out.",
         "c": "Your datasets stay as they are."
       }
+    },
+    "signOutTitle": "Sign out",
+    "signingOut": "Signing out…",
+    "stillInTitle": "You are still signed in",
+    "stillInNote": "Signing out did not work. If others use this computer, stay until you are signed out.",
+    "goBackIn": "Go back",
+    "signOutProblems": {
+      "offline": "The server did not answer.",
+      "unknown": "Something went wrong on the server."
     }
   },
   "mails": {
