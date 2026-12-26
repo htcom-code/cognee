@@ -65,6 +65,10 @@ async def create_mcp_connection(user: User, grant: ToolGrant) -> str:
         if grant.approval_id is not None:
             await change_state(session, grant.approval_id, ("approved",), state="closed")
         session.add(connection)
+        try:
+            await session.flush()
+        except IntegrityError as error:
+            raise RequestConflictError("This login made its connection already.") from error
         await record_connection(
             session,
             "connection_made",
@@ -75,10 +79,7 @@ async def create_mcp_connection(user: User, grant: ToolGrant) -> str:
             grant.access,
             names={"tool": grant.tool},
         )
-        try:
-            await session.commit()
-        except IntegrityError as error:
-            raise RequestConflictError("This login made its connection already.") from error
+        await session.commit()
     return token
 
 

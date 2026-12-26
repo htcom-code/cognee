@@ -194,12 +194,12 @@ def test_first_uses_of_an_account(team):
         await record_call(user_id=member.id, tenant_id=None, duration_ms=1, **call)
 
     portal = member.server.portal
-    portal.call(lambda: record(source="web", action="recall", success=False))
-    portal.call(lambda: record(source="web", action="create_dataset", success=True))
+    portal.call(lambda: record(source="web", action="recall", problem="notFound"))
+    portal.call(lambda: record(source="web", action="create_dataset", problem=None))
     assert uses() == (False, False)
-    portal.call(lambda: record(source="web", action="recall", success=True))
+    portal.call(lambda: record(source="web", action="recall", problem=None))
     assert uses() == (True, False)
-    portal.call(lambda: record(source="mcp", action="create_dataset", success=True))
+    portal.call(lambda: record(source="mcp", action="create_dataset", problem=None))
     assert uses() == (True, True)
 
 
@@ -322,7 +322,7 @@ def test_share_is_one_row_with_its_target(team):
 
 def test_sharing_and_adding_several_at_once_names_all_of_them(team):
     owner, _, member, stranger, team_id = team
-    created = owner.api.post("/api/v1/datasets", json={"name": "shared at once"})
+    created = owner.api.post("/api/v1/datasets", json={"name": "shared-at-once"})
     dataset_id = created.json()["id"]
     changes = [{"principalId": str(id_), "permissions": ["read"]} for id_ in (member.id, team_id)]
     shared = owner.api.put(
@@ -345,7 +345,7 @@ def test_sharing_and_adding_several_at_once_names_all_of_them(team):
     assert calls["add_team_member"]["target"] == stranger.email
     for action in ("share_dataset", "add_team_member"):
         assert calls[action]["team"] == "Example"
-        assert [one["name"] for one in calls[action]["datasets"]] == ["shared at once"]
+        assert [one["name"] for one in calls[action]["datasets"]] == ["shared-at-once"]
 
 
 def test_member_changes_go_to_the_team_they_change(team):
@@ -393,10 +393,9 @@ def test_nobody_signed_in(server):
 
 
 def test_retention(team, monkeypatch):
-    from cognee.modules.call_log.methods import record_call as module_function
+    from cognee.modules.call_log.keeping import _delete, _read
     from cognee.modules.users.methods import get_user
 
-    module = __import__(module_function.__module__, fromlist=["_last_purge"])
     member = team[2]
 
     async def _write(action):
@@ -405,7 +404,7 @@ def test_retention(team, monkeypatch):
             tenant_id=None,
             source="api",
             action=action,
-            success=True,
+            problem=None,
             duration_ms=1,
         )
 
@@ -421,8 +420,8 @@ def test_retention(team, monkeypatch):
             )
             await session.commit()
         # Unset: kept.
-        monkeypatch.setattr(module, "_last_purge", None)
         await _write("kept")
+        await _delete(_read({}))
         assert await _actions() == {"old", "kept"}
 
         monkeypatch.setenv("CALL_LOG_RETENTION_DAYS", "90")
@@ -430,6 +429,7 @@ def test_retention(team, monkeypatch):
         seen = await get_calls(await get_user(member.id))
         assert [call["action"] for call in seen["calls"]] == ["kept"]
         await _write("new")
+        await _delete(_read({}))
         assert await _actions() == {"kept", "new"}
 
     asyncio.run(_run())

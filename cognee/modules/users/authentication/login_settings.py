@@ -24,7 +24,11 @@ from cognee.modules.users.approval.administrators import (
 )
 from cognee.modules.users.approval.config import account_approval_enabled
 from cognee.modules.users.models import User
-from cognee.modules.users.server_settings import change_server_setting, read_server_setting
+from cognee.modules.users.server_settings import (
+    SettingEvent,
+    change_server_setting,
+    read_server_setting,
+)
 
 from .provider_login import (
     GITHUB,
@@ -252,7 +256,7 @@ async def _save(key: str, value: dict[str, Any] | None, requester: User) -> None
 
     stored, _ = await read_server_setting(LOGIN_SETTING)
     await _require_way_in(change(stored))
-    await change_server_setting(LOGIN_SETTING, change)
+    await change_server_setting(LOGIN_SETTING, change, SettingEvent("login_changed", requester))
 
 
 def _merge(saved: dict[str, Any], change: ProviderChange) -> dict[str, Any]:

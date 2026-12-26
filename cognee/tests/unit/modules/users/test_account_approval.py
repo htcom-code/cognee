@@ -29,6 +29,7 @@ from cognee.modules.users.approval.administrators import (
     set_administrator,
 )
 from cognee.modules.users.approval.errors import LastAdministratorError, RequestConflictError
+from cognee.modules.users.approval.sign_ins import _record
 from cognee.modules.users.approval.startup import prepare_account_approval
 from cognee.modules.users.approval.team_requests import (
     decide_team_request,
@@ -370,6 +371,8 @@ def test_a_server_in_use_gets_its_oldest_person_as_administrator(empty_server, m
         monkeypatch.setenv("ACCOUNT_APPROVAL", "false")
         owner = await get_or_create_provider_user(_address())
         later = await get_or_create_provider_user(_address())
+        for person in (owner, later):
+            await _record(person, "google", None)
         team_id = await create_tenant("Example", owner.id)
         await prepare_account_approval(can_log_in=True)
         assert not (await get_user(owner.id)).is_superuser
@@ -381,7 +384,8 @@ def test_a_server_in_use_gets_its_oldest_person_as_administrator(empty_server, m
             assert (after.is_superuser, after.is_active, after.tenant_id) == (True, True, team_id)
             other = await get_user(later.id)
             assert (other.is_superuser, other.is_active) == (False, True)
-        assert [event.action for event in await _events()] == ["administrator_named"]
+        named = [event for event in await _events() if event.action == "administrator_named"]
+        assert [event.user_id for event in named] == [owner.id]
 
     asyncio.run(_run())
 
@@ -722,7 +726,7 @@ def test_accepting_opens_the_team_at_that_level(client, world, access):
 
     person = _as(client, world.teamless)
     assert person("GET", ACCOUNT).json()["team_id"] == str(world.team_id)
-    created = person("POST", "/api/v1/datasets", json={"name": f"new {uuid4()}"})
+    created = person("POST", "/api/v1/datasets", json={"name": f"new-{uuid4()}"})
     assert created.status_code == (200 if access == "write" else 403)
     again = _as(client, world.owner)("POST", f"{path}/reject", json={})
     assert again.status_code == 409
@@ -862,7 +866,7 @@ def test_a_failed_decision_leaves_no_row(client, world, monkeypatch):
 # --- Off ---------------------------------------------------------------------------------------
 
 
-def test_with_the_setting_off_nothing_changes(client, monkeypatch):
+def test_with_the_setting_off_nobody_waits(client, monkeypatch):
     monkeypatch.setenv("ACCOUNT_APPROVAL", "false")
     person = client.portal.call(get_or_create_provider_user, _address())
     assert _state(client, person) == (True, None)
@@ -870,7 +874,8 @@ def test_with_the_setting_off_nothing_changes(client, monkeypatch):
     assert send("GET", "/api/v1/datasets").status_code == 200
     assert send("GET", ACCOUNT).json()["approval_required"] is False
     assert send("POST", f"{TEAMS}/select", json={"tenantId": None}).status_code == 200
-    assert _actions(client, user_id=person.id) == []
+    # What happens is written down either way.
+    assert _actions(client, user_id=person.id) == ["account_added"]
 
 
 def test_no_request_is_left_without_its_person():

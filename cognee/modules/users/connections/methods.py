@@ -8,7 +8,11 @@ from pydantic import BaseModel
 from cognee.exceptions import CogneeApiError
 from cognee.modules.users.approval.administrators import require_administrator
 from cognee.modules.users.models import User
-from cognee.modules.users.server_settings import change_server_setting, read_server_setting
+from cognee.modules.users.server_settings import (
+    SettingEvent,
+    change_server_setting,
+    read_server_setting,
+)
 
 _NAME = "connection_methods"
 
@@ -63,4 +67,8 @@ async def set_connection_method(method: Method, settings: MethodSettings, reques
         PermissionDeniedError: If the requester is no server administrator.
     """
     await require_administrator(requester)
-    await change_server_setting(_NAME, lambda stored: {**stored, method: settings.model_dump()})
+    await change_server_setting(
+        _NAME,
+        lambda stored: {**stored, method: settings.model_dump()},
+        SettingEvent("connection_method_changed", requester),
+    )

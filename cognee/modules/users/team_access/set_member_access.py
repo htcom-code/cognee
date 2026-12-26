@@ -156,8 +156,7 @@ async def prepare_member_access(
                     PrincipalCapability.capability.in_(sorted(CAPABILITY_TYPES)),
                 )
             )
-        if is_system(user) or account_approval_enabled():
-            await _record(session, user_id, tenant_id, requester_id, limits)
+        await _record(session, user_id, tenant_id, requester_id, limits)
 
     return change
 

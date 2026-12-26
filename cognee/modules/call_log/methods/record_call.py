@@ -1,22 +1,18 @@
 import hashlib
-import time
-from datetime import datetime, timedelta, timezone
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.models import Role, Tenant, User
 from cognee.modules.users.system_accounts.kind import shown_name_column
 from cognee.shared.logging_utils import get_logger
 
-from ..config import get_call_log_config
+from ..current_call import CallProblem
+from ..keeping import get_call_days
 from ..models import CallLog
 
 logger = get_logger("call_log")
-
-_PURGE_INTERVAL_SECONDS = 3600
-_last_purge: float | None = None
 
 
 async def _name_of(session, principal_id: UUID) -> str | None:
@@ -30,25 +26,13 @@ async def _name_of(session, principal_id: UUID) -> str | None:
     return None
 
 
-async def _purge_expired(session) -> None:
-    """Delete rows older than CALL_LOG_RETENTION_DAYS, at most once an hour per process."""
-    global _last_purge
-    days = get_call_log_config().call_log_retention_days
-    now = time.monotonic()
-    if days is None or (_last_purge is not None and now - _last_purge < _PURGE_INTERVAL_SECONDS):
-        return
-    _last_purge = now
-    oldest = datetime.now(timezone.utc) - timedelta(days=days)
-    await session.execute(delete(CallLog).where(CallLog.created_at < oldest))
-
-
 async def record_call(
     *,
     user_id: UUID,
     tenant_id: UUID | None,
     source: str,
     action: str,
-    success: bool,
+    problem: CallProblem | None,
     duration_ms: int,
     tool: str | None = None,
     dataset_ids: list[UUID] | None = None,
@@ -56,6 +40,7 @@ async def record_call(
     target_id: UUID | None = None,
     call_id: str | None = None,
     connection_id: UUID | None = None,
+    id_: UUID | None = None,
 ) -> None:
     """Write one row. A failure is logged and goes no further: the call itself is done.
 
@@ -63,6 +48,9 @@ async def record_call(
     Anything that differs or was refused has its own, so a repeated ``call_id`` hides nothing.
     """
     try:
+        if await get_call_days() == 0:
+            return
+        success = problem is None
         datasets = [str(dataset_id) for dataset_id in dataset_ids or []]
         async with get_relational_engine().get_async_session() as session:
             merge_key = None
@@ -78,6 +66,7 @@ async def record_call(
                 target = await _name_of(session, target_id)
             session.add(
                 CallLog(
+                    id=id_ or uuid4(),
                     user_id=user_id,
                     connection_id=connection_id,
                     tenant_id=tenant_id,
@@ -87,11 +76,11 @@ async def record_call(
                     dataset_ids=datasets,
                     target=target,
                     success=success,
+                    problem=problem,
                     duration_ms=duration_ms,
                     merge_key=merge_key,
                 )
             )
-            await _purge_expired(session)
             await session.commit()
     except Exception as error:  # noqa: BLE001
         logger.warning("A call was not written to the call log: %s", type(error).__name__)

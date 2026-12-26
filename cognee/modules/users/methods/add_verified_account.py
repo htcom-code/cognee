@@ -37,13 +37,12 @@ async def add_verified_account(
     await session.flush()
     if team_id is not None:
         session.add(UserTenant(user_id=user.id, tenant_id=team_id))
-    if enabled:
-        by_themselves = waits and added_by is None
-        actor = await session.get(User, added_by) if added_by else None
-        record_event(
-            session,
-            "account_requested" if by_themselves else "account_added",
-            user=user,
-            actor=user if by_themselves else actor,
-        )
+    by_themselves = waits and added_by is None
+    actor = await session.get(User, added_by) if added_by else None
+    record_event(
+        session,
+        "account_requested" if by_themselves else "account_added",
+        user=user,
+        actor=user if by_themselves else actor,
+    )
     return user

@@ -9,15 +9,20 @@ from sqlalchemy import and_, delete, or_, select, update
 from cognee.infrastructure.databases.exceptions import EntityNotFoundError
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.approval.administrators import require_administrator
+from cognee.modules.users.approval.history import record_event, record_team_setting
 from cognee.modules.users.methods.get_principal_configuration import (
     get_principal_all_configuration,
 )
 from cognee.modules.users.methods.store_principal_configuration import (
     store_principal_configuration,
 )
-from cognee.modules.users.models import User
+from cognee.modules.users.models import Tenant, User
 from cognee.modules.users.permissions.methods import has_user_management_permission
-from cognee.modules.users.server_settings import change_server_setting, read_server_setting
+from cognee.modules.users.server_settings import (
+    SettingEvent,
+    change_server_setting,
+    read_server_setting,
+)
 
 from .errors import SendingError
 from .events import EVENTS, TEAM_EVENTS, NotifyEvent
@@ -177,10 +182,20 @@ async def choose(
             raise EntityNotFoundError(message="One of these MCP servers is gone.")
     choice = {"mail": mail, "to": [str(id_) for id_ in dict.fromkeys(to)]}
     if tenant_id is None:
-        await change_server_setting(_NAME, lambda stored: {**stored, event: choice})
+        await change_server_setting(
+            _NAME,
+            lambda stored: {**stored, event: choice},
+            SettingEvent("notifications_changed", requester),
+        )
     else:
         stored = await get_choices(tenant_id)
         await store_principal_configuration(tenant_id, _NAME, {**stored, event: choice})
+        await record_team_setting(
+            tenant_id,
+            SettingEvent("notifications_changed", requester),
+            {event: stored.get(event, {})},
+            {event: choice},
+        )
 
 
 async def _get_way(tenant_id: UUID | None, way_id: UUID) -> NotificationWay:
@@ -260,6 +275,23 @@ async def try_read(
     return await _try(tenant_id, way, read, {"ticket": ticket})
 
 
+async def _record_way(
+    session,
+    tenant_id: UUID | None,
+    requester: User,
+    name: str,
+    what: str,
+    secret: str | None = None,
+) -> None:
+    record_event(
+        session,
+        "notifications_changed",
+        actor=requester,
+        team=await session.get(Tenant, tenant_id) if tenant_id else None,
+        details={"subject": name, "after": what, **({"secret": "changed"} if secret else {})},
+    )
+
+
 async def save_way(
     tenant_id: UUID | None, change: WayChange, requester: User, language: str
 ) -> None:
@@ -292,6 +324,7 @@ async def save_way(
             await session.execute(
                 update(NotificationWay).where(NotificationWay.id == way.id).values(**values)
             )
+        await _record_way(session, tenant_id, requester, change.name, "saved", change.credential)
         await session.commit()
 
 
@@ -302,6 +335,7 @@ async def remove_way(tenant_id: UUID | None, way_id: UUID, requester: User) -> N
     async with get_relational_engine().get_async_session() as session:
         await session.execute(delete(NoticeDelivery).where(NoticeDelivery.way_id == way.id))
         await session.execute(delete(NotificationWay).where(NotificationWay.id == way.id))
+        await _record_way(session, tenant_id, requester, way.name, "removed")
         await session.commit()
 
 

@@ -35,6 +35,8 @@ class CallLog(Base):
     # Whom a share or a change of members was about: a team, a role or an e-mail address.
     target = Column(String, nullable=True)
     success = Column(Boolean, nullable=False)
+    # Why it failed, as current_call.CallProblem. NULL on a failed row from before it was kept.
+    problem = Column(String(16), nullable=True)
     duration_ms = Column(Integer, nullable=False)
     # Set where one call takes several requests (see ``record_call``).
     merge_key = Column(String(64), nullable=True, unique=True)

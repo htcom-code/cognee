@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.models import Principal
 from cognee.modules.users.permissions.methods import (
     get_principal,
@@ -8,6 +9,10 @@ from cognee.modules.users.permissions.methods import (
 )
 from cognee.modules.users.permissions.methods.has_user_management_permission import (
     has_user_management_permission,
+)
+from cognee.modules.users.permissions.methods.record_shares import (
+    get_held_permissions,
+    record_one_share,
 )
 
 
@@ -50,4 +55,7 @@ async def authorized_give_permission_on_datasets(
 
     # TODO: Do we want to enforce sharing of datasets to only be between users of the same tenant?
     for dataset in datasets:
+        async with get_relational_engine().get_async_session() as session:
+            before = await get_held_permissions(session, dataset.id, [principal.id])
         await give_permission_on_dataset(principal, dataset.id, permission_name)
+        await record_one_share(dataset.id, principal.id, before[principal.id], owner_id)

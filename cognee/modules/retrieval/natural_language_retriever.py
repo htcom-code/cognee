@@ -136,11 +136,7 @@ class NaturalLanguageRetriever(BaseRetriever):
                     query, edge_schemas, previous_attempts
                 )
 
-                logger.info(
-                    f"Executing generated Cypher query (attempt {attempt + 1}): {cypher_query[:100]}..."
-                    if len(cypher_query) > 100
-                    else cypher_query
-                )
+                logger.info("Executing generated Cypher query (attempt %d)", attempt + 1)
                 context = await graph_engine.query(cypher_query)
 
                 if isinstance(context, list):
@@ -161,9 +157,7 @@ class NaturalLanguageRetriever(BaseRetriever):
                 previous_attempts += f"Query: {cypher_query if 'cypher_query' in locals() else 'Not generated'} -> Executed with error: {e}\n"
                 logger.exception("Error executing query")
 
-        logger.warning(
-            f"Failed to get results after {self.max_attempts} attempts for query: '{query[:50]}...'"
-        )
+        logger.warning(f"Failed to get results after {self.max_attempts} attempts")
         return []
 
     async def get_retrieved_objects(self, query: str) -> Any:

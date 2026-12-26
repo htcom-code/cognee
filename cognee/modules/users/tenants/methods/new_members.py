@@ -150,8 +150,7 @@ async def insert_members(
     for member in members:
         if member.access == "admin":
             await insert_grants(session, member.user_id, tenant_id, [MANAGE_USERS], actor_id)
-        if account_approval_enabled():
-            await note_member_added(session, member.user_id, tenant_id, actor_id, member.access)
+        await note_member_added(session, member.user_id, tenant_id, actor_id, member.access)
 
 
 async def add_new_members(
@@ -201,8 +200,6 @@ async def add_new_members(
         # In one order, so that two of these at once do not wait for each other.
         for dataset_id in sorted(permissions):
             wanted = dict.fromkeys(user_ids, permissions[dataset_id])
-            given = await set_grants(session, dataset_id, wanted)
-            await record_shares(
-                session, may_share[dataset_id], {id_: wanted[id_] for id_ in given}, requester
-            )
+            before = await set_grants(session, dataset_id, wanted)
+            await record_shares(session, may_share[dataset_id], before, wanted, requester)
         await session.commit()

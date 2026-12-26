@@ -81,18 +81,17 @@ async def record_connection(
     names: dict[str, Any] | None = None,
 ) -> None:
     """``names`` is what a notification says that the history does not (``record_event``)."""
-    if account_approval_enabled():
-        record_event(
-            session,
-            action,
-            user=user,
-            actor=actor,
-            team=await session.get(Tenant, tenant_id) if tenant_id else None,
-            access=access,
-            reason=name,
-            request_id=request_id,
-            names=names,
-        )
+    record_event(
+        session,
+        action,
+        user=user,
+        actor=actor,
+        team=await session.get(Tenant, tenant_id) if tenant_id else None,
+        access=access,
+        reason=name,
+        request_id=request_id,
+        names=names,
+    )
 
 
 async def add_request(

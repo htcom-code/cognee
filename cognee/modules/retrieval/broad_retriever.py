@@ -616,7 +616,7 @@ class BroadRetriever(CompletionRetriever):
                 raise BroadQueryError(f"BROAD could not write a working query: {error}") from error
             sql = decision.sql
             columns, rows, cut = await store.run(store.store.run, sql)
-        logger.info("BROAD query: %s -> %d rows", sql, len(rows))
+        logger.info("BROAD query gave %d rows", len(rows))
         shown = await store.run(_result_table, columns, rows, BROAD_RESULT_ROWS_SHOWN)
         more = " (more rows exist; only the first were returned)" if cut else ""
         text = (

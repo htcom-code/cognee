@@ -20,17 +20,23 @@ ERROR_MESSAGE_MAX_LENGTH = 512
 # the output below ERROR_MESSAGE_MAX_LENGTH.
 _SCRUB_WINDOW = ERROR_MESSAGE_MAX_LENGTH * 4
 
-# Order matters: secret-shaped tokens are redacted before digit runs so a
-# key is reported as one [secret], not a shredded mix of both markers.
-_SCRUB_PATTERNS = [
+# Credentials by their shape.
+SECRET_PATTERNS = [
     # Connection strings and credential assignments can appear in database causes.
     (re.compile(r"(?i)([a-z][a-z0-9+.-]*://)[^/@\s]+:[^/@\s]+@"), r"\1[secret]@"),
     (re.compile(r"(?i)\b(password|api_key|access_token)\s*[=:]\s*[^\s,;]+"), r"\1=[secret]"),
-    # email addresses
-    (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "[email]"),
     # bearer tokens and key-prefixed credentials (sk-..., api_key_..., token-...)
     (re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]{8,}"), "[secret]"),
     (re.compile(r"(?i)\b(?:sk|pk|rk|api|key|token|secret)[-_][A-Za-z0-9._-]{8,}\b"), "[secret]"),
+]
+
+# Order matters: secret-shaped tokens are redacted before digit runs so a
+# key is reported as one [secret], not a shredded mix of both markers.
+_SCRUB_PATTERNS = [
+    *SECRET_PATTERNS[:2],
+    # email addresses
+    (re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"), "[email]"),
+    *SECRET_PATTERNS[2:],
     # long hex/base64-ish blobs (hashes, keys, signed payloads)
     (re.compile(r"\b[A-Fa-f0-9]{32,}\b"), "[secret]"),
     (re.compile(r"\b[A-Za-z0-9+/=_-]{40,}\b"), "[secret]"),

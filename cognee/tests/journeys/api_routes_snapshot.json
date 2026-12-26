@@ -111,6 +111,9 @@
   "GET /api/v1/provenance/status",
   "GET /api/v1/provenance/verify",
   "GET /api/v1/recall",
+  "GET /api/v1/records/audit",
+  "GET /api/v1/records/keeping",
+  "GET /api/v1/records/log",
   "GET /api/v1/schema/inventory",
   "GET /api/v1/schema/provenance",
   "GET /api/v1/schema/provenance/json",
@@ -222,6 +225,7 @@
   "POST /api/v1/permissions/users/{user_id}/tenants",
   "POST /api/v1/provenance/anchor",
   "POST /api/v1/recall",
+  "POST /api/v1/records/keeping/check",
   "POST /api/v1/remember",
   "POST /api/v1/remember/entry",
   "POST /api/v1/responses/",
@@ -251,6 +255,7 @@
   "PUT /api/v1/permissions/tenants/{tenant_id}/llm",
   "PUT /api/v1/permissions/tenants/{tenant_id}/mcp",
   "PUT /api/v1/permissions/tenants/{tenant_id}/requests",
+  "PUT /api/v1/records/keeping",
   "PUT /api/v1/slack/channels",
   "PUT /api/v1/slack/settings"
 ]

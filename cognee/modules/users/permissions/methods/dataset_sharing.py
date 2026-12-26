@@ -213,12 +213,13 @@ async def authorized_change_dataset_sharing(
         for tenant_id in {id_ for id_ in managed_by.values() if id_ is not None}
     }
     async with get_relational_engine().get_async_session() as session:
-        given = await set_grants(session, dataset_id, wanted)
-        for principal_id in given:
-            tenant_id = managed_by[principal_id]
+        before = await set_grants(session, dataset_id, wanted)
+        for principal_id, tenant_id in managed_by.items():
+            if not wanted[principal_id] - before[principal_id]:
+                continue
             if tenant_id is not None and not manages[tenant_id]:
                 raise CapabilityDeniedError(MANAGE_USERS)
-        await record_shares(session, dataset, {id_: wanted[id_] for id_ in given}, requester)
+        await record_shares(session, dataset, before, wanted, requester)
         await session.commit()
 
     if requester.id in wanted and "share" not in wanted[requester.id]:

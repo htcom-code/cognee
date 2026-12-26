@@ -53,9 +53,7 @@ async def _make_team(analysis=None, answers=None):
     owner = await create_user(f"{uuid4()}@example.com", "secret")
     team_id = await create_tenant(f"team {uuid4()}", owner.id)
     if analysis or answers:
-        await set_team_llm_choice(
-            team_id, TeamLlmChoice(analysis=analysis, answers=answers), owner.id
-        )
+        await set_team_llm_choice(team_id, TeamLlmChoice(analysis=analysis, answers=answers), owner)
     owner = await get_user(owner.id)
     return owner, team_id, await create_authorized_dataset("notes", owner)
 

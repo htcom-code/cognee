@@ -74,8 +74,8 @@ def team(client):
             reader=world.member,
             mine=f"{TEAMS}/{world.team_id}/my-access",
             open=f"{TEAMS}/{world.team_id}/access-requests",
-            of_owner=(await create_authorized_dataset(f"minutes {uuid4()}", world.owner)).id,
-            of_admin=(await create_authorized_dataset(f"plans {uuid4()}", world.admin)).id,
+            of_owner=(await create_authorized_dataset(f"minutes-{uuid4()}", world.owner)).id,
+            of_admin=(await create_authorized_dataset(f"plans-{uuid4()}", world.admin)).id,
         )
 
     made = client.portal.call(_prepare)
@@ -135,7 +135,7 @@ def test_a_higher_level_is_asked_for_and_given(client, team):
     assert _as(client, world.admin)("GET", ACCOUNT).json()["waiting_access_requests"] == 1
     assert _as(client, team.reader)("GET", ACCOUNT).json()["waiting_access_requests"] is None
 
-    create = {"json": {"name": f"new {uuid4()}"}}
+    create = {"json": {"name": f"new-{uuid4()}"}}
     assert _as(client, team.reader)("POST", "/api/v1/datasets", **create).status_code == 403
     assert _decide(client, team, world.admin, request_id, "accept", access="write").is_success
     assert _as(client, team.reader)("POST", "/api/v1/datasets", **create).status_code == 200

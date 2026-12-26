@@ -15,7 +15,11 @@ from pydantic import BaseModel
 from cognee.exceptions import CogneeValidationError
 from cognee.modules.users.approval.administrators import require_administrator
 from cognee.modules.users.models import User
-from cognee.modules.users.server_settings import change_server_setting, read_server_setting
+from cognee.modules.users.server_settings import (
+    SettingEvent,
+    change_server_setting,
+    read_server_setting,
+)
 
 from .errors import SendingError
 from .secret_box import lock, unlock
@@ -101,6 +105,7 @@ async def save_mail_settings(settings: MailSettings, password: str | None, reque
             "password": locked or stored.get("password"),
             "changed_by": requester.email,
         },
+        SettingEvent("mail_changed", requester),
     )
 
 

@@ -147,7 +147,6 @@ class MistralAdapter(GenericAPIAdapter):
 
         except JSONSchemaValidationError as e:
             logger.error(f"Schema validation failed: {e!s}")
-            logger.debug(f"Raw response: {e.raw_response}")
             raise ValueError(f"Response failed schema validation: {e!s}")
         except Exception as e:
             # Same detail-carrying message as the other adapters.

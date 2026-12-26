@@ -7,6 +7,7 @@ import sys
 import tempfile
 import traceback
 from collections.abc import MutableMapping
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,9 @@ def _get_cognee_version() -> str:
 
 
 cognee_version = _get_cognee_version()
+
+# Which row of the call log the lines written now belong to.
+current_call_id: ContextVar[str | None] = ContextVar("cognee_current_call_id", default=None)
 
 
 # Configure external library logging
@@ -152,9 +156,24 @@ class PlainFileHandler(logging.handlers.RotatingFileHandler):
 
     Inherits from RotatingFileHandler so log files are automatically rotated
     when they reach maxBytes, keeping at most backupCount old files.
+
+    Every entry begins with a line of ``_write_entry``, which
+    ``cognee/modules/server_log`` reads.
     """
 
+    # Set while an administrator wants nothing written down.
+    paused = False
+
+    def _write_entry(self, level: str, message: str, logger_name: str) -> None:
+        timestamp = datetime.now(timezone.utc).strftime(get_timestamp_format())
+        call_id = current_call_id.get()
+        call = f" call={call_id}" if call_id else ""
+        self.stream.write(f"{timestamp} [{level.ljust(8)}] {message}{call} [{logger_name}]\n")
+        self.flush()
+
     def emit(self, record) -> None:
+        if self.paused:
+            return
         try:
             # Check if stream is available before trying to write
             if self.stream is None:
@@ -199,15 +218,7 @@ class PlainFileHandler(logging.handlers.RotatingFileHandler):
                 # Get the logger name from the record or from the structlog context
                 logger_name = record.msg.get("logger", record.name)
 
-                # Format timestamp
-                timestamp = datetime.now(timezone.utc).strftime(get_timestamp_format())
-
-                # Create the log entry
-                log_entry = f"{timestamp} [{record.levelname.ljust(8)}] {message}{context_str} [{logger_name}]\n"
-
-                # Write to file
-                self.stream.write(log_entry)
-                self.flush()
+                self._write_entry(record.levelname, f"{message}{context_str}", logger_name)
 
                 # Handle exception if present
                 # Check both record.exc_info and the 'exc_info' in the message dict
@@ -232,9 +243,7 @@ class PlainFileHandler(logging.handlers.RotatingFileHandler):
                     self.flush()
             else:
                 # Fall back to standard handling for non-structlog messages
-                msg = self.format(record)
-                self.stream.write(msg + self.terminator)
-                self.flush()
+                self._write_entry(record.levelname, record.getMessage(), record.name)
 
                 # Handle exception if present in regular record
                 if record.exc_info and record.exc_info != (None, None, None):

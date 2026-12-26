@@ -152,6 +152,11 @@ POST /api/v1/auth/password-link/read
 POST /api/v1/auth/sign-up
 POST /api/v1/auth/sign-up/again
 POST /api/v1/auth/sign-up/confirm
+GET /api/v1/records/audit
+GET /api/v1/records/log
+GET /api/v1/records/keeping
+PUT /api/v1/records/keeping
+POST /api/v1/records/keeping/check
 GET /api/v1/login-settings
 PUT /api/v1/login-settings/allowed
 PUT /api/v1/login-settings/sign-up
@@ -374,7 +379,7 @@ async def _prepare() -> SimpleNamespace:
         request_id, access_request_id = request.id, asked.id
     datasets = {}
     for who in ("owner", "admin", "member"):
-        dataset = await create_authorized_dataset(f"of {who}", getattr(team, who))
+        dataset = await create_authorized_dataset(f"of-{who}", getattr(team, who))
         datasets[who] = dataset.id
     return SimpleNamespace(
         **vars(team),

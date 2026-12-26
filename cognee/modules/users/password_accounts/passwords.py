@@ -15,6 +15,7 @@ from sqlalchemy import func, select, update
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.notifications.mail import get_mail_server
 from cognee.modules.users.approval.access import may_sign_in
+from cognee.modules.users.approval.history import Action, record_event
 from cognee.modules.users.authentication.get_auth_secret import get_auth_secret
 from cognee.modules.users.authentication.password_bound_jwt_strategy import password_fingerprint
 from cognee.modules.users.methods.create_user import NO_PASSWORD_SENTINEL
@@ -108,7 +109,7 @@ async def read_reset_link(token: str) -> User:
     return user
 
 
-async def _replace_password(user: User, hashed_password: str) -> bool:
+async def _replace_password(user: User, hashed_password: str, action: Action) -> bool:
     """False when it was changed since ``user`` was read."""
     users = User.__table__
     async with get_relational_engine().get_async_session() as session:
@@ -117,6 +118,8 @@ async def _replace_password(user: User, hashed_password: str) -> bool:
             .where(users.c.id == user.id, users.c.hashed_password == user.hashed_password)
             .values(hashed_password=hashed_password)
         )
+        if changed.rowcount > 0:
+            record_event(session, action, user=user, actor=user)
         await session.commit()
     return changed.rowcount > 0
 
@@ -124,7 +127,7 @@ async def _replace_password(user: User, hashed_password: str) -> bool:
 async def reset_password(token: str, password: str) -> None:
     """Raises PasswordAccountError for a link that does not work, or a short password."""
     user = await read_reset_link(token)
-    if not await _replace_password(user, await hash_new_password(password)):
+    if not await _replace_password(user, await hash_new_password(password), "password_reset"):
         raise PasswordAccountError("link_expired", "This link does not work any more.")
 
 
@@ -144,7 +147,7 @@ async def change_own_password(user: User, current: str, password: str) -> User:
     )
     if not right:
         raise wrong
-    if not await _replace_password(user, await hash_new_password(password)):
+    if not await _replace_password(user, await hash_new_password(password), "password_changed"):
         raise wrong
     async with get_relational_engine().get_async_session() as session:
         return await session.get_one(User, user.id)

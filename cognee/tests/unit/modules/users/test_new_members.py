@@ -62,8 +62,8 @@ def team(client):
         return SimpleNamespace(
             world=world,
             people=[world.teamless, other.member],
-            dataset=(await create_authorized_dataset(f"notes {uuid4()}", world.owner)).id,
-            of_member=(await create_authorized_dataset(f"own {uuid4()}", world.member)).id,
+            dataset=(await create_authorized_dataset(f"notes-{uuid4()}", world.owner)).id,
+            of_member=(await create_authorized_dataset(f"own-{uuid4()}", world.member)).id,
         )
 
     return client.portal.call(_prepare)

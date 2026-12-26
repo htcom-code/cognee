@@ -128,9 +128,7 @@ class ChunksRetriever(BaseRetriever):
         --------
             - Any: A list of document chunks retrieved from the search.
         """
-        logger.info(
-            f"Starting chunk retrieval for query: '{query[:100]}{'...' if len(query) > 100 else ''}'"
-        )
+        logger.info("Starting chunk retrieval")
 
         unified = await get_unified_engine()
         vector_engine = unified.vector

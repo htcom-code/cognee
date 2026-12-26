@@ -139,5 +139,5 @@ def should_search_skills(query: str) -> GateResult:
 
     fired = score >= _GATE_THRESHOLD
     if fired:
-        logger.info("skill_gate fired: score=%.1f matched=%s query=%r", score, matched, q)
+        logger.info("skill_gate fired: score=%.1f matched=%s", score, matched)
     return GateResult(fired=fired, score=score, matched=matched)

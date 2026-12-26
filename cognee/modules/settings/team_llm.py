@@ -14,6 +14,8 @@ from cognee.modules.users.methods.get_principal_configuration import (
 from cognee.modules.users.methods.store_principal_configuration import (
     store_principal_configuration,
 )
+from cognee.modules.users.models import User
+from cognee.modules.users.server_settings import SettingEvent
 
 _NAME = "team_llm"
 
@@ -32,16 +34,17 @@ async def get_team_llm_choice(tenant_id: UUID) -> TeamLlmChoice:
     return TeamLlmChoice()
 
 
-async def set_team_llm_choice(tenant_id: UUID, choice: TeamLlmChoice, requester_id: UUID) -> None:
+async def set_team_llm_choice(tenant_id: UUID, choice: TeamLlmChoice, requester: User) -> None:
     """Store the team's choice. It counts from the next request or dataset run on.
 
     Raises:
         PermissionDeniedError: If the requester cannot manage users in the team.
         CogneeValidationError: If the server does not offer a chosen model.
     """
+    from cognee.modules.users.approval.history import record_team_setting
     from cognee.modules.users.permissions.methods import has_user_management_permission
 
-    await has_user_management_permission(requester_id, tenant_id)
+    await has_user_management_permission(requester.id, tenant_id)
     choices = get_llm_model_choices()
     for choice_id in (choice.analysis, choice.answers):
         if choice_id is not None and choice_id not in choices:
@@ -50,7 +53,14 @@ async def set_team_llm_choice(tenant_id: UUID, choice: TeamLlmChoice, requester_
                 name="CogneeValidationError",
                 status_code=status.HTTP_400_BAD_REQUEST,
             )
+    before = await get_team_llm_choice(tenant_id)
     await store_principal_configuration(tenant_id, _NAME, choice.model_dump())
+    await record_team_setting(
+        tenant_id,
+        SettingEvent("team_settings_changed", requester, "LLM"),
+        before.model_dump(),
+        choice.model_dump(),
+    )
 
 
 async def get_team_llm_config(tenant_id: UUID | None) -> LLMConfig | None:

@@ -17,6 +17,10 @@ from cognee.modules.users.permissions.methods.authorized_give_permission_on_data
 from cognee.modules.users.permissions.methods.has_user_management_permission import (
     may_manage_users,
 )
+from cognee.modules.users.permissions.methods.record_shares import (
+    get_held_permissions,
+    record_one_share,
+)
 from cognee.modules.users.permissions.methods.revoke_permission_on_dataset import (
     revoke_permission_on_dataset,
 )
@@ -67,4 +71,7 @@ async def authorized_revoke_permission_on_datasets(
         )
 
     for dataset_id in dataset_ids:
+        async with get_relational_engine().get_async_session() as session:
+            before = await get_held_permissions(session, dataset_id, [principal.id])
         await revoke_permission_on_dataset(principal, dataset_id, permission_name)
+        await record_one_share(dataset_id, principal.id, before[principal.id], owner_id)

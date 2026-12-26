@@ -17,6 +17,7 @@ from cognee.modules.users.approval.access import may_sign_in
 from cognee.modules.users.approval.administrators import claim_first_administrator
 from cognee.modules.users.approval.config import account_approval_enabled
 from cognee.modules.users.approval.errors import RequestConflictError
+from cognee.modules.users.approval.sign_ins import record_sign_in
 from cognee.modules.users.authentication.default.default_transport import default_transport
 from cognee.modules.users.authentication.get_client_auth_backend import get_client_auth_backend
 from cognee.modules.users.authentication.mcp_login import (
@@ -99,6 +100,8 @@ def get_auth_router():
 
         if user is None:
             raise HTTPException(status_code=400, detail="LOGIN_BAD_CREDENTIALS")
+
+        record_sign_in(user, "password")
 
         return await write_session(request, response, user, await create_refresh_token(user))
 
@@ -218,6 +221,7 @@ def get_auth_router():
             # Relative to this route, so that it holds behind a path prefix.
             target = f"mcp-login?{mcp_login}" if mcp_login else f"{config.ui_url}/"
             response = RedirectResponse(target, status_code=303)
+            record_sign_in(user, transaction.provider)
             await write_session(request, response, user, await create_refresh_token(user))
 
         delete_cookie(response, _transaction_cookie_name(), refresh_cookie_path(request))

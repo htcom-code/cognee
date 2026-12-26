@@ -249,7 +249,7 @@ class GraphCompletionCotRetriever(GraphCompletionRetriever):
         followup_prompts, followup_system = self._build_followup_prompts(states, reasoning_batch)
         followup_questions = await batch_llm_completion(followup_prompts, followup_system)
 
-        logger.info(f"Chain-of-thought: follow-up questions: {followup_questions}")
+        logger.info("Chain-of-thought: %d follow-up questions", len(followup_questions))
         return followup_questions
 
     # -- Prompt builders --

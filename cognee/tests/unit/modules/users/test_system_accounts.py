@@ -256,7 +256,7 @@ def test_it_never_manages_whatever_it_was_granted(client, world, access):
     # Requests to join are for the signed-in person.
     ask = {"teamIds": [str(world.team_id)]}
     assert send("POST", f"{ACCOUNT}/team-requests", json=ask).status_code == 401
-    created = send("POST", "/api/v1/datasets", json={"name": f"new {uuid4()}"})
+    created = send("POST", "/api/v1/datasets", json={"name": f"new-{uuid4()}"})
     assert created.status_code == (200 if access == "write" else 403)
 
 
@@ -388,7 +388,7 @@ def test_deleting_it(client, world):
     account_id = UUID(account["id"])
     admin = _as(client, world.administrator)
     owned = _with_key(client, account["key"])(
-        "POST", "/api/v1/datasets", json={"name": f"owned {uuid4()}"}
+        "POST", "/api/v1/datasets", json={"name": f"owned-{uuid4()}"}
     ).json()
     refused = admin("DELETE", account["path"])
     assert refused.status_code == 409 and "owns 1 datasets" in refused.text
@@ -535,9 +535,9 @@ def test_it_reads_what_the_team_and_a_person_share_with_it(client, world):
     account = _create(client, world, access="write", apiAccess=True)
 
     async def _share():
-        given = await create_authorized_dataset(f"given {uuid4()}", world.member)
-        private = await create_authorized_dataset(f"private {uuid4()}", world.member)
-        everybody = await create_authorized_dataset(f"team {uuid4()}", world.owner)
+        given = await create_authorized_dataset(f"given-{uuid4()}", world.member)
+        private = await create_authorized_dataset(f"private-{uuid4()}", world.member)
+        everybody = await create_authorized_dataset(f"team-{uuid4()}", world.owner)
         for permission in ("read", "write", "delete"):
             await authorized_give_permission_on_datasets(
                 UUID(account["id"]), [given.id], permission, world.member.id
