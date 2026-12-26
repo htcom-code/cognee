@@ -26,7 +26,10 @@ export interface Person {
   status: AccountStatus;
   isAdministrator: boolean;
   since: string | null;
+  /** Written with the last decision. */
   reason: string | null;
+  /** What somebody who waits wrote when they asked again. */
+  message: string | null;
   requestedTeams: string[];
 }
 
@@ -157,7 +160,8 @@ export async function getPeople(instance: CogneeInstance): Promise<{ people: Per
       isAdministrator: row.is_administrator === true,
       since: asString(row.since),
       reason: asString(row.reason),
-      requestedTeams: Array.isArray(row.requested_teams) ? row.requested_teams.map(String) : [],
+      message: asString(row.message),
+      requestedTeams: asRecords(row.requested_teams).map((team) => asString(team.name) ?? ""),
     })),
   };
 }

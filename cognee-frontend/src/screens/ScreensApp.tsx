@@ -34,14 +34,19 @@ function SignedIn({ locale, children }: { locale: Locale; children: ReactNode })
   const [start, setStart] = useState<Start | null>(null);
   const [problem, setProblem] = useState<"offline" | "unknown" | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (): Promise<void> => {
     setProblem(null);
     const [account, teams] = await Promise.all([ask<JsonRecord>("GET", "/v1/account"), ask<Start["teams"]>("GET", "/v1/permissions/tenants/me")]);
     if (!account.ok) return setProblem(problemOf(account.status, {}));
     const signedIn = toAccount(account.body);
     // The page for an account that waits is not one of these screens yet.
-    if (isShutOut(signedIn)) return loadPage("/dashboard");
     if (!teams.ok) return setProblem(problemOf(teams.status, {}));
+    // Who left the team they worked in and is in one other works there, without choosing it.
+    if (isShutOut(signedIn) && signedIn.status === "approved" && teams.body.length === 1) {
+      const chosen = await ask("POST", "/v1/permissions/tenants/select", { tenantId: teams.body[0].id });
+      return chosen.ok ? load() : setProblem(problemOf(chosen.status, {}));
+    }
+    if (isShutOut(signedIn)) return loadPage("/dashboard");
     setStart({ account: signedIn, teams: teams.body.map(({ id, name }) => ({ id, name })) });
   }, []);
   useEffect(() => void load(), [load]);

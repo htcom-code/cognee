@@ -44,10 +44,13 @@ def get_account_router() -> APIRouter:
           for its owner and admins
         - **waiting_access_requests** (Optional[int]): What the members of that team ask for,
           likewise
+        - **has_asked** (bool): Whether they asked their data a question before
+        - **has_connected** (bool): Whether a tool or a program worked with their account before
 
         ## Error Codes
         - **401 Unauthorized**: Not signed in, or an account that was switched off
         """
+        from cognee.modules.call_log.methods import get_first_uses
         from cognee.modules.users.approval.accounts import count_waiting_accounts, get_last_reason
         from cognee.modules.users.approval.administrators import is_administrator
         from cognee.modules.users.approval.config import account_approval_enabled
@@ -56,6 +59,7 @@ def get_account_router() -> APIRouter:
         from cognee.modules.users.tenants.methods.access_requests import count_access_requests
 
         enabled = account_approval_enabled()
+        used = await get_first_uses(user.id)
         administrator = is_administrator(user)
         manages = (
             user.is_active
@@ -79,6 +83,8 @@ def get_account_router() -> APIRouter:
             "waiting_access_requests": (
                 await count_access_requests(user.tenant_id) if manages else None
             ),
+            "has_asked": used.asked,
+            "has_connected": used.connected,
         }
 
     @router.post("/request")

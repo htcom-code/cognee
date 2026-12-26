@@ -1,5 +1,6 @@
 """The decisions of server administrators about accounts."""
 
+from dataclasses import dataclass
 from typing import Any, Literal
 from uuid import UUID
 
@@ -8,7 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from cognee.infrastructure.databases.exceptions import EntityNotFoundError
 from cognee.infrastructure.databases.relational import get_relational_engine
-from cognee.modules.users.models import AccessEvent, TeamJoinRequest, Tenant, User
+from cognee.modules.call_log.current_call import note_call
+from cognee.modules.users.exceptions import PermissionDeniedError
+from cognee.modules.users.models import AccessEvent, TeamJoinRequest, Tenant, User, UserTenant
 
 from .access import REJECTED, WAITING
 from .administrators import (
@@ -27,6 +30,14 @@ _ABOUT_STATE = (
     "account_rejected",
     "account_blocked",
 )
+
+
+@dataclass(frozen=True)
+class TeamPlace:
+    """A team that somebody is added to, and what they may do there."""
+
+    tenant_id: UUID
+    access: Literal["read", "write", "admin"] = "read"
 
 
 async def _latest_events(session: AsyncSession, user_ids: list[UUID]) -> dict[UUID, AccessEvent]:
@@ -65,7 +76,7 @@ async def count_datasets_without_team() -> int:
 
 
 async def list_accounts(requester: User) -> list[dict[str, Any]]:
-    """Every person's account: its state, and the teams a waiting one asked for."""
+    """Every person's account: its state, its teams, and what they asked for."""
     await require_administrator(requester)
     async with get_relational_engine().get_async_session() as session:
         people = (
@@ -76,14 +87,18 @@ async def list_accounts(requester: User) -> list[dict[str, Any]]:
             )
         ).all()
         events = await _latest_events(session, [user.id for user in people])
-        teams: dict[UUID, list[str]] = {}
-        for user_id, name in await session.execute(
-            select(TeamJoinRequest.user_id, Tenant.name)
+        requested = await _teams_by_person(
+            session,
+            select(TeamJoinRequest.user_id, Tenant.id, Tenant.name)
             .join(Tenant, Tenant.id == TeamJoinRequest.tenant_id)
-            .where(TeamJoinRequest.state == "waiting")
-            .order_by(Tenant.name)
-        ):
-            teams.setdefault(user_id, []).append(name)
+            .where(TeamJoinRequest.state == "waiting"),
+        )
+        teams = await _teams_by_person(
+            session,
+            select(UserTenant.user_id, Tenant.id, Tenant.name).join(
+                Tenant, Tenant.id == UserTenant.tenant_id
+            ),
+        )
 
     def describe(user: User) -> dict[str, Any]:
         event = events.get(user.id)
@@ -91,17 +106,73 @@ async def list_accounts(requester: User) -> list[dict[str, Any]]:
             state = user.account_status
         else:
             state = "approved" if user.is_active else "inactive"
+        asked = event is not None and event.action == "account_requested"
         return {
             "id": str(user.id),
             "email": user.email,
             "status": state,
             "is_administrator": is_administrator(user),
             "since": event.created_at if event else None,
-            "reason": event.reason if event else None,
-            "requested_teams": teams.get(user.id, []),
+            "reason": event.reason if event and not asked else None,
+            "message": event.reason if event and asked else None,
+            "teams": teams.get(user.id, []),
+            "requested_teams": requested.get(user.id, []),
         }
 
     return [describe(user) for user in people]
+
+
+async def _teams_by_person(session: AsyncSession, query) -> dict[UUID, list[dict[str, str]]]:
+    teams: dict[UUID, list[dict[str, str]]] = {}
+    for user_id, id_, name in await session.execute(query.order_by(Tenant.name, Tenant.id)):
+        teams.setdefault(user_id, []).append({"id": str(id_), "name": name})
+    return teams
+
+
+async def list_all_teams(requester: User) -> list[dict[str, Any]]:
+    """The teams of the server, by name, and in which of them the requester can make admins."""
+    await require_administrator(requester)
+    async with get_relational_engine().get_async_session() as session:
+        teams = await session.scalars(select(Tenant).order_by(Tenant.name, Tenant.id))
+        return [
+            {
+                "id": str(team.id),
+                "name": team.name,
+                "may_make_admins": team.owner_id == requester.id,
+            }
+            for team in teams
+        ]
+
+
+async def _put_in_teams(
+    session: AsyncSession, user_id: UUID, places: list[TeamPlace], requester: User
+) -> None:
+    from cognee.modules.users.tenants.methods.new_members import NewMember, insert_members
+
+    owners = dict(
+        (
+            await session.execute(
+                select(Tenant.id, Tenant.owner_id).where(
+                    Tenant.id.in_({place.tenant_id for place in places})
+                )
+            )
+        )
+        .tuples()
+        .all()
+    )
+    joined = set(
+        await session.scalars(select(UserTenant.tenant_id).where(UserTenant.user_id == user_id))
+    )
+    for place in dict.fromkeys(places):
+        if place.tenant_id not in owners:
+            raise EntityNotFoundError(message="One of these teams does not exist.")
+        if place.access == "admin" and owners[place.tenant_id] != requester.id:
+            raise PermissionDeniedError(message="Only the owner of a team can make an admin.")
+        # Somebody approved again kept their places, with what they may do there.
+        if place.tenant_id not in joined:
+            await insert_members(
+                session, place.tenant_id, [NewMember(user_id, place.access)], requester.id
+            )
 
 
 async def _change(
@@ -112,6 +183,7 @@ async def _change(
     *,
     seen: str | None,
     status: str | None,
+    places: list[TeamPlace] | None = None,
 ) -> None:
     """Move an account from the state the administrator saw to the next one, once."""
     async with get_relational_engine().get_async_session() as session:
@@ -134,6 +206,8 @@ async def _change(
             update(User.__table__).where(User.__table__.c.id == user_id).values(**values)
         )
         record_event(session, action, user=user, actor=requester, reason=reason)
+        if places:
+            await _put_in_teams(session, user_id, places, requester)
         await session.commit()
 
 
@@ -142,16 +216,24 @@ async def approve_account(
     requester: User,
     reason: str | None = None,
     seen: Literal["waiting", "rejected"] = "waiting",
+    places: list[TeamPlace] | None = None,
 ) -> None:
-    """Let the person in. ``seen`` is the state the administrator decided about.
+    """Let the person in, and into the teams of ``places``: all of it, or nothing.
+
+    An administrator of the server picks from all of its teams. ``seen`` is the state they
+    decided about. Requests of the person to other teams stay for those teams to answer.
 
     Raises:
-        PermissionDeniedError: If the requester is no administrator.
-        EntityNotFoundError: If there is no such person.
+        PermissionDeniedError: If the requester is no administrator, or makes the person an
+            admin of a team that is not theirs.
+        EntityNotFoundError: If there is no such person or team.
         RequestConflictError: If the account is no longer in the state ``seen``.
     """
     await require_administrator(requester)
-    await _change(user_id, requester, "account_approved", reason, seen=seen, status=None)
+    note_call(tenant_id=places[0].tenant_id if places and len(places) == 1 else None)
+    await _change(
+        user_id, requester, "account_approved", reason, seen=seen, status=None, places=places
+    )
 
 
 async def reject_account(user_id: UUID, requester: User, reason: str | None = None) -> None:

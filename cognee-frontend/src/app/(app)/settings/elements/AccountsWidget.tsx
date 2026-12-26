@@ -92,7 +92,7 @@ function People(): ReactElement | null {
                   <tr key={person.id}>
                     <td>{person.email}</td>
                     <td>{person.requestedTeams.join(", ")}</td>
-                    <td style={{ overflowWrap: "anywhere" }}>{person.reason}</td>
+                    <td style={{ overflowWrap: "anywhere" }}>{person.message}</td>
                     <td style={{ whiteSpace: "nowrap" }}>{person.since && new Date(person.since).toLocaleString(locale)}</td>
                     <td>
                       <div className="flex gap-2" style={{ justifyContent: "flex-end" }}>

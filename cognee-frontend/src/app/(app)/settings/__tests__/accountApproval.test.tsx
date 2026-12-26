@@ -32,7 +32,7 @@ const ACCOUNT = {
 const TEAM: Team = { id: "t-1", name: "Docs", isOwner: true, access: "admin", memberCount: 1, waitingRequests: 1 };
 const PEOPLE = [
   { id: "p-1", email: "admin@example.com", status: "approved", is_administrator: true, since: null, reason: null, requested_teams: [] },
-  { id: "p-2", email: "new@example.com", status: "waiting", is_administrator: false, since: "2026-12-25T00:00:00Z", reason: "Hello", requested_teams: ["Docs", "Ops"] },
+  { id: "p-2", email: "new@example.com", status: "waiting", is_administrator: false, since: "2026-12-25T00:00:00Z", reason: null, message: "Hello", requested_teams: [{ id: "t-1", name: "Docs" }, { id: "t-2", name: "Ops" }] },
   { id: "p-3", email: "no@example.com", status: "rejected", is_administrator: false, since: null, reason: null, requested_teams: [] },
   { id: "p-4", email: "member@example.com", status: "approved", is_administrator: false, since: null, reason: null, requested_teams: [] },
 ];

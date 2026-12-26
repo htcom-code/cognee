@@ -236,13 +236,7 @@ async def decide_team_request(
         if accepted:
             if await session.get(UserTenant, (user.id, tenant_id)) is None:
                 session.add(UserTenant(user_id=user.id, tenant_id=tenant_id, access=access))
-            # Somebody who works in a team already changes to this one when they want to.
-            table = User.__table__
-            await session.execute(
-                update(table)
-                .where(table.c.id == user.id, table.c.tenant_id.is_(None))
-                .values(tenant_id=tenant_id)
-            )
+            await _start_in_team(session, user.id, tenant_id)
         record_event(
             session,
             "team_accepted" if accepted else "team_rejected",
@@ -255,8 +249,22 @@ async def decide_team_request(
         await session.commit()
 
 
+async def _start_in_team(session: AsyncSession, user_id: UUID, tenant_id: UUID) -> None:
+    """Outside of a team there is nothing to use, so the first one is where the person works.
+
+    Somebody who works in a team already changes to this one when they want to.
+    """
+    table = User.__table__
+    await session.execute(
+        update(table)
+        .where(table.c.id == user_id, table.c.tenant_id.is_(None))
+        .values(tenant_id=tenant_id)
+    )
+
+
 async def note_member_added(session: AsyncSession, user_id: UUID, tenant_id: UUID, actor_id: UUID):
     """An admin added the person directly: their open request to the team is answered with it."""
+    await _start_in_team(session, user_id, tenant_id)
     await session.execute(
         update(TeamJoinRequest)
         .where(
