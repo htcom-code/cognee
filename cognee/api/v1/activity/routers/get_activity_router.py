@@ -15,6 +15,7 @@ from pydantic import Field
 
 from cognee.api.DTO import InDTO, OutDTO
 from cognee.exceptions import CogneeApiError
+from cognee.modules.call_log.current_call import CallProblem
 from cognee.modules.call_log.methods import get_calls, record_call
 from cognee.modules.integrations.agent_identity import PLUGIN_EMAIL_TAG
 from cognee.modules.users.methods.get_authenticated_user import get_authenticated_user
@@ -57,12 +58,23 @@ class CallDTO(OutDTO):
     datasets: list[CallDatasetDTO]
     target: str | None
     success: bool
+    # Why it failed. None when it worked.
+    problem: CallProblem | None
     duration_ms: int
+
+
+class CallerDTO(OutDTO):
+    id: UUID
+    email: str
 
 
 class CallsDTO(OutDTO):
     sees_team: bool
+    # Whose calls there are, for who sees more than their own.
+    people: list[CallerDTO] | None
     total: int
+    # Whether there are older ones than those in "calls".
+    has_more: bool
     calls: list[CallDTO]
 
 
@@ -80,6 +92,7 @@ def get_activity_router() -> APIRouter:
         ),
         limit: int = Query(50, ge=1, le=200),
         offset: int = Query(0, ge=0),
+        after: UUID | None = Query(None, description="Only calls older than this one."),
         user: User = Depends(get_authenticated_user),
     ):
         """
@@ -91,7 +104,9 @@ def get_activity_router() -> APIRouter:
 
         Recorded are searches, writes, deletions, shares and changes of members, and every tool
         call of an MCP server in API mode. Questions, answers and stored text are not. The
-        source is what the client says of itself. Rows are kept CALL_LOG_RETENTION_DAYS days.
+        source is what the client says of itself. How long rows are kept is a setting
+        (`/records/keeping`). `problem` says why a call failed; it is "unknown" for a tool that
+        only says that it failed, and for calls from before the reason was kept.
         """
         return await get_calls(
             user,
@@ -102,6 +117,7 @@ def get_activity_router() -> APIRouter:
             connection_id=connection_id,
             limit=limit,
             offset=offset,
+            after=after,
         )
 
     @router.post("/calls", status_code=status.HTTP_204_NO_CONTENT)
@@ -122,7 +138,7 @@ def get_activity_router() -> APIRouter:
             action=call.tool,
             tool=call.tool,
             dataset_ids=call.dataset_ids,
-            success=call.success,
+            problem=None if call.success else "unknown",
             duration_ms=call.duration_ms,
         )
 

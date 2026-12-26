@@ -19,6 +19,7 @@ from cognee.infrastructure.llm.exceptions import (
 )
 from cognee.infrastructure.llm.retry_config import raise_if_quota_error
 from cognee.infrastructure.llm.types import TranscriptionReturnType
+from cognee.modules.call_log.current_call import note_call
 from cognee.modules.observability.llm_calls import capture_enabled, capture_llm_call
 from cognee.shared.logging_utils import get_logger
 
@@ -193,6 +194,7 @@ async def _fail_fast_on_quota(coro: Coroutine) -> T:
     try:
         return await coro
     except Exception as error:
+        note_call(problem="tookTooLong" if isinstance(error, TimeoutError) else "modelFailed")
         raise_if_budget_exhausted(error)
         raise_if_quota_error(error)
         raise

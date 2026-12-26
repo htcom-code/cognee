@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sqlalchemy import and_, or_, select, text, update
+from sqlalchemy import and_, exists, or_, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cognee.infrastructure.databases.exceptions import EntityNotFoundError
@@ -19,6 +19,8 @@ from .history import record_event
 logger = get_logger("account_approval")
 
 _LOCK_ID = 4_426_120_044
+# What is in the history only of a server on which ACCOUNT_APPROVAL was on before.
+_UNDER_APPROVAL = ("administrator_named", "account_requested", "account_approved")
 
 
 def is_administrator(user: User) -> bool:
@@ -62,7 +64,7 @@ async def lock_accounts(session: AsyncSession) -> None:
         await session.execute(update(User.__table__).where(text("0")).values(is_superuser=True))
 
 
-def _are_administrators():
+def are_administrators():
     """The rows of ``is_administrator`` that somebody can sign in to.
 
     A default user without a password is a superuser nobody logs in as: the SDK acts as it.
@@ -85,12 +87,12 @@ def _are_administrators():
 
 async def list_administrator_ids() -> list[UUID]:
     async with get_relational_engine().get_async_session() as session:
-        return list(await session.scalars(select(User.id).where(_are_administrators())))
+        return list(await session.scalars(select(User.id).where(are_administrators())))
 
 
 async def require_another_administrator(session: AsyncSession, user_id: UUID) -> None:
     """Keep the last one. Call after ``lock_accounts``."""
-    others = select(User.id).where(_are_administrators(), User.id != user_id).limit(1)
+    others = select(User.id).where(are_administrators(), User.id != user_id).limit(1)
     if await session.scalar(others) is None:
         raise LastAdministratorError()
 
@@ -108,7 +110,7 @@ async def claim_first_administrator(user: User) -> bool:
     """Make the person who logs in the administrator when there is none yet."""
     async with get_relational_engine().get_async_session() as session:
         await lock_accounts(session)
-        if await session.scalar(select(User.id).where(_are_administrators()).limit(1)):
+        if await session.scalar(select(User.id).where(are_administrators()).limit(1)):
             return False
         await _promote(session, user, None)
         await session.commit()
@@ -116,11 +118,15 @@ async def claim_first_administrator(user: User) -> bool:
     return True
 
 
+def _has_event(action: str):
+    return exists().where(AccessEvent.user_id == User.id, AccessEvent.action == action)
+
+
 async def ensure_administrator(can_log_in: bool) -> None:
     """At startup: a server that is in use already gets its oldest person as administrator.
 
-    That is a server without an administrator and without a history, so one on which
-    ACCOUNT_APPROVAL is new. On an empty one the first person to log in becomes it, which takes
+    That is a server without an administrator on which nobody was approved or named one, so
+    ACCOUNT_APPROVAL is new there. On an empty one the first person to log in becomes it, which takes
     a login that makes accounts (``can_log_in``).
 
     Raises:
@@ -130,13 +136,19 @@ async def ensure_administrator(can_log_in: bool) -> None:
         return
     async with get_relational_engine().get_async_session() as session:
         await lock_accounts(session)
-        if await session.scalar(select(User.id).where(_are_administrators()).limit(1)):
+        if await session.scalar(select(User.id).where(are_administrators()).limit(1)):
             return
-        if await session.scalar(select(AccessEvent.id).limit(1)) is None:
+        approved_before = select(AccessEvent.id).where(AccessEvent.action.in_(_UNDER_APPROVAL))
+        if await session.scalar(approved_before.limit(1)) is None:
             from cognee.modules.users.methods.create_default_user import NO_PASSWORD_SENTINEL
 
             query = select(User).where(
-                User.is_active.is_(True), User.parent_user_id.is_(None), User.kind.is_(None)
+                User.is_active.is_(True),
+                User.parent_user_id.is_(None),
+                User.kind.is_(None),
+                # Added ahead of its person, as by LOGIN_TEAM_OWNER. One from before both were
+                # written down has neither.
+                or_(~_has_event("account_added"), _has_event("signed_in")),
             )
             if not can_log_in:
                 query = query.where(User.hashed_password != NO_PASSWORD_SENTINEL)

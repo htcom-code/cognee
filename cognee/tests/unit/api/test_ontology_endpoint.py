@@ -9,7 +9,7 @@ from cognee.api.client import app
 from cognee.modules.users.methods import get_authenticated_user
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def test_client():
     # Keep a single TestClient (and event loop) for the whole module.
     # Re-creating TestClient repeatedly can break async DB connections (asyncpg loop mismatch).

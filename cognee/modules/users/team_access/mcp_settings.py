@@ -11,6 +11,8 @@ from cognee.modules.users.methods.get_principal_configuration import (
 from cognee.modules.users.methods.store_principal_configuration import (
     store_principal_configuration,
 )
+from cognee.modules.users.models import User
+from cognee.modules.users.server_settings import SettingEvent
 
 _NAME = "team_mcp"
 
@@ -29,9 +31,17 @@ async def get_team_mcp_settings(tenant_id: UUID) -> TeamMcpSettings:
 
 
 async def set_team_mcp_settings(
-    tenant_id: UUID, settings: TeamMcpSettings, requester_id: UUID
+    tenant_id: UUID, settings: TeamMcpSettings, requester: User
 ) -> None:
+    from cognee.modules.users.approval.history import record_team_setting
     from cognee.modules.users.permissions.methods import has_user_management_permission
 
-    await has_user_management_permission(requester_id, tenant_id)
+    await has_user_management_permission(requester.id, tenant_id)
+    before = await get_team_mcp_settings(tenant_id)
     await store_principal_configuration(tenant_id, _NAME, settings.model_dump())
+    await record_team_setting(
+        tenant_id,
+        SettingEvent("team_settings_changed", requester, "MCP"),
+        before.model_dump(),
+        settings.model_dump(),
+    )

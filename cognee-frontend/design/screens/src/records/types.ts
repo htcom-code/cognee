@@ -42,7 +42,8 @@ export interface LogLine {
   cut: boolean;
 }
 export type CallSource = "web" | "mcp" | "api";
-export type CallProblem = "notAllowed" | "notFound" | "badRequest" | "tooMuch" | "modelFailed" | "tookTooLong" | "serverFailed";
+/** "unknown" is a call that failed without a reason written down, as those from before reasons were kept. The log has nothing under its id. */
+export type CallProblem = "notAllowed" | "notFound" | "badRequest" | "tooMuch" | "modelFailed" | "tookTooLong" | "serverFailed" | "unknown";
 export interface CallRow {
   id: string;
   at: string;
@@ -72,10 +73,16 @@ export interface Keeping { log: Keep; calls: Keep; changed: { byEmail: string; a
 
 /** @pending All of it. For administrators of the server. */
 export interface LogServer {
-  /** Of one day, as "2026-12-01". `level` also brings what is worse. `text` may be the id of a call. */
+  /**
+   * Of one day, as "2026-12-01". `level` also brings what is worse.
+   * `text` may be the id of a call, see `isCallId`. Then `day` is not used, and the lines of all days are looked through.
+   */
   lines(which: { day: string; level: LogLevel; text: string; after: string | null }): Promise<RecordsAnswer<Page<LogLine>>>;
   keeping(): Promise<RecordsAnswer<Keeping>>;
   /** What a change would delete at once. */
   wouldDelete(keep: Pick<Keeping, "log" | "calls">): Promise<RecordsAnswer<{ calls: number; logDays: number }>>;
   keep(keep: Pick<Keeping, "log" | "calls">): Promise<RecordsAnswer<Keeping>>;
 }
+
+/** Calls are numbered with a UUID. */
+export const isCallId = (text: string) => /^[0-9a-f]{8}-?(?:[0-9a-f]{4}-?){3}[0-9a-f]{12}$/i.test(text.trim());

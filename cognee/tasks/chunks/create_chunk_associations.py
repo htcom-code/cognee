@@ -163,9 +163,7 @@ async def create_chunk_associations(
                 chunk_id = str(results[0].id)
                 id_to_text[chunk_id] = chunk_text
         except Exception as e:
-            logger.warning(
-                f"Failed to find chunk ID for text: {chunk_text[:50]}... Error: {e}", exc_info=True
-            )
+            logger.warning(f"Failed to find the chunk ID of a text. Error: {e}", exc_info=True)
 
     logger.info(f"Found {len(id_to_text)} chunk IDs from vector search")
 
@@ -180,9 +178,7 @@ async def create_chunk_associations(
                 "DocumentChunk_text", chunk_text, limit=search_limit
             )
         except Exception as e:
-            logger.warning(
-                f"Vector search failed for chunk: {chunk_text[:50]}... Error: {e}", exc_info=True
-            )
+            logger.warning(f"Vector search failed for chunk {chunk_id}. Error: {e}", exc_info=True)
             continue
 
         for candidate in candidates:

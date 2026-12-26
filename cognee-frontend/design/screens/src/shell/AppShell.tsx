@@ -1,16 +1,19 @@
 import { Avatar, Button, cn, Dialog, Select } from "@cognee-ui/core";
-import { Database, History, House, LogOut, Menu, MessagesSquare, Moon, Plug, Search, Settings, Sun, Users, Waypoints } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { CloudDownload, Database, History, House, LogOut, Menu, MessagesSquare, Moon, Plug, ScrollText, Search, Settings, Sun, Users, Waypoints } from "lucide-react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { useApp } from "./context";
-import { LANGUAGES, type Language } from "./types";
+import { HelpMenu } from "./HelpMenu";
+import { LANGUAGES, type Help, type Language } from "./types";
 
 const PLACES = [
   { path: "/home", key: "home", Icon: House },
   { path: "/datasets", key: "datasets", Icon: Database },
+  { path: "/sources", key: "sources", Icon: CloudDownload },
   { path: "/graph", key: "graph", Icon: Waypoints },
   { path: "/search", key: "search", Icon: Search },
   { path: "/sessions", key: "sessions", Icon: MessagesSquare },
+  { path: "/skills", key: "skills", Icon: ScrollText },
   { path: "/connections", key: "connections", Icon: Plug },
   { path: "/activity", key: "activity", Icon: History },
   { path: "/team", key: "team", Icon: Users },
@@ -18,7 +21,7 @@ const PLACES = [
 ] as const;
 
 /** The frame of every page after signing in: menu, team, theme, language, account. */
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, HelpButton = HelpMenu }: { children: ReactNode; HelpButton?: ComponentType<{ help: Help }> }) {
   const t = useTranslations("shell");
   const app = useApp();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -45,6 +48,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Button variant="ghost" size="icon" aria-label={t(dark ? "toLight" : "toDark")} onClick={() => app.setTheme(dark ? "light" : "dark")}>
             {dark ? <Sun aria-hidden className="size-5" /> : <Moon aria-hidden className="size-5" />}
           </Button>
+          {app.help && <HelpButton help={app.help} />}
           <app.Link href="/settings" aria-label={t("yourAccount", { email: app.account.email })} className="grid size-11 place-items-center rounded-full">
             <Avatar kind="person" name={app.account.email} />
           </app.Link>

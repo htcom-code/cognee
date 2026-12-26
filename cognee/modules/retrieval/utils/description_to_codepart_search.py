@@ -55,7 +55,7 @@ async def code_description_to_code_part(
         raise RuntimeError("System initialization error. Please try again later.") from init_error
 
     send_telemetry("code_description_to_code_part_search EXECUTION STARTED", user)
-    logger.info("Search initiated by user %s with query: '%s' and top_k: %d", user.id, query, top_k)
+    logger.info("Search initiated by user %s with top_k: %d", user.id, top_k)
 
     context_from_documents = ""
 
@@ -82,7 +82,7 @@ async def code_description_to_code_part(
             "CodeSummary_text", query_text=query, limit=top_k
         )
         if not code_summaries:
-            logger.warning("No results found for query: '%s' by user: %s", query, user.id)
+            logger.warning("No results found for user: %s", user.id)
             return []
 
         memory_fragment = CogneeGraph()
@@ -121,9 +121,8 @@ async def code_description_to_code_part(
                             code_pieces_to_return.add(code_file_edge.get_destination_node())
 
         logger.info(
-            "Search completed for user: %s, query: '%s'. Found %d code pieces.",
+            "Search completed for user: %s. Found %d code pieces.",
             user.id,
-            query,
             len(code_pieces_to_return),
         )
 
@@ -131,9 +130,8 @@ async def code_description_to_code_part(
 
     except Exception as exec_error:
         logger.exception(
-            "Error during code description to code part search for user: %s, query: '%s'. Error",
+            "Error during code description to code part search for user: %s. Error",
             user.id,
-            query,
         )
         send_telemetry("code_description_to_code_part_search EXECUTION FAILED", user)
         raise RuntimeError("An error occurred while processing your request.") from exec_error

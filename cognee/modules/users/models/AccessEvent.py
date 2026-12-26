@@ -1,12 +1,12 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, Index, Integer, String, Text, Uuid
+from sqlalchemy import JSON, Column, DateTime, Index, Integer, String, Text, Uuid
 
 from cognee.infrastructure.databases.relational import Base
 
 
 class AccessEvent(Base):
-    """One request or decision about an account or a place in a team (users/approval/history.py).
+    """One entry of the audit record (users/approval/history.py).
 
     Rows are only ever added: a database trigger refuses to change or delete one. They keep the
     addresses and the team's name as they were, and ids without foreign keys, since a row
@@ -32,5 +32,8 @@ class AccessEvent(Base):
     team_name = Column(String, nullable=True)
     access = Column(String(8), nullable=True)
     reason = Column(Text, nullable=True)
-    # "mcp", "api" (the web UI included) or "server".
+    # "web", "mcp", "api" or "server".
     via = Column(String(8), nullable=False)
+    # What else there is to say, by name. NULL on a row from before there was this column, whose
+    # ``via`` is "api" for the web UI as well.
+    details = Column(JSON, nullable=True)

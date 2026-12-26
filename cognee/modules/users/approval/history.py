@@ -1,13 +1,14 @@
-"""The history of requests and decisions. There is no way to change or remove a row."""
+"""The audit record. There is no way to change or remove a row, and no secret is in one."""
 
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.models import AccessEvent, Tenant, User
+from cognee.modules.users.server_settings import SettingEvent
 from cognee.modules.users.system_accounts.kind import shown_name
 
 Action = Literal[
@@ -51,7 +52,67 @@ Action = Literal[
     "connection_withdrawn",
     "connection_made",
     "connection_ended",
+    "share_changed",
+    "share_ended",
+    "signed_in",
+    "sign_in_failed",
+    "password_changed",
+    "password_reset",
+    "login_changed",
+    "mail_changed",
+    "notifications_changed",
+    "keeping_changed",
+    "connection_method_changed",
+    "settings_changed",
+    "team_settings_changed",
 ]
+Kind = Literal["account", "team", "share", "key", "connection", "signIn", "setting"]
+_SETTINGS = frozenset(
+    {
+        "login_changed",
+        "mail_changed",
+        "notifications_changed",
+        "keeping_changed",
+        "connection_method_changed",
+        "settings_changed",
+        "team_settings_changed",
+    }
+)
+_KIND_OF_PREFIX: dict[str, Kind] = {
+    "team": "team",
+    "member": "team",
+    "access": "team",
+    "dataset": "share",
+    "share": "share",
+    "key": "key",
+    "connection": "connection",
+    "signed": "signIn",
+    "sign": "signIn",
+}
+
+
+def get_kind(action: str) -> Kind:
+    if action in _SETTINGS:
+        return "setting"
+    return _KIND_OF_PREFIX.get(action.partition("_")[0], "account")
+
+
+def _list_actions(*kinds: Kind) -> list[str]:
+    return [action for action in get_args(Action) if get_kind(action) in kinds]
+
+
+def _get_via(actor: User | None) -> str:
+    from cognee.modules.call_log.current_call import request_source
+    from cognee.modules.users.team_access import via_mcp
+
+    source = request_source.get()
+    # An answer in a ticket is read by the server: there is no request.
+    if actor is None or source is None:
+        return "server"
+    if via_mcp.get():
+        return "mcp"
+    # Not a tool, whatever the client says of itself.
+    return "api" if source == "mcp" else source
 
 
 def record_event(
@@ -65,16 +126,16 @@ def record_event(
     reason: str | None = None,
     request_id: UUID | None = None,
     names: dict[str, Any] | None = None,
+    details: dict[str, str] | None = None,
 ) -> None:
     """Add a row in the caller's transaction, so that it exists exactly when the change does.
 
     ``actor`` is None for what the server does by itself. Whoever is to hear of it is told
     (``cognee/modules/notifications``); ``request_id`` and ``names`` are for that only.
+    ``details`` is what else the row says, "subject" for what no other column names.
     """
     from cognee.modules.notifications.events import add_notice
-    from cognee.modules.users.team_access import via_mcp
 
-    via = "server" if actor is None else "mcp" if via_mcp.get() else "api"
     session.add(
         AccessEvent(
             action=action,
@@ -86,7 +147,8 @@ def record_event(
             team_name=team.name if team else None,
             access=access,
             reason=reason,
-            via=via,
+            via=_get_via(actor),
+            details=details or {},
         )
     )
     add_notice(
@@ -102,18 +164,70 @@ def record_event(
     )
 
 
+# Not values to show. Of a secret only that it was changed.
+_LEFT_OUT = frozenset({"changed_by", "changed_at"})
+_SECRETS = frozenset({"password", "secret", "credential", "api_key"})
+
+
+def _flatten(value: Any, name: str = "") -> dict[str, str]:
+    if isinstance(value, dict):
+        flat = {}
+        for key, part in value.items():
+            if key not in _LEFT_OUT:
+                flat |= _flatten(part, f"{name}.{key}" if name else str(key))
+        return flat
+    if isinstance(value, list):
+        return {name: ", ".join(map(str, value)) or "–"}
+    shown = {None: "–", True: "on", False: "off"}
+    return {name: shown[value] if value is None or isinstance(value, bool) else str(value)}
+
+
+def record_setting(
+    session: AsyncSession,
+    event: SettingEvent,
+    before: dict[str, Any],
+    after: dict[str, Any],
+    team: Tenant | None = None,
+) -> None:
+    """Add a row that says what is different, and none if nothing is."""
+    old, new = _flatten(before), _flatten(after)
+    changed = [name for name in old | new if old.get(name) != new.get(name)]
+    if not changed:
+        return
+    secrets = [name for name in changed if name.rpartition(".")[2] in _SECRETS]
+    details = {"subject": event.subject} if event.subject else {}
+    for word, values in (("before", old), ("after", new)):
+        shown = [f"{name} {values[name]}" for name in changed if name in values.keys() - secrets]
+        if shown:
+            details[word] = ", ".join(shown)
+    if secrets:
+        details["secret"] = "changed"
+    record_event(session, event.action, actor=event.actor, team=team, details=details)
+
+
+async def record_team_setting(
+    tenant_id: UUID, event: SettingEvent, before: dict[str, Any], after: dict[str, Any]
+) -> None:
+    async with get_relational_engine().get_async_session() as session:
+        team = await session.get_one(Tenant, tenant_id)
+        record_setting(session, event, before, after, team)
+        await session.commit()
+
+
+def _find(condition, account: str = ""):
+    if account:
+        looked_for = account.lower()
+        condition = condition & or_(
+            func.lower(AccessEvent.user_email).contains(looked_for, autoescape=True),
+            func.lower(AccessEvent.actor_email).contains(looked_for, autoescape=True),
+        )
+    return select(AccessEvent).where(condition).order_by(AccessEvent.id.desc())
+
+
 async def _read(condition, limit: int, offset: int) -> dict[str, Any]:
     async with get_relational_engine().get_async_session() as session:
         total = await session.scalar(select(func.count()).select_from(AccessEvent).where(condition))
-        events = (
-            await session.scalars(
-                select(AccessEvent)
-                .where(condition)
-                .order_by(AccessEvent.id.desc())
-                .limit(limit)
-                .offset(offset)
-            )
-        ).all()
+        events = (await session.scalars(_find(condition).limit(limit).offset(offset))).all()
     return {
         "total": total,
         "events": [
@@ -134,11 +248,11 @@ async def _read(condition, limit: int, offset: int) -> dict[str, Any]:
 
 
 async def get_history(requester: User, limit: int, offset: int) -> dict[str, Any]:
-    """Everything, newest first, for a server administrator."""
+    """Decisions about accounts and teams, newest first, for a server administrator."""
     from .administrators import require_administrator
 
     await require_administrator(requester)
-    return await _read(AccessEvent.id.is_not(None), limit, offset)
+    return await _read(AccessEvent.action.in_(_list_actions("account", "team")), limit, offset)
 
 
 async def get_team_history(
@@ -149,3 +263,71 @@ async def get_team_history(
 
     await has_user_management_permission(requester.id, tenant_id)
     return await _read(AccessEvent.tenant_id == tenant_id, limit, offset)
+
+
+def _describe(event: AccessEvent) -> dict[str, Any]:
+    kind, details = get_kind(event.action), dict(event.details or {})
+    action, about, reason = event.action, event.user_email, event.reason
+    subject = details.pop("subject", None) or about
+    if action == "dataset_shared":
+        action = "share_changed" if "before" in details else "share_given"
+    if action.startswith("share_"):
+        # The reason of such a row is the name of the dataset.
+        subject, reason = reason, None
+        details.setdefault("to", about)
+    elif kind in ("connection", "key") and reason:
+        # That of the tool or the key.
+        subject, reason = reason, None
+        details["of"] = about
+    if event.access and "after" not in details:
+        details["level"] = event.access
+    if reason:
+        details["reason"] = reason
+    return {
+        "id": event.id,
+        "at": event.created_at,
+        "kind": kind,
+        "action": action,
+        "actor": event.actor_email,
+        # The web UI was not told from the API then, so nothing is said of it.
+        "via": "web" if event.details is None and event.via == "api" else event.via,
+        "subject": subject or event.team_name,
+        "team": event.team_name,
+        "details": {name: value for name, value in details.items() if value},
+    }
+
+
+async def get_audit_record(
+    requester: User,
+    *,
+    tenant_id: UUID | None,
+    kind: Kind | None,
+    account: str,
+    after: int | None,
+    limit: int,
+) -> dict[str, Any]:
+    """The newest first: all of it for a server administrator, one team's for its managers.
+
+    ``account`` is a part of an address or name, of who did it or whom it was about. ``after``
+    is the last row the reader has.
+
+    Raises:
+        PermissionDeniedError: If the requester may not read it.
+    """
+    from cognee.modules.users.permissions.methods import has_user_management_permission
+
+    from .administrators import require_administrator
+
+    if tenant_id is None:
+        await require_administrator(requester)
+        condition = AccessEvent.id.is_not(None)
+    else:
+        await has_user_management_permission(requester.id, tenant_id)
+        condition = AccessEvent.tenant_id == tenant_id
+    if kind is not None:
+        condition &= AccessEvent.action.in_(_list_actions(kind))
+    if after is not None:
+        condition &= AccessEvent.id < after
+    async with get_relational_engine().get_async_session() as session:
+        events = (await session.scalars(_find(condition, account).limit(limit + 1))).all()
+    return {"rows": [_describe(event) for event in events[:limit]], "has_more": len(events) > limit}

@@ -72,17 +72,19 @@ def _describe_answer(request: AccessRequest) -> dict[str, Any]:
 async def _record(
     session: AsyncSession, request: AccessRequest, step: str, actor: User, **details
 ) -> None:
-    if account_approval_enabled():
-        record_event(
-            session,
-            f"{request.kind}_{step}",  # type: ignore[arg-type]
-            user=await session.get(User, request.user_id),
-            actor=actor,
-            team=await session.get(Tenant, request.tenant_id),
-            request_id=request.id,
-            names={"about": request.about, "dataset": request.given_dataset_name},
-            **details,
-        )
+    person = await session.get(User, request.user_id)
+    dataset = request.given_dataset_name
+    record_event(
+        session,
+        f"{request.kind}_{step}",  # type: ignore[arg-type]
+        user=person,
+        actor=actor,
+        team=await session.get(Tenant, request.tenant_id),
+        request_id=request.id,
+        names={"about": request.about, "dataset": dataset},
+        details={"subject": dataset, "to": person.email} if dataset else None,
+        **details,
+    )
 
 
 async def get_own_access(tenant_id: UUID, user: User) -> dict[str, Any]:

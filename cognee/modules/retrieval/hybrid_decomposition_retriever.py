@@ -102,7 +102,7 @@ class HybridDecompositionRetriever(HybridRetriever):
             context=await self.get_context_from_objects(query=query, retrieved_objects=first),
             max_subqueries=self.max_subqueries,
         )
-        logger.debug("Hybrid decomposition subqueries for %r: %s", query, subqueries)
+        logger.debug("Hybrid decomposition made %d subqueries", len(subqueries))
         retrieve = super()._retrieve_one
         others = await asyncio.gather(*(retrieve(q) for q in subqueries if q != query))
         return merge_hybrid_results_union([first, *others])

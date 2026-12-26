@@ -126,7 +126,7 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
                 status_code=403,
                 detail="Approve or block accounts and name administrators under /api/v1/accounts.",
             )
-        if safe and self._logs_in_with_provider(user):
+        if safe and await self._logs_in_with_provider(user):
             # The provider's verified address is the identity: whoever holds an address here
             # is who logs in with it. A password would end that and open the same way in.
             if user_update.email is not None and user_update.email.lower() != user.email.lower():
@@ -139,10 +139,25 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
                     status_code=403,
                     detail="An account that logs in with a provider has no password.",
                 )
+        elif safe and await self._changes_sign_in(user_update, user):
+            raise HTTPException(
+                status_code=403,
+                detail="Change a password with PUT /api/v1/auth/password. An address stays.",
+            )
         return await super().update(user_update, user, safe=safe, request=request)
 
     @staticmethod
-    def _logs_in_with_provider(user: User) -> bool:
+    async def _changes_sign_in(user_update, user: User) -> bool:
+        """A new password without the current one, or an address nobody confirmed."""
+        from .authentication.login_settings import addresses_are_confirmed
+
+        new_address = (
+            user_update.email is not None and user_update.email.lower() != user.email.lower()
+        )
+        return (user_update.password is not None or new_address) and await addresses_are_confirmed()
+
+    @staticmethod
+    async def _logs_in_with_provider(user: User) -> bool:
         """A person's account without a password, on a server with a provider login.
 
         The default user has none either until its operator sets one, and never logs in there.
@@ -156,7 +171,7 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
             user.parent_user_id is None
             and user.hashed_password == NO_PASSWORD_SENTINEL
             and user.email != (get_base_config().default_user_email or DEFAULT_USER_EMAIL)
-            and get_provider_login_config() is not None
+            and await get_provider_login_config() is not None
         )
 
     async def validate_password(self, password: str, user) -> None:

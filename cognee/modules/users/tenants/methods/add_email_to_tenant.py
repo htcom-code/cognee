@@ -35,7 +35,7 @@ async def add_email_to_tenant(email: str, tenant_id: UUID, requester_id: UUID) -
     await has_user_management_permission(requester_id=requester_id, tenant_id=tenant_id)
 
     email = email.lower()
-    config = get_provider_login_config()
+    config = await get_provider_login_config()
     if config is None or not config.may_allow(email):
         raise CogneeValidationError(
             message="This address is not allowed to log in to this server.",

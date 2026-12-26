@@ -102,11 +102,13 @@ def get_settings_router() -> APIRouter:
             )
 
         from cognee.modules.settings import save_llm_config, save_vector_db_config
+        from cognee.modules.settings.record_settings import record_changed_settings
 
-        if new_settings.llm is not None:
-            await save_llm_config(new_settings.llm)
+        async with record_changed_settings(user):
+            if new_settings.llm is not None:
+                await save_llm_config(new_settings.llm)
 
-        if new_settings.vector_db is not None:
-            await save_vector_db_config(new_settings.vector_db)
+            if new_settings.vector_db is not None:
+                await save_vector_db_config(new_settings.vector_db)
 
     return router

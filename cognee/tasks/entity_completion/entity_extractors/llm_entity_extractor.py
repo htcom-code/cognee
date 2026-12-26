@@ -47,7 +47,7 @@ class LLMEntityExtractor(BaseEntityExtractor):
             return []
 
         try:
-            logger.info(f"Extracting entities from text: {text[:100]}...")
+            logger.info("Extracting entities from a text of %d characters", len(text))
 
             user_prompt = render_prompt(self.user_prompt_template, {"text": text})
             system_prompt = read_query_prompt(self.system_prompt_template)

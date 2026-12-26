@@ -2,11 +2,14 @@ import localFetch from "@/modules/instances/localFetch";
 import { HttpError } from "@/services/http/errors";
 import { accountsServer } from "../servers/accounts";
 import { connectionsServer, consentServer } from "../servers/connections";
+import { loginSettingsServer } from "../servers/login-settings";
 import { mailServer } from "../servers/mail";
 import { addMembersServer } from "../servers/members";
 import { notifyServer } from "../servers/notifications";
+import { activityServer, auditServer, logServer } from "../servers/records";
 import { requestsServer } from "../servers/requests";
 import { shareServer } from "../servers/share";
+import { afterSignIn, profileServer, signInServer } from "../servers/sign-in";
 import { startServer } from "../servers/start";
 import { systemAccountsServer } from "../servers/system-accounts";
 import { teamServer } from "../servers/team";
@@ -370,4 +373,95 @@ describe("mail", () => {
     answer({ "POST /v1/mail/test": new HttpError(502, "", "", { code }) });
     expect(await mailServer.test(change)).toEqual({ ok: false, problem });
   });
+});
+
+const OPTIONS = { providers: [{ key: "github", name: "GitHub" }], sign_up: true, needs_approval: true, password_length: 12 };
+
+it("offers the ways in, and goes back to the tool that sent the browser here", async () => {
+  window.history.replaceState({}, "", "/sign-in?login_error=email_not_allowed&mcp_login=client_id%3Da%26state%3Db");
+  answer({ "GET /v1/auth/options": OPTIONS });
+  const loaded = await signInServer.options();
+  expect(loaded).toMatchObject({ ok: true, value: { signUp: true, needsApproval: true, passwordLength: 12, providerProblem: "notAllowed" } });
+  const [provider] = loaded.ok ? loaded.value.providers : [];
+  expect(new URL(provider.href).searchParams.get("mcp_login")).toBe("client_id=a&state=b");
+  expect(afterSignIn()).toMatch(/\/api\/v1\/auth\/mcp-login\?client_id=a&state=b$/);
+
+  window.history.replaceState({}, "", "/sign-in");
+  expect(await signInServer.options()).toMatchObject({ ok: true, value: { providerProblem: null } });
+  expect(afterSignIn()).toBeNull();
+});
+
+it("names what is wrong with a sign-up, a link and a password", async () => {
+  const refused = (status: number, code: string) => new HttpError(status, "", "", { code });
+  answer({
+    "POST /v1/auth/login": 400, "POST /v1/auth/sign-up": refused(502, "mail_fails"), "POST /v1/auth/sign-up/confirm": { ready: false },
+    "POST /v1/auth/password-link/read": refused(410, "link_expired"), "PUT /v1/auth/password": refused(400, "wrong"),
+    "GET /v1/account": { email: "mina@example.com", has_password: false }, "GET /v1/auth/options": OPTIONS,
+  });
+  expect(await signInServer.signIn("mina@example.com", "a")).toEqual({ ok: false, problem: "wrong" });
+  expect(await signInServer.signUp("mina@example.com", "a")).toEqual({ ok: false, problem: "mailFails" });
+  expect(await signInServer.confirm("t")).toEqual({ ok: true, value: "waits" });
+  expect(await signInServer.resetFor("t")).toEqual({ ok: false, problem: "linkExpired" });
+  expect(await profileServer.changePassword("a", "b")).toEqual({ ok: false, problem: "wrong" });
+  expect(await profileServer.profile()).toEqual({ ok: true, value: { email: "mina@example.com", hasPassword: false, passwordLength: 12 } });
+});
+
+it("reads the login settings, and says why one was not saved", async () => {
+  const client = { value: "an-id", source: "saved", variable: "LOGIN_GITHUB_CLIENT_ID" };
+  const settings = {
+    callback: "https://api.example.com/callback", needs_approval: true, allowed: { value: [], source: "none", variable: "LOGIN_ALLOWED_EMAILS" },
+    providers: [{ id: "github", name: "GitHub", on: true, client_id: client, secret: { is_set: true, source: "saved", variable: "S" }, organization: null, console_href: "https://github.com", changed: { by_email: "mina@example.com", at: "2026-12-27T00:00:00Z" } }],
+    email: { sign_up: { value: false, source: "none", variable: "V" }, mail_works: true, password_accounts: 2, changed: null },
+  };
+  const lastWay = new HttpError(409, "", "", { code: "last_way" });
+  answer({
+    "GET /v1/login-settings": settings, "PUT /v1/login-settings/providers/github": lastWay, "POST /v1/login-settings/providers/github/check": { result: "wrong_secret" },
+  });
+  expect(await loginSettingsServer.load()).toMatchObject({ ok: true, value: {
+    providers: [{ clientId: client, secret: { isSet: true }, changed: { byEmail: "mina@example.com" } }], email: { mailWorks: true, passwordAccounts: 2 },
+  } });
+  expect(await loginSettingsServer.saveProvider("github", { on: false })).toEqual({ ok: false, problem: "lastWay" });
+  expect(await loginSettingsServer.check("github", { secret: "s" })).toEqual({ ok: true, value: "wrongSecret" });
+});
+
+const RECORDS = "/v1/records";
+const CALLS = "/v1/activity/calls";
+const asked = () => { const [path] = fetchMock.mock.calls[0]; return Object.fromEntries(new URL(String(path), "http://server").searchParams); };
+const answerAll = (body: unknown) => fetchMock.mockResolvedValue({ json: async () => body } as Response);
+
+it("reads the audit record of the server or of one team, and goes on after the last row", async () => {
+  answerAll({ rows: [{ id: 7, at: "2026-12-27T01:00:00Z", kind: "share", action: "share_given", actor: "mina@example.com", via: "web", subject: "harbor-notes", team: "Harbor", details: { to: "leo@example.com" } }], hasMore: true });
+  expect(await auditServer("t1").rows({ kind: "share", account: "leo", after: "9" })).toMatchObject({ ok: true, value: { hasMore: true, rows: [{ id: "7", details: { to: "leo@example.com" } }] } });
+  expect(asked()).toEqual({ team_id: "t1", kind: "share", account: "leo", after: "9" });
+  fetchMock.mockClear();
+  await auditServer(null).rows({ kind: null, account: "", after: null });
+  expect(asked()).toEqual({});
+});
+
+it("shows calls with the reason they failed, and no dataset without a name", async () => {
+  answerAll({ people: null, hasMore: false, calls: [{ id: "c1", createdAt: "2026-12-27T01:00:00Z", userEmail: "mina@example.com", team: null, source: "mcp", action: "recall", datasets: [{ state: "readable", name: "harbor-notes" }, { state: "private", name: null }], target: null, success: false, problem: "modelFailed", durationMs: 12 }] });
+  expect(await activityServer.calls({ days: null, source: "mcp", failed: true, personId: "u1", after: "c0" })).toEqual({
+    ok: true,
+    value: { people: null, hasMore: false, rows: [{ id: "c1", at: "2026-12-27T01:00:00Z", person: "mina@example.com", team: null, source: "mcp", action: "recall", datasets: ["harbor-notes"], target: null, problem: "modelFailed", durationMs: 12 }] },
+  });
+  expect(asked()).toEqual({ source: "mcp", success: "false", user_id: "u1", after: "c0" });
+});
+
+it("reads one day of the log, and every day for the number of a call", async () => {
+  answerAll({ rows: [], hasMore: false });
+  await logServer.lines({ day: "2026-12-01", level: "warning", text: "model", after: null });
+  const { since, until, ...others } = asked();
+  expect(others).toEqual({ level: "warning", text: "model" });
+  expect([new Date(since), new Date(until)]).toEqual([new Date(2026, 11, 1), new Date(2026, 11, 2)]);
+  fetchMock.mockClear();
+  await logServer.lines({ day: "2026-12-01", level: "info", text: "0b0f7a0e-2f8a-4f0e-9d57-0d9f6f1f2a11", after: null });
+  expect(asked().since).toBe("1970-01-01T00:00:00.000Z");
+});
+
+it("says what a shorter time would delete before it is saved", async () => {
+  answer({ [`POST ${RECORDS}/keeping/check`]: { calls: 12, log_days: 3 }, [`PUT ${RECORDS}/keeping`]: { log: 30, calls: 0, changed_by: "mina@example.com", changed_at: "2026-12-27T01:00:00Z" }, [`GET ${RECORDS}/keeping`]: 403, [`GET ${CALLS}?`]: null });
+  expect(await logServer.wouldDelete({ log: 30, calls: 0 })).toEqual({ ok: true, value: { calls: 12, logDays: 3 } });
+  expect(await logServer.keep({ log: 30, calls: 0 })).toEqual({ ok: true, value: { log: 30, calls: 0, changed: { byEmail: "mina@example.com", at: "2026-12-27T01:00:00Z" } } });
+  expect(await logServer.keeping()).toEqual({ ok: false, problem: "notAllowed" });
+  expect(await activityServer.calls({ days: null, source: null, failed: false, personId: null, after: null })).toEqual({ ok: false, problem: "offline" });
 });

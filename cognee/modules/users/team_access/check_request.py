@@ -79,8 +79,26 @@ _READ_ROUTES = _ALWAYS | {
     ("DELETE", "/system-accounts/{account_id}"),
     ("POST", "/system-accounts/{account_id}/keys"),
     ("DELETE", "/system-accounts/{account_id}/keys/{key_id}"),
-    # The server's own settings, for its superuser.
+    ("PUT", "/auth/password"),
+    # The server's own settings, for those who run it. Each of these asks for that itself.
     ("POST", "/settings"),
+    ("PUT", "/mail"),
+    ("POST", "/mail/test"),
+    ("PUT", "/login-settings/sign-up"),
+    ("PUT", "/login-settings/allowed"),
+    ("PUT", "/login-settings/providers/{provider}"),
+    ("DELETE", "/login-settings/providers/{provider}"),
+    ("POST", "/login-settings/providers/{provider}/check"),
+    ("PUT", "/records/keeping"),
+    ("POST", "/records/keeping/check"),
+    # The server's as well, or those of a team, for who manages that one.
+    ("PUT", "/notifications/events/{event}"),
+    ("POST", "/notifications/tools"),
+    ("POST", "/notifications/test"),
+    ("POST", "/notifications/read"),
+    ("PUT", "/notifications/ways"),
+    ("DELETE", "/notifications/ways/{way_id}"),
+    ("POST", "/notifications/failures/{failure_id}/retry"),
 }
 
 

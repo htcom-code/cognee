@@ -134,7 +134,7 @@ def get_team_settings_router() -> APIRouter:
         """
         from cognee.modules.users.team_access import TeamMcpSettings, set_team_mcp_settings
 
-        await set_team_mcp_settings(tenant_id, TeamMcpSettings(**payload.model_dump()), user.id)
+        await set_team_mcp_settings(tenant_id, TeamMcpSettings(**payload.model_dump()), user)
         return JSONResponse(status_code=200, content={"message": "MCP settings changed."})
 
     @router.get("/tenants/{tenant_id}/llm")
@@ -208,7 +208,7 @@ def get_team_settings_router() -> APIRouter:
         """
         from cognee.modules.settings.team_llm import TeamLlmChoice, set_team_llm_choice
 
-        await set_team_llm_choice(tenant_id, TeamLlmChoice(**payload.model_dump()), user.id)
+        await set_team_llm_choice(tenant_id, TeamLlmChoice(**payload.model_dump()), user)
         return JSONResponse(status_code=200, content={"message": "Models changed."})
 
     return router

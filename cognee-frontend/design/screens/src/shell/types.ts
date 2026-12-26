@@ -13,6 +13,10 @@ export interface LinkProps {
   "aria-current"?: "page" | "true";
 }
 
+/** In the order in which they are shown. The addresses are up to whoever runs the server. */
+export interface HelpLink { kind: "docs" | "contact" | "report" | "community" | "releases"; href: string }
+export interface Help { links: HelpLink[]; /** Of the server. Null when it does not say. */ version: string | null }
+
 /** What the app around the screens gives them, whatever it is built with. */
 export interface AppContext {
   Link: ComponentType<LinkProps>;
@@ -29,4 +33,6 @@ export interface AppContext {
   teamId: string | null;
   selectTeam(teamId: string): void;
   signOut(): void;
+  /** Left out, there is no button for help. */
+  help?: Help;
 }

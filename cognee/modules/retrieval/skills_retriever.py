@@ -93,9 +93,7 @@ class SkillsRetriever(BaseRetriever):
         whose ``dataset_scope`` contains the retriever's dataset, deduplicated
         by id and trimmed to ``top_k``.
         """
-        logger.info(
-            f"Starting skill retrieval for query: '{query[:100]}{'...' if len(query) > 100 else ''}'"
-        )
+        logger.info("Starting skill retrieval")
 
         unified = await get_unified_engine()
         vector_engine = unified.vector

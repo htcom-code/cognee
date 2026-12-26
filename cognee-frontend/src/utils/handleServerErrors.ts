@@ -11,7 +11,7 @@ export default function handleServerErrors(
     // A 403 is not that: the user is signed in and may not do this.
     if (response.status === 401 && !useCloud) {
       if (typeof window !== "undefined") {
-        window.location.href = withBasePath("/local-login");
+        window.location.href = withBasePath("/sign-in");
       }
       return reject(new Error("Session expired"));
     }

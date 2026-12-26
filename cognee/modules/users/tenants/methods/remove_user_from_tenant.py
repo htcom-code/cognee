@@ -61,7 +61,7 @@ async def remove_user_from_tenant(user_id: UUID, tenant_id: UUID, owner_id: UUID
             status_code=status.HTTP_400_BAD_REQUEST,
         )
 
-    user = await get_user(user_id)
+    await get_user(user_id)
     if await is_team_manager(user_id, tenant_id):
         await has_grant_permission(owner_id, tenant_id, REVOKE_CAPABILITIES)
 
@@ -78,7 +78,6 @@ async def remove_user_from_tenant(user_id: UUID, tenant_id: UUID, owner_id: UUID
             raise EntityNotFoundError(message="User not found in this tenant.")
 
         await revoke_tenant_access(session, user_id, tenant_id)
-        if account_approval_enabled() or is_system(user):
-            await note_member_removed(session, user_id, tenant_id, owner_id)
+        await note_member_removed(session, user_id, tenant_id, owner_id)
 
         await session.commit()

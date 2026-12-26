@@ -66,30 +66,6 @@
     "loadingWorkspace": "Loading workspace",
     "changeTeam": "Change the team you work in"
   },
-  "login": {
-    "title": "Welcome back",
-    "subtitle": "Sign in to Cognee",
-    "email": "Email",
-    "password": "Password",
-    "signIn": "Sign in",
-    "signInWith": "Sign in with {name}",
-    "badCredentials": "Invalid email or password.",
-    "notVerified": "Please verify your email before signing in.",
-    "failed": "Login failed. Please try again.",
-    "unreachable": "Cannot connect to the server at {url}. Is it running?",
-    "unexpected": "Something went wrong. Please try again.",
-    "providerFailed": "Sign-in failed ({code}). Ask your administrator.",
-    "providerErrors": {
-      "login_expired": "This sign-in is no longer valid. Please try again.",
-      "provider_refused": "The sign-in was cancelled or refused by the provider.",
-      "provider_unavailable": "The provider cannot be reached. Please try again later.",
-      "account_exists": "An account with a password already uses your email. Sign in with the password, or ask your administrator.",
-      "account_inactive": "Your account is inactive. Ask your administrator.",
-      "email_not_allowed": "Your email is not on the list of people who may sign in. Ask your administrator.",
-      "not_a_member": "Your GitHub account is not a member of the organization that may sign in. Accept the invitation if you have one, or ask your administrator.",
-      "email_not_verified": "Please verify your email with the provider before signing in."
-    }
-  },
   "settings": {
     "title": "Settings",
     "subtitle": "Manage your account and session.",

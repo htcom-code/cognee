@@ -50,6 +50,7 @@ def get_account_router() -> APIRouter:
           likewise
         - **has_asked** (bool): Whether they asked their data a question before
         - **has_connected** (bool): Whether a tool or a program worked with their account before
+        - **has_password** (bool): Whether they can sign in with a password, and change it
 
         ## Error Codes
         - **401 Unauthorized**: Not signed in, or an account that was switched off
@@ -59,6 +60,7 @@ def get_account_router() -> APIRouter:
         from cognee.modules.users.approval.administrators import is_administrator
         from cognee.modules.users.approval.config import account_approval_enabled
         from cognee.modules.users.approval.team_requests import count_team_requests
+        from cognee.modules.users.password_accounts.passwords import has_password
         from cognee.modules.users.permissions.methods import may_manage_users
         from cognee.modules.users.tenants.methods.access_requests import count_access_requests
 
@@ -92,6 +94,7 @@ def get_account_router() -> APIRouter:
             ),
             "has_asked": used.asked,
             "has_connected": used.connected,
+            "has_password": has_password(user),
         }
 
     @router.post("/request")

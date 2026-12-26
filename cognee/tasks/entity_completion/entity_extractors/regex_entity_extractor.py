@@ -63,7 +63,7 @@ class RegexEntityExtractor(BaseEntityExtractor):
             return []
 
         try:
-            logger.info(f"Extracting entities from text: {text[:100]}...")
+            logger.info("Extracting entities from a text of %d characters", len(text))
             return self._text_to_entities(text)
         except Exception:
             logger.exception("Entity extraction failed")

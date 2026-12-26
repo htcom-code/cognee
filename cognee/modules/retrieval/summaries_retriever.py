@@ -52,9 +52,7 @@ class SummariesRetriever(BaseRetriever):
 
             - Any: A list of text summaries retrieved from the search.
         """
-        logger.info(
-            f"Starting summary retrieval for query: '{query[:100]}{'...' if len(query) > 100 else ''}'"
-        )
+        logger.info("Starting summary retrieval")
 
         unified = await get_unified_engine()
         vector_engine = unified.vector

@@ -4,8 +4,9 @@ import { useState, type ComponentType, type FormEvent, type ReactNode } from "re
 import { useTranslations } from "use-intl";
 import { useAnswer, useApp } from "../shell/context";
 import { FullPage } from "./FullPage";
+import { ReaderPage, type ReaderLayoutProps } from "./ReaderPage";
 import { SharedWith } from "./work-parts";
-import type { Dataset, DatasetsProblem, DatasetsServer } from "./types";
+import { datasetName, type Dataset, type DatasetsProblem, type DatasetsServer } from "./types";
 import type { DatasetWorkServer } from "./work";
 
 export const DATASET_TABS = ["documents", "topics", "method"] as const;
@@ -29,15 +30,17 @@ export interface DatasetsLayoutProps {
 export interface DatasetsPageProps {
   server: DatasetsServer;
   work: DatasetWorkServer;
-  /** Both from the address. */
+  /** All three from the address. A document is open at `/datasets/<id>/documents/<documentId>`. */
   datasetId: string | null;
   tab: DatasetTab;
+  documentId: string | null;
   renderShare: (dataset: { id: string; name: string }, onClose: () => void) => ReactNode;
   renderReader: (datasetCount: number) => ReactNode;
   Layout?: ComponentType<DatasetsLayoutProps>;
+  Reader?: ComponentType<ReaderLayoutProps>;
 }
 
-export function DatasetsPage({ server, work, datasetId, tab, renderShare, renderReader, Layout = FullPage }: DatasetsPageProps) {
+export function DatasetsPage({ server, work, datasetId, tab, documentId, renderShare, renderReader, Layout = FullPage, Reader = ReaderPage }: DatasetsPageProps) {
   const t = useTranslations("datasets");
   const { go } = useApp();
   const { answer, retry, refresh } = useAnswer(() => server.list(), "list");
@@ -51,7 +54,8 @@ export function DatasetsPage({ server, work, datasetId, tab, renderShare, render
       </div>
     );
   }
-  const { datasets, mayCreate } = answer.value;
+  const { datasets, mayCreate } = answer.value, read = documentId ? datasets.find(({ id }) => id === datasetId) : undefined;
+  if (read && documentId) return <Reader key={documentId} dataset={read} documentId={documentId} server={work} onDeleted={() => { refresh(); go(`/datasets/${read.id}`); }} />;
   return (
     <>
       <Layout datasets={datasets} datasetId={datasetId} tab={tab} work={work} onCreate={mayCreate ? () => setCreating(true) : null} reader={mayCreate ? null : renderReader(datasets.length)}
@@ -83,16 +87,16 @@ export function DatasetHead({ dataset, onShare, alone }: { dataset: Dataset; onS
 
 function CreateDialog({ server, onClose, onCreated }: { server: DatasetsServer; onClose: () => void; onCreated: (dataset: Dataset) => void }) {
   const t = useTranslations("datasets");
-  const [name, setName] = useState("");
+  const [name, setName] = useState(""), saved = datasetName(name);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<DatasetsProblem | "noName" | null>(null);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
-    if (!name.trim()) return setProblem("noName");
+    if (!saved) return setProblem("noName");
     setBusy(true);
-    const answer = await server.create(name.trim());
+    const answer = await server.create(saved);
     if (answer.ok) return onCreated(answer.value);
     setBusy(false);
     setProblem(answer.problem);
@@ -103,8 +107,9 @@ function CreateDialog({ server, onClose, onCreated }: { server: DatasetsServer; 
       footer={<><Button onClick={onClose}>{t("cancel")}</Button><Button type="submit" form="create-dataset" variant="primary" busy={busy}>{t("createDo")}</Button></>}>
       <form id="create-dataset" noValidate onSubmit={(event) => void submit(event)} className="grid gap-1.5">
         <label htmlFor="dataset-name" className="text-control font-semibold">{t("name")}</label>
-        <Input id="dataset-name" autoComplete="off" value={name} aria-invalid={problem !== null} aria-describedby={problem ? "dataset-name-problem" : undefined}
+        <Input id="dataset-name" autoComplete="off" value={name} aria-invalid={problem !== null} aria-describedby={problem ? "dataset-name-problem dataset-name-note" : "dataset-name-note"}
           onChange={(event) => { setName(event.target.value); setProblem(null); }} />
+        <p id="dataset-name-note" className="break-words text-control text-muted">{saved && saved !== name.trim() ? t("nameSaved", { name: saved }) : t("nameNote")}</p>
         {problem && <p id="dataset-name-problem" role="alert" className="text-control text-danger">{t(`problems.${problem}`)}</p>}
       </form>
     </Dialog>

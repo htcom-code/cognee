@@ -1,0 +1,125 @@
+import { Button, ChoiceCards, Dialog, Loading, Notice, Select } from "@cognee-ui/core";
+import { ArrowLeft } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { useFormatter, useTranslations } from "use-intl";
+import { useAnswer, useApp } from "../shell/context";
+import { ChooseParts } from "./ChooseParts";
+import { SourceMark, SourceState, useDay, useEvery, useFacts } from "./parts";
+import { SYNC_EVERY, type DataSource, type SourceAnswer, type SourceProblem, type Sources, type SourcesServer } from "./types";
+
+interface Props {
+  server: SourcesServer;
+  source: DataSource | null;
+  /** The service can still be connected on this server. */
+  mayAgain: boolean;
+  busy: boolean;
+  problem: SourceProblem | null;
+  stillThere: boolean;
+  onConnect: (providerId: string) => void;
+  onChanged: (all: Sources) => void;
+  onEnded: (all: Sources, stillThere: boolean) => void;
+}
+
+/** One account: what comes from it, how often, where it goes, and the end of it. */
+export function SourcePage(props: Props) {
+  const t = useTranslations("sources"), { Link } = useApp(), { source } = props;
+  return (
+    <article className="mx-auto grid max-w-3xl gap-5">
+      <Link href="/sources" className="flex min-h-11 items-center gap-2 justify-self-start text-control text-muted"><ArrowLeft aria-hidden className="size-4" />{t("back")}</Link>
+      {source ? <Known {...props} source={source} /> : <><h1 className="text-title">{t("title")}</h1><Notice tone="warning">{t("problems.gone")}</Notice></>}
+    </article>
+  );
+}
+
+function Known({ server, source, mayAgain, busy: leaving, problem: notLeft, stillThere, onConnect, onChanged, onEnded }: Props & { source: DataSource }) {
+  const t = useTranslations("sources"), { Link } = useApp(), facts = useFacts(), day = useDay();
+  const [busy, setBusy] = useState(false), [problem, setProblem] = useState<SourceProblem | null>(null), [ending, setEnding] = useState(false);
+  const { provider, account, sync, ended, schedule, dataset, chosen } = source, name = provider.name, told = problem ?? notLeft;
+  async function run(ask: () => Promise<SourceAnswer<Sources>>): Promise<boolean> {
+    setBusy(true); setProblem(null);
+    const answer = await ask();
+    setBusy(false);
+    if (answer.ok) onChanged(answer.value); else setProblem(answer.problem);
+    return answer.ok;
+  }
+  const again = mayAgain && <Button busy={leaving} onClick={() => onConnect(provider.id)}>{t("again")}</Button>;
+  const where = dataset && <p className="text-control">{t(ended ? "filled" : "into")} <Link href={`/datasets/${dataset.id}`} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4 xl:min-h-0">{dataset.name}</Link></p>;
+  return (
+    <>
+      <header className="flex flex-wrap items-start gap-3">
+        <SourceMark provider={provider} />
+        <div className="min-w-0 flex-1 basis-60"><h1 className="break-words text-title">{name}</h1><p className="break-words text-control text-muted">{account ?? t("noAccount")}</p><p className="mt-2 flex flex-wrap items-center gap-2 text-control text-muted"><SourceState source={source} />{facts(source).join(" · ")}</p></div>
+        {!ended && <Button variant="primary" busy={busy} disabled={sync.state === "syncing" || schedule.paused || chosen === 0} onClick={() => void run(() => server.sync(source.id))}>{t("syncNow")}</Button>}
+      </header>
+      {told && <Notice tone="danger">{t(`problems.${told}`)}</Notice>}
+      {stillThere && <Notice tone="warning">{t("stillThere", { name })}</Notice>}
+      {ended ? (
+        <>
+          <Notice tone="warning" action={again}>{t(`ended.${ended.by ?? "unknown"}`, { name })}</Notice>
+          {ended.dataDeletedAt ? <p className="text-control">{t("dataDeleted", { name, day: day(ended.dataDeletedAt) })}</p> : ended.dataDeletedAfter ? <p className="text-control">{t("dataWillBeDeleted", { name, day: day(ended.dataDeletedAfter) })}</p> : dataset && <p className="text-control">{t("dataStays")}</p>}
+          {!ended.dataDeletedAt && where}
+        </>
+      ) : (
+        <>
+          {schedule.paused ? <Notice tone="info" action={<Button busy={busy} onClick={() => void run(() => server.schedule(source.id, { everyMinutes: schedule.everyMinutes, paused: false }))}>{t("resume")}</Button>}>{t("pausedNote")}</Notice>
+            : sync.state === "partly" && sync.reason && <Notice tone={sync.reason === "catchingUp" ? "info" : "warning"} action={sync.reason === "reconnect" && again}>{t(`reasons.${sync.reason}`, { name })}</Notice>}
+          {where}
+          <Parts server={server} source={source} onChanged={onChanged} />
+          <Often source={source} busy={busy} onChange={(wish) => void run(() => server.schedule(source.id, wish))} />
+          <Section title={t("end")} note={t("endNote")}><Button className="justify-self-start" onClick={() => setEnding(true)}>{t("end")}…</Button></Section>
+        </>
+      )}
+      {ending && <EndDialog source={source} server={server} onClose={() => setEnding(false)} onEnded={(all, left) => { setEnding(false); onEnded(all, left); }} />}
+    </>
+  );
+}
+
+export function Section({ title, note, children }: { title: string; note?: string; children?: ReactNode }) {
+  return <section aria-label={title} className="grid gap-3 rounded-card border border-line bg-surface p-4 sm:p-5"><div><h2 className="text-heading">{title}</h2>{note && <p className="mt-0.5 max-w-prose text-control text-muted">{note}</p>}</div>{children}</section>;
+}
+
+function Parts({ server, source, onChanged }: { server: SourcesServer; source: DataSource; onChanged: (all: Sources) => void }) {
+  const t = useTranslations("sources"), { answer, retry, look } = useAnswer(() => server.parts(source.id, null), `parts ${source.id}`);
+  if (answer?.ok && answer.value === null) return <Section title={t("choose")} note={t("partsThere", { name: source.provider.name })} />;
+  return (
+    <Section title={t("choose")} note={t("chooseNote")}>
+      {!answer ? <Loading>{t("loading")}</Loading> : !answer.ok ? <Notice tone="danger" action={<Button onClick={retry}>{t("retry")}</Button>}>{t(`problems.${answer.problem}`)}</Notice>
+        : answer.value && <ChooseParts key={JSON.stringify([answer.value.chosen, answer.value.since])} server={server} source={source} saved={answer.value} onSaved={(all) => { onChanged(all); look(); }} />}
+    </Section>
+  );
+}
+
+function Often({ source: { schedule }, busy, onChange }: { source: DataSource; busy: boolean; onChange: (wish: { everyMinutes: number | null; paused: boolean }) => void }) {
+  const t = useTranslations("sources"), every = useEvery(), format = useFormatter(), { everyMinutes, paused, nextAt } = schedule;
+  // One set elsewhere may lie between those offered here.
+  const choices = [...new Set([...SYNC_EVERY, ...(everyMinutes === null ? [] : [everyMinutes])])].sort((a, b) => a - b);
+  return (
+    <Section title={t("often")}>
+      <div className="flex flex-wrap items-center gap-3">
+        <Select aria-label={t("often")} disabled={busy || paused} value={String(everyMinutes ?? "hand")} onChange={(value) => onChange({ everyMinutes: value === "hand" ? null : Number(value), paused: false })} options={[...choices.map((one) => ({ value: String(one), label: every(one) })), { value: "hand", label: t("byHand") }]} />
+        {!paused && nextAt && <p className="flex-1 text-control text-muted">{t("next", { at: format.dateTime(new Date(nextAt), { dateStyle: "medium", timeStyle: "short" }) })}</p>}
+        {!paused && <Button variant="ghost" busy={busy} onClick={() => onChange({ everyMinutes, paused: true })}>{t("pause")}</Button>}
+      </div>
+    </Section>
+  );
+}
+
+function EndDialog({ source, server, onClose, onEnded }: { source: DataSource; server: SourcesServer; onClose: () => void; onEnded: (all: Sources, stillThere: boolean) => void }) {
+  const t = useTranslations("sources"), [what, setWhat] = useState<"keep" | "delete">("keep"), [busy, setBusy] = useState(false), [problem, setProblem] = useState<SourceProblem | null>(null);
+  const name = source.provider.name, syncing = source.sync.state === "syncing";
+  async function go() {
+    setBusy(true); setProblem(null);
+    const answer = await server.end(source.id, what === "delete");
+    if (answer.ok) return onEnded(answer.value.sources, answer.value.stillThere);
+    setBusy(false); setProblem(answer.problem);
+  }
+  return (
+    <Dialog title={t("endQuestion", { name })} closeLabel={t("close")} onClose={onClose} footer={<><Button onClick={onClose}>{t("cancel")}</Button><Button variant="danger" busy={busy} disabled={what === "delete" && syncing} onClick={() => void go()}>{t(what === "delete" ? "endDelete" : "end")}</Button></>}>
+      <div className="grid gap-4">
+        {problem && <Notice tone="danger">{t(`problems.${problem}`)}</Notice>}
+        {source.dataset ? <ChoiceCards aria-label={t("endWhat")} value={what} onChange={setWhat} options={[{ value: "keep", label: t("keep"), note: t("keepNote") }, { value: "delete", label: t("deleteToo"), note: t("deleteTooNote", { name: source.dataset.name }) }]} /> : <p className="text-body">{t("endNote")}</p>}
+        {what === "delete" && syncing && <Notice tone="warning">{t("problems.syncing")}</Notice>}
+      </div>
+    </Dialog>
+  );
+}

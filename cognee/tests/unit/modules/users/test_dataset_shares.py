@@ -66,7 +66,7 @@ def shared(client):
     account = _system_account(client, world)
 
     async def _share():
-        dataset = await create_authorized_dataset(f"notes {uuid4()}", world.owner)
+        dataset = await create_authorized_dataset(f"notes-{uuid4()}", world.owner)
         await _give(world.owner, world.admin.id, dataset.id, "read")
         await _give(world.owner, account["id"], dataset.id, "read")
         await _give(world.owner, world.member.id, dataset.id, *ALL)
@@ -246,7 +246,7 @@ def test_of_several_datasets_none_is_taken_when_one_is_the_persons_own(client, s
     world = shared.world
 
     async def _own():
-        own = await create_authorized_dataset(f"own {uuid4()}", shared.sharer)
+        own = await create_authorized_dataset(f"own-{uuid4()}", shared.sharer)
         await _give(shared.sharer, world.owner.id, own.id, *ALL)
         return own.id
 

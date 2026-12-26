@@ -1,5 +1,5 @@
 import { Badge, Button, cn, Dialog, Input, Loading, Notice, SearchInput, Select, Textarea } from "@cognee-ui/core";
-import { ExternalLink, FileText, Plus, Trash2 } from "lucide-react";
+import { FileText, Plus, Trash2 } from "lucide-react";
 import { useEffect, useId, useRef, useState, type DragEvent, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { useAnswer, useApp } from "../shell/context";
@@ -132,18 +132,6 @@ export function DeleteDialog({ title, children, go, onGone, onClose }: { title: 
   );
 }
 
-function ReadDialog({ dataset, document, server, onClose }: { dataset: Dataset; document: StoredDocument; server: DatasetWorkServer; onClose: () => void }) {
-  const t = useTranslations("work");
-  const { answer, retry } = useAnswer(() => server.read(dataset.id, document.id), document.id);
-  return (
-    <Dialog title={document.name} closeLabel={t("close")} onClose={onClose}
-      footer={<>{answer?.ok && <a href={answer.value.address} download className="mr-auto inline-flex min-h-11 items-center gap-2 text-control font-semibold text-primary"><ExternalLink aria-hidden className="size-4" />{t("getFile")}</a>}<Button onClick={onClose}>{t("close")}</Button></>}>
-      {!answer ? <Loading>{t("loading")}</Loading> : !answer.ok ? <Notice tone="danger" action={<Button onClick={retry}>{t("retry")}</Button>}>{t(`problems.${answer.problem}`, { most: "", kinds: "" })}</Notice>
-        : answer.value.text === null ? <p className="text-body text-muted">{t("notText")}</p> : <p className="whitespace-pre-wrap break-words text-body">{answer.value.text}</p>}
-    </Dialog>
-  );
-}
-
 export function useSize() {
   const format = useFormatter();
   return (bytes: number) => bytes < 1_000_000 ? format.number(Math.max(1, Math.round(bytes / 1000)), { style: "unit", unit: "kilobyte" }) : format.number(bytes / 1_000_000, { style: "unit", unit: "megabyte", maximumFractionDigits: 1 });
@@ -152,9 +140,9 @@ export function useSize() {
 /** The documents, found by name and read page by page. `columns` has the room for a table. */
 export function Documents({ columns, buttons, over, ...work }: WorkProps & { columns?: boolean; buttons: ReactNode; over: boolean }) {
   const { dataset, server, contents, onChanged } = work;
-  const t = useTranslations("work"), ago = useAgo(), size = useSize(), { busy, problem, setProblem, run } = useWork();
+  const t = useTranslations("work"), { Link } = useApp(), ago = useAgo(), size = useSize(), { busy, problem, setProblem, run } = useWork();
   const [find, setFind] = useState(""), [found, setFound] = useState<DocumentPage | null>(null);
-  const [reading, setReading] = useState<StoredDocument | null>(null), [deleting, setDeleting] = useState<StoredDocument | null>(null);
+  const [deleting, setDeleting] = useState<StoredDocument | null>(null);
   const asked = useRef(0);
   const { documents, hasMore } = found ?? contents;
   const { total, state } = contents.build, Title = columns ? "h2" : "h3";
@@ -181,14 +169,14 @@ export function Documents({ columns, buttons, over, ...work }: WorkProps & { col
             <ul aria-label={t("documents")} className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
               {documents.map((one) => (
                 <li key={one.id} className="flex items-center gap-1 pr-1">
-                  <button type="button" onClick={() => setReading(one)} className={cn("flex min-h-11 min-w-0 flex-1 cursor-pointer gap-3 rounded-control px-3 py-2.5 text-left", columns && "lg:items-center")}>
+                  <Link href={`/datasets/${dataset.id}/documents/${one.id}`} className={cn("flex min-h-11 min-w-0 flex-1 gap-3 rounded-control px-3 py-2.5", columns && "lg:items-center")}>
                     <FileText aria-hidden className="mt-0.5 size-4 shrink-0 text-muted" />
                     <span className={cn("min-w-0 flex-1", columns && "lg:flex lg:items-center lg:gap-4")}>
                       <span className={cn("block break-words text-control font-medium", columns && "lg:flex-1")}>{one.name}</span>
                       <span className={cn("block text-caption text-muted", columns && "lg:w-56 lg:shrink-0")}>{[one.kind !== "file" && t(`kinds.${one.kind}`), one.bytes !== null && size(one.bytes), ago(one.addedAt)].filter(Boolean).join(" · ")}</span>
                     </span>
                     {!one.ready && <span className="shrink-0"><Badge tone={state === "building" ? "warning" : "danger"}>{t(state === "building" ? "waits" : "notIn")}</Badge></span>}
-                  </button>
+                  </Link>
                   {mayEdit(dataset) && dataset.level === "editAndDelete" && <Button variant="ghost" size="icon" aria-label={t("deleteNamed", { name: one.name })} onClick={() => setDeleting(one)}><Trash2 aria-hidden className="size-4" /></Button>}
                 </li>
               ))}
@@ -197,7 +185,6 @@ export function Documents({ columns, buttons, over, ...work }: WorkProps & { col
           {hasMore && <Button className="justify-self-center" busy={busy} onClick={more}>{t("more")}</Button>}
         </>
       )}
-      {reading && <ReadDialog dataset={dataset} document={reading} server={server} onClose={() => setReading(null)} />}
       {deleting && <DeleteDialog title={t("deleteQuestion", { name: deleting.name })} go={() => server.removeDocument(dataset.id, deleting.id)} onGone={(value) => { setDeleting(null); setFind(""); onChanged(value as Contents); }} onClose={() => setDeleting(null)}><p className="text-body">{t("deleteDocumentNote")}</p></DeleteDialog>}
     </section>
   );

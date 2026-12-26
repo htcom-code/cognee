@@ -210,6 +210,13 @@ def test_a_read_only_member_is_refused_on_every_other_route(client, team):
     assert let_through == {}
 
 
+def test_a_read_only_member_changes_their_own_password(client, team):
+    _limit(client, team, team.owner, team.member, access="read")
+    change = {"current_password": "secret", "password": "a longer one than before"}
+    response = _as(client, team.member).put("/api/v1/auth/password", json=change)
+    assert response.status_code == 200, response.text
+
+
 def test_mcp_scope_narrows_only_requests_of_the_mcp_server(client, team):
     _limit(client, team, team.owner, team.member, mcp_scope="read")
     as_member = _as(client, team.member)

@@ -51,6 +51,7 @@ from cognee.api.v1.health.routers import get_health_router
 from cognee.api.v1.improve.routers import get_improve_router
 from cognee.api.v1.integrations.routers import get_integrations_router
 from cognee.api.v1.llm.routers import get_llm_router
+from cognee.api.v1.login_settings.get_login_settings_router import get_login_settings_router
 from cognee.api.v1.memify.routers import get_memify_router
 from cognee.api.v1.notifications.routers import get_mail_router, get_notifications_router
 from cognee.api.v1.omp.routers import get_omp_router
@@ -63,6 +64,7 @@ from cognee.api.v1.permissions.routers import (
 from cognee.api.v1.proposals.routers import get_proposals_router
 from cognee.api.v1.provenance.routers import get_provenance_router
 from cognee.api.v1.recall.routers import get_recall_router
+from cognee.api.v1.records import get_records_router
 from cognee.api.v1.remember.routers import get_remember_router
 from cognee.api.v1.responses.routers import get_responses_router
 from cognee.api.v1.search.routers import get_search_router
@@ -75,6 +77,7 @@ from cognee.api.v1.update.routers import get_update_router
 from cognee.api.v1.users.routers import (
     get_auth_router,
     get_configuration_router,
+    get_password_accounts_router,
     get_register_router,
     get_reset_password_router,
     get_user_id_by_email_router,
@@ -159,6 +162,7 @@ async def lifespan(app: FastAPI):
         await get_default_user()
         await set_default_user_password_if_unset()
     report_default_user_login_posture()
+    from cognee.modules.call_log.keeping import keeping_service
     from cognee.modules.cognify.recovery import pipeline_recovery_service
     from cognee.modules.notifications.worker import notification_service
     from cognee.modules.users.authentication.get_auth_secret import resolve_auth_secrets
@@ -179,14 +183,17 @@ async def lifespan(app: FastAPI):
     from cognee.modules.users.authentication.provider_login import get_provider_login_config
 
     get_mcp_login_config()
-    provider_login_config = get_provider_login_config()
+    provider_login_config = await get_provider_login_config()
     # Before the login team, whose owner's account must not pass for the oldest one in use.
     from cognee.modules.users.approval.startup import (
         prepare_account_approval,
         report_datasets_without_team,
     )
+    from cognee.modules.users.authentication.login_settings import sign_up_is_open
 
-    await prepare_account_approval(can_log_in=provider_login_config is not None)
+    await prepare_account_approval(
+        can_log_in=provider_login_config is not None or await sign_up_is_open()
+    )
     if provider_login_config is not None:
         from cognee.modules.users.tenants.methods import ensure_login_team
 
@@ -228,7 +235,7 @@ async def lifespan(app: FastAPI):
     # Emit a clear startup message for docker logs
     logger.info("Backend server has started")
 
-    async with pipeline_recovery_service(), notification_service():
+    async with pipeline_recovery_service(), notification_service(), keeping_service():
         yield
 
     # Let in-flight background work (background remember runs, the session
@@ -475,6 +482,7 @@ async def exception_handler(request: Request, exc: CogneeApiError) -> JSONRespon
 
 
 app.include_router(get_auth_router(), prefix="/api/v1/auth", tags=["auth"])
+app.include_router(get_password_accounts_router(), prefix="/api/v1/auth", tags=["auth"])
 
 app.include_router(
     get_register_router(),
@@ -509,6 +517,11 @@ app.include_router(get_connections_router(), prefix="/api/v1/connections", tags=
 app.include_router(
     get_notifications_router(), prefix="/api/v1/notifications", tags=["notifications"]
 )
+
+app.include_router(
+    get_login_settings_router(), prefix="/api/v1/login-settings", tags=["login settings"]
+)
+app.include_router(get_records_router(), prefix="/api/v1/records", tags=["records"])
 
 app.include_router(get_mail_router(), prefix="/api/v1/mail", tags=["notifications"])
 

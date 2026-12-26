@@ -4,28 +4,29 @@ import { useFormatter, useTranslations } from "use-intl";
 import { useAnswer } from "../shell/context";
 import { useAgo } from "../shell/time";
 import { Paged, usePages, useSettled } from "./parts";
-import type { Keep, Keeping, LogLevel, LogLine, LogServer, Page, RecordsProblem } from "./types";
+import { isCallId, type Keep, type Keeping, type LogLevel, type LogLine, type LogServer, type Page, type RecordsProblem } from "./types";
 
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
 export function ServerLog({ server, look }: { server: LogServer; look: string }) {
   const t = useTranslations("records"), format = useFormatter();
   const [day, setDay] = useState(today), [level, setLevel] = useState<LogLevel>("info"), [text, setText] = useState(look);
-  const wanted = useSettled(text);
-  const pages = usePages<LogLine, Page<LogLine>>((after) => server.lines({ day, level, text: wanted, after }), `${day} ${level} ${wanted}`);
+  const wanted = useSettled(text).trim(), byCall = isCallId(wanted);
+  const pages = usePages<LogLine, Page<LogLine>>((after) => server.lines({ day, level, text: wanted, after }), `${byCall ? "" : day} ${level} ${wanted}`);
   return (
     <div className="grid gap-4">
       <p className="max-w-prose text-control text-muted">{t("logNote")}</p>
       <div className="flex flex-wrap gap-2">
-        <Input type="date" aria-label={t("day")} className="w-44" max={today()} value={day} onChange={(event) => { if (event.target.value) setDay(event.target.value); }} />
+        {!byCall && <Input type="date" aria-label={t("day")} className="w-44" max={today()} value={day} onChange={(event) => { if (event.target.value) setDay(event.target.value); }} />}
         <Select aria-label={t("level")} value={level} onChange={setLevel} options={(["error", "warning", "info", "debug"] as const).map((value) => ({ value, label: t(`atLeast.${value}`) }))} />
         <SearchInput aria-label={t("logText")} placeholder={t("logText")} className="min-w-0 flex-1 basis-56" value={text} onChange={(event) => setText(event.target.value)} />
       </div>
-      <Paged pages={pages} empty={t("noLines")}>
+      <p role="status" className="text-control text-muted empty:hidden">{byCall && t("allDays")}</p>
+      <Paged pages={pages} empty={t(byCall ? "noCallLines" : "noLines")}>
         <ol aria-label={t("tabs.log")} className="divide-y divide-line rounded-card border border-line bg-surface">
           {pages.rows.map((line) => (
             <li key={line.id} className="grid gap-1 px-4 py-2.5">
-              <p className="flex flex-wrap items-center gap-2 text-caption text-muted"><time dateTime={line.at}>{format.dateTime(new Date(line.at), { timeStyle: "medium" })}</time><Badge tone={line.level === "error" ? "danger" : line.level === "warning" ? "warning" : "plain"}>{t(`levels.${line.level}`)}</Badge><span className="min-w-0 break-all">{line.source}</span></p>
+              <p className="flex flex-wrap items-center gap-2 text-caption text-muted"><time dateTime={line.at}>{format.dateTime(new Date(line.at), byCall ? { dateStyle: "medium", timeStyle: "medium" } : { timeStyle: "medium" })}</time><Badge tone={line.level === "error" ? "danger" : line.level === "warning" ? "warning" : "plain"}>{t(`levels.${line.level}`)}</Badge><span className="min-w-0 break-all">{line.source}</span></p>
               <p className="whitespace-pre-wrap break-words font-mono text-caption">{line.text}</p>
               {line.cut && <p className="text-caption text-muted">{t("cut")}</p>}
             </li>

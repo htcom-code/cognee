@@ -1,9 +1,10 @@
 import { Badge, Button, Checkbox, Dialog, Input, Loading, Notice, Select } from "@cognee-ui/core";
 import { ArrowLeft, Plus } from "lucide-react";
-import { useEffect, useState, type ComponentType } from "react";
+import { useState, type ComponentType } from "react";
 import { useTranslations } from "use-intl";
 import { Field } from "../connections/parts";
 import { useAnswer, useApp } from "../shell/context";
+import { useAskBeforeLeaving } from "../shell/leaving";
 import { emptyType, faultsOf, MethodTrouble, useAsk, type TypesProps } from "./parts";
 import { TypesInWords } from "./TypesInWords";
 import type { EntityType, GraphModel, MethodsServer } from "./types";
@@ -33,12 +34,7 @@ function Editor({ saved: first, server, Types }: { saved: GraphModel | null; ser
   const [open, setOpen] = useState<string | null>(null), [tried, setTried] = useState(false), [proposing, setProposing] = useState(false), [done, setDone] = useState(false);
   const faults = faultsOf(types), changed = name.trim() !== (saved?.name ?? "") || types !== (saved?.types ?? types) || (!saved && types.length > 0);
   const users = saved?.datasets ?? [];
-  useEffect(() => {
-    if (!changed) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    addEventListener("beforeunload", warn);
-    return () => removeEventListener("beforeunload", warn);
-  }, [changed]);
+  const asking = useAskBeforeLeaving(changed);
   const change = (next: EntityType[]) => { setTypes(next); setDone(false); };
   function save() {
     setTried(true);
@@ -64,6 +60,7 @@ function Editor({ saved: first, server, Types }: { saved: GraphModel | null; ser
         {types.length > 0 ? <Types types={types} onChange={change} faults={faults} tried={tried} open={open} setOpen={setOpen} />
           : <div className="rounded-card border border-dashed border-line-strong px-6 py-10 text-center"><p className="text-body font-semibold">{t("noTypes")}</p><p className="mx-auto mt-1 max-w-md text-control text-muted">{t("noTypesNote")}</p></div>}
       </section>
+      {asking}
       {proposing && <Propose server={server} replaces={types.length > 0} onClose={() => setProposing(false)} onTypes={(next) => { change(next); setOpen(null); setProposing(false); }} />}
     </>
   );

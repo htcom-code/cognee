@@ -24,5 +24,9 @@ export interface DatasetsServer {
   /** @pending `mayCreate` and the team: whether the person may create a dataset where they work now. */
   list(): Promise<DatasetsAnswer<{ datasets: Dataset[]; mayCreate: boolean }>>;
   /** Answers with the dataset as it was saved, its name included. */
+  /** The name has no spaces and dots any more, see `datasetName`. */
   create(name: string): Promise<DatasetsAnswer<Dataset>>;
 }
+
+/** The server takes a name with a space or a dot, and then refuses to build a graph for it. So they never get there. */
+export const datasetName = (typed: string) => typed.trim().replace(/[\s.]+/g, "_").replace(/^_+$/, "");

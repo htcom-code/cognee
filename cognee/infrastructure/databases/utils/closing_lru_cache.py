@@ -66,7 +66,15 @@ handles, the dataset queue, and the delete flows rely on::
    holder keeps the unlinked inodes and its eventual close writes to
    nowhere), which is acceptable for a dataset being deleted.
 
-7. Failure policy. Expected events — bounded-wait timeouts, close tasks
+7. Garbage collection. A proxy that is part of a reference cycle is finalized by
+   the cyclic garbage collector, which runs between any two bytecodes: also
+   while its thread holds a lock that a close needs, such as the global one of
+   ``concurrent.futures`` inside ``submit``. Closing there waits for itself, for
+   good. So a finalizer that the collector runs only hands the entry on, without
+   taking a lock: to the thread's event loop, or else to a thread kept for that
+   (``_after_collection``).
+
+8. Failure policy. Expected events — bounded-wait timeouts, close tasks
    cancelled at event loop teardown, thread-pool rejection at interpreter
    shutdown — are handled with an explicit reason (timeouts log a WARNING:
    operational, worth watching). Broken invariants — a registry future
@@ -85,9 +93,12 @@ handles, the dataset queue, and the delete flows rely on::
 
 import asyncio
 import concurrent.futures
+import gc
 import hashlib
 import inspect
 import logging
+import queue
+import threading
 import time
 import weakref
 from collections import OrderedDict
@@ -318,6 +329,59 @@ def _start_close(value) -> concurrent.futures.Future | None:
     return cf
 
 
+# The thread the cyclic garbage collector is running on, or None.
+_collecting_thread: int | None = None
+
+# Entries whose last proxy was collected where no event loop runs. ``SimpleQueue.put``
+# may be called from a finalizer, whatever the thread was doing.
+_COLLECTED: "queue.SimpleQueue[_LeasedCacheEntry]" = queue.SimpleQueue()
+_collected_closer: threading.Thread | None = None
+_collected_closer_lock = Lock()
+
+
+def _note_collection(phase: str, _info: dict) -> None:
+    global _collecting_thread
+    _collecting_thread = threading.get_ident() if phase == "start" else None
+
+
+gc.callbacks.append(_note_collection)
+
+
+def _close_collected() -> None:
+    while True:
+        entry = _COLLECTED.get()
+        try:
+            entry.proxy_released()
+        except Exception:
+            logger.exception("Failed to close a value whose last proxy was garbage collected")
+        # Do not keep the value alive until the next one comes.
+        del entry
+
+
+def _ensure_collected_closer() -> None:
+    """Start the thread for ``_COLLECTED``. A finalizer cannot: starting one takes locks.
+
+    Not alive after a fork either, where the child starts its own.
+    """
+    global _collected_closer
+    if _collected_closer is not None and _collected_closer.is_alive():
+        return
+    with _collected_closer_lock:
+        if _collected_closer is None or not _collected_closer.is_alive():
+            _collected_closer = threading.Thread(
+                target=_close_collected, name="closing-lru-collected", daemon=True
+            )
+            _collected_closer.start()
+
+
+def _after_collection(entry: "_LeasedCacheEntry") -> None:
+    """Release the proxy of ``entry`` once the garbage collector is done. Takes no lock."""
+    try:
+        asyncio.get_running_loop().call_soon(entry.proxy_released)
+    except RuntimeError:
+        _COLLECTED.put(entry)
+
+
 class _LeasedCacheEntry:
     """Own one cached value and close it after cache + returned proxy are gone."""
 
@@ -357,6 +421,13 @@ class _LeasedCacheEntry:
             if self.proxy is None:
                 self.proxy = _LeasedValueProxy(self)
             return self.proxy
+
+    def proxy_finalized(self):
+        """The finalizer of the proxy: see "Garbage collection" in the module's docstring."""
+        if _collecting_thread == threading.get_ident():
+            _after_collection(self)
+        else:
+            self.proxy_released()
 
     def proxy_released(self):
         value_to_close = None
@@ -402,8 +473,9 @@ class _LeasedValueProxy:
     __slots__ = ("__weakref__", "_entry", "_finalizer")
 
     def __init__(self, entry: _LeasedCacheEntry):
+        _ensure_collected_closer()
         object.__setattr__(self, "_entry", entry)
-        object.__setattr__(self, "_finalizer", weakref.finalize(self, entry.proxy_released))
+        object.__setattr__(self, "_finalizer", weakref.finalize(self, entry.proxy_finalized))
 
     @property
     def __class__(self):
