@@ -53,4 +53,5 @@ export interface SourcesServer {
 }
 
 export const SYNC_EVERY = [15, 30, 60, 120, 240, 480, 1440];
-export interface Returned { provider: string; outcome: "refused" | "failed" }
+/** `refused`: the person said no there. `taken`: somebody else has connected this account here, so that trying again does not help. */
+export interface Returned { provider: string; outcome: "refused" | "taken" | "failed" }

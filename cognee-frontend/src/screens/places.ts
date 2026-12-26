@@ -29,11 +29,11 @@ export function sourcePlace([provider, sourceId, ...more]: string[]): string | n
   return sourceId === undefined || more.length > 0 ? undefined : sourceId;
 }
 
-/** What the server put into the address after a service did not connect: `?refused=<provider>` or `?failed=<provider>`. */
+/** What the server put into the address after a service did not connect: `?refused=<provider>`, or `?failed=<provider>&reason=<why>`. */
 export function returnedFrom(said: Pick<URLSearchParams, "get">): Returned | null {
   const refused = said.get("refused"), failed = said.get("failed");
   if (refused) return { provider: refused, outcome: "refused" };
-  return failed ? { provider: failed, outcome: "failed" } : null;
+  return failed ? { provider: failed, outcome: said.get("reason") === "error_already_connected" ? "taken" : "failed" } : null;
 }
 
 /** The conversation an address below /sessions names. Undefined when it names nothing, and null for the list. */

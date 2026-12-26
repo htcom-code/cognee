@@ -2028,6 +2028,7 @@
     "missing": "These cannot be connected, as the server has no app registered for them: {names}. Only administrators see this.",
     "returned": {
       "refused": "{name} was not connected, as you cancelled. Nothing was changed.",
+      "taken": "Somebody else has already connected this {name} account. Nothing was changed.",
       "failed": "{name} could not be connected. Try again."
     },
     "states": {

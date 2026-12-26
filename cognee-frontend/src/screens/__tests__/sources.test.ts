@@ -99,5 +99,6 @@ it("reads the address", () => {
   expect([sourcePlace([]), sourcePlace(["slack", "s1"]), sourcePlace(["slack"]), sourcePlace(["slack", "s1", "x"])]).toEqual([null, "s1", undefined, undefined]);
   expect(returnedFrom(new URLSearchParams("refused=slack"))).toEqual({ provider: "slack", outcome: "refused" });
   expect(returnedFrom(new URLSearchParams("failed=gmail&reason=error_exchange_failed"))).toEqual({ provider: "gmail", outcome: "failed" });
+  expect(returnedFrom(new URLSearchParams("failed=slack&reason=error_already_connected"))).toEqual({ provider: "slack", outcome: "taken" });
   expect(returnedFrom(new URLSearchParams())).toBeNull();
 });
