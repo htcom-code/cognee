@@ -11,7 +11,8 @@ from typing import NamedTuple
 from cognee.shared.logging_utils import PlainFileHandler, resolve_logs_dir
 
 _HEAD = re.compile(r"(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?) \[([A-Z]+) *\] ")
-_TAIL = re.compile(r"(?: call=([0-9a-f-]{36}))? \[([\w.\-]+)\]$", re.MULTILINE)
+# Some loggers are named like a call, such as "run_tasks(tasks: [Task], data)".
+_TAIL = re.compile(r"(?: call=([0-9a-f-]{36}))? \[([\w.\-]+(?:\(.*\))?)\]$", re.MULTILINE)
 
 
 class Entry(NamedTuple):

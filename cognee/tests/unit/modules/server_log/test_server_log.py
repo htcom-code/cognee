@@ -70,6 +70,15 @@ def test_a_traceback_belongs_to_its_entry(handler):
     assert row["source"] == "some.part"
 
 
+@pytest.mark.parametrize("name", ["run_tasks_with_telemetry()", "run_tasks(tasks: [Task], data)"])
+def test_a_logger_named_like_a_call(handler, name):
+    token = current_call_id.set(CALL)
+    handler._write_entry("INFO", "done", name)
+    current_call_id.reset(token)
+    [row] = _read(text=CALL)["rows"]
+    assert (row["text"], row["source"]) == ("done", name)
+
+
 def test_reading_on(handler):
     for number in range(5):
         _write(handler, logging.INFO, str(number))
