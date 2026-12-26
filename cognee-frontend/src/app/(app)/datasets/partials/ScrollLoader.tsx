@@ -46,7 +46,7 @@ export default function ScrollLoader({
   noun?: "documents" | "files";
   compact?: boolean;
 }): ReactElement | null {
-  const t = useTranslations("datasets.list");
+  const t = useTranslations("datasets.paging");
   const noun = t(nounKey);
   const sentinel = useRef<HTMLDivElement | null>(null);
 

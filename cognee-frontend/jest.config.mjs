@@ -19,6 +19,9 @@ const config = {
   // them here. Without this, every "@/..." import fails to resolve.
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",
+    "^@cognee-ui/screens/messages/(.*)$": "<rootDir>/design/screens/src/messages/$1",
+    "^@cognee-ui/screens$": "<rootDir>/design/screens/src/index.ts",
+    "^@cognee-ui/core$": "<rootDir>/design/ui-core/src/index.ts",
   },
   setupFilesAfterEnv: ["<rootDir>/jest.setup.ts"],
   // Mocks carry their call counts between tests otherwise, so a suite that

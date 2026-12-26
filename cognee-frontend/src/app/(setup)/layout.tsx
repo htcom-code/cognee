@@ -1,6 +1,11 @@
 import { ConsentedSessionReplay, IdentifyUser } from "@/modules/analytics";
 import isCloudEnvironment from "@/utils/isCloudEnvironment";
 import type { ReactNode } from "react";
+import OlderPages from "@/ui/layout/OlderPages";
+
+// The backend's address is read when a page is asked for, not when the image is built.
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Cognee", description: "Build AI memory with knowledge graphs." };
 
 // IdentifyUser is mounted here as well as in (app), because this group is where
 // a brand-new account actually lands: the (app) layout sends anyone with
@@ -16,10 +21,10 @@ import type { ReactNode } from "react";
 // flag is what makes the second mount a no-op.
 export default function SetupLayout({ children }: { children: ReactNode }) {
   return (
-    <>
+    <OlderPages>
       {isCloudEnvironment() && <IdentifyUser />}
       {isCloudEnvironment() && <ConsentedSessionReplay />}
       {children}
-    </>
+    </OlderPages>
   );
 }

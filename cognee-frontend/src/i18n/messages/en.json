@@ -874,7 +874,7 @@
     "dragOrBrowse": "Drag & drop files here, or <browse>browse</browse>",
     "deleteFile": "Delete file",
     "showingDocuments": "Showing {shown} of {total} documents",
-    "list": {
+    "paging": {
       "documents": "documents",
       "files": "files",
       "loadingMore": "Loading more…",

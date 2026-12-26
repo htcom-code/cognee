@@ -1,6 +1,5 @@
-import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import "./globals.css";
+import "@/app/globals.css";
 import "tailwindcss";
 import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
@@ -23,17 +22,8 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-// RuntimeConfigScript below reads COGNEE_BACKEND_URL at render time. Without
-// this, the pages that Next can prerender would bake the value in at build
-// time and ignore whatever the container was started with.
-export const dynamic = "force-dynamic";
-
-export const metadata: Metadata = {
-  title: "Cognee",
-  description: "Build AI memory with knowledge graphs.",
-};
-
-export default async function RootLayout({
+/** The document around the pages that are not among the screens of the design system yet. */
+export default async function OlderPages({
   children,
 }: Readonly<{
   children: React.ReactNode;

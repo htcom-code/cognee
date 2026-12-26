@@ -1,0 +1,6 @@
+/* The new screens have a stylesheet of their own, with the names of the design system only.
+   The older pages have another root layout, so the two are never on one page. */
+@import "tailwindcss" source(none);
+@import "../../../design/ui-core/src/styles.css";
+@source "../../../design";
+@source "../../screens";
