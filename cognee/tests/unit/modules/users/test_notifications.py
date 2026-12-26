@@ -82,11 +82,13 @@ async def _empty():
 
 
 @pytest.fixture
-def client():
+def client(monkeypatch):
     from fastapi.testclient import TestClient
 
     from cognee.api.client import app
 
+    # The tests send by themselves: the service of the server would take mails away from them.
+    monkeypatch.setattr(worker, "_run", asyncio.Event().wait)
     with TestClient(app, raise_server_exceptions=False) as test_client:
         test_client.portal.call(_empty)
         yield test_client
@@ -123,7 +125,9 @@ def mailbox():
                     say_("354 go")
                     data = b""
                     while not data.endswith(b"\r\n.\r\n"):
-                        data += self.rfile.readline()
+                        if not (line := self.rfile.readline()):
+                            return  # The sender went away in the middle of a mail.
+                        data += line
                     box.mails.append((to, message_from_bytes(data[:-5], policy=policy.default)))
                     say_("250 ok")
                 elif command == "QUIT":

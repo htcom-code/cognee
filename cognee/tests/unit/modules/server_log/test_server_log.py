@@ -1,6 +1,8 @@
 """The log files of the server: read entry by entry, without contents, and deleted by age."""
 
 import logging
+import os
+import time
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -127,6 +129,9 @@ def test_what_was_cut_is_not_found(handler):
 def test_deleting_by_age(handler, tmp_path):
     _put(tmp_path / "old.log", 9, 8)
     _put(tmp_path / "mixed.log", 9, 1)
+    # The file in use is the newer one, also when the clock of the disk is a coarse one.
+    earlier = time.time() - 60
+    os.utime(tmp_path / "mixed.log", (earlier, earlier))
     _write(handler, logging.INFO, "now")
     before = datetime.now(timezone.utc) - timedelta(days=5)
     assert len(files.list_days_before(before)) == 2
