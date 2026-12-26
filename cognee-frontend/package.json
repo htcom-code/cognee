@@ -7,9 +7,11 @@
   },
   "scripts": {
     "dev": "NEXT_TELEMETRY_DISABLED=1 next dev --turbopack",
+    "prebuild": "node scripts/design.mjs check",
     "build": "NEXT_TELEMETRY_DISABLED=1 next build",
     "start": "NEXT_TELEMETRY_DISABLED=1 next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "design": "node scripts/design.mjs"
   },
   "dependencies": {
     "@mantine/core": "^8.3.13",
@@ -21,6 +23,7 @@
     "@tanstack/react-query": "^5.101.2",
     "@types/d3": "^7.4.3",
     "classnames": "^2.5.1",
+    "clsx": "2.1.1",
     "culori": "^4.0.2",
     "d3": "^7.9.0",
     "d3-force-3d": "^3.0.6",
@@ -28,20 +31,24 @@
     "embla-carousel-fade": "^8.6.0",
     "embla-carousel-react": "^8.6.0",
     "jose": "^6.0.11",
+    "lucide-react": "1.95.0",
     "mantine-form-valibot-resolver": "^3.0.1",
     "next": "16.3.8",
     "next-intl": "^4.17.5",
-    "react": "^19.1.2",
-    "react-dom": "^19.1.2",
+    "radix-ui": "1.9.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
     "react-error-boundary": "^6.0.0",
     "react-force-graph-2d": "^1.29.0",
     "react-markdown": "^10.1.0",
+    "tailwind-merge": "3.7.3",
+    "use-intl": "4.16.2",
     "uuid": "^11.1.0",
     "valibot": "^1.2.0"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
-    "@tailwindcss/postcss": "^4.1.18",
+    "@tailwindcss/postcss": "4.3.5",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@types/culori": "^4.0.1",
@@ -59,7 +66,7 @@
     "postcss-import": "^16.1.1",
     "postcss-preset-mantine": "^1.18.0",
     "postcss-simple-vars": "^7.0.1",
-    "tailwindcss": "^4.0.0",
+    "tailwindcss": "4.3.5",
     "ts-jest": "^29.4.6",
     "ts-node": "^10.9.2",
     "typescript": "^5"

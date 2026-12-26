@@ -874,7 +874,7 @@
     "dragOrBrowse": "파일을 여기로 끌어다 놓거나 <browse>찾아보세요</browse>",
     "deleteFile": "파일 삭제",
     "showingDocuments": "문서 {total}개 중 {shown}개 표시",
-    "list": {
+    "paging": {
       "documents": "문서",
       "files": "파일",
       "loadingMore": "더 불러오는 중…",

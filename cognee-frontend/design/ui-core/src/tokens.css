@@ -1,0 +1,76 @@
+/* The values behind the names: a map, petrol blue on pale water, round and calm. */
+:root {
+  --ui-background: #eaf1f4;
+  --ui-surface: #ffffff;
+  --ui-sunken: #dde8ed;
+  --ui-foreground: #0d2430;
+  --ui-muted: #486070;
+  --ui-line: #c9d8df;
+  --ui-line-strong: #6d8593;
+  --ui-primary: #0a6482;
+  --ui-on-primary: #ffffff;
+  --ui-selected: #cde6ef;
+  --ui-on-selected: #07384a;
+  --ui-focus: #0a6482;
+  --ui-danger: #b0243c;
+  --ui-on-danger: #ffffff;
+  --ui-danger-soft: #fbe5e8;
+  --ui-success: #166a4c;
+  --ui-success-soft: #d9f0e6;
+  --ui-warning: #7d4c00;
+  --ui-warning-soft: #fbecd3;
+  --ui-nav: #dae7ed;
+  --ui-on-nav: #0d2430;
+  --ui-nav-muted: #3f5868;
+  --ui-nav-active: #ffffff;
+  --ui-on-nav-active: #0a4c63;
+  --ui-person: #0a6482;
+  --ui-agent: #b0452c;
+  --ui-system: #5b51a3;
+  --ui-on-kind: #ffffff;
+  --ui-overlay: rgb(0 0 0 / 0.45);
+  --ui-font-sans: "SUIT Variable", system-ui, sans-serif;
+  --ui-font-heading: var(--ui-font-sans);
+  --ui-font-mono: var(--ui-font-sans);
+  --ui-weight-heading: 750;
+  --ui-radius-control: 10px;
+  --ui-radius-card: 14px;
+  --ui-radius-dialog: 18px;
+  --ui-radius-badge: 8px;
+  --ui-shadow-dialog: 0 24px 60px -12px rgb(0 0 0 / 0.35);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --ui-background: #0a1a22;
+  --ui-surface: #112631;
+  --ui-sunken: #1b3441;
+  --ui-foreground: #e3eff4;
+  --ui-muted: #9db4c0;
+  --ui-line: #24404e;
+  --ui-line-strong: #6b8796;
+  --ui-primary: #6cc5e3;
+  --ui-on-primary: #05222d;
+  --ui-selected: #17465a;
+  --ui-on-selected: #dcf3fb;
+  --ui-focus: #6cc5e3;
+  --ui-danger: #ff9aa8;
+  --ui-on-danger: #3d0510;
+  --ui-danger-soft: #47202a;
+  --ui-success: #7fd6b1;
+  --ui-success-soft: #143b2f;
+  --ui-warning: #f0be72;
+  --ui-warning-soft: #3d2e14;
+  --ui-nav: #0d212b;
+  --ui-on-nav: #e3eff4;
+  --ui-nav-muted: #9db4c0;
+  --ui-nav-active: #1b4356;
+  --ui-on-nav-active: #ffffff;
+  --ui-person: #6cc5e3;
+  --ui-agent: #ffa88f;
+  --ui-system: #b9b0f5;
+  --ui-on-kind: #0a1a22;
+  --ui-overlay: rgb(0 0 0 / 0.65);
+  --ui-shadow-dialog: 0 24px 60px -12px rgb(0 0 0 / 0.8);
+  color-scheme: dark;
+}

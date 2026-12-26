@@ -152,6 +152,24 @@ The UI is in English and Korean. The language is the one chosen on the Settings 
 
 To add a language, add its message file and its name in `src/i18n/locale.ts`.
 
+## Screens
+
+`design/` is a copy of the components (`ui-core`) and screens (`screens`) that are made in a design
+repository of their own. **Do not edit it here.** `design.lock.json` names the copied commit and the
+hash of each file. `npm run build` starts with `npm run design check` and fails when a file of the copy
+differs, or when React, Tailwind or another package they need has another version.
+
+To take a newer commit, with a clone of that repository:
+
+```bash
+npm run design pull <path to the clone> [commit]
+```
+
+A screen knows nothing of the server or of Next.js. `src/screens/` connects it: `servers/` turns the
+answers of the backend into the types of a screen, and `ScreensApp.tsx` gives it the account, the
+teams, the theme and the address. The pages are in `src/app/(screens)/`, which has its own root layout
+and stylesheet. The pages not moved yet use Mantine and `src/ui/layout/OlderPages.tsx`.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

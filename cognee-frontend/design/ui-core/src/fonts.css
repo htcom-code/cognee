@@ -1,0 +1,9 @@
+/* SUIT 2.0.5 as its author publishes it, under the SIL Open Font License 1.1 (fonts/LICENSE-SUIT.txt).
+   Its hyphen is long and high, which shows in names like harbor-notes. Without U+2D and U+B7 here, the next font draws these two marks. */
+@font-face {
+  font-family: "SUIT Variable";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./fonts/SUIT-Variable.woff2") format("woff2");
+  unicode-range: U+0-2C, U+2E-B6, U+B8-10FFFF;
+}

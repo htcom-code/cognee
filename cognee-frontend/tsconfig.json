@@ -25,6 +25,15 @@
     "paths": {
       "@/*": [
         "./src/*"
+      ],
+      "@cognee-ui/core": [
+        "./design/ui-core/src/index.ts"
+      ],
+      "@cognee-ui/screens": [
+        "./design/screens/src/index.ts"
+      ],
+      "@cognee-ui/screens/messages/*": [
+        "./design/screens/src/messages/*"
       ]
     }
   },
