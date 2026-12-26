@@ -1,10 +1,7 @@
 """List / fetch dataset-scoped Skill nodes for UI consumption.
 
 Reads the knowledge graph scoped to one dataset and returns Skill nodes with
-their publisher/provenance metadata. Uses the indexed ``get_nodes_by_type``
-lookup (via ``resolve_skills``) and only falls back to a full graph scan when a
-backend does not support it, so a Skills tab listing does not load the entire
-graph per dataset.
+their publisher/provenance metadata.
 """
 
 from typing import Any
@@ -14,9 +11,9 @@ from cognee.context_global_variables import set_database_global_context_variable
 from cognee.modules.engine.models import Skill
 from cognee.modules.tools.resolve_skills import (
     _coerce_skill,
-    _load_skill_nodes,
     find_skill_by_id,
 )
+from cognee.modules.tools.skill_parser import skill_markdown
 from cognee.shared.logging_utils import get_logger
 
 logger = get_logger("list_skills")
@@ -41,6 +38,7 @@ def _skill_to_dict(skill: Skill, *, include_procedure: bool = False) -> dict[str
     }
     if include_procedure:
         data["procedure"] = skill.procedure or ""
+        data["text"] = skill_markdown(skill)
     return data
 
 
@@ -150,14 +148,16 @@ async def _collect_skills(
     dataset: str | UUID | None,
     include_inactive: bool,
 ) -> list[dict[str, Any]]:
-    raw_nodes = await _load_skill_nodes()
+    from cognee.infrastructure.databases.graph import get_graph_engine
+
+    # A graph that cannot be read must not look like one without skills.
+    raw_nodes, _ = await (await get_graph_engine()).get_graph_data()
     dataset_id = _as_uuid(dataset)
 
     skills: list[dict[str, Any]] = []
     seen: set[str] = set()
     for raw in raw_nodes:
-        # The indexed lookup can return adjacent nodes (e.g. the "skills" NodeSet)
-        # that coercion would accept; require the raw node's type to be "Skill".
+        # Coercion would accept other nodes with a name.
         if not _is_skill_node(raw):
             continue
         skill = _coerce_skill(raw)

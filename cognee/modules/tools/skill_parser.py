@@ -56,10 +56,29 @@ def _is_relative_to(path: Path, base_dir: Path) -> bool:
     return path_str == base_str or path_str.startswith(base_prefix)
 
 
-def _parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
+def skill_markdown(skill: Skill) -> str:
+    """The SKILL.md of a stored skill: the lines at its top and its procedure as it is now."""
+    lines = skill.frontmatter
+    if lines is None:
+        known = {
+            "description": skill.description,
+            "allowed-tools": skill.declared_tools,
+            "maintainer": skill.maintainer,
+            "maintainer_url": skill.maintainer_url,
+            "version": skill.skill_version,
+            "tags": skill.tags,
+            "license": skill.license,
+        }
+        known = {key: value for key, value in known.items() if value}
+        lines = yaml.safe_dump(known, allow_unicode=True, sort_keys=False) if known else ""
+    return f"---\n{lines.strip()}\n---\n\n{skill.procedure}" if lines.strip() else skill.procedure
+
+
+def _parse_frontmatter(text: str) -> tuple[dict[str, Any], str, str]:
+    """The values at the top, the lines they were written in, and the rest."""
     match = re.match(r"^---\s*\r?\n(.*?)\r?\n---\s*\r?\n?(.*)", text, re.DOTALL)
     if not match:
-        return {}, text.strip()
+        return {}, "", text.strip()
 
     try:
         frontmatter = yaml.safe_load(match.group(1)) or {}
@@ -70,7 +89,7 @@ def _parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
     if not isinstance(frontmatter, dict):
         frontmatter = {}
 
-    return frontmatter, match.group(2).strip()
+    return frontmatter, match.group(1), match.group(2).strip()
 
 
 def _pop_first(data: dict[str, Any], aliases: tuple[str, ...]) -> Any:
@@ -141,7 +160,7 @@ def parse_skill_file(
     if not raw_text.strip():
         return None
 
-    frontmatter, body = _parse_frontmatter(raw_text)
+    frontmatter, frontmatter_lines, body = _parse_frontmatter(raw_text)
     name = skill_key or _skill_slug(skill_md)
     description = _extract_description(frontmatter, body)
     declared_tools = _extract_tools(frontmatter)
@@ -159,6 +178,7 @@ def parse_skill_file(
         name=name,
         description=description,
         procedure=body,
+        frontmatter=frontmatter_lines,
         declared_tools=declared_tools,
         maintainer=maintainer,
         maintainer_url=maintainer_url,

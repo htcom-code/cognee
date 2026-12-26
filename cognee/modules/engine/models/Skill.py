@@ -11,6 +11,9 @@ class Skill(DataPoint):
     name: Annotated[str, Dedup()]
     description: str = ""
     procedure: str = ""
+    # The lines at the top of its SKILL.md as they were written. None for skills stored before
+    # they were kept, "" for a file without them.
+    frontmatter: str | None = None
     declared_tools: list[str] = Field(default_factory=list)
 
     # Publisher / provenance metadata. Surfaced in the SaaS UI so users can see
