@@ -26,7 +26,7 @@ describe("local sign-out", () => {
 
     renderPage();
 
-    await waitFor(() => expect(navigateTo).toHaveBeenCalledWith("/local-login"));
+    await waitFor(() => expect(navigateTo).toHaveBeenCalledWith("/sign-in"));
     expect(fetchMock.mock.calls).toEqual([
       ["https://ui.example.test:8000/api/v1/auth/logout", { method: "POST", credentials: "include" }],
     ]);
@@ -42,7 +42,7 @@ describe("local sign-out", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     expect(navigateTo).not.toHaveBeenCalled();
     answer();
-    await waitFor(() => expect(navigateTo).toHaveBeenCalledWith("/local-login"));
+    await waitFor(() => expect(navigateTo).toHaveBeenCalledWith("/sign-in"));
   });
 
   it.each([
@@ -63,7 +63,7 @@ describe("local sign-out", () => {
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
 
-    await waitFor(() => expect(navigateTo).toHaveBeenCalledWith("/local-login"));
+    await waitFor(() => expect(navigateTo).toHaveBeenCalledWith("/sign-in"));
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

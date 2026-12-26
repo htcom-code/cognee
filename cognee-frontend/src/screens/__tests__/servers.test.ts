@@ -2,11 +2,13 @@ import localFetch from "@/modules/instances/localFetch";
 import { HttpError } from "@/services/http/errors";
 import { accountsServer } from "../servers/accounts";
 import { connectionsServer, consentServer } from "../servers/connections";
+import { loginSettingsServer } from "../servers/login-settings";
 import { mailServer } from "../servers/mail";
 import { addMembersServer } from "../servers/members";
 import { notifyServer } from "../servers/notifications";
 import { requestsServer } from "../servers/requests";
 import { shareServer } from "../servers/share";
+import { afterSignIn, profileServer, signInServer } from "../servers/sign-in";
 import { startServer } from "../servers/start";
 import { systemAccountsServer } from "../servers/system-accounts";
 import { teamServer } from "../servers/team";
@@ -370,4 +372,53 @@ describe("mail", () => {
     answer({ "POST /v1/mail/test": new HttpError(502, "", "", { code }) });
     expect(await mailServer.test(change)).toEqual({ ok: false, problem });
   });
+});
+
+const OPTIONS = { providers: [{ key: "github", name: "GitHub" }], sign_up: true, needs_approval: true, password_length: 12 };
+
+it("offers the ways in, and goes back to the tool that sent the browser here", async () => {
+  window.history.replaceState({}, "", "/sign-in?login_error=email_not_allowed&mcp_login=client_id%3Da%26state%3Db");
+  answer({ "GET /v1/auth/options": OPTIONS });
+  const loaded = await signInServer.options();
+  expect(loaded).toMatchObject({ ok: true, value: { signUp: true, needsApproval: true, passwordLength: 12, providerProblem: "notAllowed" } });
+  const [provider] = loaded.ok ? loaded.value.providers : [];
+  expect(new URL(provider.href).searchParams.get("mcp_login")).toBe("client_id=a&state=b");
+  expect(afterSignIn()).toMatch(/\/api\/v1\/auth\/mcp-login\?client_id=a&state=b$/);
+
+  window.history.replaceState({}, "", "/sign-in");
+  expect(await signInServer.options()).toMatchObject({ ok: true, value: { providerProblem: null } });
+  expect(afterSignIn()).toBeNull();
+});
+
+it("names what is wrong with a sign-up, a link and a password", async () => {
+  const refused = (status: number, code: string) => new HttpError(status, "", "", { code });
+  answer({
+    "POST /v1/auth/login": 400, "POST /v1/auth/sign-up": refused(502, "mail_fails"), "POST /v1/auth/sign-up/confirm": { ready: false },
+    "POST /v1/auth/password-link/read": refused(410, "link_expired"), "PUT /v1/auth/password": refused(400, "wrong"),
+    "GET /v1/account": { email: "mina@example.com", has_password: false }, "GET /v1/auth/options": OPTIONS,
+  });
+  expect(await signInServer.signIn("mina@example.com", "a")).toEqual({ ok: false, problem: "wrong" });
+  expect(await signInServer.signUp("mina@example.com", "a")).toEqual({ ok: false, problem: "mailFails" });
+  expect(await signInServer.confirm("t")).toEqual({ ok: true, value: "waits" });
+  expect(await signInServer.resetFor("t")).toEqual({ ok: false, problem: "linkExpired" });
+  expect(await profileServer.changePassword("a", "b")).toEqual({ ok: false, problem: "wrong" });
+  expect(await profileServer.profile()).toEqual({ ok: true, value: { email: "mina@example.com", hasPassword: false, passwordLength: 12 } });
+});
+
+it("reads the login settings, and says why one was not saved", async () => {
+  const client = { value: "an-id", source: "saved", variable: "LOGIN_GITHUB_CLIENT_ID" };
+  const settings = {
+    callback: "https://api.example.com/callback", needs_approval: true, allowed: { value: [], source: "none", variable: "LOGIN_ALLOWED_EMAILS" },
+    providers: [{ id: "github", name: "GitHub", on: true, client_id: client, secret: { is_set: true, source: "saved", variable: "S" }, organization: null, console_href: "https://github.com", changed: { by_email: "mina@example.com", at: "2026-12-27T00:00:00Z" } }],
+    email: { sign_up: { value: false, source: "none", variable: "V" }, mail_works: true, password_accounts: 2, changed: null },
+  };
+  const lastWay = new HttpError(409, "", "", { code: "last_way" });
+  answer({
+    "GET /v1/login-settings": settings, "PUT /v1/login-settings/providers/github": lastWay, "POST /v1/login-settings/providers/github/check": { result: "wrong_secret" },
+  });
+  expect(await loginSettingsServer.load()).toMatchObject({ ok: true, value: {
+    providers: [{ clientId: client, secret: { isSet: true }, changed: { byEmail: "mina@example.com" } }], email: { mailWorks: true, passwordAccounts: 2 },
+  } });
+  expect(await loginSettingsServer.saveProvider("github", { on: false })).toEqual({ ok: false, problem: "lastWay" });
+  expect(await loginSettingsServer.check("github", { secret: "s" })).toEqual({ ok: true, value: "wrongSecret" });
 });

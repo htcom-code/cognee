@@ -35,7 +35,7 @@ export default function LocalSignOutPage() {
   const [failedAttempt, setFailedAttempt] = useState(0);
 
   useEffect(() => {
-    signOut().then((signedOut) => (signedOut ? navigateTo("/local-login") : setFailedAttempt(attempt)));
+    signOut().then((signedOut) => (signedOut ? navigateTo("/sign-in") : setFailedAttempt(attempt)));
   }, [attempt]);
 
   // Nothing to show while the first request is on its way.

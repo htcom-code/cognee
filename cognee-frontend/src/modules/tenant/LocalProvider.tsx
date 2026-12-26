@@ -43,12 +43,6 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
 
     async function init() {
-      // Guard: don't check auth if we're already on the login page (avoids redirect loop)
-      if (typeof window !== "undefined" && window.location.pathname === withBasePath("/local-login")) {
-        setIsInitializing(false);
-        return;
-      }
-
       try {
         // Check if we're authenticated with the local backend. An expired login
         // is renewed with the refresh cookie before asking the user to sign in.
@@ -61,8 +55,8 @@ export function LocalProvider({ children }: { children: React.ReactNode }) {
         }
 
         if (meResponse.status === 401) {
-          // Not authenticated — redirect to local login
-          window.location.href = withBasePath("/local-login");
+          // Not authenticated
+          window.location.href = withBasePath("/sign-in");
           return;
         }
 

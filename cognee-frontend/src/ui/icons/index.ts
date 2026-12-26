@@ -11,8 +11,6 @@ export { default as CaretIcon } from "./CaretIcon";
 export { default as CloudIcon } from "./CloudIcon";
 export { default as SearchIcon } from "./SearchIcon";
 export { default as DeleteIcon } from "./DeleteIcon";
-export { default as GithubIcon } from "./GitHubIcon";
-export { default as GoogleIcon } from "./GoogleIcon";
 export { default as CogneeIcon } from "./CogneeIcon";
 export { default as DiscordIcon } from "./DiscordIcon";
 export { default as DatasetIcon } from "./DatasetIcon";

@@ -4,12 +4,13 @@ import { Button, Loading, Notice } from "@cognee-ui/core";
 import { AccountsFrame, AppProvider, AppShell, type AppContext, type LinkProps, type Theme } from "@cognee-ui/screens";
 import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Fragment, useCallback, useEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
 import { IntlProvider, useTranslations } from "use-intl";
 import { localeCookie, type Locale } from "@/i18n/locale";
 import loadPage from "@/utils/loadPage";
 import { withBasePath } from "@/utils/withBasePath";
 import { ask, problemOf } from "./servers/ask";
+import { afterSignIn } from "./servers/sign-in";
 import type { AccountBody } from "./servers/start";
 import { readTheme, saveTheme } from "./theme";
 
@@ -20,17 +21,62 @@ const Link = (props: LinkProps) => <NextLink {...props} />;
 
 /** Everything around the screens: the texts, the signed-in account, its teams, the theme and the address. */
 export default function ScreensApp({ locale, messages, children }: { locale: Locale; messages: Messages; children: ReactNode }) {
+  const Around = SIGNED_OUT.includes(usePathname().split("/")[1]) ? SignedOut : SignedIn;
   return (
     <IntlProvider locale={locale} messages={messages} timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone}>
-      <SignedIn locale={locale}>{children}</SignedIn>
+      <Around locale={locale}>{children}</Around>
     </IntlProvider>
   );
 }
 
+/** The pages before somebody is in. They ask nothing about an account. */
+const SIGNED_OUT = ["sign-in", "sign-up", "confirm", "forgot", "reset"];
+
+const never = () => () => {};
+
+function SignedOut({ locale, children }: { locale: Locale; children: ReactNode }) {
+  // The theme and the reason in the address are known in the browser only.
+  const inBrowser = useSyncExternalStore(never, () => true, () => false);
+  return inBrowser && <SignedOutScreens locale={locale}>{children}</SignedOutScreens>;
+}
+
+function SignedOutScreens({ locale, children }: { locale: Locale; children: ReactNode }) {
+  const router = useRouter();
+  const shared = useShared(locale);
+  const app: AppContext = {
+    ...shared,
+    go: (to) => {
+      if (to !== HOME) return router.push(to);
+      // Signed in. Everything starts anew, or goes on at the tool that sent the browser here.
+      const tool = afterSignIn();
+      if (tool) window.location.assign(tool);
+      else loadPage(to);
+    },
+    account: { email: "" }, teams: [], teamId: null, selectTeam: () => {}, signOut: () => {},
+  };
+  return <AppProvider value={app}>{children}</AppProvider>;
+}
+
+/** What the screens get whether somebody is signed in or not. */
+function useShared(locale: Locale) {
+  const router = useRouter();
+  const path = usePathname();
+  const [theme, setTheme] = useState<Theme>(readTheme);
+  return useMemo(() => ({
+    Link,
+    path,
+    theme,
+    setTheme: (next: Theme) => { saveTheme(next); setTheme(next); },
+    language: locale,
+    setLanguage: (next: Locale) => { document.cookie = localeCookie(next); router.refresh(); },
+  }), [locale, path, router, theme]);
+}
+
+const HOME = "/home";
 /** The page for somebody the server has nothing for yet. It has no menu, because nothing in it would open. */
 const START = "/welcome";
 /** An administrator opens these without a team too: on a new server there is none yet. */
-const OF_THE_SERVER = ["/settings/accounts", "/settings/mail", "/settings/notifications", "/connections"];
+const OF_THE_SERVER = ["/settings/accounts", "/settings/login", "/settings/mail", "/settings/notifications", "/connections"];
 
 /** A tool sent the browser here. The page says itself when there is no team to let it into. */
 const CONNECT = "/connect";
@@ -88,24 +134,19 @@ const FRAMES = { start: Fragment, server: AccountsFrame, connect: Fragment, insi
 
 function Screens({ start: { account, teams }, locale, children }: { start: Start; locale: Locale; children: ReactNode }) {
   const router = useRouter();
-  const path = usePathname();
-  const [theme, setTheme] = useState<Theme>(readTheme);
+  const shared = useShared(locale);
+  const { path } = shared;
 
   const app = useMemo<AppContext>(() => ({
-    Link,
-    path,
+    ...shared,
     go: (to) => router.push(to),
-    theme,
-    setTheme: (next) => { saveTheme(next); setTheme(next); },
-    language: locale,
-    setLanguage: (next) => { document.cookie = localeCookie(next); router.refresh(); },
     account: { email: account.email },
     teams,
     teamId: account.team_id,
     // Everything on the screen belongs to the team one works in, so another one starts over.
     selectTeam: (teamId) => void ask("POST", "/v1/permissions/tenants/select", { tenantId: teamId }).then(() => loadPage(`/${path.split("/")[1]}`)),
     signOut: () => window.location.assign(withBasePath("/local-signout")),
-  }), [account, teams, locale, path, router, theme]);
+  }), [account, teams, path, router, shared]);
 
   const Frame = FRAMES[placeOf(path)];
   return <AppProvider value={app}><Frame>{children}</Frame></AppProvider>;

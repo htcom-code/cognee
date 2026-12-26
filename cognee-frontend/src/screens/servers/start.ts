@@ -11,6 +11,7 @@ export interface AccountBody {
   has_asked: boolean;
   has_connected: boolean;
   is_administrator: boolean;
+  has_password: boolean;
 }
 interface TeamBody { id: string; name: string }
 interface JoinBody { team_id: string; state: "waiting" | "accepted" | "rejected" | "withdrawn" }

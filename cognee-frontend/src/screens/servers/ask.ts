@@ -8,13 +8,14 @@ function codeOf({ body }: HttpError): string | undefined {
   return isApiErrorBody(body) && typeof body.code === "string" ? body.code : undefined;
 }
 
-/** Send a request to the backend. A failure is an answer too: its status, or null when nothing came back. */
+/** Send a request to the backend, as JSON or as a form. A failure is an answer too: its status, or null when nothing came back. */
 export async function ask<Body>(method: string, path: string, body?: unknown): Promise<Asked<Body>> {
+  const isForm = body instanceof URLSearchParams;
   try {
     const response = await localFetch(path, {
       method,
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined || isForm ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined || isForm ? body : JSON.stringify(body),
     });
     // 204 has no body to read.
     return { ok: true, body: (response.status === 204 ? undefined : await response.json()) as Body };

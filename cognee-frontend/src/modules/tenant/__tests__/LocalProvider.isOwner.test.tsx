@@ -27,7 +27,7 @@ const render = (page: ReactElement) => renderBare(<QueryClientProvider client={q
 // DataSourceCard's `ctaFor` returns null for when !isOwner.
 //
 // The failure was invisible: it type-checks, it builds, and the only frontend
-// CI job renders /local-login, which reads none of this.
+// CI job renders /sign-in, which reads none of this.
 
 function Probe() {
   const { isOwner, tenant, switchTenant } = useTenant();
