@@ -10,7 +10,7 @@ interface BusinessErrorFallbackProps {
 // whole page — the canvas RAF loop and force simulation are prone to
 // edge-case runtime errors (NaN coordinates, division by zero on an empty
 // bbox), and without this boundary one of those crashed the entire
-// /business or /knowledge-graph route instead of a recoverable panel.
+// /business or /graph route instead of a recoverable panel.
 export default function BusinessErrorFallback({ resetErrorBoundary }: BusinessErrorFallbackProps): React.JSX.Element {
   const t = useTranslations("graph");
   return (

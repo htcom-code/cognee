@@ -1,8 +1,9 @@
 import { Badge, Button, cn, Dialog, Input, Loading, Notice, SearchInput } from "@cognee-ui/core";
 import { ArrowLeft, FileText, Plus, UserPlus } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { useFormatter, useNow, useTranslations } from "use-intl";
+import { useTranslations } from "use-intl";
 import { useAnswer, useApp } from "../shell/context";
+import { useAgo } from "../shell/time";
 import { TopicMap } from "./TopicMap";
 import type { Dataset, DatasetsProblem, DatasetsServer } from "./types";
 
@@ -105,8 +106,7 @@ function Row({ dataset, open, onShare }: { dataset: Dataset; open: boolean; onSh
 
 function Details({ dataset, server, onShare }: { dataset: Dataset; server: DatasetsServer; onShare: () => void }) {
   const t = useTranslations("datasets");
-  const format = useFormatter();
-  const now = useNow();
+  const ago = useAgo();
   const { Link } = useApp();
   const { answer, retry } = useAnswer(() => server.details(dataset.id), dataset.id);
   return (
@@ -142,7 +142,7 @@ function Details({ dataset, server, onShare }: { dataset: Dataset; server: Datas
                       <FileText aria-hidden className="size-4 shrink-0 text-muted" />
                       <span className="min-w-0 flex-1">
                         <span className="block break-words text-control">{document.name}</span>
-                        <span className="block font-mono text-caption text-muted">{format.relativeTime(new Date(document.addedAt), now)}</span>
+                        <span className="block font-mono text-caption text-muted">{ago(document.addedAt)}</span>
                       </span>
                       <Badge tone={{ ready: "success", working: "warning", failed: "danger" }[document.state] as "success" | "warning" | "danger"}>{t(`states.${document.state}`)}</Badge>
                     </li>

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render as renderBare, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
+import loadPage from "@/utils/loadPage";
 import { LocalProvider } from "../LocalProvider";
 import { useTenant } from "../TenantContext";
 
@@ -12,7 +13,7 @@ const render = (page: ReactElement) => renderBare(<QueryClientProvider client={q
 // starts with a 401 from the auth probe. The refresh cookie renews the login;
 // only when that fails does the user have to sign in again.
 
-jest.mock("@/ui/layout/AccountGate", () => ({ __esModule: true, default: ({ account }: { account: { status: string } }) => <p>gate: {account.status}</p> }));
+jest.mock("@/utils/loadPage", () => ({ __esModule: true, default: jest.fn() }));
 
 function Probe() {
   const { tenant } = useTenant();
@@ -93,13 +94,13 @@ describe("LocalProvider login renewal", () => {
     ["waiting", { status: "waiting", approval_required: true, team_id: null }],
     ["rejected", { status: "rejected", approval_required: true, team_id: null }],
     ["approved", { status: "approved", approval_required: true, team_id: null }],
-  ])("opens nothing of the app for an account that is %s and in no team", async (status, account) => {
+  ])("sends an account that is %s and in no team to the page that says so", async (_, account) => {
     fetchMock.mockResponses(JSON.stringify(account));
 
     render(<LocalProvider><Probe /></LocalProvider>);
 
-    expect(await screen.findByText(`gate: ${status}`)).toBeInTheDocument();
-    expect(screen.queryByTestId("tenant-id")).not.toBeInTheDocument();
+    await waitFor(() => expect(loadPage).toHaveBeenCalledWith("/welcome"));
+    expect(screen.getByTestId("tenant-id")).toHaveTextContent("none");
     expect(requested()).toEqual(["/account"]);
   });
 });

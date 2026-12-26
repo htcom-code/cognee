@@ -65,6 +65,9 @@
   --shadow-dialog: var(--ui-shadow-dialog);
 }
 
+/* Google allows its logo on white only, in the dark too. */
+@utility logo-google { background: #fff url("./logos/google.png") center / 1.125rem no-repeat; }
+
 @layer base {
   html { background: var(--ui-background); color: var(--ui-foreground); font-family: var(--ui-font-sans); -webkit-font-smoothing: antialiased; }
   html:lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }

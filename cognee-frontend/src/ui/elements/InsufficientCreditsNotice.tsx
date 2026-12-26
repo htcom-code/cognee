@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { trackEvent } from "@/modules/analytics";
 
 interface InsufficientCreditsNoticeProps {
@@ -71,13 +72,13 @@ export default function InsufficientCreditsNotice({
       <span style={{ fontSize: 13, color: "#fff" }}>
         Your last {actionLabel} failed — your workspace balance is too low.
       </span>
-      <a
+      <Link
         href="/billing"
         onClick={handleBillingClick}
         style={{ fontSize: 13, fontWeight: 700, color: "#fff", textDecoration: "underline", textUnderlineOffset: 3, whiteSpace: "nowrap" }}
       >
         Top up credits →
-      </a>
+      </Link>
       <button
         onClick={handleDismiss}
         aria-label="Dismiss"

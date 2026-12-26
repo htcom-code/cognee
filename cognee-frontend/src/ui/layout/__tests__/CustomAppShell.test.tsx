@@ -141,7 +141,7 @@ describe("POD_DEPENDENT_PATHS membership", () => {
     // a route could be dropped from the list and nothing would fail. /activity
     // was missing, and a disabled react-query stays pending forever, so a dead
     // pod left that route on a permanent skeleton with no error and no card.
-    for (const route of ["/search", "/datasets", "/skills", "/knowledge-graph", "/sessions", "/graph-models", "/activity"]) {
+    for (const route of ["/search", "/datasets", "/skills", "/graph", "/sessions", "/graph-models", "/activity"]) {
       expect(POD_DEPENDENT_PATHS).toContain(route);
     }
   });

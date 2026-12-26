@@ -2,6 +2,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import Field
 
 from cognee.api.DTO import InDTO
 from cognee.modules.users.methods import get_authenticated_user
@@ -12,8 +13,16 @@ class ReasonDTO(InDTO):
     reason: str | None = None
 
 
+class TeamPlaceDTO(InDTO):
+    team_id: UUID
+    access: Literal["read", "write", "admin"] = "read"
+
+
 class ApproveDTO(ReasonDTO):
-    seen: Literal["waiting", "rejected"] = "waiting"
+    seen: Literal["waiting", "rejected", "approved"] = "waiting"
+    teams: list[TeamPlaceDTO] = Field(
+        default=[], description="The teams the person is added to with the approval."
+    )
 
 
 def get_accounts_router() -> APIRouter:
@@ -30,8 +39,11 @@ def get_accounts_router() -> APIRouter:
 
         ## Response
         - **accounts**: each `{"id", "email", "status", "is_administrator", "since", "reason",
-          "requested_teams"}`. `status` is "waiting", "approved", "rejected", or "inactive" for
-          an account that was switched off in another way
+          "message", "teams", "requested_teams"}`. `status` is "waiting", "approved",
+          "rejected", or "inactive" for an account that was switched off in another way.
+          `reason` is what was written with the last decision, `message` what a waiting person
+          wrote when they asked again. A team is `{"id", "name"}`
+        - **teams**: all teams of the server, by name: `{"id", "name", "may_make_admins"}`
         - **datasets_without_team** (int): Datasets nobody reaches while `ACCOUNT_APPROVAL` is on
 
         ## Error Codes
@@ -40,11 +52,13 @@ def get_accounts_router() -> APIRouter:
         from cognee.modules.users.approval.accounts import (
             count_datasets_without_team,
             list_accounts,
+            list_all_teams,
         )
 
         accounts = await list_accounts(user)
         return {
             "accounts": accounts,
+            "teams": await list_all_teams(user),
             "datasets_without_team": await count_datasets_without_team(),
         }
 
@@ -75,20 +89,26 @@ def get_accounts_router() -> APIRouter:
         user_id: UUID, payload: ApproveDTO, user: User = Depends(get_authenticated_user)
     ):
         """
-        Approve an account that waits, or one that was rejected.
+        Approve an account that waits, or one that was rejected, and add it to teams: all, or
+        nothing.
 
         ## Request Parameters
-        - **seen** (str): The state the caller decided about, "waiting" or "rejected"
+        - **seen** (str): The state the caller decided about, "waiting" or "rejected". With
+          "approved" the account stays as it is and only gets the teams
         - **reason** (Optional[str]): Shown to the person and kept in the history
+        - **teams**: The teams of the server the person is in afterwards, and what they may do
+          in each. In one they were in before, nothing changes
 
         ## Error Codes
-        - **403 Forbidden**: Caller is no server administrator
-        - **404 Not Found**: There is no such person
+        - **403 Forbidden**: Caller is no server administrator, or names an admin of a team
+          they do not own
+        - **404 Not Found**: There is no such person or team
         - **409 Conflict**: The account is no longer in the state `seen`
         """
-        from cognee.modules.users.approval.accounts import approve_account
+        from cognee.modules.users.approval.accounts import TeamPlace, approve_account
 
-        await approve_account(user_id, user, payload.reason, payload.seen)
+        places = [TeamPlace(place.team_id, place.access) for place in payload.teams]
+        await approve_account(user_id, user, payload.reason, payload.seen, places)
         return {"status": "approved"}
 
     @router.post("/{user_id}/reject")
@@ -127,7 +147,8 @@ def get_accounts_router() -> APIRouter:
         ## Error Codes
         - **403 Forbidden**: Caller is no server administrator
         - **404 Not Found**: There is no such person
-        - **409 Conflict**: The account is not approved, or is that of the last administrator
+        - **409 Conflict**: The account is not approved, or is that of the last administrator, which
+          has the `code` "last_administrator"
         """
         from cognee.modules.users.approval.accounts import block_account
 
@@ -159,7 +180,8 @@ def get_accounts_router() -> APIRouter:
         ## Error Codes
         - **403 Forbidden**: Caller is no server administrator
         - **404 Not Found**: There is no such approved person
-        - **409 Conflict**: The server has no other administrator
+        - **409 Conflict**: The server has no other administrator. The `code` is
+          "last_administrator"
         """
         from cognee.modules.users.approval.administrators import set_administrator
 

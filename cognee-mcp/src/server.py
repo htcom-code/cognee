@@ -2417,13 +2417,13 @@ async def list_account_requests() -> list:
             return "No account is waiting for approval."
         lines = ["Accounts waiting for approval:"]
         for account in waiting:
-            teams = ", ".join(account["requested_teams"])
+            teams = ", ".join(team["name"] for team in account["requested_teams"])
             lines.append(
                 _requested(
                     account,
                     account.get("since") and f"since {account['since']}",
                     teams and f"asks for: {teams}",
-                    account.get("reason") and f"wrote: {account['reason']!r}",
+                    account.get("message") and f"wrote: {account['message']!r}",
                 )
             )
         return "\n".join(lines)

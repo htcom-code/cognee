@@ -19,17 +19,6 @@ export interface Account {
   waitingAccounts: number;
 }
 
-/** Somebody's account, as a server administrator sees it. */
-export interface Person {
-  id: string;
-  email: string;
-  status: AccountStatus;
-  isAdministrator: boolean;
-  since: string | null;
-  reason: string | null;
-  requestedTeams: string[];
-}
-
 export interface TeamRequest {
   id: string;
   /** The team, in the person's own list, or the person, in the team's. */
@@ -88,10 +77,6 @@ export async function getAccount(instance: CogneeInstance): Promise<Account> {
   return toAccount(await read(instance, "/v1/account"));
 }
 
-export async function askForApproval(message: string | null, instance: CogneeInstance): Promise<void> {
-  await instance.fetch("/v1/account/request", send("POST", { message }));
-}
-
 /** The teams the signed-in user can ask to join. */
 export async function getJoinableTeams(instance: CogneeInstance): Promise<{ id: string; name: string }[]> {
   const body: unknown = await (await instance.fetch("/v1/account/teams")).json();
@@ -143,37 +128,6 @@ export async function rejectRequest(
   teamId: string, requestId: string, reason: string | null, instance: CogneeInstance,
 ): Promise<void> {
   await instance.fetch(`/v1/permissions/tenants/${teamId}/requests/${requestId}/reject`, send("POST", { reason }));
-}
-
-/** Needs a server administrator, as does everything below but a team's history. */
-export async function getPeople(instance: CogneeInstance): Promise<{ people: Person[]; datasetsWithoutTeam: number }> {
-  const body = await read(instance, "/v1/accounts");
-  return {
-    datasetsWithoutTeam: Number(body.datasets_without_team ?? 0),
-    people: asRecords(body.accounts).map((row) => ({
-      id: asString(row.id) ?? "",
-      email: asString(row.email) ?? "",
-      status: STATUSES.find((status) => status === row.status) ?? "inactive",
-      isAdministrator: row.is_administrator === true,
-      since: asString(row.since),
-      reason: asString(row.reason),
-      requestedTeams: Array.isArray(row.requested_teams) ? row.requested_teams.map(String) : [],
-    })),
-  };
-}
-
-export type AccountDecision = "approve" | "reject" | "block";
-
-export async function decideAccount(
-  person: Person, decision: AccountDecision, reason: string | null, instance: CogneeInstance,
-): Promise<void> {
-  // The state the administrator saw, so that two of them do not undo each other.
-  const body = decision === "approve" ? { reason, seen: person.status } : { reason };
-  await instance.fetch(`/v1/accounts/${person.id}/${decision}`, send("POST", body));
-}
-
-export async function setAdministrator(userId: string, names: boolean, instance: CogneeInstance): Promise<void> {
-  await instance.fetch(`/v1/accounts/${userId}/administrator`, { method: names ? "PUT" : "DELETE" });
 }
 
 /** The history of a team, or with null of the whole server. */

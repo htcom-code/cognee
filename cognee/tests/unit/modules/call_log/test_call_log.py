@@ -182,6 +182,27 @@ def test_source_and_dataset(team):
     assert owner.actions(source="web") == [("create_dataset", owner.email)]
 
 
+def test_first_uses_of_an_account(team):
+    member = team[2]
+
+    def uses():
+        _written(member.server)
+        account = member.api.get("/api/v1/account").json()
+        return account["has_asked"], account["has_connected"]
+
+    async def record(**call):
+        await record_call(user_id=member.id, tenant_id=None, duration_ms=1, **call)
+
+    portal = member.server.portal
+    portal.call(lambda: record(source="web", action="recall", success=False))
+    portal.call(lambda: record(source="web", action="create_dataset", success=True))
+    assert uses() == (False, False)
+    portal.call(lambda: record(source="web", action="recall", success=True))
+    assert uses() == (True, False)
+    portal.call(lambda: record(source="mcp", action="create_dataset", success=True))
+    assert uses() == (True, True)
+
+
 def test_a_label_does_not_keep_an_action_out(team):
     """A request that calls itself an MCP read is recorded as what it does."""
     owner = team[0]

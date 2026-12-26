@@ -74,7 +74,8 @@ async def add_user_to_tenant(
             )
             await session.execute(create_user_tenant_statement)
             if account_approval_enabled():
-                await note_member_added(session, user_id, tenant_id, owner_id)
+                # The level of a member without a limit.
+                await note_member_added(session, user_id, tenant_id, owner_id, "write")
             await session.commit()
 
         except IntegrityError:

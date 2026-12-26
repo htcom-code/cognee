@@ -28,7 +28,7 @@ from cognee.modules.users.approval.administrators import (
     ensure_administrator,
     set_administrator,
 )
-from cognee.modules.users.approval.errors import RequestConflictError
+from cognee.modules.users.approval.errors import LastAdministratorError, RequestConflictError
 from cognee.modules.users.approval.startup import prepare_account_approval
 from cognee.modules.users.approval.team_requests import (
     decide_team_request,
@@ -445,7 +445,7 @@ def test_reject_ask_again_approve(client, world):
     assert person("POST", f"{ACCOUNT}/request", json={}).status_code == 409
     listed = decide("GET", ACCOUNTS).json()["accounts"]
     [mine] = [account for account in listed if account["id"] == str(world.waiting.id)]
-    assert (mine["status"], mine["reason"]) == ("waiting", "It is me")
+    assert (mine["status"], mine["reason"], mine["message"]) == ("waiting", None, "It is me")
     assert decide("POST", f"{path}/approve", json={}).status_code == 200
     assert _state(client, world.waiting) == (True, None)
     assert _actions(client, user_id=world.waiting.id) == [
@@ -462,6 +462,79 @@ def test_an_administrator_approves_a_rejected_account_on_purpose(client, world):
     # Their page still showed the account as waiting.
     assert decide("POST", path, json={}).status_code == 409
     assert decide("POST", path, json={"seen": "rejected"}).status_code == 200
+
+
+def test_an_approval_puts_the_person_in_teams(client, world):
+    decide = _as(client, world.administrator)
+    path = f"{ACCOUNTS}/{world.waiting.id}/approve"
+    theirs = client.portal.call(create_tenant, f"Team {uuid4()}", world.administrator.id)
+    team, own = str(world.team_id), str(theirs)
+
+    # All of it, or nothing.
+    refused = {
+        404: [{"teamId": team}, {"teamId": str(uuid4())}],
+        403: [{"teamId": own}, {"teamId": team, "access": "admin"}],
+    }
+    for status, teams in refused.items():
+        assert decide("POST", path, json={"teams": teams}).status_code == status
+        assert _state(client, world.waiting) == (False, "waiting")
+
+    client.portal.call(request_teams, world.waiting, [world.team_id])
+    teams = [{"teamId": team, "access": "write"}, {"teamId": own, "access": "admin"}]
+    assert decide("POST", path, json={"teams": teams}).status_code == 200
+    answer = decide("GET", ACCOUNTS).json()
+    [row] = [account for account in answer["accounts"] if account["id"] == str(world.waiting.id)]
+    assert {place["id"] for place in row["teams"]} == {team, own}
+    # Their own request to the team is answered with it.
+    assert row["requested_teams"] == []
+    may_make_admins = {place["id"]: place["may_make_admins"] for place in answer["teams"]}
+    assert (may_make_admins[team], may_make_admins[own]) == (False, True)
+
+    person = _as(client, world.waiting)
+    members = {}
+    for place in (team, own):
+        listed = person("GET", f"{TEAMS}/{place}/members").json()["members"]
+        [members[place]] = [member["access"] for member in listed if member["is_you"]]
+    assert members == {team: "write", own: "admin"}
+    # They work in one of them without choosing it.
+    assert person("GET", ACCOUNT).json()["team_id"] in (team, own)
+
+
+def test_an_approved_account_is_put_in_teams_later(client, world):
+    decide = _as(client, world.administrator)
+    path = f"{ACCOUNTS}/{world.teamless.id}/approve"
+    before = _actions(client, user_id=world.teamless.id)
+    later = {"seen": "approved", "teams": [{"teamId": str(world.team_id), "access": "write"}]}
+    assert decide("POST", path, json=later).status_code == 200
+    # It was not approved a second time.
+    assert _actions(client, user_id=world.teamless.id) == [*before, "member_added"]
+    added = client.portal.call(lambda: _events(user_id=world.teamless.id))[-1]
+    assert (added.tenant_id, added.access) == (world.team_id, "write")
+    account = _as(client, world.teamless)("GET", ACCOUNT).json()
+    assert (account["status"], account["team_id"]) == ("approved", str(world.team_id))
+
+    waiting = f"{ACCOUNTS}/{world.waiting.id}/approve"
+    assert decide("POST", waiting, json=later).status_code == 409
+    assert _state(client, world.waiting) == (False, "waiting")
+    assert _as(client, world.waiting)("GET", ACCOUNT).json()["since"]
+
+
+def test_somebody_added_to_their_first_team_works_in_it(client, world):
+    add = _as(client, world.owner)
+    path = f"/api/v1/permissions/users/{world.teamless.id}/tenants"
+    assert add("POST", path, params={"tenant_id": str(world.team_id)}).status_code == 200
+    account = _as(client, world.teamless)("GET", ACCOUNT).json()
+    assert account["team_id"] == str(world.team_id)
+
+
+def test_an_account_approved_again_keeps_its_places(client, world):
+    decide = _as(client, world.administrator)
+    path = f"{ACCOUNTS}/{world.member.id}"
+    assert decide("POST", f"{path}/block", json={}).status_code == 200
+    again = {"seen": "rejected", "teams": [{"teamId": str(world.team_id), "access": "read"}]}
+    assert decide("POST", f"{path}/approve", json=again).status_code == 200
+    listed = _as(client, world.member)("GET", f"{TEAMS}/{world.team_id}/members").json()
+    assert [m["access"] for m in listed["members"] if m["is_you"]] == ["write"]
 
 
 def test_of_two_administrators_deciding_at_once_one_does(client, world):
@@ -484,7 +557,7 @@ def test_there_is_always_an_administrator(client, empty_server):
     async def _run():
         first, second = await _first_login(), await _first_login()
         for change in (set_administrator(first.id, False, first), block_account(first.id, first)):
-            with pytest.raises(RequestConflictError, match="at least one"):
+            with pytest.raises(LastAdministratorError):
                 await change
         await approve_account(second.id, first)
         await set_administrator(second.id, True, first)
@@ -495,7 +568,7 @@ def test_there_is_always_an_administrator(client, empty_server):
             block_account(first.id, second),
             return_exceptions=True,
         )
-        assert [type(result) for result in results if result] == [RequestConflictError]
+        assert [type(result) for result in results if result] == [LastAdministratorError]
         left = [await get_user(user.id) for user in (first, second)]
         assert sum(user.is_superuser and user.is_active for user in left) == 1
 

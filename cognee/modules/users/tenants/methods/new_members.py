@@ -5,8 +5,9 @@ from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import status
-from sqlalchemy import select, update
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from cognee.exceptions import CogneeValidationError
 from cognee.infrastructure.databases.exceptions import (
@@ -125,6 +126,33 @@ async def get_new_member_choices(tenant_id: UUID, requester: User) -> dict[str, 
     }
 
 
+async def insert_members(
+    session: AsyncSession, tenant_id: UUID, members: list[NewMember], actor_id: UUID
+) -> None:
+    """Add people to a tenant in a transaction of the caller's, who has checked them.
+
+    Raises:
+        EntityAlreadyExistsError: If somebody is in the tenant already.
+    """
+    from cognee.modules.users.approval.team_requests import note_member_added
+
+    for member in members:
+        # The capability says who is an admin; the column keeps the level below it.
+        access = "write" if member.access == "admin" else member.access
+        session.add(UserTenant(user_id=member.user_id, tenant_id=tenant_id, access=access))
+    try:
+        await session.flush()
+    except IntegrityError as error:
+        raise EntityAlreadyExistsError(
+            message="One of these people is in the team already."
+        ) from error
+    for member in members:
+        if member.access == "admin":
+            await insert_grants(session, member.user_id, tenant_id, [MANAGE_USERS], actor_id)
+        if account_approval_enabled():
+            await note_member_added(session, member.user_id, tenant_id, actor_id, member.access)
+
+
 async def add_new_members(
     tenant_id: UUID,
     members: list[NewMember],
@@ -132,8 +160,6 @@ async def add_new_members(
     requester: User,
 ) -> None:
     """Add the people with their levels, and give each of them the datasets: all, or nothing.
-
-    Somebody who works in no team yet works in this one afterwards.
 
     Raises:
         PermissionDeniedError: If the requester cannot manage users in the tenant, or makes an
@@ -143,8 +169,6 @@ async def add_new_members(
         EntityNotFoundError: If an account does not exist or is not approved.
         EntityAlreadyExistsError: If somebody is in the tenant already.
     """
-    from cognee.modules.users.approval.team_requests import note_member_added
-
     permissions = {share.dataset_id: share.permissions for share in shares}
     note_call(tenant_id=tenant_id, dataset_ids=permissions)
     await has_user_management_permission(requester.id, tenant_id)
@@ -172,29 +196,7 @@ async def add_new_members(
                 message="One of these accounts does not exist or is not approved."
             )
         note_call(target=", ".join(sorted(people.values())))
-        for member in members:
-            # The capability says who is an admin; the column keeps the level below it.
-            access = "write" if member.access == "admin" else member.access
-            session.add(UserTenant(user_id=member.user_id, tenant_id=tenant_id, access=access))
-        try:
-            await session.flush()
-        except IntegrityError as error:
-            raise EntityAlreadyExistsError(
-                message="One of these people is in the team already."
-            ) from error
-        for member in members:
-            if member.access == "admin":
-                await insert_grants(
-                    session, member.user_id, tenant_id, [MANAGE_USERS], requester.id
-                )
-            if account_approval_enabled():
-                await note_member_added(session, member.user_id, tenant_id, requester.id)
-        table = User.__table__
-        await session.execute(
-            update(table)
-            .where(table.c.id.in_(user_ids), table.c.tenant_id.is_(None))
-            .values(tenant_id=tenant_id)
-        )
+        await insert_members(session, tenant_id, members, requester.id)
         # In one order, so that two of these at once do not wait for each other.
         for dataset_id in sorted(permissions):
             wanted = dict.fromkeys(user_ids, permissions[dataset_id])

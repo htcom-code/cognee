@@ -97,8 +97,10 @@ class Api:
             "/accounts": {
                 "accounts": [
                     {"id": "7", "email": "wait@example.com", "status": "waiting"}
-                    | {"since": "2026-12-25T00:00:00Z", "reason": None}
-                    | {"requested_teams": ["Docs", "Ops"]},
+                    | {"since": "2026-12-25T00:00:00Z", "message": "Hello"}
+                    | {
+                        "requested_teams": [{"id": "1", "name": "Docs"}, {"id": "2", "name": "Ops"}]
+                    },
                     {"id": "8", "email": "no@example.com", "status": "rejected"},
                     {"id": "9", "email": "yes@example.com", "status": "approved"},
                 ]

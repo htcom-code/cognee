@@ -1,7 +1,12 @@
 import localFetch from "@/modules/instances/localFetch";
-import { HttpError } from "@/services/http/errors";
+import { HttpError, isApiErrorBody } from "@/services/http/errors";
 
-export type Asked<Body> = { ok: true; body: Body } | { ok: false; status: number | null };
+/** `code` is the server's name for the reason, where one status has more than one. */
+export type Asked<Body> = { ok: true; body: Body } | { ok: false; status: number | null; code?: string };
+
+function codeOf({ body }: HttpError): string | undefined {
+  return isApiErrorBody(body) && typeof body.code === "string" ? body.code : undefined;
+}
 
 /** Send a request to the backend. A failure is an answer too: its status, or null when nothing came back. */
 export async function ask<Body>(method: string, path: string, body?: unknown): Promise<Asked<Body>> {
@@ -13,7 +18,7 @@ export async function ask<Body>(method: string, path: string, body?: unknown): P
     });
     return { ok: true, body: (await response.json()) as Body };
   } catch (error) {
-    return { ok: false, status: error instanceof HttpError ? error.status : null };
+    return error instanceof HttpError ? { ok: false, status: error.status, code: codeOf(error) } : { ok: false, status: null };
   }
 }
 

@@ -393,7 +393,7 @@ export default function OverviewPage(): React.ReactElement {
             healthy={memoryHealthy}
             agents={flowAgents.filter((a) => a.name !== "Claude Desktop")}
             onInvite={() => router.push("/members")}
-            onCoreClick={() => router.push("/knowledge-graph")}
+            onCoreClick={() => router.push("/graph")}
             onNodeNavigate={(node) => {
               const integrationKey = keyForChannel(node.name);
               if (integrationKey) { setActiveAgentCardKey(integrationKey); return; }

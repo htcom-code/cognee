@@ -1,0 +1,5 @@
+google.png   The Google "G" as it is in signin-assets.zip (Android + Web, SVG, Light), without the button around it, 6 times its size.
+             https://developers.google.com/identity/branding-guidelines, taken 2026-12-27. It keeps its colours and stands on white.
+             A picture and not the SVG, because the SVG paints its colours with HTML inside, which not every browser draws.
+GitHub       The mark "mark-github-24" of @primer/octicons 19.44.0 (MIT), drawn in ../components/provider-logo.tsx.
+Both are trademarks of their owners. They are used only to name the login with that provider.

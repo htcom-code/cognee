@@ -31,7 +31,7 @@ export const POD_DEPENDENT_PATHS = [
   "/search",
   "/datasets",
   "/skills",
-  "/knowledge-graph",
+  "/graph",
   "/sessions",
   "/business",
   // `useDashboardTelemetry`'s query is `enabled: tenantReady && ...`, so on a

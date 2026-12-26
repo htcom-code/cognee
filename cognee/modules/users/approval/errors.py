@@ -10,3 +10,13 @@ class RequestConflictError(CogneeValidationError):
         super().__init__(
             message=message, name="RequestConflictError", status_code=status.HTTP_409_CONFLICT
         )
+
+
+class LastAdministratorError(RequestConflictError):
+    """The server would be left without an administrator."""
+
+    # In the response, so that a client can tell this apart from a decision that came too late.
+    error_code = "last_administrator"
+
+    def __init__(self):
+        super().__init__("The server needs at least one administrator.")
