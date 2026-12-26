@@ -2,6 +2,12 @@
 
 export type AuditKind = "account" | "team" | "share" | "key" | "connection" | "signIn" | "setting";
 
+/**
+ * What is different in a setting, by the name the server gives it, such as "sign_up.on" or "port".
+ * Null is a value that is not set, and "" one that was saved empty. A list is one text with commas. Never a secret.
+ */
+export interface SettingChange { name: string; before: string | null; after: string | null }
+
 /** One line of the audit record. It is only ever added, and never holds a secret. */
 export interface AuditRow {
   id: string;
@@ -17,6 +23,8 @@ export interface AuditRow {
   team: string | null;
   /** By name, such as "level", "reason", "before" and "after". Of a secret only that it was changed. */
   details: Record<string, string>;
+  /** Of a setting, in place of "before" and "after" in the details. */
+  changes?: SettingChange[];
 }
 
 export type RecordsProblem = "notAllowed" | "changed" | "offline" | "unknown";

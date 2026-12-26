@@ -1084,7 +1084,9 @@
       "noMail": "Something went wrong on the server.",
       "offline": "The server cannot be reached.",
       "unknown": "Something went wrong on the server."
-    }
+    },
+    "signUpOn": "Sign-up open",
+    "signUpOff": "Sign-up closed"
   },
   "system": {
     "title": "System accounts",
@@ -1607,6 +1609,52 @@
       "wrong_password": "wrong password",
       "not_approved": "account not approved",
       "turned_off": "account turned off"
+    },
+    "byPassword": "with a password",
+    "vectorDatabase": "Vector database",
+    "settings": {
+      "nothing": "none",
+      "serverModel": "model of the server",
+      "set": "{name}: {after}",
+      "changed": "{name}: {before} → {after}",
+      "sign_up": {
+        "on": "Sign-up with e-mail"
+      },
+      "allowed": {
+        "addresses": "Who may get in"
+      },
+      "browser": {
+        "on": "Connecting with browser sign-in",
+        "needs_approval": "Approval for browser sign-in"
+      },
+      "key": {
+        "on": "Connecting with an API key",
+        "needs_approval": "Approval for API keys"
+      },
+      "signIn": {
+        "on": "Sign-in with {name}",
+        "client_id": "{name} client ID",
+        "organization": "{name} organization"
+      },
+      "notify": {
+        "mail": "{event}, by mail",
+        "to": "{event}, by MCP server"
+      },
+      "host": "Server",
+      "port": "Port",
+      "security": "Security",
+      "account": "Account",
+      "sender": "Sender",
+      "link_address": "Address for links",
+      "log": "Server log kept",
+      "calls": "Call log kept",
+      "enabled": "Use of AI tools",
+      "default_scope": "Usual access of tools",
+      "provider": "Provider",
+      "model": "Model",
+      "url": "Address",
+      "analysis": "Model for analysis",
+      "answers": "Model for answers"
     }
   },
   "work": {

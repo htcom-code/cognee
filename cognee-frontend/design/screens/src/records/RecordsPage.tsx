@@ -3,6 +3,7 @@ import { useState, type ComponentType } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { useApp } from "../shell/context";
 import { linkButton } from "../shell/link-button";
+import { providerName, useChange } from "./changes";
 import { Paged, RecordTable, usePages, useSettled, type EntriesProps, type Entry } from "./parts";
 import { KeepingForm, ServerLog } from "./ServerLog";
 import type { ActivityServer, AuditKind, AuditRow, AuditServer, CallRow, Calls, CallSource, LogServer, Page } from "./types";
@@ -37,8 +38,11 @@ function Audit({ server, note, List }: { server: AuditServer; note: string; List
   const pages = usePages<AuditRow, Page<AuditRow>>((after) => server.rows({ kind: kind === "all" ? null : kind, account: wanted, after }), `${kind} ${wanted}`);
   const what = (action: string) => { const key = `actions.${action}`; return t.has(key as "actions.signed_in") ? t(key as "actions.signed_in") : tAccounts.has(key as "actions.key_issued") ? tAccounts(key as "actions.key_issued") : action; };
   const word = (value: string) => (value === "null" ? t("keep.always") : level.has(value as "read") ? level(value as "read") : t.has(`reasons.${value}` as "reasons.wrong_password") ? t(`reasons.${value}` as "reasons.wrong_password") : value);
-  const detail = ([name, raw]: [string, string]) => { const value = word(raw); const key = `details.${name}` as "details.reason"; return t.has(key) ? t(key, { value }) : `${name}: ${value}`; };
-  const entries = pages.rows.map(({ id, at, actor, via, action, subject, team, details }): Entry => ({ id, at, who: actor ?? t("server"), what: what(action), whom: subject, team, more: [...Object.entries(details).map(detail), ...(via === "mcp" || via === "api" ? [t(`via.${via}`)] : [])] }));
+  const change = useChange();
+  const detail = ([name, raw]: [string, string]) => {
+    if (name === "way") return raw === "password" ? t("byPassword") : t("details.way", { value: providerName(raw) });
+    const value = word(raw); const key = `details.${name}` as "details.reason"; return t.has(key) ? t(key, { value }) : `${name}: ${value}`; };
+  const entries = pages.rows.map(({ id, at, actor, via, action, subject, team, details, changes = [] }): Entry => ({ id, at, who: actor ?? t("server"), what: what(action), whom: subject === "vector database" ? t("vectorDatabase") : subject, team, more: [...changes.map(change), ...Object.entries(details).map(detail), ...(via === "mcp" || via === "api" ? [t(`via.${via}`)] : [])] }));
   return (
     <div className="grid gap-4">
       <p className="max-w-prose text-control text-muted">{note}</p>

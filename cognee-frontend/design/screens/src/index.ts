@@ -60,6 +60,7 @@ export { ProfilePage } from "./sign-in/ProfilePage";
 export { SignInPages, type SignInFrameProps, type SignInScreen } from "./sign-in/SignInPages";
 export type * from "./sign-in/types";
 export * from "./records/types";
+export { useChange } from "./records/changes";
 export { MailPage } from "./notify/MailPage";
 export { NotifyPage } from "./notify/NotifyPage";
 export { notifyGroups, SendBox, toggled, type NotifyProps } from "./notify/parts";

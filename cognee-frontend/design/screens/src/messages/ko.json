@@ -388,7 +388,7 @@
     },
     "waitingTitle": "계정 승인을 기다리고 있습니다",
     "waitingNote": "이 서버의 관리자가 승인하면 들어갈 수 있습니다. 승인되면 이 화면이 저절로 바뀝니다.",
-    "askedAt": "{time}에 요청했습니다.",
+    "askedAt": "{time} 요청했습니다.",
     "meanwhile": "기다리는 동안 팀 가입을 요청해 둘 수 있습니다. 계정과 함께 결정됩니다.",
     "rejectedTitle": "계정이 승인되지 않았습니다",
     "rejectedNote": "관리자가 남긴 이유입니다. 다시 요청할 수 있습니다.",
@@ -1015,7 +1015,7 @@
       "environment": "환경 변수 {variable} 에서 온 값입니다.",
       "none": "여기에도 {variable} 에도 값이 없습니다."
     },
-    "changedBy": "{email} 님이 {time}에 바꿈",
+    "changedBy": "{time} {email} 님이 바꿈",
     "callback": "돌아올 주소",
     "callbackNote": "{provider}에 이 주소를 그대로 넣으세요.",
     "clientId": "클라이언트 ID",
@@ -1084,7 +1084,9 @@
       "noMail": "서버에서 문제가 생겼습니다.",
       "offline": "서버에 연결할 수 없습니다.",
       "unknown": "서버에서 문제가 생겼습니다."
-    }
+    },
+    "signUpOn": "가입 받는 중",
+    "signUpOff": "가입 안 받음"
   },
   "system": {
     "title": "시스템 계정",
@@ -1607,6 +1609,52 @@
       "wrong_password": "비밀번호가 다름",
       "not_approved": "승인되지 않은 계정",
       "turned_off": "꺼진 계정"
+    },
+    "byPassword": "비밀번호로",
+    "vectorDatabase": "벡터 데이터베이스",
+    "settings": {
+      "nothing": "없음",
+      "serverModel": "서버의 모델",
+      "set": "{name}: {after}",
+      "changed": "{name}: {before} → {after}",
+      "sign_up": {
+        "on": "이메일 가입"
+      },
+      "allowed": {
+        "addresses": "들어올 수 있는 주소"
+      },
+      "browser": {
+        "on": "브라우저 로그인으로 연결",
+        "needs_approval": "브라우저 로그인 연결에 승인 필요"
+      },
+      "key": {
+        "on": "API 키로 연결",
+        "needs_approval": "API 키 연결에 승인 필요"
+      },
+      "signIn": {
+        "on": "{name} 로그인",
+        "client_id": "{name} 클라이언트 ID",
+        "organization": "{name} 조직"
+      },
+      "notify": {
+        "mail": "{event}, 메일",
+        "to": "{event}, MCP 서버"
+      },
+      "host": "서버 주소",
+      "port": "포트",
+      "security": "보안",
+      "account": "계정",
+      "sender": "보내는 주소",
+      "link_address": "링크의 주소",
+      "log": "서버 로그 보관",
+      "calls": "호출 기록 보관",
+      "enabled": "AI 도구 사용",
+      "default_scope": "도구의 기본 권한",
+      "provider": "제공자",
+      "model": "모델",
+      "url": "주소",
+      "analysis": "분석 모델",
+      "answers": "답변 모델"
     }
   },
   "work": {
@@ -1989,10 +2037,10 @@
       "catchingUp": "나누어 가져오는 중",
       "partly": "다 가져오지 못함"
     },
-    "last": "{ago}에 가져옴",
+    "last": "{ago} 가져옴",
     "never": "아직 가져온 적 없음",
     "items": "{count, number}개",
-    "endedAgo": "{ago}에 끊김",
+    "endedAgo": "{ago} 끊김",
     "byHand": "누를 때만",
     "everyMinutes": "{count}분마다",
     "everyHours": "{count}시간마다",
@@ -2123,9 +2171,9 @@
     "stepsFailed": "{count}번 실패",
     "failedStep": "실패했습니다.",
     "learned": {
-      "done": "이 대화에서 배운 것을 {ago}에 지식 그래프로 옮겼습니다.",
+      "done": "이 대화에서 배운 것을 지식 그래프로 옮겼습니다({ago}).",
       "running": "이 대화에서 배운 것을 지식 그래프로 옮기는 중입니다.",
-      "failed": "{ago}에 이 대화에서 배운 것을 지식 그래프로 옮기지 못했습니다. 다음에 다시 시도합니다.",
+      "failed": "이 대화에서 배운 것을 지식 그래프로 옮기지 못했습니다({ago}). 다음에 다시 시도합니다.",
       "notYet": "대화가 한동안 멈추면 여기에서 배운 것이 지식 그래프로 옮겨집니다."
     },
     "delete": "이 대화 지우기",
