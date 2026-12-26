@@ -53,7 +53,11 @@ from cognee.api.v1.llm.routers import get_llm_router
 from cognee.api.v1.memify.routers import get_memify_router
 from cognee.api.v1.omp.routers import get_omp_router
 from cognee.api.v1.ontologies.routers.get_ontology_router import get_ontology_router
-from cognee.api.v1.permissions.routers import get_permissions_router, get_team_settings_router
+from cognee.api.v1.permissions.routers import (
+    get_access_requests_router,
+    get_permissions_router,
+    get_team_settings_router,
+)
 from cognee.api.v1.proposals.routers import get_proposals_router
 from cognee.api.v1.provenance.routers import get_provenance_router
 from cognee.api.v1.recall.routers import get_recall_router
@@ -482,6 +486,7 @@ app.include_router(
     get_system_accounts_router(), prefix="/api/v1/system-accounts", tags=["accounts"]
 )
 app.include_router(get_team_requests_router(), prefix="/api/v1/permissions", tags=["permissions"])
+app.include_router(get_access_requests_router(), prefix="/api/v1/permissions", tags=["permissions"])
 
 app.include_router(
     get_reset_password_router(),

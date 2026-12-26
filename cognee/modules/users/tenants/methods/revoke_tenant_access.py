@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from cognee.modules.data.models.Dataset import Dataset
 from cognee.modules.users.methods.get_agent_user_ids import get_agent_user_ids
 from cognee.modules.users.models import User
+from cognee.modules.users.models.AccessRequest import AccessRequest
 from cognee.modules.users.models.ACL import ACL
 from cognee.modules.users.models.PrincipalCapability import PrincipalCapability
 from cognee.modules.users.models.Role import Role
@@ -72,6 +73,17 @@ async def revoke_tenant_access(session: AsyncSession, user_id: UUID, tenant_id: 
             PrincipalCapability.principal_id.in_(principal_ids),
             PrincipalCapability.tenant_id == tenant_id,
         )
+    )
+
+    # Nobody in the tenant can answer what they still ask for.
+    await session.execute(
+        update(AccessRequest)
+        .where(
+            AccessRequest.user_id == user_id,
+            AccessRequest.tenant_id == tenant_id,
+            AccessRequest.state == "waiting",
+        )
+        .values(state="withdrawn")
     )
 
     # Before the current tenant is cleared below, which is what selects them.

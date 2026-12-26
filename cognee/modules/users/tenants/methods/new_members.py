@@ -65,7 +65,7 @@ def _approved_people():
     )
 
 
-async def _get_datasets_to_share(tenant_id: UUID, requester: User) -> dict[UUID, Dataset]:
+async def get_datasets_to_share(tenant_id: UUID, requester: User) -> dict[UUID, Dataset]:
     """Those of the tenant. None while the requester works in another tenant."""
     datasets = await get_all_user_permission_datasets(requester, "share")
     return {dataset.id: dataset for dataset in datasets if dataset.tenant_id == tenant_id}
@@ -79,7 +79,7 @@ async def get_new_member_choices(tenant_id: UUID, requester: User) -> dict[str, 
     """
     await has_user_management_permission(requester.id, tenant_id)
     tenant = await get_tenant(tenant_id)
-    datasets = await _get_datasets_to_share(tenant_id, requester)
+    datasets = await get_datasets_to_share(tenant_id, requester)
 
     async with get_relational_engine().get_async_session() as session:
         members = select(UserTenant.user_id).where(UserTenant.tenant_id == tenant_id)
@@ -159,7 +159,7 @@ async def add_new_members(
     if tenant.owner_id != requester.id and any(member.access == "admin" for member in members):
         raise PermissionDeniedError(message="Only the owner of the team can make an admin.")
     if permissions:
-        may_share = await _get_datasets_to_share(tenant_id, requester)
+        may_share = await get_datasets_to_share(tenant_id, requester)
         if not permissions.keys() <= may_share.keys():
             raise DatasetNotShareableError()
 
