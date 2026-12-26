@@ -4,22 +4,23 @@ import type { Language } from "../shell/types";
 
 export type Method = "browser" | "key";
 export type Access = "read" | "write";
-export type ConnectionProblem = "notAllowed" | "decided" | "gone" | "tooWide" | "offline" | "unknown";
+export type ConnectionProblem = "notAllowed" | "decided" | "gone" | "tooWide" | "tooManyKeys" | "methodOff" | "offline" | "unknown";
 export type ConnectionAnswer<Value> = { ok: true; value: Value } | { ok: false; problem: ConnectionProblem };
 type Named = { id: string; name: string };
 
 /** @pending The server lists API keys alone, without team, access and expiry. */
 export interface Connection {
   id: string;
-  /** Given by the person, and the name of the tool until then. */
-  name: string;
+  /** Given by the person, and the name of the tool until then. Null for a key from before keys had names. */
+  name: string | null;
   /** What signed in, as it named itself. Null for a key, which can be used anywhere. */
   tool: string | null;
   method: Method;
-  team: Named;
+  /** Null for an older key of somebody who is in no team: such a key goes with the team the person works in. */
+  team: Named | null;
   access: Access;
-  /** What is left of a key to tell it from others. Null for a browser connection. */
-  keyEnd: string | null;
+  /** The first characters of a key, to tell it from others. Null for a browser connection. */
+  keyStart: string | null;
   state: "active" | "expired";
   issuedAt: string;
   /** Null when it does not expire. */
@@ -53,8 +54,8 @@ export interface Connections {
   requests: ConnectionRequest[];
   methods: Methods;
   teams: (Named & { mayWrite: boolean })[];
-  /** What a tool is given to connect to. */
-  address: string;
+  /** What a tool is given to connect to. Null while whoever runs the server has not set it. */
+  address: string | null;
   /** The person administers the server: sees and ends what others have connected. */
   administers: boolean;
 }
@@ -74,7 +75,7 @@ export interface AskedKey extends ConnectionTerms { name: string; purpose: strin
 export interface ConnectionsServer {
   list(): Promise<ConnectionAnswer<Connections>>;
   rename(id: string, name: string): Promise<ConnectionAnswer<Connections>>;
-  /** Counted from now. */
+  /** Counted from now. Refuses with "tooWide" a later end where the method needs approval. */
   setExpiry(id: string, days: number | null): Promise<ConnectionAnswer<Connections>>;
   /** Its tokens stop at once. */
   end(id: string): Promise<ConnectionAnswer<Connections>>;

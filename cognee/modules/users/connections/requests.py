@@ -14,6 +14,7 @@ from cognee.infrastructure.databases.exceptions import EntityNotFoundError
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.call_log.current_call import note_call
 from cognee.modules.users.api_key.create_api_key import build_api_key_row, require_room_for_key
+from cognee.modules.users.api_key.exceptions import ApiKeyCreationError
 from cognee.modules.users.approval.administrators import require_administrator
 from cognee.modules.users.approval.config import account_approval_enabled
 from cognee.modules.users.approval.errors import RequestConflictError
@@ -37,6 +38,15 @@ class TooWideError(CogneeValidationError):
             name="TooWideError",
             status_code=status.HTTP_400_BAD_REQUEST,
         )
+
+
+class TooManyKeysError(RequestConflictError):
+    """The person has as many API keys as they may."""
+
+    error_code = "too_many_keys"
+
+    def __init__(self):
+        super().__init__("You have reached the maximum number of API keys.")
 
 
 def end_after(days: int | None) -> datetime | None:
@@ -126,7 +136,7 @@ async def ask_for_key(
         MethodRefusedError: If keys are switched off.
         EntityNotFoundError: If the person is not in the team.
         TooWideError: If they may only read there.
-        ApiKeyCreationError: If they have as many keys as they may.
+        TooManyKeysError: If they have as many keys as they may.
     """
     settings = (await get_connection_methods()).key
     if not settings.on:
@@ -153,7 +163,10 @@ async def ask_for_key(
 async def _new_key(
     user: User, name: str, tenant_id: UUID, access: str, days: int | None
 ) -> tuple[UserApiKey, str]:
-    await require_room_for_key(user)
+    try:
+        await require_room_for_key(user)
+    except ApiKeyCreationError:
+        raise TooManyKeysError() from None
     # In a thread: hashing a key is slow on purpose.
     row, key = await asyncio.to_thread(build_api_key_row, user.id, name)
     row.tenant_id, row.access, row.expires_at = tenant_id, access, end_after(days)

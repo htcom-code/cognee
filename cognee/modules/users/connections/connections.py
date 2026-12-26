@@ -58,6 +58,8 @@ def _describe(
         "tool": agent_label(holder.email) if is_agent else None if is_key else row.tool,
         "method": "key" if is_key else "browser",
         "team": {"id": str(team.id), "name": team.name} if team else None,
+        # Not made for one team: it works where the person does at the time.
+        "follows_team": row.tenant_id is None,
         # No limit of its own: whatever the person may do.
         "access": row.access or "write",
         "key_start": row.label.rstrip("*") if is_key and row.label else None,

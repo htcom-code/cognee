@@ -238,6 +238,7 @@ def test_a_key_without_limits_is_as_it_was(client, world):
     assert send("GET", CONNECTIONS).status_code == 403
     (old, _) = sorted(_list(client, world.person)["connections"], key=lambda one: one["name"])[::-1]
     assert (old["name"], old["team"]["id"], old["expires_at"]) == ("old", str(world.other), None)
+    assert old["follows_team"] is True
 
 
 # --- Its life ----------------------------------------------------------------------------------
@@ -261,6 +262,7 @@ def test_the_list_says_what_each_is(client, world):
         "key",
         "read",
     )
+    assert (tool["follows_team"], key["follows_team"]) == (False, False)
     assert key["expires_at"] is None and len(key["key_start"]) == 8
     assert {one["state"] for one in found["connections"]} == {"active"}
     assert {(one["id"], one["may_write"]) for one in found["teams"]} == {

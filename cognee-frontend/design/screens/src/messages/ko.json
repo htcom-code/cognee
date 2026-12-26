@@ -174,7 +174,8 @@
     "tabs": {
       "members": "멤버",
       "datasets": "데이터셋",
-      "requests": "요청"
+      "requests": "요청",
+      "notifications": "알림"
     },
     "add": "멤버 추가",
     "you": "나",
@@ -697,7 +698,9 @@
       "gone": "이미 없어진 것입니다. 화면을 새로 고치세요.",
       "tooWide": "요청한 것보다 넓습니다. 바뀐 것은 없습니다.",
       "offline": "서버에 연결할 수 없습니다. 바뀐 것은 없습니다.",
-      "unknown": "서버에서 문제가 생겼습니다. 바뀐 것은 없습니다."
+      "unknown": "서버에서 문제가 생겼습니다. 바뀐 것은 없습니다.",
+      "tooManyKeys": "가질 수 있는 키가 다 찼습니다. 쓰지 않는 키를 끊고 다시 하세요.",
+      "methodOff": "서버 관리자가 이 연결 방식을 껐습니다. 바뀐 것은 없습니다."
     },
     "loadProblems": {
       "notAllowed": "이 화면을 볼 권한이 없습니다.",
@@ -705,8 +708,15 @@
       "gone": "이 요청은 기한이 지났습니다. 도구에서 다시 시작하세요.",
       "tooWide": "서버에서 문제가 생겼습니다.",
       "offline": "서버에 연결할 수 없습니다.",
-      "unknown": "서버에서 문제가 생겼습니다."
-    }
+      "unknown": "서버에서 문제가 생겼습니다.",
+      "tooManyKeys": "서버에서 문제가 생겼습니다.",
+      "methodOff": "서버 관리자가 이 연결 방식을 껐습니다."
+    },
+    "noTeam": "속한 팀 없음",
+    "unnamedKey": "이름 없는 키 {start}…",
+    "unnamed": "이름 없음",
+    "noAddress": "도구가 연결할 주소가 아직 정해지지 않았습니다. 서버 관리자에게 알려 주세요.",
+    "onlySooner": "만료를 앞당길 수만 있습니다. 더 오래 쓰려면 새로 연결하고 승인을 받으세요."
   },
   "consent": {
     "title": "{tool} 도구가 내 데이터셋을 쓰게 할까요?",
@@ -860,6 +870,60 @@
       "button": "새 비밀번호 정하기",
       "until": "링크는 1시간 동안 한 번만 쓸 수 있습니다.",
       "notYou": "직접 하지 않았다면 그냥 두세요. 비밀번호는 그대로입니다."
+    },
+    "whyDecide": "cognee 를 관리하거나 팀을 관리하는 사람에게 보냅니다. 같은 요청을 다른 사람이 먼저 결정했을 수 있습니다.",
+    "whyYou": "내 계정에 생긴 일이라서 보냅니다.",
+    "notify": {
+      "signUp": {
+        "title": "{person} 님이 계정 승인을 기다립니다",
+        "text": "새 사람이 가입했습니다. 승인하면서 팀과 권한을 정할 수 있습니다.",
+        "button": "요청 보기"
+      },
+      "joinRequest": {
+        "title": "{person} 님이 {team} 팀에 들어오고 싶어 합니다",
+        "text": "남긴 말: {message}",
+        "button": "요청 보기"
+      },
+      "levelRequest": {
+        "title": "{person} 님이 {team} 팀에서 {level} 권한을 요청했습니다",
+        "text": "남긴 말: {message}",
+        "button": "요청 보기"
+      },
+      "datasetRequest": {
+        "title": "{person} 님이 데이터셋을 요청했습니다",
+        "text": "찾는 것: {about}",
+        "button": "요청 보기"
+      },
+      "accountApproved": {
+        "title": "계정이 승인됐습니다",
+        "text": "이제 cognee 를 쓸 수 있습니다. {team} 팀에 {level} 권한으로 들어갔습니다.",
+        "button": "시작하기"
+      },
+      "accountRefused": {
+        "title": "계정이 승인되지 않았습니다",
+        "text": "이유: {reason}",
+        "button": "다시 요청하기"
+      },
+      "requestAnswered": {
+        "title": "{actor} 님이 요청에 답했습니다",
+        "text": "{answer}",
+        "button": "요청 보기"
+      },
+      "addedToTeam": {
+        "title": "{team} 팀에 들어갔습니다",
+        "text": "{actor} 님이 {level} 권한으로 넣었습니다.",
+        "button": "팀 열기"
+      },
+      "datasetShared": {
+        "title": "{dataset} 데이터셋을 공유받았습니다",
+        "text": "{actor} 님이 {level} 권한으로 공유했습니다.",
+        "button": "데이터셋 열기"
+      },
+      "newConnection": {
+        "title": "새 AI 도구가 내 계정에 연결됐습니다",
+        "text": "{tool} 도구가 {level} 권한으로 연결됐습니다. 직접 하지 않았다면 연결을 끊으세요.",
+        "button": "연결 보기"
+      }
     }
   },
   "settings": {
@@ -869,7 +933,11 @@
     "accounts": "계정",
     "accountsNote": "승인을 기다리는 사람과 각자의 팀",
     "login": "로그인 방법",
-    "loginNote": "Google, GitHub, 이메일 가입, 들어올 수 있는 사람"
+    "loginNote": "Google, GitHub, 이메일 가입, 들어올 수 있는 사람",
+    "mail": "메일",
+    "mailNote": "메일 서버와 보내는 주소",
+    "notify": "알림",
+    "notifyNote": "무엇을 누구에게 어떤 방법으로 알릴지"
   },
   "login": {
     "title": "로그인 방법",
@@ -1037,6 +1105,415 @@
       "notAllowed": "이 서버의 관리자만 시스템 계정을 볼 수 있습니다.",
       "offline": "서버에 연결할 수 없습니다.",
       "unknown": "서버에서 문제가 생겼습니다."
+    }
+  },
+  "mail": {
+    "title": "메일",
+    "note": "가입 확인, 새 비밀번호, 알림을 이 서버로 보냅니다.",
+    "loading": "메일 설정을 불러오는 중…",
+    "retry": "다시 시도",
+    "notSet": "아직 메일을 보낼 수 없습니다. 가입 확인과 새 비밀번호 링크도 보낼 수 없습니다.",
+    "serverTitle": "메일 서버",
+    "host": "서버 주소",
+    "port": "포트",
+    "security": "보안",
+    "securities": {
+      "starttls": "STARTTLS",
+      "tls": "TLS",
+      "none": "없음"
+    },
+    "noneNote": "비밀번호와 메일이 암호화되지 않고 오갑니다. 내부 네트워크에서만 쓰세요.",
+    "account": "계정",
+    "accountNote": "로그인이 필요 없는 메일 서버면 비워 두세요.",
+    "password": "비밀번호",
+    "passwordNote": "암호화해서 저장하고 다시 보여 주지 않습니다.",
+    "passwordKept": "저장한 비밀번호가 있습니다. 바꿀 때만 적으세요.",
+    "messageTitle": "메일에 들어가는 것",
+    "from": "보내는 주소",
+    "linkAddress": "링크의 주소",
+    "linkNote": "사람들이 브라우저에서 cognee 를 여는 주소입니다.",
+    "save": "저장",
+    "test": "나에게 시험 메일 보내기",
+    "saved": "저장했습니다.",
+    "sent": "{email} 주소로 시험 메일을 보냈습니다. 저장은 하지 않았습니다.",
+    "changed": "{time} {email} 님이 바꿈",
+    "problems": {
+      "notAllowed": "이 서버의 관리자만 할 수 있습니다.",
+      "noAnswer": "메일 서버가 답하지 않습니다. 주소와 포트를 확인하세요.",
+      "wrongAccount": "메일 서버가 계정이나 비밀번호를 거절했습니다.",
+      "noSecurity": "메일 서버가 고른 보안 방식을 지원하지 않습니다.",
+      "senderRefused": "메일 서버가 보내는 주소를 거절했습니다.",
+      "offline": "서버에 연결할 수 없습니다. 바뀐 것은 없습니다.",
+      "unknown": "서버에서 문제가 생겼습니다. 바뀐 것은 없습니다."
+    }
+  },
+  "notify": {
+    "title": "알림",
+    "note": "누구에게 무엇을 어떤 방법으로 알릴지 정합니다. 바꾸면 바로 적용됩니다.",
+    "teamTitle": "팀 알림",
+    "teamNote": "이 팀의 일을 어떤 방법으로 알릴지 정합니다. 바꾸면 바로 적용됩니다.",
+    "mailSettings": "메일 설정",
+    "loading": "알림을 불러오는 중…",
+    "retry": "다시 시도",
+    "noMail": "아직 메일을 보낼 수 없습니다. 메일 설정에서 메일 서버를 정하세요.",
+    "noMailTeam": "이 서버는 아직 메일을 보낼 수 없습니다. 서버 관리자가 메일 서버를 정해야 합니다.",
+    "ways": "보내는 방법",
+    "mail": "메일",
+    "mailTo": "각자의 메일 주소로",
+    "works": "보낼 수 있음",
+    "notSet": "설정 전",
+    "add": "MCP 서버 추가",
+    "change": "바꾸기",
+    "changeNamed": "{name} 바꾸기",
+    "sendBy": "{event}: {way}",
+    "groups": {
+      "deciders": "결정할 사람에게",
+      "people": "당사자에게"
+    },
+    "groupNotes": {
+      "deciders": "요청이 들어오면 승인할 수 있는 사람에게 알립니다.",
+      "people": "결과를 본인에게 알립니다. 채팅이나 티켓으로도 보내면 그곳을 보는 사람이 모두 읽습니다."
+    },
+    "events": {
+      "signUp": "새 계정의 승인 요청",
+      "joinRequest": "팀 가입 요청",
+      "levelRequest": "권한 요청",
+      "datasetRequest": "데이터셋 요청",
+      "accountApproved": "계정이 승인됨",
+      "accountRefused": "계정이 거절됨 (이유 포함)",
+      "requestAnswered": "요청의 결과",
+      "addedToTeam": "팀에 들어감",
+      "datasetShared": "데이터셋을 공유받음",
+      "newConnection": "새 AI 도구가 연결됨"
+    },
+    "decideNote": "알림에는 무슨 일인지와 링크만 있고 문서의 내용은 없습니다. 링크를 열거나, 채팅에서 본인의 cognee 연결로, 또는 켜 둔 곳의 티켓에 답해서 결정합니다. 어느 쪽이든 권한이 있는 사람의 결정만 적용됩니다. 가입 확인과 새 비밀번호는 언제나 메일로 갑니다.",
+    "failures": "보내지 못한 알림",
+    "failuresNote": "알림만 가지 않았습니다. 승인이나 공유 같은 일은 그대로 처리됐습니다.",
+    "failed": {
+      "noAnswer": "답이 없음",
+      "refused": "받는 쪽이 거절함",
+      "unknown": "알 수 없는 문제"
+    },
+    "tries": "{count}번 시도",
+    "next": "{time}에 다시 시도",
+    "gaveUp": "그만둠",
+    "sendAgain": "지금 보내기",
+    "retryNamed": "지금 보내기: {event}",
+    "addTitle": "MCP 서버 추가",
+    "editTitle": "{name} 바꾸기",
+    "name": "이름",
+    "nameNote": "알림을 고를 때 보이는 이름입니다.",
+    "address": "MCP 서버 주소",
+    "credential": "인증 토큰",
+    "credentialNote": "필요할 때만 적으세요. 암호화해서 저장하고 다시 보여 주지 않습니다.",
+    "credentialKept": "저장한 토큰이 있습니다. 바꿀 때만 적으세요.",
+    "loadTools": "도구 불러오기",
+    "post": "알림을 보낼 도구",
+    "pickTool": "도구 고르기",
+    "close": "요청이 결정됐을 때 부를 도구",
+    "closeNote": "티켓에 결과를 적고 닫을 때 씁니다.",
+    "nothing": "아무것도 안 함",
+    "fillsOf": "{tool} 도구에 넣을 값",
+    "fillFor": "{name}에 넣을 것",
+    "valueFor": "{name} 값",
+    "value": "값",
+    "optional": "선택",
+    "fills": {
+      "none": "비워 두기",
+      "title": "제목",
+      "text": "내용과 링크",
+      "link": "링크만",
+      "team": "팀 이름",
+      "person": "요청한 사람",
+      "ticket": "앞에서 만든 티켓의 번호",
+      "decision": "결정과 이유",
+      "fixed": "직접 적기",
+      "notice": "알릴 말"
+    },
+    "toolGone": "이 서버에 {tool} 도구가 더는 없습니다. 다른 도구를 고르세요.",
+    "test": "시험 알림 보내기",
+    "sent": "보냈습니다. 받는 쪽을 확인하세요.",
+    "save": "저장",
+    "cancel": "취소",
+    "keep": "그대로 두기",
+    "remove": "지우기",
+    "removeNote": "{name} 쪽으로 가던 알림이 멈춥니다. 다른 방법은 그대로입니다.",
+    "problems": {
+      "notAllowed": "알림을 바꿀 권한이 없습니다. 바뀐 것은 없습니다.",
+      "addressRefused": "여기서 쓸 수 없는 주소입니다. 사내망 주소는 서버 관리자에게 등록을 부탁하세요.",
+      "noAnswer": "MCP 서버가 답하지 않습니다. 주소를 확인하세요.",
+      "wrongCredential": "MCP 서버가 토큰을 거절했습니다.",
+      "toolFailed": "도구가 알림을 받지 않았습니다. 넣을 값을 확인하세요.",
+      "changed": "다른 사람이 먼저 바꿨습니다. 화면을 새로 고치세요.",
+      "offline": "서버에 연결할 수 없습니다. 바뀐 것은 없습니다.",
+      "unknown": "서버에서 문제가 생겼습니다. 바뀐 것은 없습니다."
+    },
+    "addressTeam": "사내망 주소는 서버 관리자만 등록할 수 있습니다.",
+    "credentialAgain": "주소가 바뀌어서 저장한 토큰을 쓰지 않습니다. 필요하면 다시 적으세요.",
+    "ticketAt": "답에서 티켓 번호가 있는 칸",
+    "pickField": "칸 고르기",
+    "testFirst": "티켓 번호를 알아야 합니다. 시험 알림을 보내고 번호가 있는 칸을 고르세요.",
+    "noTicket": "이 도구는 아무것도 돌려주지 않아서 티켓 번호를 알 수 없습니다. 결정을 티켓에 적거나 답으로 결정할 수 없습니다.",
+    "answers": "티켓에서 결정하기",
+    "answersNote": "티켓이나 대화에 남긴 답으로도 승인하고 거절합니다.",
+    "answersOn": "여기에 남긴 답으로도 결정",
+    "noReader": "이 서버에는 답을 읽어 오는 도구가 없어서 켤 수 없습니다.",
+    "reader": "답을 읽어 올 도구",
+    "tryReadNote": "먼저 시험 알림을 보내고, 그 티켓에 답을 하나 남긴 다음 누르세요. 결정은 하지 않습니다.",
+    "tryRead": "답 읽어 보기",
+    "noAnswers": "아직 답이 없습니다. 시험 알림이 만든 티켓에 답을 남기고 다시 누르세요.",
+    "noEmail": "읽어 온 답에 쓴 사람의 이메일이 없습니다. 누구의 답인지 알 수 없어서 켤 수 없습니다.",
+    "emailAt": "쓴 사람의 이메일",
+    "textAt": "답의 글",
+    "lineTitle": "알림의 끝에 이렇게 적힙니다",
+    "tell": "티켓에 글을 적는 도구",
+    "tellNote": "답을 세지 않았을 때 그 이유를 같은 티켓에 적습니다."
+  },
+  "ticket": {
+    "howTo": "「승인」이라고 답하면 승인하고, 「거절: 이유」라고 답하면 거절합니다. 결정할 수 있는 사람이 cognee 와 같은 이메일로 답해야 합니다.",
+    "howToDataset": "「승인: 데이터셋 이름」이라고 답하면 읽기로 공유하고, 「거절: 이유」라고 답하면 거절합니다. 결정할 수 있는 사람이 cognee 와 같은 이메일로 답해야 합니다.",
+    "notCounted": "{email} 님의 답은 결정으로 세지 않았습니다. 이 요청을 결정할 수 있는 cognee 계정이 아닙니다.",
+    "notUnderstood": "답을 알아듣지 못해서 결정하지 않았습니다.",
+    "approved": "{email} 님이 승인했습니다.",
+    "refused": "{email} 님이 거절했습니다. 이유: {reason}",
+    "already": "이미 결정된 요청입니다."
+  },
+  "records": {
+    "title": "기록과 로그",
+    "teamTitle": "팀 기록",
+    "tabs": {
+      "audit": "감사 기록",
+      "log": "서버 로그",
+      "keeping": "보관 기간"
+    },
+    "auditNote": "계정, 팀, 공유, 키, 연결, 로그인, 설정에 생긴 일입니다. 아무도 고치거나 지울 수 없습니다.",
+    "teamNote": "이 팀의 멤버, 공유, 요청에 생긴 일입니다. 아무도 고치거나 지울 수 없습니다.",
+    "loading": "불러오는 중…",
+    "retry": "다시 시도",
+    "older": "이전 기록 더 보기",
+    "save": "저장",
+    "changed": "{time} {email} 님이 바꿈",
+    "kind": "종류",
+    "allKinds": "모든 종류",
+    "kinds": {
+      "account": "계정",
+      "team": "팀",
+      "share": "공유",
+      "key": "API 키",
+      "connection": "AI 도구 연결",
+      "signIn": "로그인",
+      "setting": "설정"
+    },
+    "account": "계정이나 이름",
+    "server": "서버",
+    "via": {
+      "mcp": "연결한 도구로",
+      "api": "API로"
+    },
+    "empty": "아직 기록이 없습니다.",
+    "noMatch": "맞는 기록이 없습니다.",
+    "columns": {
+      "at": "시간",
+      "who": "누가",
+      "what": "한 일",
+      "whom": "대상",
+      "details": "내용"
+    },
+    "failed": "실패",
+    "actions": {
+      "signed_in": "로그인함",
+      "sign_in_failed": "로그인하지 못함",
+      "share_given": "데이터셋을 공유함",
+      "share_changed": "공유 권한을 바꿈",
+      "share_ended": "공유를 끝냄",
+      "connection_made": "AI 도구를 연결함",
+      "connection_ended": "AI 도구 연결을 끊음",
+      "login_changed": "로그인 방법을 바꿈",
+      "mail_changed": "메일 서버를 바꿈",
+      "notifications_changed": "알림을 바꿈",
+      "keeping_changed": "보관 기간을 바꿈"
+    },
+    "details": {
+      "level": "권한: {value}",
+      "before": "전: {value}",
+      "after": "후: {value}",
+      "reason": "이유: {value}",
+      "to": "받은 쪽: {value}",
+      "of": "{value} 님의 연결",
+      "way": "{value} 계정으로",
+      "tries": "{value}번째",
+      "secret": "비밀값이 바뀜"
+    },
+    "logNote": "서버가 스스로 적은 것입니다. 문서의 내용과 질문은 빼고 보여 줍니다.",
+    "day": "날짜",
+    "level": "수준",
+    "levels": {
+      "error": "오류",
+      "warning": "경고",
+      "info": "정보",
+      "debug": "상세"
+    },
+    "atLeast": {
+      "error": "오류만",
+      "warning": "경고부터",
+      "info": "정보부터",
+      "debug": "모두"
+    },
+    "logText": "글이나 호출 번호",
+    "noLines": "이 날짜에 맞는 줄이 없습니다.",
+    "cut": "문서의 내용이나 질문이 있어서 뺐습니다.",
+    "keepNote": "기간이 지난 것은 날마다 지웁니다.",
+    "keep": {
+      "log": "서버 로그",
+      "logNote": "파일이 크기 한도에 이르면 이 기간 전이라도 오래된 것부터 지워집니다.",
+      "calls": "호출 기록",
+      "callsNote": "활동 기록에 보이는 것입니다.",
+      "always": "기간으로 지우지 않음",
+      "never": "남기지 않음",
+      "days": "{count}일",
+      "audit": "언제나 남습니다. 여기서 바꿀 수 없습니다.",
+      "saved": "저장했습니다.",
+      "question": "오래된 것을 지금 지울까요?",
+      "goneCalls": "호출 기록 {count, number}건이 지워집니다.",
+      "goneLog": "서버 로그 {count}일분이 지워집니다.",
+      "noReturn": "되살릴 수 없습니다.",
+      "back": "돌아가기",
+      "delete": "저장하고 지우기"
+    },
+    "activity": "활동 기록",
+    "activityTeam": "팀원들이 웹, 연결한 도구, API 로 한 일입니다. 무엇을 물었고 무엇이 나왔는지는 남지 않습니다.",
+    "activityOwn": "내가 웹, 연결한 도구, API 로 한 일입니다. 무엇을 물었고 무엇이 나왔는지는 남지 않습니다.",
+    "period": "기간",
+    "periods": {
+      "1": "지난 24시간",
+      "7": "지난 7일",
+      "30": "지난 30일",
+      "all": "전체 기간"
+    },
+    "result": "결과",
+    "results": {
+      "all": "모든 결과",
+      "failed": "실패만"
+    },
+    "source": "어디서",
+    "allSources": "모든 경로",
+    "sources": {
+      "web": "웹",
+      "mcp": "연결한 도구",
+      "api": "API"
+    },
+    "person": "사람",
+    "everyone": "모든 사람",
+    "deletedAccount": "지워진 계정",
+    "seconds": "{time}초",
+    "noCalls": "맞는 활동이 없습니다.",
+    "inLog": "서버 로그에서 보기",
+    "callProblems": {
+      "notAllowed": "이 일을 할 권한이 없습니다.",
+      "notFound": "데이터셋이나 항목을 찾지 못했습니다.",
+      "badRequest": "보낸 값이 맞지 않습니다.",
+      "tooMuch": "짧은 시간에 요청이 너무 많았습니다.",
+      "modelFailed": "언어 모델이 제대로 답하지 않았습니다.",
+      "tookTooLong": "너무 오래 걸려서 멈췄습니다.",
+      "serverFailed": "서버에서 문제가 생겼습니다."
+    },
+    "problems": {
+      "notAllowed": "이 기록을 볼 권한이 없습니다.",
+      "changed": "다른 사람이 먼저 바꿨습니다. 화면을 새로 고치세요.",
+      "offline": "서버에 연결할 수 없습니다.",
+      "unknown": "서버에서 문제가 생겼습니다."
+    },
+    "calls": {
+      "search": "검색",
+      "recall": "질문",
+      "responses": "응답 생성",
+      "delete_search_history": "검색 기록 삭제",
+      "add": "데이터 추가",
+      "remember": "기억하기",
+      "remember_session_entry": "대화 내용 기억하기",
+      "cognify": "지식 그래프 만들기",
+      "memify": "메모리 보강",
+      "improve": "메모리 개선",
+      "update": "데이터 변경",
+      "forget": "메모리에서 삭제",
+      "delete_data": "데이터 삭제",
+      "delete_session": "대화 기록 삭제",
+      "create_dataset": "데이터셋 만들기",
+      "delete_all_datasets": "모든 데이터셋 삭제",
+      "delete_dataset": "데이터셋 삭제",
+      "share_dataset": "데이터셋 공유",
+      "unshare_dataset": "데이터셋 공유 해제",
+      "create_team": "팀 만들기",
+      "select_team": "팀 전환",
+      "add_team_member": "팀 멤버 추가",
+      "remove_team_member": "팀 멤버 내보내기",
+      "grant_capability": "권한 부여",
+      "revoke_capability": "권한 해제",
+      "change_member_access": "멤버 권한 변경",
+      "change_team_mcp": "MCP 설정 변경",
+      "change_team_llm": "LLM 설정 변경",
+      "create_role": "역할 만들기",
+      "delete_role": "역할 삭제",
+      "add_role_member": "역할에 멤버 추가",
+      "remove_role_member": "역할에서 멤버 제외",
+      "add_skill": "스킬 추가",
+      "delete_skill": "스킬 삭제",
+      "add_ontology": "온톨로지 추가",
+      "delete_ontology": "온톨로지 삭제",
+      "create_api_key": "API 키 만들기",
+      "delete_api_key": "API 키 삭제",
+      "change_settings": "설정 변경",
+      "change_account": "계정 변경",
+      "delete_account": "계정 삭제",
+      "create_agent": "에이전트 만들기",
+      "delete_agent": "에이전트 삭제",
+      "change_dataset_schema": "데이터셋 스키마 변경",
+      "query_dataset": "데이터셋 조회",
+      "resolve_conflict": "충돌 해결",
+      "connect_integration": "연동 연결",
+      "disconnect_integration": "연동 해제",
+      "sync_integration": "연동 동기화",
+      "sync": "동기화",
+      "search_tools": "도구 찾기",
+      "code_search": "코드 검색",
+      "cognify_status": "지식 그래프 진행 상태 확인",
+      "create_session": "대화 기록 시작",
+      "get_session": "대화 기록 보기",
+      "list_sessions": "대화 기록 목록 보기",
+      "remember_turn": "대화 한 차례 기억하기",
+      "add_feedback": "피드백 추가",
+      "list_datasets": "데이터셋 목록 보기",
+      "list_teams": "팀 목록 보기",
+      "list_team_members": "팀 멤버 목록 보기",
+      "change_team_requests": "참여 요청 설정 변경",
+      "accept_team_request": "참여 요청 수락",
+      "reject_team_request": "참여 요청 거절",
+      "request_account": "계정 승인 요청",
+      "request_team": "팀 참여 요청",
+      "withdraw_team_request": "참여 요청 취소",
+      "approve_account": "계정 승인",
+      "reject_account": "계정 승인 거절",
+      "block_account": "계정 차단",
+      "name_administrator": "서버 관리자 지정",
+      "remove_administrator": "서버 관리자 해제",
+      "list_join_requests": "참여 요청 목록 보기",
+      "approve_join_request": "참여 요청 수락",
+      "reject_join_request": "참여 요청 거절",
+      "list_account_requests": "계정 승인 요청 목록 보기",
+      "create_system_account": "시스템 계정 생성",
+      "change_system_account": "시스템 계정 변경",
+      "delete_system_account": "시스템 계정 삭제",
+      "issue_system_account_key": "시스템 계정 키 발급",
+      "revoke_system_account_key": "시스템 계정 키 폐기",
+      "list_system_accounts": "시스템 계정 목록 보기",
+      "list_own_keys": "자기 키 목록 보기",
+      "issue_own_key": "자기 키 발급",
+      "revoke_own_key": "자기 키 폐기"
+    },
+    "reasons": {
+      "wrong_password": "비밀번호가 다름",
+      "not_approved": "승인되지 않은 계정",
+      "turned_off": "꺼진 계정"
     }
   }
 }

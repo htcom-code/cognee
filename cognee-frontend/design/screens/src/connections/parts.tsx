@@ -22,14 +22,20 @@ export function useWhen() {
   };
 }
 
+/** A key from before keys had names is told by its first characters. */
+export function useName() {
+  const t = useTranslations("connections");
+  return ({ name, tool, keyStart }: Connection) => name ?? tool ?? (keyStart ? t("unnamedKey", { start: keyStart }) : t("unnamed"));
+}
+
 export function LookBadge({ row }: { row: Connection }) {
   const t = useTranslations("connections"), look = useWhen().look(row);
   return look && <Badge tone={look === "expired" ? "danger" : "warning"}>{t(`look.${look}`)}</Badge>;
 }
 
 export function RowButtons({ row, onManage, onEnd }: { row: Connection } & Omit<ListProps, "data">) {
-  const t = useTranslations("connections");
-  return <span className="flex gap-1"><Button aria-label={t("manageNamed", { name: row.name })} onClick={() => onManage(row.id)}>{t("manage")}</Button><Button variant="ghost" aria-label={t("endNamed", { name: row.name })} onClick={() => onEnd(row.id)}>{t("end")}</Button></span>;
+  const t = useTranslations("connections"), name = useName()(row);
+  return <span className="flex gap-1"><Button aria-label={t("manageNamed", { name })} onClick={() => onManage(row.id)}>{t("manage")}</Button><Button variant="ghost" aria-label={t("endNamed", { name })} onClick={() => onEnd(row.id)}>{t("end")}</Button></span>;
 }
 
 /** Runs one change at a time and keeps what went wrong. */
@@ -109,7 +115,7 @@ export function KeyOnce({ value, onClose }: { value: string; onClose: () => void
 
 function Facts({ row }: { row: Connection }) {
   const t = useTranslations("connections"), when = useWhen();
-  const facts = [[t("method"), t(`methods.${row.method}`) + (row.keyEnd ? ` (…${row.keyEnd})` : "")], ...(row.tool ? [[t("tool"), row.tool]] : []), [t("owner"), row.ownerEmail], [t("team"), row.team.name], [t("access"), t(`accesses.${row.access}`)], [t("issued"), when.day(row.issuedAt)], [t("expiry"), when.ends(row)], [t("lastUsed"), when.used(row)]];
+  const facts = [[t("method"), t(`methods.${row.method}`) + (row.keyStart ? ` (${row.keyStart}…)` : "")], ...(row.tool ? [[t("tool"), row.tool]] : []), [t("owner"), row.ownerEmail], [t("team"), row.team?.name ?? t("noTeam")], [t("access"), t(`accesses.${row.access}`)], [t("issued"), when.day(row.issuedAt)], [t("expiry"), when.ends(row)], [t("lastUsed"), when.used(row)]];
   return <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">{facts.map(([name, value]) => <div key={name} className="min-w-0"><dt className="text-caption text-muted">{name}</dt><dd className="break-words text-control font-medium">{value}</dd></div>)}</dl>;
 }
 
@@ -132,27 +138,28 @@ function Calls({ server, id }: { server: ConnectionsServer; id: string }) {
 }
 
 /** Everything about one connection. Of somebody else it can only be read and ended. */
-export function ManageDialog({ row, server, isYours, onChanged, onEnd, onClose }: { row: Connection; server: ConnectionsServer; isYours: boolean; onChanged: (data: Connections) => void; onEnd: () => void; onClose: () => void }) {
-  const t = useTranslations("connections");
-  const [name, setName] = useState(row.name);
+export function ManageDialog({ row, server, isYours, mayExtend, onChanged, onEnd, onClose }: { row: Connection; server: ConnectionsServer; isYours: boolean; /** Not where the method needs approval: there the end can only come nearer. */ mayExtend: boolean; onChanged: (data: Connections) => void; onEnd: () => void; onClose: () => void }) {
+  const t = useTranslations("connections"), now = useClock(), title = useName()(row);
+  const [name, setName] = useState(row.name ?? "");
   const [days, setDays] = useState<number | null | "keep">("keep");
   const { busy, problem, run } = useChange();
   const renamed = name.trim() !== row.name && name.trim() !== "";
+  const most = mayExtend || !row.expiresAt ? null : (Date.parse(row.expiresAt) - now.getTime()) / DAY;
   const save = () => void run(async () => {
     const first = renamed ? await server.rename(row.id, name.trim()) : null;
     if (days === "keep" || first?.ok === false) return first!;
     return server.setExpiry(row.id, days);
   }, (data) => { onChanged(data); onClose(); });
   return (
-    <Dialog title={row.name} closeLabel={t("close")} onClose={onClose}
+    <Dialog title={title} closeLabel={t("close")} onClose={onClose}
       footer={<div className="flex w-full flex-wrap gap-2"><Button variant="danger" onClick={onEnd}>{t("end")}</Button><span className="flex-1" /><Button onClick={onClose}>{t(isYours ? "cancel" : "close")}</Button>{isYours && <Button variant="primary" busy={busy} disabled={!renamed && days === "keep"} onClick={save}>{t("save")}</Button>}</div>}>
       <div className="grid gap-6">
-        <Problem problem={problem} />
+        {problem === "tooWide" ? <Notice tone="danger">{t("onlySooner")}</Notice> : <Problem problem={problem} />}
         <Facts row={row} />
         {isYours && (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={t("name")}>{(id) => <Input id={id} value={name} maxLength={80} onChange={(event) => setName(event.target.value)} />}</Field>
-            <div className="grid content-start gap-1.5"><p className="text-control font-semibold">{t("changeExpiry")}</p><DaysSelect value={days} keep={t("keepExpiry")} onChange={setDays} /></div>
+            <div className="grid content-start gap-1.5"><p className="text-control font-semibold">{t("changeExpiry")}</p><DaysSelect value={days} most={most} keep={t("keepExpiry")} onChange={setDays} />{!mayExtend && <p className="text-caption text-muted">{t("onlySooner")}</p>}</div>
           </div>
         )}
         <section className="grid gap-2"><h3 className="text-control font-semibold">{t("calls")}</h3><Calls server={server} id={row.id} /></section>
@@ -163,9 +170,9 @@ export function ManageDialog({ row, server, isYours, onChanged, onEnd, onClose }
 
 export function EndDialog({ row, end, onClose }: { row: Connection; end: (done: () => void) => { busy: boolean; problem: ConnectionProblem | null; go: () => void }; onClose: () => void }) {
   const t = useTranslations("connections");
-  const { busy, problem, go } = end(onClose);
+  const { busy, problem, go } = end(onClose), name = useName()(row);
   return (
-    <Dialog title={t("endQuestion", { name: row.name })} closeLabel={t("close")} onClose={onClose} footer={<><Button onClick={onClose}>{t("keep")}</Button><Button variant="danger" busy={busy} onClick={go}>{t("end")}</Button></>}>
+    <Dialog title={t("endQuestion", { name })} closeLabel={t("close")} onClose={onClose} footer={<><Button onClick={onClose}>{t("keep")}</Button><Button variant="danger" busy={busy} onClick={go}>{t("end")}</Button></>}>
       <div className="grid gap-4">
         <Problem problem={problem} />
         <ul className="grid list-disc gap-1.5 pl-5 text-body"><li>{t("endStops")}</li><li>{t("endKeeps")}</li><li>{t(row.method === "key" ? "endAgainKey" : "endAgainBrowser")}</li></ul>
@@ -195,12 +202,12 @@ export function AddDialog({ data, server, onChanged, onKey, onClose }: { data: C
       footer={making ? <><Button onClick={onClose}>{t("cancel")}</Button><Button variant="primary" busy={busy} disabled={!name.trim() || (asks && !purpose.trim())} onClick={send}>{t(asks ? "sendRequest" : "makeKey")}</Button></> : <Button onClick={onClose}>{t("close")}</Button>}>
       <div className="grid gap-5">
         {on.length === 0 ? <Notice tone="warning">{t("allOff")}</Notice> : <ChoiceCards<Method> aria-label={t("method")} className="sm:grid-cols-2" value={method} onChange={setMethod} options={on.map((one) => ({ value: one, label: t(`methods.${one}`), note: t(`methodNotes.${one}`) }))} />}
-        {method === "browser" && on.includes("browser") && (
+        {method === "browser" && on.includes("browser") && (data.address === null ? <Notice tone="warning">{t("noAddress")}</Notice> : (
           <ol className="grid list-decimal gap-3 pl-5 text-body">
             <li><p className="mb-2">{t("browserSteps.address")}</p><CopyField value={data.address} label={t("address")} /></li>
             <li>{t("browserSteps.signIn")}</li><li>{t("browserSteps.allow")}</li>
           </ol>
-        )}
+        ))}
         {making && (
           <>
             <Problem problem={problem} />

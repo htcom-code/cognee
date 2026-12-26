@@ -1,6 +1,7 @@
 import localFetch from "@/modules/instances/localFetch";
 import { HttpError } from "@/services/http/errors";
 import { accountsServer } from "../servers/accounts";
+import { connectionsServer, consentServer } from "../servers/connections";
 import { addMembersServer } from "../servers/members";
 import { requestsServer } from "../servers/requests";
 import { shareServer } from "../servers/share";
@@ -244,5 +245,72 @@ describe("system accounts", () => {
       await systemAccountsServer.remove("s1"), await systemAccountsServer.issueKey("s1", null),
     ].map((one) => !one.ok && one.problem);
     expect(problems).toEqual(["nameTaken", "changed", "ownsDatasets", "tooManyKeys"]);
+  });
+});
+
+describe("connections", () => {
+  const LIST = "/v1/connections";
+  const CLAUDE = {
+    id: "c1", name: "Claude Code", tool: "Claude Code", method: "browser", team: { id: "t1", name: "Harbor" }, access: "write", key_start: null, state: "active",
+    issued_at: "2026-12-01T00:00:00Z", expires_at: "2027-03-01T00:00:00Z", last_used_at: null, owner_email: "mina@example.com",
+  };
+  const asked = { id: "r1", name: "Nightly", method: "key", purpose: "Reports", team: CLAUDE.team, access: "write", days: 90, by_email: "mina@example.com", asked_at: "2026-12-02T00:00:00Z", state: "approved", reason: "Less", given: { access: "read", days: 30 } };
+  const all = {
+    connections: [CLAUDE], requests: [asked], teams: [{ id: "t1", name: "Harbor", may_write: true }], address: null, administers: false,
+    methods: { browser: { on: true, needs_approval: false }, key: { on: true, needs_approval: true } },
+  };
+
+  it("lists connections, requests, teams and the ways to connect", async () => {
+    answer({ [`GET ${LIST}`]: all });
+    expect(await connectionsServer.list()).toMatchObject({ ok: true, value: {
+      connections: [{ id: "c1", keyStart: null, expiresAt: "2027-03-01T00:00:00Z", ownerEmail: "mina@example.com" }],
+      requests: [{ byEmail: "mina@example.com", given: { access: "read", days: 30 } }],
+      teams: [{ mayWrite: true }], methods: { key: { on: true, needsApproval: true } }, address: null,
+    } });
+  });
+
+  it("gives a new key with the list after it, or none when somebody approves it first", async () => {
+    answer({ [`POST ${LIST}/keys`]: { key: null }, [`GET ${LIST}`]: all });
+    const terms = { name: "Nightly", purpose: "Reports", teamId: "t1", access: "write" as const, days: null };
+    expect(await connectionsServer.askKey(terms)).toMatchObject({ ok: true, value: { key: null, connections: { requests: [{ id: "r1" }] } } });
+    expect(sent()).toEqual(terms);
+  });
+
+  it.each([
+    [new HttpError(400, "", "", { code: "too_wide" }), "tooWide"], [new HttpError(409, "", "", { code: "too_many_keys" }), "tooManyKeys"],
+    [403, "methodOff"], [409, "decided"], [404, "gone"], [null, "offline"], [500, "unknown"],
+  ])("says why no key came: %p", async (status, problem) => {
+    answer({ [`POST ${LIST}/requests/r1/key`]: status });
+    expect(await connectionsServer.collect("r1")).toEqual({ ok: false, problem });
+  });
+
+  it("names a call by its tool, and a request with a key by what it did", async () => {
+    const call = { created_at: "2026-12-02T00:00:00Z", success: true, datasets: [{ name: "notes" }, { name: null }] };
+    answer({ "GET /v1/activity/calls?connection_id=c1": { calls: [{ ...call, tool: "recall", action: "search" }, { ...call, tool: null, action: "search", datasets: [] }] } });
+    expect(await connectionsServer.calls("c1")).toMatchObject({ ok: true, value: [{ tool: "recall", dataset: "notes", ok: true }, { tool: "search", dataset: null }] });
+  });
+
+  it("describes the tools in both languages", async () => {
+    for (const language of ["en", "ko"] as const) {
+      const tools = await connectionsServer.tools(language);
+      expect(tools.ok && tools.value.every(({ does, inputs }) => does && inputs.every(({ about }) => about))).toBe(true);
+    }
+  });
+
+  it("takes the browser back to the tool with the answer, but not while the request waits", async () => {
+    const leave = jest.fn();
+    const consent = consentServer("the-ticket", leave);
+    const given = { teamId: "t1", access: "read" as const, days: 30, purpose: null };
+    answer({ [`POST ${LIST}/consent/allow`]: { state: "waiting", go_to: null } });
+    expect(await consent.allow(given)).toEqual({ ok: true, value: "waiting" });
+    expect(leave).not.toHaveBeenCalled();
+    answer({ [`POST ${LIST}/consent/allow`]: { state: "answered", go_to: "https://mcp.example/callback?code=c" } });
+    expect(await consent.allow(given)).toEqual({ ok: true, value: "connected" });
+    expect(sent()).toEqual({ ticket: "the-ticket", ...given });
+    answer({ [`POST ${LIST}/consent/refuse`]: { state: "answered", go_to: "https://mcp.example/callback?error=access_denied" } });
+    await consent.refuse();
+    expect(leave.mock.calls).toEqual([["https://mcp.example/callback?code=c"], ["https://mcp.example/callback?error=access_denied"]]);
+    answer({ [`POST ${LIST}/consent`]: 410 });
+    expect(await consent.load()).toEqual({ ok: false, problem: "gone" });
   });
 });

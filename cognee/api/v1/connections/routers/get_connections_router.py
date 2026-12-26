@@ -6,7 +6,6 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import Field, StringConstraints
 
 from cognee.api.DTO import InDTO
-from cognee.modules.users.api_key.exceptions import ApiKeyCreationError
 from cognee.modules.users.authentication.mcp_login import (
     McpLoginError,
     create_login_code,
@@ -113,19 +112,17 @@ def get_connections_router() -> APIRouter:
 
         Returns the key, which is only in this response, or null when the request waits; then
         purpose is required. More than the caller may do in the team is a 400 with code
-        too_wide, and 403 answers where keys are switched off.
+        too_wide, as many keys as one may have a 409 with code too_many_keys, and 403 answers
+        where keys are switched off.
         """
-        try:
-            key = await ask_for_key(
-                user,
-                name=asked.name,
-                purpose=asked.purpose,
-                tenant_id=asked.team_id,
-                access=asked.access,
-                days=asked.days,
-            )
-        except ApiKeyCreationError as error:
-            raise HTTPException(status_code=409, detail="TOO_MANY_KEYS") from error
+        key = await ask_for_key(
+            user,
+            name=asked.name,
+            purpose=asked.purpose,
+            tenant_id=asked.team_id,
+            access=asked.access,
+            days=asked.days,
+        )
         return {"key": key}
 
     @router.get("/everybody")
@@ -141,10 +138,7 @@ def get_connections_router() -> APIRouter:
     @router.post("/requests/{request_id}/key")
     async def collect(request_id: UUID, user: User = Depends(_get_person)):
         """Make the key of the caller's approved request. It is only in this response, once."""
-        try:
-            return {"key": await collect_key(request_id, user)}
-        except ApiKeyCreationError as error:
-            raise HTTPException(status_code=409, detail="TOO_MANY_KEYS") from error
+        return {"key": await collect_key(request_id, user)}
 
     @router.delete("/requests/{request_id}", status_code=status.HTTP_204_NO_CONTENT)
     async def withdraw(request_id: UUID, user: User = Depends(_get_person)):

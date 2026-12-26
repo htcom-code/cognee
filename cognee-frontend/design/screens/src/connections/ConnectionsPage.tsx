@@ -4,8 +4,8 @@ import { useState, type ComponentType } from "react";
 import { useTranslations } from "use-intl";
 import { useApp, useAnswer } from "../shell/context";
 import { ConnectionTable } from "./ConnectionTable";
-import { AccessCards, AddDialog, DaysSelect, EndDialog, Field, KeyOnce, ManageDialog, OwnRequests, Problem, useChange, useWanted, useWhen, type ListProps } from "./parts";
-import type { ConnectionRequest, Connections, ConnectionsServer, ConnectionTerms, Method } from "./types";
+import { AccessCards, AddDialog, DaysSelect, EndDialog, Field, KeyOnce, ManageDialog, OwnRequests, Problem, useChange, useName, useWanted, useWhen, type ListProps } from "./parts";
+import type { ConnectionRequest, Connections, ConnectionsServer, ConnectionTerms, Method, Methods } from "./types";
 
 export const CONNECTION_TABS = ["mine", "tools", "everybody", "methods"] as const;
 export type ConnectionTab = (typeof CONNECTION_TABS)[number];
@@ -20,7 +20,7 @@ export function ConnectionsPage({ server, tab, List = OwnTable }: { server: Conn
   const [open, setOpen] = useState<Open>(null);
   const [key, setKey] = useState<string | null>(null);
   const [ended, setEnded] = useState<string | null>(null);
-  const change = useChange();
+  const change = useChange(), nameOf = useName();
   const data = answer?.ok ? answer.value : null;
   const row = data?.connections.find(({ id }) => id === open?.id);
   const changed = (value: Connections) => show({ ok: true, value });
@@ -49,12 +49,12 @@ export function ConnectionsPage({ server, tab, List = OwnTable }: { server: Conn
         </div>
       )}
       {tab === "tools" && data && <Tools server={server} />}
-      {tab === "everybody" && data?.administers && <Everybody server={server} />}
+      {tab === "everybody" && data?.administers && <Everybody server={server} methods={data.methods} />}
       {tab === "methods" && data?.administers && <MethodsTab data={data} server={server} onChanged={changed} />}
       {adding && data && <AddDialog data={data} server={server} onChanged={changed} onKey={setKey} onClose={() => setAdding(false)} />}
       {key && <KeyOnce value={key} onClose={() => setKey(null)} />}
-      {row && open?.what === "manage" && <ManageDialog key={row.id} row={row} server={server} isYours onChanged={changed} onEnd={() => choose("end")(row.id)} onClose={() => setOpen(null)} />}
-      {row && open?.what === "end" && <EndDialog row={row} onClose={() => setOpen(null)} end={(done) => ({ ...change, go: () => void change.run(() => server.end(row.id), (value) => { changed(value); setEnded(row.name); done(); }) })} />}
+      {row && open?.what === "manage" && <ManageDialog key={row.id} row={row} server={server} isYours mayExtend={!data!.methods[row.method].needsApproval} onChanged={changed} onEnd={() => choose("end")(row.id)} onClose={() => setOpen(null)} />}
+      {row && open?.what === "end" && <EndDialog row={row} onClose={() => setOpen(null)} end={(done) => ({ ...change, go: () => void change.run(() => server.end(row.id), (value) => { changed(value); setEnded(nameOf(row)); done(); }) })} />}
     </div>
   );
 }
@@ -100,19 +100,19 @@ function Tools({ server }: { server: ConnectionsServer }) {
   );
 }
 
-function Everybody({ server }: { server: ConnectionsServer }) {
+function Everybody({ server, methods }: { server: ConnectionsServer; methods: Methods }) {
   const t = useTranslations("connections");
   const { account } = useApp();
   const { answer, retry, refresh } = useAnswer(() => server.everybody(), "everybody");
   const [open, setOpen] = useState<Open>(null);
   const [word, setWord] = useState("");
   const [told, setTold] = useState<string | null>(null);
-  const change = useChange();
+  const change = useChange(), nameOf = useName();
   if (!answer) return <Loading>{t("loading")}</Loading>;
   if (!answer.ok) return <Notice tone="danger" action={<Button onClick={retry}>{t("retry")}</Button>}>{t(`loadProblems.${answer.problem}`)}</Notice>;
   const { connections, requests } = answer.value;
   const row = connections.find(({ id }) => id === open?.id), wanted = word.trim().toLowerCase();
-  const found = connections.filter(({ name, ownerEmail, tool }) => `${name} ${ownerEmail} ${tool ?? ""}`.toLowerCase().includes(wanted));
+  const found = connections.filter((one) => `${nameOf(one)} ${one.ownerEmail} ${one.tool ?? ""}`.toLowerCase().includes(wanted));
   return (
     <div className="grid gap-6">
       {told && <Notice tone="success">{told}</Notice>}
@@ -125,8 +125,8 @@ function Everybody({ server }: { server: ConnectionsServer }) {
         <div className="flex flex-wrap items-center gap-3"><h2 className="flex-1 text-heading">{t("all")}</h2><SearchInput className="w-full sm:w-72" aria-label={t("find")} placeholder={t("find")} value={word} onChange={(event) => setWord(event.target.value)} /></div>
         {found.length === 0 ? <p className="text-control text-muted">{t("noneFound")}</p> : <ConnectionTable withOwner rows={found} label={t("all")} onManage={(id) => setOpen({ id, what: "manage" })} onEnd={(id) => setOpen({ id, what: "end" })} />}
       </section>
-      {row && open?.what === "manage" && <ManageDialog key={row.id} row={row} server={server} isYours={row.ownerEmail === account.email} onChanged={refresh} onEnd={() => setOpen({ id: row.id, what: "end" })} onClose={() => setOpen(null)} />}
-      {row && open?.what === "end" && <EndDialog row={row} onClose={() => setOpen(null)} end={(done) => ({ ...change, go: () => void change.run(() => server.endOf(row.id), () => { setTold(t("ended", { name: row.name })); done(); refresh(); }) })} />}
+      {row && open?.what === "manage" && <ManageDialog key={row.id} row={row} server={server} isYours={row.ownerEmail === account.email} mayExtend={!methods[row.method].needsApproval} onChanged={refresh} onEnd={() => setOpen({ id: row.id, what: "end" })} onClose={() => setOpen(null)} />}
+      {row && open?.what === "end" && <EndDialog row={row} onClose={() => setOpen(null)} end={(done) => ({ ...change, go: () => void change.run(() => server.endOf(row.id), () => { setTold(t("ended", { name: nameOf(row) })); done(); refresh(); }) })} />}
     </div>
   );
 }

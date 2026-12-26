@@ -16,7 +16,8 @@ export async function ask<Body>(method: string, path: string, body?: unknown): P
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
-    return { ok: true, body: (await response.json()) as Body };
+    // 204 has no body to read.
+    return { ok: true, body: (response.status === 204 ? undefined : await response.json()) as Body };
   } catch (error) {
     return error instanceof HttpError ? { ok: false, status: error.status, code: codeOf(error) } : { ok: false, status: null };
   }
