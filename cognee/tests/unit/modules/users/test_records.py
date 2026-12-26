@@ -93,7 +93,10 @@ def test_keeping(client, world):  # noqa: F811
 
     [row] = _read(client, world.administrator, kind="setting", limit=1)["rows"]
     assert row["action"] == "keeping_changed"
-    assert row["details"]["after"] == "log –, calls 30"
+    assert row["changes"] == [
+        {"name": "log", "before": None, "after": None},
+        {"name": "calls", "before": None, "after": "30"},
+    ]
 
 
 def test_a_secret_is_not_in_a_changed_setting():
@@ -113,6 +116,9 @@ def test_a_secret_is_not_in_a_changed_setting():
         {"host": "one", "password": "old-secret", "changed_by": "x"},
         {"host": "two", "password": "new-secret", "changed_by": "y"},
     )
-    assert added[0].details == {"before": "host one", "after": "host two", "secret": "changed"}
+    assert added[0].details == {
+        "changes": [{"name": "host", "before": "one", "after": "two"}],
+        "secret": "changed",
+    }
     record_setting(Session(), SettingEvent("mail_changed", actor), {"host": "one"}, {"host": "one"})
     assert len(added) == 1
