@@ -42,7 +42,7 @@ jobs:
             -e COGNEE_BACKEND_URL=http://127.0.0.1:9100 cognee-ui:ci
 
           for attempt in $(seq 1 30); do
-            if curl -fsS http://localhost:3000/local-login -o /tmp/page.html; then
+            if curl -fsS http://localhost:3000/sign-in -o /tmp/page.html; then
               break
             fi
             if [ "$attempt" -eq 30 ]; then
