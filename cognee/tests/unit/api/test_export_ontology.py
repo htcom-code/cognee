@@ -60,7 +60,7 @@ EXPECTED_TRIPLES = len(Graph().parse(data=OWL_FIXTURE, format="xml"))
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def test_client():
     with TestClient(app) as c:
         yield c

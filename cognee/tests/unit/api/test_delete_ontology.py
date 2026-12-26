@@ -24,7 +24,7 @@ from cognee.modules.users.methods import get_authenticated_user
 # ---------------------------------------------------------------------------
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def test_client():
     with TestClient(app) as c:
         yield c
