@@ -29,6 +29,7 @@ import {
 import { timeAgo } from "@/utils/timeAgo";
 import { formatClockTime } from "@/utils/formatDate";
 import { OsToggle } from "@/ui/elements/OsToggle";
+import ConnectAgent from "@/app/(app)/settings/elements/ConnectAgent";
 import { SetupWizardSteps } from "./SetupWizardSteps";
 import { useAgentConnectionDetail } from "./useAgentConnectionDetail";
 
@@ -310,6 +311,7 @@ export function ConnectedAgentModal({
             </div>
           )}
         </div> : <div role="tabpanel" id="agent-setup-panel" aria-labelledby="agent-setup-tab" style={{ overflowY: "auto" }}>
+            <ConnectAgent>
               {/* Shell-based connectors render different commands per OS; MCP
                   ones ignore it, matching SetupWizardModal's own header toggle. */}
               {cfg.osAware && (
@@ -336,6 +338,7 @@ export function ConnectedAgentModal({
                   });
                 }}
               />
+            </ConnectAgent>
         </div>}
       </div>
     </div>

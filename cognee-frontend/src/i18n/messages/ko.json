@@ -1425,7 +1425,8 @@
     "connectedDone": "연결되었습니다",
     "loading": "불러오는 중…",
     "os": "운영체제",
-    "apiKeyNote": "복사한 내용의 <b>your-api-key</b>를 본인의 키로 바꾸세요. 키는 <link>API 키</link>에서 만들며, 만들 때 한 번만 표시됩니다."
+    "apiKeyNote": "복사한 내용의 <b>your-api-key</b>를 본인의 키로 바꾸세요. 키는 <link>API 키</link>에서 만들며, 만들 때 한 번만 표시됩니다.",
+    "systemAccountNote": "자동화에는 본인의 키보다 시스템 계정의 키를 권합니다. 사람이 팀을 나가도 멈추지 않습니다. <link>계정</link>에서 시스템 계정을 만들고 「API도 허용」을 켠 다음, 필요한 데이터셋을 그 계정에 공유하세요."
   },
   "oauth": {
     "cancelled": "인증을 취소해 {provider}에 연결하지 않았습니다. 언제든 다시 시작할 수 있습니다.",

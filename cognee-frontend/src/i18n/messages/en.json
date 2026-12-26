@@ -1425,7 +1425,8 @@
     "connectedDone": "Connected successfully",
     "loading": "Loading…",
     "os": "Operating system",
-    "apiKeyNote": "Replace <b>your-api-key</b> in what you copy with your own key. Create one under <link>API Keys</link>; it is shown only once."
+    "apiKeyNote": "Replace <b>your-api-key</b> in what you copy with your own key. Create one under <link>API Keys</link>; it is shown only once.",
+    "systemAccountNote": "For an automation, the key of a system account is the better choice: it does not stop when a person leaves the team. Create one under <link>Accounts</link>, switch on \"API as well\", and share the datasets it needs with it."
   },
   "oauth": {
     "cancelled": "Authorization was cancelled, so {provider} is not connected. You can start again whenever you like.",

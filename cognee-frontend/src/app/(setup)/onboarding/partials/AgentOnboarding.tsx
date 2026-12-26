@@ -12,6 +12,8 @@ import { useOsPreference } from "@/ui/layout/OsPreferenceContext";
 import { TerminalBlock } from "@/ui/elements/AgentSetupBlocks";
 import { AgentConnectionStatus } from "@/ui/elements/AgentConnectionStatus";
 import { agentSetupSteps, setupIntro } from "@/modules/integrations/agentSetupSteps";
+import ConnectAgent from "@/app/(app)/settings/elements/ConnectAgent";
+import { useSignInMcp } from "@/app/(app)/settings/elements/useSignInMcp";
 import { completeOnboardingAndNavigate } from "../completeOnboardingAndNavigate";
 import { useOnboardingTrackEvent } from "../useOnboardingTrackEvent";
 
@@ -50,6 +52,7 @@ export function AgentOnboarding({ agent, serviceUrl, apiKey, cogniInstance, onRe
   const { markWelcomeSeen, markOnboardingComplete } = useUser();
   const track = useOnboardingTrackEvent();
   const { os } = useOsPreference();
+  const { mcp: signInMcp } = useSignInMcp();
   const [connectedAgent, setConnectedAgent] = useState<string | null>(null);
   const onConnectedChange = useCallback((connected: boolean) => {
     setConnectedAgent(connected ? agent : null);
@@ -102,15 +105,18 @@ export function AgentOnboarding({ agent, serviceUrl, apiKey, cogniInstance, onRe
                 Connect {name}
               </h1>
             </div>
-            <OsToggle />
+            {!signInMcp && <OsToggle />}
           </div>
-          <p style={{ fontSize: 15, color: "rgba(237,236,234,0.65)", margin: "10px 0 0", lineHeight: "22px" }}>
-            {setupIntro(agent, os, tCon)}
-          </p>
+          {!signInMcp && (
+            <p style={{ fontSize: 15, color: "rgba(237,236,234,0.65)", margin: "10px 0 0", lineHeight: "22px" }}>
+              {setupIntro(agent, os, tCon)}
+            </p>
+          )}
         </div>
 
         {/* The three actions */}
         <div style={{ padding: "22px 30px 24px", display: "flex", flexDirection: "column", gap: 20 }}>
+          <ConnectAgent>
           {/* Rendered straight from the shared step definitions, so the
               dashboard panel and integrations wizard cannot say anything
               different from what onboarding says. */}
@@ -136,6 +142,7 @@ export function AgentOnboarding({ agent, serviceUrl, apiKey, cogniInstance, onRe
               auto-navigates. A page that jumps away mid-read is worse than
               one that makes you click through yourself. */}
           <AgentConnectionStatus key={agent} agent={agent} cogniInstance={cogniInstance} pageName="Onboarding" track={track} onConnectedChange={onConnectedChange} />
+          </ConnectAgent>
         </div>
 
         {/* Footer */}

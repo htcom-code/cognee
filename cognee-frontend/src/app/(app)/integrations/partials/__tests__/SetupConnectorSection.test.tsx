@@ -1,3 +1,4 @@
+jest.mock("@/app/(app)/settings/elements/useSignInMcp", () => ({ useSignInMcp: () => ({ mcp: null, isLoading: false, isError: false }) }));
 const mockTrackEvent = jest.fn();
 jest.mock("@/modules/analytics", () => ({
   trackEvent: (...args: unknown[]) => mockTrackEvent(...args),

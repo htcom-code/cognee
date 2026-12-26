@@ -7,6 +7,8 @@ import type { SetupConnectorCfg } from "@/modules/integrations/types";
 import { isAgentIntegrationKey } from "@/modules/agents/getAgentConnections";
 import { useDashboardTelemetry } from "@/app/(app)/dashboard/hooks/useDashboardTelemetry";
 import { isCloudEnvironment } from "@/utils";
+import { useSignInMcp } from "@/app/(app)/settings/elements/useSignInMcp";
+import ConnectAgentModal from "./ConnectAgentModal";
 import { SetupWizardModal } from "./SetupWizardModal";
 import { ConnectedAgentModal } from "./ConnectedAgentModal";
 
@@ -32,6 +34,7 @@ interface AgentSetupModalProps {
 export function AgentSetupModal({ cards, connectedKeys, activeKey, onClose, onStepSelect, onCopied }: AgentSetupModalProps): ReactElement | null {
   const { cogniInstance, serviceUrl, apiKey, isInitializing } = useCogniInstance();
   const { os } = useOsPreference();
+  const signIn = useSignInMcp();
   // Same react-query cache entry every other telemetry reader shares (keyed
   // by tenant, not by call site) — not a second poll.
   const { sessions, connections, connectionsTruncated } = useDashboardTelemetry();
@@ -83,6 +86,9 @@ export function AgentSetupModal({ cards, connectedKeys, activeKey, onClose, onSt
       />
     );
   }
+  // Until it is known which way this server has, there is nothing to show.
+  if (!activeCfg.forAutomation && signIn.isLoading) return null;
+  if (!activeCfg.forAutomation && (signIn.mcp || signIn.isError)) return <ConnectAgentModal name={activeCfg.name} onClose={onClose} />;
   return (
     <SetupWizardModal
       cfg={activeCfg}

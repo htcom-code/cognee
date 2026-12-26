@@ -6,6 +6,7 @@ import type { SetupConnectorCfg, StepDef } from "@/modules/integrations/types";
 import type { CogneeInstance } from "@/modules/instances/types";
 import { AGENT_INTEGRATION_DEFS } from "@/modules/agents/getAgentConnections";
 import { OsToggle } from "@/ui/elements/OsToggle";
+import { SystemAccountNote } from "./SystemAccountNote";
 import { SetupWizardSteps } from "./SetupWizardSteps";
 
 interface SetupWizardModalProps {
@@ -46,7 +47,9 @@ export function SetupWizardModal({ cfg, steps, currentStep, cogniInstance, onClo
           </button>
         </div>
 
-        <div style={{ overflowY: "auto" }}><SetupWizardSteps
+        <div style={{ overflowY: "auto" }}>
+          {cfg.forAutomation && <SystemAccountNote />}
+          <SetupWizardSteps
           steps={steps}
           currentStep={currentStep}
           agent={agent}

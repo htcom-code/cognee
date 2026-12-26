@@ -1,3 +1,8 @@
+const mockSignIn = jest.fn(() => ({ mcp: null as object | null, isLoading: false, isError: false }));
+jest.mock("@/app/(app)/settings/elements/useSignInMcp", () => ({ useSignInMcp: () => mockSignIn() }));
+jest.mock("@/app/(app)/settings/elements/McpConnect", () => ({ __esModule: true, default: () => <p>sign in at the address</p> }));
+const SIGN_IN = { mcp: {}, isLoading: false, isError: false };
+
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
@@ -149,6 +154,29 @@ describe("ConnectedAgentModal", () => {
 
     expect(screen.getByRole("tab", { name: "Setup" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("status")).toHaveTextContent("Connected successfully");
+  });
+
+  it("explains the sign-in in the setup tab where there is one", () => {
+    mockSignIn.mockReturnValueOnce(SIGN_IN);
+    renderModal(
+      <ConnectedAgentModal
+        agent="claude-code"
+        cfg={cfg()}
+        cogniInstance={null}
+        sessions={[]}
+        connections={[connection()]}
+        connectionsTruncated={false}
+        steps={STEPS}
+        currentStep={0}
+        initialTab="setup"
+        onClose={jest.fn()}
+        onStepSelect={jest.fn()}
+      />,
+    );
+
+    expect(screen.getByRole("tab", { name: "Setup" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("sign in at the address")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("shows Active now when the running session's last activity is within the freshness threshold", () => {

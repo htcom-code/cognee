@@ -1,3 +1,4 @@
+jest.mock("@/app/(app)/settings/elements/useSignInMcp", () => ({ useSignInMcp: () => ({ mcp: null, isLoading: false, isError: false }) }));
 const mockInstance = jest.fn();
 jest.mock("@/modules/tenant/TenantProvider", () => ({ useCogniInstance: () => mockInstance() }));
 const mockIsCloud = jest.fn();
