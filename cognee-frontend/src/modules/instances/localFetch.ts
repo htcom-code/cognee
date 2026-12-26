@@ -9,6 +9,9 @@ let apiKey: string | null = process.env.NEXT_PUBLIC_COGWIT_API_KEY || null;
 export default async function localFetch(url: URL | RequestInfo, options: RequestInit = {}): Promise<Response> {
   const localApiUrl = getLocalApiUrl();
   const authHeaders: Record<string, string> = {};
+  // The language of the page, which the backend also writes its messages to this person in. The
+  // cookie with the choice does not reach the backend, which is outside of the UI's path.
+  const language = typeof document === "undefined" ? "" : document.documentElement.lang;
   if (apiKey) {
     authHeaders["X-Api-Key"] = apiKey;
   }
@@ -32,6 +35,7 @@ export default async function localFetch(url: URL | RequestInfo, options: Reques
     {
       ...options,
       headers: {
+        ...(language && { "Accept-Language": language }),
         ...options.headers,
         ...authHeaders,
       } as HeadersInit,

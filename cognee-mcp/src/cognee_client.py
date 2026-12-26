@@ -1064,6 +1064,23 @@ class CogneeClient:
             json_body=body,
         )
 
+    async def list_access_requests(self, team_id: str) -> list[dict[str, Any]]:
+        answer = await self._team_request(
+            "GET", f"/api/v1/permissions/tenants/{team_id}/access-requests", "Listing the requests"
+        )
+        return answer["requests"]
+
+    async def decide_access_request(
+        self, team_id: str, request_id: str, decision: str, **body: str | None
+    ) -> None:
+        await self._team_request(
+            "POST",
+            f"/api/v1/permissions/tenants/{team_id}/access-requests"
+            f"/{UUID(request_id.strip())}/{decision}",
+            "Deciding about the request",
+            json_body=body,
+        )
+
     async def create_dataset(self, name: str) -> UUID:
         """Create an empty dataset for this caller and return its UUID."""
         response = await self._service_request("POST", "/api/v1/datasets", json_body={"name": name})

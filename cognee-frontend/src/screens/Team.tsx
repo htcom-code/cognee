@@ -2,6 +2,7 @@
 
 import { AddMembersDialog, RequestList, ShareDialog, TeamPage, useApp, type TeamTab } from "@cognee-ui/screens";
 import { useMemo } from "react";
+import { TeamNotifications } from "./Notifications";
 import { addMembersServer } from "./servers/members";
 import { requestsServer } from "./servers/requests";
 import { shareServer } from "./servers/share";
@@ -16,6 +17,7 @@ export default function Team({ tab }: { tab: TeamTab }) {
     <TeamPage server={teamServer} teamId={team.id} tab={tab}
       renderAdd={(onClose) => <AddMembersDialog server={addMembersServer} team={team} onClose={onClose} />}
       renderShare={(dataset, onClose) => <ShareDialog server={share} dataset={dataset} onClose={onClose} />}
-      renderRequests={() => <RequestList server={requestsServer} teamId={team.id} />} />
+      renderRequests={() => <RequestList server={requestsServer} teamId={team.id} />}
+      renderNotifications={() => <TeamNotifications teamId={team.id} />} />
   );
 }

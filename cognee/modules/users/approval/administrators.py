@@ -83,6 +83,11 @@ def _are_administrators():
     )
 
 
+async def list_administrator_ids() -> list[UUID]:
+    async with get_relational_engine().get_async_session() as session:
+        return list(await session.scalars(select(User.id).where(_are_administrators())))
+
+
 async def require_another_administrator(session: AsyncSession, user_id: UUID) -> None:
     """Keep the last one. Call after ``lock_accounts``."""
     others = select(User.id).where(_are_administrators(), User.id != user_id).limit(1)

@@ -2,7 +2,9 @@ import localFetch from "@/modules/instances/localFetch";
 import { HttpError } from "@/services/http/errors";
 import { accountsServer } from "../servers/accounts";
 import { connectionsServer, consentServer } from "../servers/connections";
+import { mailServer } from "../servers/mail";
 import { addMembersServer } from "../servers/members";
+import { notifyServer } from "../servers/notifications";
 import { requestsServer } from "../servers/requests";
 import { shareServer } from "../servers/share";
 import { startServer } from "../servers/start";
@@ -312,5 +314,60 @@ describe("connections", () => {
     expect(leave.mock.calls).toEqual([["https://mcp.example/callback?code=c"], ["https://mcp.example/callback?error=access_denied"]]);
     answer({ [`POST ${LIST}/consent`]: 410 });
     expect(await consent.load()).toEqual({ ok: false, problem: "gone" });
+  });
+});
+
+describe("notifications", () => {
+  const post = { tool: "create_issue", fills: { title: { from: "title" as const } } };
+  const way = { id: "w1", name: "Desk", address: "https://desk.example/mcp", post, close: null, read: null };
+  const settings = {
+    mail_works: true, ways: [{ ...way, credential_set: true, ticket_at: "issue.id" }], events: [{ id: "signUp", mail: true, to: ["w1"] }],
+    failures: [{ id: "f1", event: "signUp", way: null, at: "2026-12-02T00:00:00Z", tries: 2, problem: "refused", next_at: null }],
+  };
+
+  it("reads the settings of the server, or of a team", async () => {
+    answer({ "GET /v1/notifications": settings, "PUT /v1/notifications/events/signUp?team_id=t1": settings });
+    const value = {
+      mailWorks: true, ways: [{ ...way, credentialSet: true, ticketAt: "issue.id" }], events: settings.events,
+      failures: [{ id: "f1", event: "signUp", way: null, at: "2026-12-02T00:00:00Z", tries: 2, problem: "refused", nextAt: null }],
+    };
+    expect(await notifyServer(null).load()).toEqual({ ok: true, value });
+    expect(await notifyServer("t1").choose("signUp", true, ["w1"])).toEqual({ ok: true, value });
+    expect(sent(1)).toEqual({ mail: true, to: ["w1"] });
+  });
+
+  it.each([
+    [new HttpError(502, "", "", { code: "address_refused" }), "addressRefused"], [new HttpError(502, "", "", { code: "no_answer" }), "noAnswer"],
+    [new HttpError(502, "", "", { code: "wrong_credential" }), "wrongCredential"], [new HttpError(502, "", "", { code: "tool_failed" }), "toolFailed"],
+    [403, "notAllowed"], [404, "changed"], [null, "offline"], [502, "unknown"],
+  ])("says what is wrong with an MCP server: %p", async (status, problem) => {
+    answer({ "POST /v1/notifications/tools": status });
+    expect(await notifyServer(null).tools({ address: "https://desk.example/mcp" })).toEqual({ ok: false, problem });
+  });
+
+  it("tries to read a ticket with what is not saved yet", async () => {
+    answer({ "POST /v1/notifications/read": [{ path: "comments.body", value: "approve" }] });
+    const change = { name: "Desk", address: "https://desk.example/mcp", post, ticketAt: "issue.id", close: null, read: null };
+    expect(await notifyServer(null).tryRead(change, post, "7")).toEqual({ ok: true, value: [{ path: "comments.body", value: "approve" }] });
+    expect(sent()).toEqual({ way: change, read: post, ticket: "7" });
+  });
+});
+
+describe("mail", () => {
+  const same = { host: "smtp.example", port: 587, security: "starttls" as const, account: "cognee" };
+  const change = { ...same, from: "cognee@example.com", linkAddress: "https://cognee.example/brain" };
+
+  it("saves, and shows that there is a password", async () => {
+    answer({
+      "GET /v1/mail": null,
+      "PUT /v1/mail": { ...same, sender: change.from, link_address: change.linkAddress, password_set: true, changed: { by_email: "mina@example.com", at: "2026-12-02T00:00:00Z" } },
+    });
+    expect(await mailServer.save({ ...change, password: "typed" })).toEqual({ ok: true, value: { ...change, passwordSet: true, changed: { byEmail: "mina@example.com", at: "2026-12-02T00:00:00Z" } } });
+    expect(sent()).toEqual({ ...same, sender: change.from, linkAddress: change.linkAddress, password: "typed" });
+  });
+
+  it.each([["no_answer", "noAnswer"], ["wrong_account", "wrongAccount"], ["no_security", "noSecurity"], ["sender_refused", "senderRefused"]])("says why no mail was sent: %p", async (code, problem) => {
+    answer({ "POST /v1/mail/test": new HttpError(502, "", "", { code }) });
+    expect(await mailServer.test(change)).toEqual({ ok: false, problem });
   });
 });

@@ -79,6 +79,8 @@ async def _record(
             user=await session.get(User, request.user_id),
             actor=actor,
             team=await session.get(Tenant, request.tenant_id),
+            request_id=request.id,
+            names={"about": request.about, "dataset": request.given_dataset_name},
             **details,
         )
 

@@ -26,6 +26,7 @@ Action = Literal[
     "team_requests_closed",
     "member_added",
     "member_removed",
+    "dataset_shared",
     "member_access_changed",
     "member_mcp_scope_changed",
     "access_requested",
@@ -62,11 +63,15 @@ def record_event(
     team: Tenant | None = None,
     access: str | None = None,
     reason: str | None = None,
+    request_id: UUID | None = None,
+    names: dict[str, Any] | None = None,
 ) -> None:
     """Add a row in the caller's transaction, so that it exists exactly when the change does.
 
-    ``actor`` is None for what the server does by itself.
+    ``actor`` is None for what the server does by itself. Whoever is to hear of it is told
+    (``cognee/modules/notifications``); ``request_id`` and ``names`` are for that only.
     """
+    from cognee.modules.notifications.events import add_notice
     from cognee.modules.users.team_access import via_mcp
 
     via = "server" if actor is None else "mcp" if via_mcp.get() else "api"
@@ -83,6 +88,17 @@ def record_event(
             reason=reason,
             via=via,
         )
+    )
+    add_notice(
+        session,
+        action,
+        user=user,
+        actor=actor,
+        team=team,
+        access=access,
+        reason=reason,
+        request_id=request_id,
+        names=names,
     )
 
 

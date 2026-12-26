@@ -2,7 +2,7 @@
 
 from datetime import datetime, timezone
 from typing import Any, Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import and_, func, select, update
 from sqlalchemy.exc import IntegrityError
@@ -102,7 +102,10 @@ async def request_teams(user: User, team_ids: list[UUID], message: str | None = 
                 raise EntityNotFoundError(message="This team does not accept requests.")
             if team_id in members:
                 raise RequestConflictError("You are in this team already.")
-            session.add(TeamJoinRequest(user_id=user.id, tenant_id=team_id, message=message))
+            request = TeamJoinRequest(
+                id=uuid4(), user_id=user.id, tenant_id=team_id, message=message
+            )
+            session.add(request)
             record_event(
                 session,
                 "team_requested",
@@ -110,6 +113,7 @@ async def request_teams(user: User, team_ids: list[UUID], message: str | None = 
                 actor=user,
                 team=teams[team_id],
                 reason=message,
+                request_id=request.id,
             )
         note_call(target=", ".join(teams[team_id].name for team_id in dict.fromkeys(team_ids)))
         try:
@@ -245,6 +249,7 @@ async def decide_team_request(
             team=team,
             access=access,
             reason=reason,
+            request_id=request_id,
         )
         await session.commit()
 

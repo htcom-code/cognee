@@ -1,7 +1,7 @@
 /** What the server tells people, and the ways it does. For administrators of the server, and for the owner and admins of a team about their team. */
 
 /** Those before "accountApproved" go to the people who decide, the others to the person it is about. */
-export type NotifyEvent = "signUp" | "joinRequest" | "levelRequest" | "datasetRequest" | "accountApproved" | "accountRefused" | "requestAnswered" | "addedToTeam" | "datasetShared" | "newConnection";
+export type NotifyEvent = "signUp" | "joinRequest" | "levelRequest" | "datasetRequest" | "connectionRequest" | "accountApproved" | "accountRefused" | "requestAnswered" | "addedToTeam" | "datasetShared" | "newConnection";
 
 /** What one argument of a tool is filled with. "ticket" is what the first tool gave back, "decision" the answer with its reason, "notice" what became of an answer in the ticket. */
 export type Fill = { from: "title" | "text" | "link" | "team" | "person" | "ticket" | "decision" | "notice" } | { from: "fixed"; value: string };

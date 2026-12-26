@@ -157,6 +157,8 @@ def test_nobody_gains_or_loses_a_right():
         await run_relational_migrations(AFTER)
 
         assert await _rows(*KEPT, "user_api_key") == before
+        # The models are those of the newest schema.
+        await run_relational_migrations("head")
         nothing = set()
         assert await _rights(ids) == {
             "owner": ALL,

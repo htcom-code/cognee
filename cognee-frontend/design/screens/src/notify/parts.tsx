@@ -4,7 +4,7 @@ import { useFormatter, useTranslations } from "use-intl";
 import { useAgo } from "../shell/time";
 import type { Failure, NotifyAnswer, NotifyEvent, NotifyProblem, NotifySettings, Way } from "./types";
 
-const DECIDED: NotifyEvent[] = ["signUp", "joinRequest", "levelRequest", "datasetRequest"];
+const DECIDED: NotifyEvent[] = ["signUp", "joinRequest", "levelRequest", "datasetRequest", "connectionRequest"];
 export interface NotifyProps { data: NotifySettings; busy: boolean; choose: (event: NotifyEvent, mail: boolean, to: string[]) => void; onAdd: () => void; onEdit: (way: Way) => void }
 
 export function useNotifyChange() {

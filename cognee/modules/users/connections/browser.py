@@ -66,7 +66,14 @@ async def create_mcp_connection(user: User, grant: ToolGrant) -> str:
             await change_state(session, grant.approval_id, ("approved",), state="closed")
         session.add(connection)
         await record_connection(
-            session, "connection_made", user, user, grant.tenant_id, grant.tool, grant.access
+            session,
+            "connection_made",
+            user,
+            user,
+            grant.tenant_id,
+            grant.tool,
+            grant.access,
+            names={"tool": grant.tool},
         )
         try:
             await session.commit()

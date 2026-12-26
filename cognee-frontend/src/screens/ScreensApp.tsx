@@ -30,17 +30,17 @@ export default function ScreensApp({ locale, messages, children }: { locale: Loc
 /** The page for somebody the server has nothing for yet. It has no menu, because nothing in it would open. */
 const START = "/welcome";
 /** An administrator opens these without a team too: on a new server there is none yet. */
-const ACCOUNTS = "/settings/accounts";
+const OF_THE_SERVER = ["/settings/accounts", "/settings/mail", "/settings/notifications", "/connections"];
 
 /** A tool sent the browser here. The page says itself when there is no team to let it into. */
 const CONNECT = "/connect";
 
-type Place = "start" | "accounts" | "connect" | "inside";
+type Place = "start" | "server" | "connect" | "inside";
 
 function placeOf(path: string): Place {
   if (path === START) return "start";
   if (path === CONNECT) return "connect";
-  return path === ACCOUNTS || path.startsWith(`${ACCOUNTS}/`) ? "accounts" : "inside";
+  return OF_THE_SERVER.some((one) => path === one || path.startsWith(`${one}/`)) ? "server" : "inside";
 }
 
 /** Whether somebody cannot go in: the account is not approved, or is in no team. */
@@ -48,7 +48,7 @@ const isOutside = ({ status, team_id }: AccountBody) => status !== "approved" ||
 
 function mayStay(account: AccountBody, place: Place): boolean {
   if (place === "start" || !isOutside(account)) return true;
-  return account.status === "approved" && (place === "connect" || (place === "accounts" && account.is_administrator));
+  return account.status === "approved" && (place === "connect" || (place === "server" && account.is_administrator));
 }
 
 function SignedIn({ locale, children }: { locale: Locale; children: ReactNode }) {
@@ -84,7 +84,7 @@ function SignedIn({ locale, children }: { locale: Locale; children: ReactNode })
   return <Screens start={start} locale={locale}>{children}</Screens>;
 }
 
-const FRAMES = { start: Fragment, accounts: AccountsFrame, connect: Fragment, inside: AppShell } satisfies Record<Place, unknown>;
+const FRAMES = { start: Fragment, server: AccountsFrame, connect: Fragment, inside: AppShell } satisfies Record<Place, unknown>;
 
 function Screens({ start: { account, teams }, locale, children }: { start: Start; locale: Locale; children: ReactNode }) {
   const router = useRouter();

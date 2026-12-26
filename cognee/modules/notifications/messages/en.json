@@ -1,0 +1,129 @@
+{
+  "levels": {
+    "team": {
+      "read": "Read",
+      "write": "Create and edit",
+      "admin": "Manage"
+    },
+    "share": {
+      "none": "No access",
+      "view": "Can view",
+      "edit": "Can edit",
+      "editAndDelete": "Can edit and delete"
+    }
+  },
+  "mails": {
+    "subject": "Subject",
+    "from": "From",
+    "to": "To",
+    "copyLink": "If the button does not work, copy this address into your browser:",
+    "confirm": {
+      "subject": "Confirm your address for cognee",
+      "title": "Confirm your address",
+      "body": "Somebody has created an account on cognee with {email}. Confirm that it is yours.",
+      "button": "Confirm the address",
+      "until": "The link works for 24 hours.",
+      "notYou": "This was not you? Do nothing. Without the confirmation there is no account."
+    },
+    "hasAccount": {
+      "subject": "You have an account on cognee already",
+      "title": "You have an account already",
+      "body": "Somebody wanted to create an account on cognee with {email}, but there is one already. If you have forgotten the password, choose a new one.",
+      "button": "Choose a new password",
+      "until": "Your account has not changed.",
+      "notYou": "This was not you? Do nothing. Nobody has got into your account."
+    },
+    "reset": {
+      "subject": "Choose a new password for cognee",
+      "title": "Choose a new password",
+      "body": "Somebody has asked for a new password for {email}.",
+      "button": "Choose a new password",
+      "until": "The link works for one hour, and once.",
+      "notYou": "This was not you? Do nothing. The password stays as it is."
+    },
+    "whyDecide": "Sent to those who manage cognee or the team. Somebody else may have decided it already.",
+    "whyYou": "Sent because it is about your account.",
+    "notify": {
+      "signUp": {
+        "title": "{person} waits for approval",
+        "text": "Somebody new signed up. You can choose a team and what they may do while you approve.",
+        "button": "See the request"
+      },
+      "joinRequest": {
+        "title": "{person} would like to join {team}",
+        "text": "They wrote: {message}",
+        "button": "See the request"
+      },
+      "levelRequest": {
+        "title": "{person} asks for more access in {team}: {level}",
+        "text": "They wrote: {message}",
+        "button": "See the request"
+      },
+      "datasetRequest": {
+        "title": "{person} asks for a dataset",
+        "text": "Looking for: {about}",
+        "button": "See the request"
+      },
+      "connectionRequest": {
+        "title": "{person} asks to connect {tool}",
+        "text": "Access: {level}. Team it works in: {team}. What it is for: {message}",
+        "button": "See the request"
+      },
+      "accountApproved": {
+        "title": "Your account was approved",
+        "text": "You can use cognee now. You are in the team {team} with this access: {level}.",
+        "button": "Start"
+      },
+      "accountRefused": {
+        "title": "Your account was not approved",
+        "text": "Reason: {reason}",
+        "button": "Ask again"
+      },
+      "requestAnswered": {
+        "title": "{actor} answered your request",
+        "text": "{answer}",
+        "button": "See the request"
+      },
+      "addedToTeam": {
+        "title": "You are in the team {team}",
+        "text": "{actor} added you with this access: {level}.",
+        "button": "Open the team"
+      },
+      "datasetShared": {
+        "title": "{dataset} was shared with you",
+        "text": "{actor} shared it with this access: {level}.",
+        "button": "Open the dataset"
+      },
+      "newConnection": {
+        "title": "A new AI tool is connected to your account",
+        "text": "{tool} was connected with this access: {level}. If this was not you, end the connection.",
+        "button": "See your connections"
+      }
+    },
+    "answers": {
+      "joined": "You are in the team {team} now. Access: {level}. They wrote: {reason}",
+      "joinRefused": "Your request to join {team} was rejected. Reason: {reason}",
+      "level": "Your access in {team} has changed. It is now: {level}. They wrote: {reason}",
+      "levelRefused": "Your request for more access in {team} was rejected. Your access stays as it is. Reason: {reason}",
+      "dataset": "The dataset {dataset} was shared with you. Access: {level}. They wrote: {reason}",
+      "datasetRefused": "Your request for a dataset was rejected. You were looking for: {about}. Reason: {reason}",
+      "connection": "The connection of {tool} was approved. Access: {level}. Start connecting again in the tool, or get the key on the page “Connections” if you connect with a key. They wrote: {reason}",
+      "connectionRefused": "Your request to connect {tool} was rejected. Reason: {reason}"
+    },
+    "test": {
+      "title": "Test from cognee",
+      "text": "This is a test, to see whether notifications from cognee arrive here. Nobody needs to do anything.",
+      "button": "Open cognee"
+    }
+  },
+  "ticket": {
+    "howTo": "Answer “approve” to approve, or “refuse: reason” to refuse. It has to come from somebody who may decide this, with the same e-mail address as in cognee.",
+    "howToDataset": "Answer “approve: name of the dataset” to share it for reading, or “refuse: reason” to refuse. It has to come from somebody who may decide this, with the same e-mail address as in cognee.",
+    "notCounted": "The answer of {email} was not counted. It is not a cognee account that may decide this request.",
+    "notUnderstood": "The answer was not understood, so nothing was decided.",
+    "approved": "{email} approved this.",
+    "refused": "{email} refused this. Reason: {reason}",
+    "already": "This request was decided already.",
+    "withdrawn": "{email} took the request back. There is nothing left to do."
+  }
+}

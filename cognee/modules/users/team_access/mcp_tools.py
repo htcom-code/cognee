@@ -36,6 +36,9 @@ MCP_TOOLS: dict[str, Literal["read", "write", "admin"]] = {
     "list_join_requests": "admin",
     "approve_join_request": "admin",
     "reject_join_request": "admin",
+    "list_access_requests": "admin",
+    "approve_access_request": "admin",
+    "reject_access_request": "admin",
     # For server administrators.
     "list_account_requests": "admin",
     "approve_account": "admin",

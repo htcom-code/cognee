@@ -6,9 +6,9 @@ from fastapi import status
 from pydantic import BaseModel
 
 from cognee.exceptions import CogneeApiError
-from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.approval.administrators import require_administrator
-from cognee.modules.users.models import ServerSetting, User
+from cognee.modules.users.models import User
+from cognee.modules.users.server_settings import change_server_setting, read_server_setting
 
 _NAME = "connection_methods"
 
@@ -41,9 +41,8 @@ class MethodRefusedError(CogneeApiError):
 
 
 async def get_connection_methods() -> ConnectionMethods:
-    async with get_relational_engine().get_async_session() as session:
-        stored = await session.get(ServerSetting, _NAME)
-    return ConnectionMethods.model_validate(stored.value if stored else {})
+    stored, _ = await read_server_setting(_NAME)
+    return ConnectionMethods.model_validate(stored)
 
 
 async def require_method(method: Method) -> None:
@@ -64,11 +63,4 @@ async def set_connection_method(method: Method, settings: MethodSettings, reques
         PermissionDeniedError: If the requester is no server administrator.
     """
     await require_administrator(requester)
-    async with get_relational_engine().get_async_session() as session:
-        stored = await session.get(ServerSetting, _NAME, with_for_update=True)
-        value = {**(stored.value if stored else {}), method: settings.model_dump()}
-        if stored is None:
-            session.add(ServerSetting(name=_NAME, value=value))
-        else:
-            stored.value = value
-        await session.commit()
+    await change_server_setting(_NAME, lambda stored: {**stored, method: settings.model_dump()})

@@ -52,6 +52,7 @@ from cognee.api.v1.improve.routers import get_improve_router
 from cognee.api.v1.integrations.routers import get_integrations_router
 from cognee.api.v1.llm.routers import get_llm_router
 from cognee.api.v1.memify.routers import get_memify_router
+from cognee.api.v1.notifications.routers import get_mail_router, get_notifications_router
 from cognee.api.v1.omp.routers import get_omp_router
 from cognee.api.v1.ontologies.routers.get_ontology_router import get_ontology_router
 from cognee.api.v1.permissions.routers import (
@@ -159,6 +160,7 @@ async def lifespan(app: FastAPI):
         await set_default_user_password_if_unset()
     report_default_user_login_posture()
     from cognee.modules.cognify.recovery import pipeline_recovery_service
+    from cognee.modules.notifications.worker import notification_service
     from cognee.modules.users.authentication.get_auth_secret import resolve_auth_secrets
 
     # Warns at startup, not on the first login, when a token secret was generated.
@@ -226,7 +228,7 @@ async def lifespan(app: FastAPI):
     # Emit a clear startup message for docker logs
     logger.info("Backend server has started")
 
-    async with pipeline_recovery_service():
+    async with pipeline_recovery_service(), notification_service():
         yield
 
     # Let in-flight background work (background remember runs, the session
@@ -503,6 +505,12 @@ app.include_router(
 
 app.include_router(get_api_key_management_router(), prefix="/api/v1/auth", tags=["auth"])
 app.include_router(get_connections_router(), prefix="/api/v1/connections", tags=["connections"])
+
+app.include_router(
+    get_notifications_router(), prefix="/api/v1/notifications", tags=["notifications"]
+)
+
+app.include_router(get_mail_router(), prefix="/api/v1/mail", tags=["notifications"])
 
 app.include_router(get_add_router(), prefix="/api/v1/add", tags=["add"])
 

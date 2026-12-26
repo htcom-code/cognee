@@ -222,6 +222,32 @@
     ]
   },
   {
+    "name": "list_access_requests",
+    "needs": "manage",
+    "does": {"en": "Lists which members ask for more access or for a dataset.", "ko": "권한이나 데이터셋을 요청한 멤버를 보여 줍니다."},
+    "inputs": []
+  },
+  {
+    "name": "approve_access_request",
+    "needs": "manage",
+    "does": {"en": "Gives a member the access or the dataset they asked for.", "ko": "멤버가 요청한 권한이나 데이터셋을 줍니다."},
+    "inputs": [
+      {"name": "request_id", "required": true, "about": {"en": "Number of the request, from the list", "ko": "목록에 나온 요청의 번호"}},
+      {"name": "access", "required": true, "about": {"en": "What they may do: write in the team; read, write or delete for a dataset", "ko": "할 수 있는 일: 팀에서는 편집, 데이터셋은 읽기, 편집, 삭제"}},
+      {"name": "dataset_id", "required": false, "about": {"en": "Which dataset, when they asked for one", "ko": "데이터셋을 요청했다면 어느 데이터셋인지"}},
+      {"name": "reason", "required": false, "about": {"en": "Shown to the person", "ko": "본인에게 보일 이유"}}
+    ]
+  },
+  {
+    "name": "reject_access_request",
+    "needs": "manage",
+    "does": {"en": "Rejects what a member asked for.", "ko": "멤버의 요청을 거절합니다."},
+    "inputs": [
+      {"name": "request_id", "required": true, "about": {"en": "Number of the request, from the list", "ko": "목록에 나온 요청의 번호"}},
+      {"name": "reason", "required": false, "about": {"en": "Shown to the person", "ko": "본인에게 보일 이유"}}
+    ]
+  },
+  {
     "name": "list_account_requests",
     "needs": "manage",
     "does": {"en": "Lists the new accounts that wait for approval.", "ko": "승인을 기다리는 새 계정을 보여 줍니다."},
