@@ -19,7 +19,7 @@ from cognee.modules.users.methods import get_authenticated_user
 forget_pkg = importlib.import_module("cognee.api.v1.forget")
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def test_client():
     with TestClient(app) as c:
         yield c

@@ -32,7 +32,7 @@ add_pkg = importlib.import_module("cognee.api.v1.add")
 remember_pkg = importlib.import_module("cognee.api.v1.remember")
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def test_client():
     with TestClient(app) as c:
         yield c
