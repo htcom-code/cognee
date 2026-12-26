@@ -73,6 +73,7 @@
   "GET /api/v1/integrations/{provider}/sync/progress",
   "GET /api/v1/ontologies",
   "GET /api/v1/ontologies/{ontology_key}/export",
+  "GET /api/v1/permissions/datasets/{dataset_id}/grants",
   "GET /api/v1/permissions/datasets/{dataset_id}/system-accounts",
   "GET /api/v1/permissions/mcp",
   "GET /api/v1/permissions/principals/{principal_id}/datasets",

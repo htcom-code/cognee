@@ -28,6 +28,37 @@ export async function getTeamShares(teamId: string, instance: CogneeInstance): P
   return [...shares.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** Somebody a dataset was given to personally. */
+export interface PersonalGrant {
+  id: string;
+  /** The address of a person, or the name of an agent or a system account. */
+  name: string;
+  kind: "person" | "agent" | "system";
+  isOwner: boolean;
+  permissions: DatasetPermission[];
+  /** What else lets them read it, and still does when this grant ends. */
+  stillThrough: ("team" | "role" | "agent")[];
+}
+
+const KINDS = ["person", "agent", "system"] as const;
+const WAYS = ["team", "role", "agent"] as const;
+
+/** Everybody the dataset was given to personally, its owner first. Needs share on it. */
+export async function getPersonalGrants(datasetId: string, instance: CogneeInstance): Promise<PersonalGrant[]> {
+  const body: unknown = await (await instance.fetch(`/v1/permissions/datasets/${datasetId}/grants`)).json();
+  return asRecords(body).map((row) => {
+    const ways: unknown = row.still_through;
+    return {
+      id: asString(row.id) ?? "",
+      name: asString(row.name) ?? "",
+      kind: KINDS.find((kind) => kind === row.kind) ?? "person",
+      isOwner: row.is_owner === true,
+      permissions: asPermissions(row.permissions),
+      stillThrough: Array.isArray(ways) ? WAYS.filter((way) => ways.includes(way)) : [],
+    };
+  });
+}
+
 /** The system accounts of the dataset's team, with what each was given on it. Needs share on it. */
 export async function getSystemGrants(
   datasetId: string,
@@ -50,8 +81,9 @@ export async function setShare(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify([datasetId]),
     });
+  for (const permission of permissions) await change("POST", permission);
+  // Last, and "share" as the very last: whoever lowers their own share needs it until then.
   for (const permission of DATASET_PERMISSIONS) {
     if (!permissions.includes(permission)) await change("DELETE", permission);
   }
-  for (const permission of permissions) await change("POST", permission);
 }

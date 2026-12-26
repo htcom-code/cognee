@@ -1,6 +1,12 @@
 from uuid import UUID
 
+from fastapi import status
+from sqlalchemy import select
+
+from cognee.exceptions import CogneeValidationError
+from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.call_log.current_call import note_call
+from cognee.modules.data.models import Dataset
 from cognee.modules.users.permissions.methods import (
     get_principal,
     get_specific_user_permission_datasets,
@@ -25,11 +31,17 @@ async def authorized_revoke_permission_on_datasets(
     tenant the grant is for: whoever manages a tenant can take back what was
     shared with all of it or with one of its roles, whoever shared it.
 
+    Nobody takes a dataset from its owner, the owner included: nobody could give it
+    back once no one else may share it.
+
     Args:
         principal_id: Id of the principal whose permission is revoked
         dataset_ids: Ids of datasets to revoke permission on
         permission_name: Name of permission to revoke
         owner_id: Id of the request owner
+
+    Raises:
+        CogneeValidationError: If the principal owns one of the datasets. Nothing is revoked.
     """
     if not isinstance(dataset_ids, list):
         dataset_ids = [dataset_ids]
@@ -42,6 +54,17 @@ async def authorized_revoke_permission_on_datasets(
     else:
         datasets = await get_specific_user_permission_datasets(owner_id, "share", dataset_ids)
         dataset_ids = [dataset.id for dataset in datasets]
+
+    async with get_relational_engine().get_async_session() as session:
+        owned = await session.scalar(
+            select(Dataset.id).where(Dataset.id.in_(dataset_ids), Dataset.owner_id == principal.id)
+        )
+    if owned is not None:
+        raise CogneeValidationError(
+            message="The owner of a dataset always keeps their rights on it.",
+            name="DatasetOwnerError",
+            status_code=status.HTTP_400_BAD_REQUEST,
+        )
 
     for dataset_id in dataset_ids:
         await revoke_permission_on_dataset(principal, dataset_id, permission_name)

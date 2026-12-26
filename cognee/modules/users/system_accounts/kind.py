@@ -31,6 +31,11 @@ def shown_name(user: User) -> str:
     return getattr(user, "name", None) or user.email
 
 
+def agent_label(email: str) -> str:
+    """What an agent calls itself, without the rest of its made-up address."""
+    return email.split("+")[0].split("@")[0]
+
+
 def shown_name_column():
     """``shown_name`` in a query."""
     return func.coalesce(User.name, User.email)

@@ -10,7 +10,7 @@ from cognee.modules.users.permissions.methods.has_user_management_permission imp
     has_user_management_permission,
 )
 from cognee.modules.users.permissions.permission_types import MANAGE_USERS
-from cognee.modules.users.system_accounts.kind import account_kind
+from cognee.modules.users.system_accounts.kind import account_kind, agent_label
 from cognee.modules.users.team_access.levels import stored_mcp_scope
 
 
@@ -89,6 +89,6 @@ async def get_agents_in_tenant(tenant_id: UUID, user: User) -> list[dict[str, st
             .order_by(creator.email, User.email)
         )
         return [
-            {"id": str(id_), "name": email.split("+")[0].split("@")[0], "created_by": created_by}
+            {"id": str(id_), "name": agent_label(email), "created_by": created_by}
             for id_, email, created_by in rows
         ]

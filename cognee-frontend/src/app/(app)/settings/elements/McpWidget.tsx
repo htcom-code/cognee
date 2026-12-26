@@ -1,19 +1,18 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import Link from "next/link";
 import type { ReactElement } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type en from "@/i18n/messages/en.json";
-import { asMcpScope, DEFAULT_MCP_SCOPES, scopeIncludes, setTeamMcp, type McpAccess, type TeamMcp } from "@/modules/permissions/teamSettings";
+import { asMcpScope, DEFAULT_MCP_SCOPES, scopeIncludes, setTeamMcp, type TeamMcp } from "@/modules/permissions/teamSettings";
 import type { Team } from "@/modules/permissions/teams";
 import { TEAMS_KEY } from "@/modules/permissions/useMyTeams";
 import { useCogniInstance } from "@/modules/tenant/TenantProvider";
-import { InlineCodeBlock } from "@/ui/elements/InlineCodeBlock";
 import { selectStyle } from "@/ui/elements/panelTokens";
 import { notifySuccess } from "@/utils/memberNotifications";
 import { notifyError } from "@/utils/notifyError";
 import styles from "../SettingsPage.module.css";
+import McpConnect from "./McpConnect";
 import { useMcpAccess } from "./useMcpAccess";
 import { useWorkingTeam } from "./useWorkingTeam";
 
@@ -30,7 +29,7 @@ export default function McpWidget({ team }: { team: Team | null }): ReactElement
 
   return (
     <>
-      <Connect mcp={mcp} />
+      <McpConnect mcp={mcp} />
       {team?.access === "admin" && mcp.team && <TeamSettings teamId={team.id} team={mcp.team} />}
       <section className={styles.card}>
         <h2>{t("mcp.toolsTitle")}</h2>
@@ -69,37 +68,6 @@ export default function McpWidget({ team }: { team: Team | null }): ReactElement
 
 // They work at any scope: without them nobody could leave a team that switched MCP off.
 const ALWAYS_ALLOWED = new Set(["list_teams", "select_team"]);
-
-function Connect({ mcp }: { mcp: McpAccess }): ReactElement {
-  const t = useTranslations("settings.mcp");
-  // The quoted text is what the user replaces, in the words of the MCP server's README.
-  const command = `claude mcp add --transport http cognee ${mcp.serverUrl}`
-    + (mcp.browserSignIn ? "" : ' --header "Authorization: Bearer <your cognee API key>"');
-  return (
-    <section className={styles.card}>
-      <h2>{t("connect")}</h2>
-      {mcp.serverUrl === null ? (
-        <p className={styles.subtitle}>{t("noAddress")}</p>
-      ) : (
-        <>
-          <p className={styles.subtitle}>
-            {mcp.browserSignIn
-              ? t("signInNote")
-              : t.rich("keyNote", { link: (chunks) => <Link href="/api-keys" style={{ color: "#BC9BFF" }}>{chunks}</Link> })}
-          </p>
-          <div className={styles.section}>
-            <h3 className={styles.label}>{t("address")}</h3>
-            <InlineCodeBlock code={mcp.serverUrl} />
-          </div>
-          <div className={styles.section}>
-            <h3 className={styles.label}>{t("claudeCode")}</h3>
-            <InlineCodeBlock code={command} />
-          </div>
-        </>
-      )}
-    </section>
-  );
-}
 
 function TeamSettings({ teamId, team }: { teamId: string; team: TeamMcp }): ReactElement {
   const t = useTranslations("settings");
