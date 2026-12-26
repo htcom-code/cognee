@@ -1,7 +1,9 @@
 """Tests for ClosingLRUCache and the @closing_lru_cache decorator."""
 
+import asyncio
 import gc
 import sys
+import threading
 
 import pytest
 
@@ -1768,3 +1770,46 @@ def test_evict_and_close_idle_all_sweeps_decorated_caches():
     assert stale.closed is True, "idle subprocess value must be reaped"
     assert fresh.closed is False, "fresh value must survive"
     assert remote.closed is False, "non-subprocess value must never be reaped"
+
+
+class _ClosesWithLock:
+    """Its close() needs a lock, as handing work to a thread pool does."""
+
+    def __init__(self, lock):
+        self.lock = lock
+        self.got_lock = None
+        self.closed = threading.Event()
+
+    async def close(self):
+        self.got_lock = self.lock.acquire(timeout=0.5)
+        if self.got_lock:
+            self.lock.release()
+        self.closed.set()
+
+
+def _leave_in_a_cycle(value) -> None:
+    """Evict ``value`` while the only thing that refers to its proxy is a cycle."""
+    cache = ClosingLRUCache(maxsize=1)
+    cycle = [cache.get_or_create("key", lambda: value)]
+    cycle.append(cycle)
+    cache.cache_clear()
+
+
+def test_the_garbage_collector_does_not_close_where_a_lock_may_be_held():
+    lock = threading.Lock()
+    value = _ClosesWithLock(lock)
+    _leave_in_a_cycle(value)
+    with lock:
+        gc.collect()
+    assert value.closed.wait(10)
+    assert value.got_lock
+
+
+@pytest.mark.asyncio
+async def test_the_garbage_collector_leaves_the_close_to_the_running_loop():
+    value = _Closeable()
+    _leave_in_a_cycle(value)
+    gc.collect()
+    assert not value.closed
+    await asyncio.sleep(0)
+    assert value.closed
