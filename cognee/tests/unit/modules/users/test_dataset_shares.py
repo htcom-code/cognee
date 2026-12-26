@@ -20,7 +20,7 @@ from cognee.modules.users.permissions.methods import (
 from cognee.modules.users.roles.methods import add_user_to_role, create_role
 from cognee.modules.users.system_accounts.mcp_server import SECRET_HEADER
 from cognee.modules.users.team_access import set_member_access
-from cognee.modules.users.tenants.methods import add_user_to_tenant, select_tenant
+from cognee.modules.users.tenants.methods import add_user_to_tenant, create_tenant, select_tenant
 from cognee.tests.unit.modules.users.test_account_approval import (
     MCP,
     SETTINGS,
@@ -262,3 +262,138 @@ def test_of_several_datasets_none_is_taken_when_one_is_the_persons_own(client, s
 def test_somebody_else_ends_their_own_share(client, shared):
     assert _end(_as(client, shared.sharer), shared.sharer.id, shared.id) == [200] * 4
     assert str(shared.sharer.id) not in _listed(client, shared)
+
+
+def _sharing(client, shared, person):
+    answer = _as(client, person)("GET", f"{PERMISSIONS}/datasets/{shared.id}/sharing")
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def _change(client, shared, person, *changes):
+    return _as(client, person)(
+        "PUT",
+        f"{PERMISSIONS}/datasets/{shared.id}/sharing",
+        json={
+            "changes": [
+                {"principalId": str(id_), "permissions": list(given)} for id_, given in changes
+            ]
+        },
+    )
+
+
+def test_a_member_who_may_share_it_can_pick_from_the_whole_team(client, shared):
+    """Without managing the team, which the list of its members asks for."""
+    world = shared.world
+    agent_key = _agent_key_of(client, world.owner)
+    agent_id = _with_key(client, agent_key)("GET", "/api/v1/users/me").json()["id"]
+
+    async def _newcomer():
+        await add_user_to_tenant(world.teamless.id, world.team_id, world.owner.id)
+        await set_member_access(
+            world.team_id, world.teamless.id, world.owner.id, {"access": "read"}
+        )
+
+    client.portal.call(_newcomer)
+    sharing = _sharing(client, shared, shared.sharer)
+    assert sharing["team"]["may_share"] is False
+    assert sharing["team"]["member_count"] == 4
+    assert sharing["team"]["permissions"] == []
+    assert [grant["id"] for grant in sharing["grants"] if grant["is_you"]] == [
+        str(shared.sharer.id)
+    ]
+    candidates = {account["id"]: account for account in sharing["candidates"]}
+    assert set(candidates) == {str(world.teamless.id), agent_id}
+    assert candidates[str(world.teamless.id)]["reads_only"] is True
+    assert candidates[agent_id] == {
+        "id": agent_id,
+        "name": "helper",
+        "kind": "agent",
+        "created_by": world.owner.email,
+        "reads_only": False,
+    }
+    assert _sharing(client, shared, world.owner)["team"]["may_share"] is True
+
+
+def test_somebody_outside_of_the_team_learns_nobody_in_it(client, shared):
+    world = shared.world
+
+    async def _visit():
+        team_id = await create_tenant(f"Other {uuid4()}", world.teamless.id)
+        await select_tenant(world.teamless.id, team_id)
+        await _give(world.owner, world.teamless.id, shared.id, *ALL)
+
+    client.portal.call(_visit)
+    path = f"{PERMISSIONS}/datasets/{shared.id}/sharing"
+    assert _as(client, world.teamless)("GET", path).status_code == 403
+
+
+def test_changes_are_saved_together_and_answered_with_the_new_state(client, shared):
+    world = shared.world
+    answer = _change(
+        client,
+        shared,
+        world.owner,
+        (shared.reader.id, ["read", "write"]),
+        (shared.account["id"], []),
+        (world.team_id, ["read"]),
+    )
+    assert answer.status_code == 200, answer.text
+    sharing = answer.json()
+    held = {grant["id"]: sorted(grant["permissions"]) for grant in sharing["grants"]}
+    assert held == {
+        str(world.owner.id): sorted(ALL),
+        str(shared.sharer.id): sorted(ALL),
+        str(shared.reader.id): ["read", "write"],
+    }
+    assert sharing["team"]["permissions"] == ["read"]
+    assert shared.account["id"] in {account["id"] for account in sharing["candidates"]}
+
+    before = client.portal.call(get_dataset_grants, shared.id)
+    assert _change(client, shared, world.owner, (world.team_id, ["read"])).status_code == 200
+    assert client.portal.call(get_dataset_grants, shared.id) == before
+
+
+def test_one_refused_change_leaves_everything_as_it_was(client, shared):
+    world = shared.world
+    before = client.portal.call(get_dataset_grants, shared.id)
+    fine = (shared.reader.id, ["read", "write"])
+    for person, refused, code in (
+        # Giving to the whole team takes managing it.
+        (shared.sharer, (world.team_id, ["read"]), 403),
+        (world.owner, (world.owner.id, ["read"]), 400),
+        (world.owner, (shared.reader.id, []), 400),
+        (world.owner, (uuid4(), ["read"]), 404),
+        (shared.reader, (shared.account["id"], []), 403),
+    ):
+        answer = _change(client, shared, person, fine, refused)
+        assert answer.status_code == code, answer.text
+        assert client.portal.call(get_dataset_grants, shared.id) == before
+
+
+def test_who_may_share_it_takes_it_back_from_the_team_but_does_not_widen_it(client, shared):
+    world = shared.world
+    given = (world.team_id, ["read", "write"])
+    assert _change(client, shared, world.owner, given).status_code == 200
+    assert _change(client, shared, shared.sharer, (world.team_id, ["read"])).status_code == 200
+    assert _change(client, shared, shared.sharer, given).status_code == 403
+    assert _change(client, shared, shared.sharer, (world.team_id, [])).status_code == 200
+    assert _sharing(client, shared, world.owner)["team"]["permissions"] == []
+
+
+def test_giving_up_the_own_right_to_share_is_saved(client, shared):
+    answer = _change(client, shared, shared.sharer, (shared.sharer.id, ["read"]))
+    assert (answer.status_code, answer.json()) == (200, None)
+    assert _listed(client, shared)[str(shared.sharer.id)]["permissions"] == ["read"]
+
+
+def test_the_sharing_is_for_people_only(client, shared):
+    path = f"{PERMISSIONS}/datasets/{shared.id}/sharing"
+    agent_key = _agent_key_of(client, shared.sharer)
+    agent_id = _with_key(client, agent_key)("GET", "/api/v1/users/me").json()["id"]
+    client.portal.call(_give, shared.world.owner, agent_id, shared.id, *ALL)
+    # Through MCP a person needs the admin scope.
+    key = _key_of(client, shared.world.owner)
+    for send in (_with_key(client, agent_key), _with_key(client, key, FROM_MCP)):
+        assert send("GET", path).status_code == 403
+        assert send("PUT", path, json={"changes": []}).status_code == 403

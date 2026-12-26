@@ -5,12 +5,37 @@ from uuid import UUID
 from sqlalchemy import select
 
 from cognee.infrastructure.databases.relational import get_relational_engine
+from cognee.modules.data.models.Dataset import Dataset
 from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.models import ACL, Permission, Role, User, UserRole, UserTenant
 from cognee.modules.users.permissions.methods.has_user_management_permission import (
     has_user_management_permission,
 )
 from cognee.modules.users.system_accounts.kind import account_kind, agent_label, shown_name
+
+
+async def get_dataset_to_share(dataset_id: UUID, requester: User) -> Dataset:
+    """The dataset, for a person who may share it and so may know who has it.
+
+    Raises:
+        PermissionDeniedError: If the requester may not share the dataset, or is no person.
+        CapabilityDeniedError: If asked through MCP without the admin scope.
+    """
+    from cognee.modules.data.methods import get_authorized_dataset
+    from cognee.modules.users.team_access import via_mcp
+
+    if account_kind(requester) != "person":
+        raise PermissionDeniedError(message="Only a person can see who a dataset is shared with.")
+    dataset = await get_authorized_dataset(requester, dataset_id, "share")
+    if dataset is None:
+        raise PermissionDeniedError(message="You cannot share this dataset.")
+    if via_mcp.get():
+        if dataset.tenant_id is None:
+            raise PermissionDeniedError(
+                message="Who a dataset is shared with is shown through MCP in a team only."
+            )
+        await has_user_management_permission(requester.id, dataset.tenant_id)
+    return dataset
 
 
 async def authorized_get_personal_grants(dataset_id: UUID, requester: User) -> list[dict[str, Any]]:
@@ -36,20 +61,7 @@ async def authorized_get_personal_grants(dataset_id: UUID, requester: User) -> l
         PermissionDeniedError: If the requester may not share the dataset, or is no person.
         CapabilityDeniedError: If asked through MCP without the admin scope.
     """
-    from cognee.modules.data.methods import get_authorized_dataset
-    from cognee.modules.users.team_access import via_mcp
-
-    if account_kind(requester) != "person":
-        raise PermissionDeniedError(message="Only a person can see who a dataset is shared with.")
-    dataset = await get_authorized_dataset(requester, dataset_id, "share")
-    if dataset is None:
-        raise PermissionDeniedError(message="You cannot share this dataset.")
-    if via_mcp.get():
-        if dataset.tenant_id is None:
-            raise PermissionDeniedError(
-                message="Who a dataset is shared with is shown through MCP in a team only."
-            )
-        await has_user_management_permission(requester.id, dataset.tenant_id)
+    dataset = await get_dataset_to_share(dataset_id, requester)
 
     async with get_relational_engine().get_async_session() as session:
         given: dict[UUID, list[str]] = defaultdict(list)

@@ -116,6 +116,8 @@ NAMES_NO_TEAM = {f"POST {P}/tenants", f"POST {P}/roles"}
 NOT_MANAGING = """\
 GET /
 GET /api/v1/permissions/datasets/{dataset_id}/grants
+GET /api/v1/permissions/datasets/{dataset_id}/sharing
+PUT /api/v1/permissions/datasets/{dataset_id}/sharing
 GET /api/v1/permissions/datasets/{dataset_id}/system-accounts
 GET /api/v1/system-accounts
 POST /api/v1/system-accounts
