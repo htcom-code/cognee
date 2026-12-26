@@ -87,8 +87,10 @@ _WITHOUT_TEAM = {
     ("POST", "/permissions/tenants/select"),
     ("POST", "/activity/calls"),
 }
-# A server administrator also decides about accounts, and creates the first team.
-_ADMINISTRATOR_WITHOUT_TEAM = re.compile("/api/v1/((system-)?accounts(/.*)?|permissions/tenants/?)")
+# A server administrator also decides about accounts and connections, and creates the first team.
+_ADMINISTRATOR_WITHOUT_TEAM = re.compile(
+    "/api/v1/((system-)?accounts(/.*)?|connections(/.*)?|permissions/tenants/?)"
+)
 
 
 async def require_team(request: Request, user: User) -> None:

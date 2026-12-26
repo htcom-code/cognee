@@ -595,16 +595,28 @@ def _result(scalar_value):
     return res
 
 
+def _key(id_, user_id, last_used_at):
+    """The row of a key without limits, which never expires."""
+    return SimpleNamespace(
+        id=id_,
+        user_id=user_id,
+        last_used_at=last_used_at,
+        expires_at=None,
+        tenant_id=None,
+        access=None,
+    )
+
+
 @pytest.mark.asyncio
 async def test_last_used_at_throttle_two_auths_in_window_one_write():
     user_id = uuid4()
     user = SimpleNamespace(id=user_id, is_active=True)
 
     # First auth: last_used_at is unset → gets written (one commit).
-    key = SimpleNamespace(id=uuid4(), user_id=user_id, last_used_at=None)
+    key = _key(uuid4(), user_id, None)
     # Second auth: the key comes back with the fresh timestamp the first auth
     # persisted → inside the throttle window, no second write.
-    fresh_key = SimpleNamespace(id=key.id, user_id=user_id, last_used_at=datetime.now(timezone.utc))
+    fresh_key = _key(key.id, user_id, datetime.now(timezone.utc))
 
     first_session = _FakeSession([_result(key), _result(user)])
     second_session = _FakeSession([_result(fresh_key), _result(user)])
@@ -628,7 +640,7 @@ async def test_last_used_at_refreshes_once_stale():
     user_id = uuid4()
     user = SimpleNamespace(id=user_id, is_active=True)
     stale = datetime.now(timezone.utc) - timedelta(minutes=10)
-    key = SimpleNamespace(id=uuid4(), user_id=user_id, last_used_at=stale)
+    key = _key(uuid4(), user_id, stale)
 
     session = _FakeSession([_result(key), _result(user)])
     engine = MagicMock()
@@ -651,7 +663,7 @@ async def test_naive_fresh_last_used_at_skips_write_without_error():
     session = MagicMock()
     session.commit = AsyncMock()
     fresh_naive = datetime.now(timezone.utc).replace(tzinfo=None)
-    key = SimpleNamespace(id=uuid4(), last_used_at=fresh_naive)
+    key = _key(uuid4(), None, fresh_naive)
 
     await UserManager._touch_api_key_last_used(session, key)
 
@@ -664,7 +676,7 @@ async def test_naive_stale_last_used_at_refreshes():
     session = MagicMock()
     session.commit = AsyncMock()
     stale_naive = (datetime.now(timezone.utc) - timedelta(minutes=10)).replace(tzinfo=None)
-    key = SimpleNamespace(id=uuid4(), last_used_at=stale_naive)
+    key = _key(uuid4(), None, stale_naive)
 
     await UserManager._touch_api_key_last_used(session, key)
 
@@ -676,7 +688,7 @@ async def test_naive_stale_last_used_at_refreshes():
 async def test_last_used_at_write_failure_never_breaks_auth():
     user_id = uuid4()
     user = SimpleNamespace(id=user_id, is_active=True)
-    key = SimpleNamespace(id=uuid4(), user_id=user_id, last_used_at=None)
+    key = _key(uuid4(), user_id, None)
 
     session = _FakeSession([_result(key), _result(user)])
     session.commit = AsyncMock(side_effect=RuntimeError("db went away"))
