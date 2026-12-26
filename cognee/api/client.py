@@ -68,7 +68,7 @@ from cognee.api.v1.records import get_records_router
 from cognee.api.v1.remember.routers import get_remember_router
 from cognee.api.v1.responses.routers import get_responses_router
 from cognee.api.v1.search.routers import get_search_router
-from cognee.api.v1.sessions import get_sessions_router
+from cognee.api.v1.sessions import get_conversations_router, get_sessions_router
 from cognee.api.v1.settings.routers import get_settings_router
 from cognee.api.v1.skills.routers import get_skills_router
 from cognee.api.v1.slack.routers import get_slack_channels_router, get_slack_router
@@ -617,6 +617,12 @@ app.include_router(
 )
 
 # Sessions lifecycle + dashboard aggregates
+app.include_router(
+    get_conversations_router(),
+    prefix="/api/v1/conversations",
+    tags=["conversations"],
+)
+
 app.include_router(
     get_sessions_router(),
     prefix="/api/v1/sessions",

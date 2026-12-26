@@ -67,21 +67,33 @@ def _dialect_name(bind) -> str:
         return ""
 
 
+_TITLE_LENGTH = 120
+
+
+def make_title(question: str) -> str:
+    """The question on one line, cut short. Empty when nothing was asked."""
+    line = " ".join(question.split())
+    return line if len(line) <= _TITLE_LENGTH else line[: _TITLE_LENGTH - 1].rstrip() + "…"
+
+
 async def ensure_and_touch_session(
     *,
     session_id: str,
     user_id: UUIDType,
     dataset_id: UUIDType | None = None,
     agent_id: str | None = None,
+    question: str = "",
 ) -> None:
     """Upsert the session row in one round trip.
 
     Creates the row if absent (status=running). If present AND still
     running, bumps ``last_activity_at``. Terminal sessions are left
     untouched so a late straggler can't accidentally resurrect them.
-    Also fills in ``dataset_id`` / ``agent_id`` when currently null.
+    Also fills in ``dataset_id`` / ``agent_id`` when currently null, and makes
+    the first ``question`` its title.
     """
     now = datetime.now(timezone.utc)
+    title = make_title(question)
     engine = get_relational_engine()
 
     async with engine.get_async_session() as session:
@@ -93,6 +105,7 @@ async def ensure_and_touch_session(
             "user_id": user_id,
             "dataset_id": dataset_id,
             "agent_id": agent_id,
+            "title": title,
             "status": SessionStatus.RUNNING.value,
             "started_at": now,
             "last_activity_at": now,
@@ -114,6 +127,11 @@ async def ensure_and_touch_session(
             set_["agent_id"] = case(
                 (SessionRecord.agent_id.is_(None), agent_id),
                 else_=SessionRecord.agent_id,
+            )
+            # A null title stays: its first question is still to be looked up.
+            set_["title"] = case(
+                (SessionRecord.title == "", title),
+                else_=SessionRecord.title,
             )
             stmt = stmt.on_conflict_do_update(
                 index_elements=["session_id", "user_id"],
@@ -143,6 +161,8 @@ async def ensure_and_touch_session(
                 existing.dataset_id = dataset_id
             if existing.agent_id is None and agent_id is not None:
                 existing.agent_id = agent_id
+            if existing.title == "":
+                existing.title = title
         await session.commit()
 
 
@@ -632,6 +652,7 @@ async def record_session_activity(
     *,
     dataset_id: UUIDType | None = None,
     errored: bool = False,
+    question: str = "",
 ) -> None:
     """Write a lifecycle heartbeat for a session: upsert + touch the SessionRecord row.
 
@@ -648,7 +669,7 @@ async def record_session_activity(
             return
 
         await ensure_and_touch_session(
-            session_id=session_id, user_id=user_uuid, dataset_id=dataset_id
+            session_id=session_id, user_id=user_uuid, dataset_id=dataset_id, question=question
         )
         if errored:
             await accumulate_usage(session_id=session_id, user_id=user_uuid, errored=True)

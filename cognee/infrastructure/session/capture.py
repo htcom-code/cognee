@@ -152,7 +152,10 @@ async def remember_capture(
                 return await resume_capture(adapter, existing, index)
         try:
             await ensure_and_touch_session(
-                session_id=session_id, user_id=user.id, dataset_id=bound_dataset_id
+                session_id=session_id,
+                user_id=user.id,
+                dataset_id=bound_dataset_id,
+                question=entry.question if isinstance(entry, QAEntry) else "",
             )
             # This stricter contract protects the cache's (user, session) namespace.
             from sqlalchemy import select

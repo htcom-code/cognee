@@ -213,7 +213,9 @@ class SessionManager:
                 question=question,
                 answer=answer,
             )
-            await record_session_activity(user_id, session_id, dataset_id=self.dataset_id)
+            await record_session_activity(
+                user_id, session_id, dataset_id=self.dataset_id, question=question
+            )
             return qa_id
 
     async def add_agent_trace_step(

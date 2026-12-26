@@ -339,6 +339,9 @@ GET /api/v1/schema/provenance/json
 GET /api/v1/search
 POST /api/v1/search
 DELETE /api/v1/search/history
+GET /api/v1/conversations
+DELETE /api/v1/conversations/{conversation_id}
+GET /api/v1/conversations/{conversation_id}
 GET /api/v1/sessions
 GET /api/v1/sessions/cost-by-model
 GET /api/v1/sessions/cost-by-user-agent

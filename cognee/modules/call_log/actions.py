@@ -42,6 +42,7 @@ ACTIONS: dict[tuple[str, str], str] = {
     ("POST", "/forget"): "forget",
     ("DELETE", "/delete"): "delete_data",
     ("DELETE", "/sessions/{session_id}"): "delete_session",
+    ("DELETE", "/conversations/{conversation_id}"): "delete_session",
     ("POST", "/datasets"): "create_dataset",
     ("DELETE", "/datasets"): "delete_all_datasets",
     ("DELETE", "/datasets/{dataset_id}"): "delete_dataset",
