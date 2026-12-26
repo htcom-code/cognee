@@ -139,3 +139,18 @@ def test_one_system_account_writes_and_another_reads(api, monkeypatch):  # noqa:
             403,
             404,
         )
+
+    # The owner takes the dataset back from the reader, whose connection stays as it is.
+    ended = api.request(
+        "DELETE",
+        f"{PERMISSIONS}/datasets/{reader_id}",
+        headers=owner.headers,
+        params={"permission_name": "read"},
+        json=[issues],
+    )
+    assert ended.status_code == 200, ended.text
+    assert api.get("/api/v1/datasets", headers=through_mcp).json() == []
+    assert recall(through_mcp, "kelp boiler Harrowgate repaired").status_code in (403, 404)
+    # The other account and the content are as before.
+    assert "repaired" in recall(writer, "kelp boiler Harrowgate repaired").text
+    assert len(api.get(f"/api/v1/datasets/{issues}/data", headers=writer).json()) == 2

@@ -512,7 +512,7 @@
   },
   "share": {
     "title": "데이터셋 공유",
-    "intro": "<strong>{name}</strong> 데이터셋을 작업 공간 전체에 공유하거나, 에이전트와 사용자에게 개별로 읽기 권한을 줍니다.",
+    "intro": "<strong>{name}</strong> 데이터셋을 작업 공간 전체에 공유하거나, 사용자, 에이전트, 시스템 계정마다 권한을 정합니다.",
     "everyone": "작업 공간의 모든 사람",
     "everyoneNote": "현재 멤버와 앞으로 추가될 멤버 전체",
     "everyoneHas": "모두에게 공유됨: {level}",
@@ -522,17 +522,33 @@
     "canView": "보기 가능",
     "share": "공유",
     "sharing": "공유 중...",
-    "shared": "공유됨",
-    "loading": "에이전트와 사용자를 불러오는 중...",
-    "loadFailed": "에이전트와 사용자를 불러오지 못했습니다. 위의 작업 공간 공유는 사용할 수 있습니다.",
-    "nobody": "에이전트나 사용자가 없습니다.",
+    "loading": "공유 대상을 불러오는 중...",
     "owner": "소유자",
-    "user": "사용자",
     "failed": "공유하지 못했습니다",
-    "systemAccount": "시스템 계정",
     "accessOf": "{name} 권한",
-    "notShared": "공유 안 함",
-    "canEditAndDelete": "편집 및 삭제 가능"
+    "sharesFailed": "공유 대상을 불러오지 못했습니다. 이 데이터셋을 공유할 수 있는 사람만 목록을 볼 수 있습니다.",
+    "kinds": {
+      "person": "사용자",
+      "agent": "에이전트",
+      "system": "시스템 계정"
+    },
+    "levels": {
+      "none": "공유 안 함",
+      "view": "보기 가능",
+      "edit": "편집 가능",
+      "editAndDelete": "편집 및 삭제 가능"
+    },
+    "through": {
+      "team": "작업 공간 전체 공유",
+      "role": "역할",
+      "agent": "본인의 에이전트"
+    },
+    "alsoThrough": "다른 접근 경로: {ways}",
+    "endQuestion": "{name} 공유를 해제할까요?",
+    "endNote": "바로 적용됩니다. 이 계정으로 작동하는 자동화가 있으면 중단될 수 있습니다.",
+    "endStillThrough": "다음 경로로는 계속 접근할 수 있습니다: {ways}.",
+    "close": "닫기",
+    "agentsFailed": "에이전트 목록을 불러오지 못해, 아직 공유하지 않은 에이전트가 빠져 있을 수 있습니다."
   },
   "confirm": {
     "cancel": "취소",

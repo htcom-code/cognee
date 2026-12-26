@@ -108,10 +108,14 @@ NAMES_NO_TEAM = {f"POST {P}/tenants", f"POST {P}/roles"}
 # account, or the whole server's (its superuser asks for that itself, and its administrators
 # about accounts: test_account_approval.py).
 # Under /permissions, and yet not managing: what the caller sees or does for themselves.
+# Who has a dataset is for whoever may share it, a plain member with a dataset of their own
+# included, so it is not managing. Through MCP it asks for the admin scope all the same, and
+# agents and system accounts are refused: test_dataset_shares.py.
 # Ending a team share is allowed to the dataset's owner as well (test_team_access.py), and the
 # list of roles leaves out those the caller is not in.
 NOT_MANAGING = """\
 GET /
+GET /api/v1/permissions/datasets/{dataset_id}/grants
 GET /api/v1/permissions/datasets/{dataset_id}/system-accounts
 GET /api/v1/system-accounts
 POST /api/v1/system-accounts

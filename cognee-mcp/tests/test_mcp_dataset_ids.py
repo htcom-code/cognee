@@ -331,3 +331,43 @@ async def test_misplaced_selectors_never_widen_the_search(requests):
     recall = await server.recall("q", retriever_specific_config={"dataset_id": str(OWNED)})
     assert all("top-level" in result[0].text for result in (code, recall))
     assert not requests
+
+
+async def test_a_share_that_ends_is_gone_from_a_connection_that_stays_open(monkeypatch):
+    """The server keeps no rights: the API decides about each call of a running connection."""
+    shared = {SHARED}
+
+    def handle(request):
+        if request.url.path == "/api/v1/activity/calls":
+            return httpx.Response(204)
+        if request.url.path == "/api/v1/permissions/mcp":
+            return httpx.Response(200, json={"scope": "read"})
+        if request.url.path == "/api/v1/recall":
+            if not shared:
+                return httpx.Response(403, json={"detail": "No read permission."})
+            return httpx.Response(200, json=[{"text": "a shared note"}])
+        if request.url.path == "/api/v1/datasets":
+            rows = [{"name": "notes", "id": str(id_), "ownerId": "other"} for id_ in shared]
+            return httpx.Response(200, json=rows)
+        return httpx.Response(200, json={"id": "caller"})
+
+    api = CogneeClient(api_url="http://cognee.test")
+    await api.client.aclose()
+    api.client = httpx.AsyncClient(transport=httpx.MockTransport(handle))
+    monkeypatch.setattr(server, "cognee_client", api)
+    original = list(server.mcp._transforms)
+    recall = ("recall", {"query": "q", "dataset_ids": str(SHARED)})
+    try:
+        server.apply_tool_mode("all")
+        async with Client(server.mcp) as connection:
+            assert str(SHARED) in str(await connection.call_tool("list_datasets", {}))
+            assert "a shared note" in str(await connection.call_tool(*recall))
+
+            shared.clear()
+            assert str(SHARED) not in str(await connection.call_tool("list_datasets", {}))
+            after = await connection.call_tool(*recall, raise_on_error=False)
+            assert "a shared note" not in str(after)
+            assert "403 Forbidden" in str(after)
+    finally:
+        server.mcp._transforms = original
+        await api.close()

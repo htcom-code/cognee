@@ -118,6 +118,7 @@ def get_permissions_router() -> APIRouter:
 
         The caller needs the share permission on the datasets. Whoever manages a tenant
         can also take back what was shared with it or its roles by somebody else.
+        It holds from the principal's next request on.
 
         ## Path Parameters
         - **principal_id** (UUID): The UUID of the principal to revoke permission from
@@ -125,6 +126,11 @@ def get_permissions_router() -> APIRouter:
         ## Request Parameters
         - **permission_name** (str): The name of the permission to revoke (e.g., "read", "write", "delete")
         - **dataset_ids** (List[UUID]): List of dataset UUIDs to revoke permission on
+
+        ## Error Codes
+        - **400 Bad Request**: The principal owns one of the datasets. Its owner keeps every
+          right on a dataset, whoever asks
+        - **403 Forbidden**: Caller has no share permission on the datasets
         """
         send_telemetry(
             "Permissions API Endpoint Invoked",
@@ -573,6 +579,29 @@ def get_permissions_router() -> APIRouter:
         from cognee.modules.users.system_accounts.methods import list_grants_on_dataset
 
         return JSONResponse(status_code=200, content=await list_grants_on_dataset(dataset_id, user))
+
+    @permissions_router.get("/datasets/{dataset_id}/grants")
+    async def list_personal_grants(dataset_id: UUID, user: User = Depends(get_authenticated_user)):
+        """
+        List who was given a dataset personally: people, agents and system accounts.
+
+        What is shared with a whole tenant or a role is not listed.
+
+        ## Response
+        A list of `{"id", "name", "kind", "is_owner", "permissions", "still_through"}`, the
+        owner first. `name` is a person's address. `kind` is "person", "agent" or "system".
+        `still_through` holds "team", "role" or "agent" (an agent of their own) where that
+        lets them read the dataset too, so they keep it when their own grant ends.
+
+        ## Error Codes
+        - **403 Forbidden**: Caller has no share permission on the dataset, is an agent or a
+          system account, or asks through MCP without the admin scope
+        """
+        from cognee.modules.users.permissions.methods import authorized_get_personal_grants
+
+        return JSONResponse(
+            status_code=200, content=await authorized_get_personal_grants(dataset_id, user)
+        )
 
     @permissions_router.get("/tenants/{tenant_id}/agents")
     async def get_tenant_agents(tenant_id: UUID, user: User = Depends(get_authenticated_user)):

@@ -512,7 +512,7 @@
   },
   "share": {
     "title": "Share dataset",
-    "intro": "Share <strong>{name}</strong> with your whole workspace, or grant read access to individual agents and users.",
+    "intro": "Share <strong>{name}</strong> with your whole workspace, or choose for each person, agent and system account what they may do with it.",
     "everyone": "Everyone in workspace",
     "everyoneNote": "All current and future members",
     "everyoneHas": "Shared with everyone: {level}",
@@ -522,17 +522,33 @@
     "canView": "Can view",
     "share": "Share",
     "sharing": "Sharing...",
-    "shared": "Shared",
-    "loading": "Loading agents and users...",
-    "loadFailed": "Could not load agents and users. Workspace sharing above still works.",
-    "nobody": "No agents or users found.",
+    "loading": "Loading who has it...",
     "owner": "Owner",
-    "user": "User",
     "failed": "Sharing failed",
-    "systemAccount": "System account",
     "accessOf": "Access of {name}",
-    "notShared": "Not shared",
-    "canEditAndDelete": "Can edit and delete"
+    "sharesFailed": "Who this dataset is shared with could not be loaded. Only somebody who may share it sees the list.",
+    "kinds": {
+      "person": "Person",
+      "agent": "Agent",
+      "system": "System account"
+    },
+    "levels": {
+      "none": "Not shared",
+      "view": "Can view",
+      "edit": "Can edit",
+      "editAndDelete": "Can edit and delete"
+    },
+    "through": {
+      "team": "everyone in the workspace",
+      "role": "a role",
+      "agent": "an agent of theirs"
+    },
+    "alsoThrough": "Also has access through: {ways}",
+    "endQuestion": "Stop sharing with {name}?",
+    "endNote": "It takes effect at once. An automation that works with this account may stop.",
+    "endStillThrough": "The dataset stays open to them through: {ways}.",
+    "close": "Close",
+    "agentsFailed": "Your agents could not be loaded, so those without access may be missing here."
   },
   "confirm": {
     "cancel": "Cancel",
