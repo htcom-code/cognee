@@ -1,1 +1,2 @@
+from .get_dataset_contents_router import get_dataset_contents_router
 from .get_datasets_router import get_datasets_router

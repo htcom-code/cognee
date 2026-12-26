@@ -1,0 +1,245 @@
+"""What a person sees in a dataset: documents under their own names, and the things in its graph.
+
+The contract: a document is listed and handed out as it was added; only a PDF is ever shown in
+the browser; how the graph is stored is not among the things; who may not read the dataset gets
+nothing.
+"""
+
+import json
+from types import SimpleNamespace
+from uuid import UUID, uuid4
+
+import pytest
+
+from cognee.modules.data.methods import get_dataset_data
+from cognee.modules.graph.methods import read_things
+from cognee.modules.graph.methods.read_things import build_thing_graph, describe_connections
+from cognee.shared.pipeline_names import COGNIFY_PIPELINE_NAME
+from cognee.tests.unit.modules.users.test_account_approval import _as, _use_database
+from cognee.tests.unit.modules.users.test_notifications import (
+    _settings,
+    client,
+    world,
+)
+
+DATASETS = "/api/v1/datasets"
+CSV = 'ship,port\n"Ida, old",Bergen\n'
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _isolated_db():
+    _use_database("test_dataset_contents")
+
+
+@pytest.fixture
+def owner(client, world):  # noqa: F811
+    return _as(client, world.owner)
+
+
+@pytest.fixture
+def dataset(owner):
+    answer = owner("POST", DATASETS, json={"name": f"ships_{uuid4().hex}", "mustBeNew": True})
+    assert answer.status_code == 200, answer.text
+    return answer.json()["id"]
+
+
+def _add(owner, dataset, *files, text=None, title=None):
+    """The way the web UI does it: files as uploads, a pasted text as such with its title."""
+    form = {"datasetId": dataset}
+    if text:
+        form |= {"raw_data": text, "labels": json.dumps([title])}
+    parts = [("data", (name, content, kind)) for name, content, kind in files]
+    answer = owner("POST", "/api/v1/add", data=form, files=parts or None)
+    assert answer.status_code == 200, answer.text
+
+
+def _graph(*documents):
+    """Two ships and a port, told of in the first document; Bergen in all of them."""
+    named = lambda name: {"type": "Entity", "name": name}
+    nodes = [
+        ("ida", named("Ida") | {"description": " An old ship. "}),
+        ("eva", named("Eva")),
+        ("bergen", named("Bergen")),
+        ("ship", {"type": "EntityType", "name": "ship"}),
+        ("port", {"type": "EntityType", "name": "port"}),
+        ("summary", {"type": "TextSummary", "text": "Ships."}),
+    ]
+    edges = [
+        ("ida", "bergen", "lies_in", {}),
+        ("ida", "bergen", "was_built_in", {}),
+        ("eva", "bergen", "lies_in", {}),
+        ("ida", "ship", "is_a", {}),
+        ("eva", "ship", "is_a", {}),
+        ("bergen", "port", "is_a", {}),
+        ("summary", "piece0", "made_from", {}),
+    ]
+    for number, document in enumerate(documents):
+        nodes += [
+            (str(document), {"type": "PdfDocument" if number else "TextDocument", "name": "d"}),
+            (f"piece{number}", {"type": "DocumentChunk", "text": "About ships."}),
+        ]
+        edges += [
+            (f"piece{number}", str(document), "is_part_of", {}),
+            (f"piece{number}", "bergen", "contains", {}),
+        ]
+    edges.append(("piece0", "ida", "contains", {}))
+    return nodes, edges
+
+
+@pytest.fixture
+def built(client, monkeypatch):  # noqa: F811
+    """Mark every document as built, and answer with a graph of them."""
+
+    def build(dataset):
+        async def mark():
+            from cognee.infrastructure.databases.relational import get_relational_engine
+            from cognee.modules.pipelines.models.DataItemStatus import DataItemStatus
+
+            rows = await get_dataset_data(UUID(dataset), order_by="created_at")
+            async with get_relational_engine().get_async_session() as session:
+                for row in rows:
+                    done = {dataset: DataItemStatus.DATA_ITEM_PROCESSING_COMPLETED.value}
+                    row.pipeline_status = {
+                        **(row.pipeline_status or {}),
+                        COGNIFY_PIPELINE_NAME: done,
+                    }
+                    session.add(row)
+                await session.commit()
+            return [row.id for row in rows]
+
+        ids = client.portal.call(mark)
+
+        async def get_graph_data():
+            return _graph(*ids)
+
+        async def engine():
+            return SimpleNamespace(get_graph_data=get_graph_data)
+
+        monkeypatch.setattr(read_things, "get_graph_engine", engine)
+        return [str(id_) for id_ in ids]
+
+    return build
+
+
+def test_a_name_in_use_is_refused_only_on_demand(owner):
+    name = f"ships_{uuid4().hex}"
+    first = owner("POST", DATASETS, json={"name": name, "mustBeNew": True}).json()
+    again = owner("POST", DATASETS, json={"name": name, "mustBeNew": True})
+    assert (again.status_code, again.json()["code"]) == (409, "name_taken")
+    assert owner("POST", DATASETS, json={"name": name}).json()["id"] == first["id"]
+
+
+def test_an_empty_dataset(owner, dataset):
+    contents = owner("GET", f"{DATASETS}/{dataset}/contents").json()
+    assert contents == {
+        "documents": [],
+        "hasMore": False,
+        "build": {"state": "empty", "done": 0, "total": 0, "answers": "nothing", "reason": None},
+        "topics": [],
+        "topicLinks": [],
+    }
+
+
+def test_documents_as_they_were_added(owner, dataset):
+    _add(owner, dataset, ("harbour notes.csv", CSV, "text/csv"))
+    _add(owner, dataset, text="The Ida lies in Bergen.", title="A thought. Of mine")
+    listed = owner("GET", f"{DATASETS}/{dataset}/documents").json()["documents"]
+    assert [(one["name"], one["kind"], one["ready"]) for one in listed] == [
+        ("A thought. Of mine", "text", False),
+        ("harbour notes.csv", "file", False),
+    ]
+    pasted, table = (
+        owner("GET", f"{DATASETS}/{dataset}/documents/{one['id']}").json() for one in listed
+    )
+    assert (pasted["text"], pasted["hasFile"]) == ("The Ida lies in Bergen.", False)
+    assert (table["text"], table["extracted"], table["cut"]) == (CSV, False, False)
+
+    path = f"{DATASETS}/{dataset}/documents"
+    file = owner("GET", f"{path}/{table['document']['id']}/file?show=true")
+    assert file.text == CSV
+    assert file.headers["content-disposition"] == "attachment; filename*=UTF-8''harbour%20notes.csv"
+    assert file.headers["content-type"] == "application/octet-stream"
+    assert file.headers["x-content-type-options"] == "nosniff"
+    assert owner("GET", f"{path}/{pasted['document']['id']}/file").status_code == 404
+    # Nothing was built of them yet.
+    build = owner("GET", f"{DATASETS}/{dataset}/contents").json()["build"]
+    assert (build["state"], build["done"], build["total"]) == ("failed", 0, 2)
+
+
+def test_only_the_beginning_of_a_long_text(owner, dataset, monkeypatch):
+    from cognee.modules.data.methods import read_documents
+
+    monkeypatch.setattr(read_documents, "SHOWN_CHARACTERS", 3)
+    _add(owner, dataset, ("a.md", "가나다라".encode(), "text/markdown"))
+    [listed] = owner("GET", f"{DATASETS}/{dataset}/documents").json()["documents"]
+    opened = owner("GET", f"{DATASETS}/{dataset}/documents/{listed['id']}").json()
+    assert (opened["text"], opened["cut"]) == ("가나다", True)
+
+
+def test_finding_and_reading_on(owner, dataset):
+    for number in range(5):
+        _add(owner, dataset, (f"note_{number}.txt", f"Text {number}", "text/plain"))
+    path = f"{DATASETS}/{dataset}/documents"
+    seen, after = [], None
+    while True:
+        page = owner("GET", path, params={"limit": 2, **({"after": after} if after else {})}).json()
+        seen += [one["name"] for one in page["documents"]]
+        if not page["hasMore"]:
+            break
+        after = page["documents"][-1]["id"]
+    assert seen == [f"note_{number}.txt" for number in (4, 3, 2, 1, 0)]
+    names = lambda word: [
+        one["name"] for one in owner("GET", path, params={"find": word}).json()["documents"]
+    ]
+    assert names("E_3") == ["note_3.txt"]
+    assert names("%") == []
+    assert owner("GET", path, params={"after": str(uuid4())}).status_code == 404
+
+
+def test_things(owner, dataset, built):
+    _add(owner, dataset, ("one.txt", "Ida and Eva lie in Bergen.", "text/plain"))
+    _add(owner, dataset, ("two.txt", "Bergen has a port.", "text/plain"))
+    first, second = built(dataset)
+
+    contents = owner("GET", f"{DATASETS}/{dataset}/contents").json()
+    assert [topic["name"] for topic in contents["topics"]] == ["Bergen", "Ida", "Eva"]
+    assert sorted(contents["topicLinks"]) == [["eva", "bergen"], ["ida", "bergen"]]
+
+    view = owner("GET", f"{DATASETS}/{dataset}/things", params={"type": "ship", "most": 1}).json()
+    assert [thing["id"] for thing in view["things"]] == ["ida"]
+    assert (view["links"], view["thingCount"], view["linkCount"]) == ([], 3, 3)
+    assert view["types"] == [{"name": "ship", "count": 2}, {"name": "port", "count": 1}]
+    found = owner("GET", f"{DATASETS}/{dataset}/things/find", params={"word": "ER"}).json()
+    assert [thing["name"] for thing in found] == ["Bergen"]
+
+    ida = owner("GET", f"{DATASETS}/{dataset}/things/ida").json()
+    assert ida["note"] == "An old ship."
+    assert [(one["thing"]["name"], one["label"], one["outward"]) for one in ida["connections"]] == [
+        ("Bergen", "lies_in", True),
+        ("Bergen", "was_built_in", True),
+    ]
+    assert [one["id"] for one in ida["documents"]] == [first]
+    assert owner("GET", f"{DATASETS}/{dataset}/things/ship").status_code == 404
+
+    opened = owner("GET", f"{DATASETS}/{dataset}/documents/{second}").json()
+    assert ([thing["id"] for thing in opened["things"]], opened["thingCount"]) == (["bergen"], 1)
+
+
+def test_reading_on_in_connections():
+    graph = build_thing_graph(*_graph("document"))
+    first = describe_connections(graph, "bergen", None, 1)
+    # Both connections with the same thing, or the next page would leave one out.
+    assert [one["label"] for one in first["connections"]] == ["lies_in", "was_built_in"]
+    assert first["has_more"]
+    rest = describe_connections(graph, "bergen", "ida", 1)
+    assert [one["thing"]["id"] for one in rest["connections"]] == ["eva"]
+    assert not rest["has_more"]
+
+
+def test_nobody_else_reads_it(client, world, owner, dataset):  # noqa: F811
+    _add(owner, dataset, ("one.txt", "Text", "text/plain"))
+    [listed] = owner("GET", f"{DATASETS}/{dataset}/documents").json()["documents"]
+    document = f"documents/{listed['id']}"
+    for path in ("contents", "documents", document, f"{document}/file", "things", "things/ida"):
+        answer = _as(client, world.member)("GET", f"{DATASETS}/{dataset}/{path}")
+        assert answer.status_code == 403, (path, answer.text)

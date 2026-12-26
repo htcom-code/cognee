@@ -25,7 +25,10 @@ from cognee.modules.data.methods import (
     get_datasets_by_name,
     get_datasets_graph_counts,
 )
-from cognee.modules.data.methods.check_dataset_name import check_dataset_name
+from cognee.modules.data.methods.check_dataset_name import (
+    DatasetNameTakenError,
+    check_dataset_name,
+)
 from cognee.modules.data.methods.create_authorized_dataset import create_authorized_dataset
 from cognee.modules.graph.methods import get_formatted_graph_data
 from cognee.modules.graph.rdf.sparql import (
@@ -374,6 +377,10 @@ class DatasetCreationPayload(InDTO):
             " for the user, the existing dataset is returned instead of creating a duplicate."
         ),
     )
+    must_be_new: bool = Field(
+        default=False,
+        description="Answer 409 (`name_taken`) instead of returning an existing dataset.",
+    )
 
 
 class DatasetSchemaPayloadDTO(InDTO):
@@ -552,6 +559,7 @@ def get_datasets_router() -> APIRouter:
         ## Request Parameters
         - **dataset_data** (DatasetCreationPayload): Dataset creation parameters containing:
           - **name**: The name for the new dataset
+          - **must_be_new** (Optional[bool]): Refuse a name that is in use (default: False)
 
         ## Response
         Returns the created or existing dataset object containing:
@@ -563,6 +571,8 @@ def get_datasets_router() -> APIRouter:
 
         ## Error Codes
         - **400 Bad Request**: The name has a space or a dot (`code` is `invalid_name`)
+        - **409 Conflict**: With **mustBeNew**, you have a dataset of this name in the team you
+          work in (`code` is `name_taken`)
         - **500 Internal Server Error**: Error creating dataset
         """
         send_telemetry(
@@ -577,7 +587,10 @@ def get_datasets_router() -> APIRouter:
         try:
             datasets = await get_datasets_by_name([dataset_data.name], user.id)
 
-            if datasets:
+            if dataset_data.must_be_new:
+                if any(dataset.tenant_id == user.tenant_id for dataset in datasets):
+                    raise DatasetNameTakenError()
+            elif datasets:
                 return datasets[0]
 
             check_dataset_name(dataset_data.name)

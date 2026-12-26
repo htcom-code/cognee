@@ -43,7 +43,7 @@ from cognee.api.v1.cloud.routers import get_checks_router
 from cognee.api.v1.cognify.routers import get_cognify_router
 from cognee.api.v1.conflicts.routers import get_conflicts_router
 from cognee.api.v1.connections.routers import get_connections_router
-from cognee.api.v1.datasets.routers import get_datasets_router
+from cognee.api.v1.datasets.routers import get_dataset_contents_router, get_datasets_router
 from cognee.api.v1.delete.routers import get_delete_router
 from cognee.api.v1.enola.routers import get_enola_router
 from cognee.api.v1.forget.routers import get_forget_router
@@ -549,6 +549,7 @@ app.include_router(
 app.include_router(get_conflicts_router(), prefix="/api/v1/conflicts", tags=["conflicts"])
 
 app.include_router(get_datasets_router(), prefix="/api/v1/datasets", tags=["datasets"])
+app.include_router(get_dataset_contents_router(), prefix="/api/v1/datasets", tags=["datasets"])
 
 app.include_router(get_ontology_router(), prefix="/api/v1/ontologies", tags=["ontologies"])
 

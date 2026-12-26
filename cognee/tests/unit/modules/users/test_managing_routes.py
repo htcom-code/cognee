@@ -252,10 +252,14 @@ GET /api/v1/datasets/status
 GET /api/v1/datasets/status/memory
 GET /api/v1/datasets/status/progress
 DELETE /api/v1/datasets/{dataset_id}
+GET /api/v1/datasets/{dataset_id}/contents
 GET /api/v1/datasets/{dataset_id}/data
 GET /api/v1/datasets/{dataset_id}/data/count
 DELETE /api/v1/datasets/{dataset_id}/data/{data_id}
 GET /api/v1/datasets/{dataset_id}/data/{data_id}/raw
+GET /api/v1/datasets/{dataset_id}/documents
+GET /api/v1/datasets/{dataset_id}/documents/{data_id}
+GET /api/v1/datasets/{dataset_id}/documents/{data_id}/file
 GET /api/v1/datasets/{dataset_id}/graph
 POST /api/v1/datasets/{dataset_id}/lessons
 POST /api/v1/datasets/{dataset_id}/lessons/use
@@ -264,6 +268,9 @@ GET /api/v1/datasets/{dataset_id}/schema
 PATCH /api/v1/datasets/{dataset_id}/schema
 PUT /api/v1/datasets/{dataset_id}/schema
 POST /api/v1/datasets/{dataset_id}/sparql
+GET /api/v1/datasets/{dataset_id}/things
+GET /api/v1/datasets/{dataset_id}/things/find
+GET /api/v1/datasets/{dataset_id}/things/{thing_id}
 DELETE /api/v1/delete
 POST /api/v1/enola/call
 POST /api/v1/enola/refresh
