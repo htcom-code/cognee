@@ -861,6 +861,7 @@ These need a Cognee API server. They act as the signed-in user, and the API deci
 - **add_team_member** and **remove_team_member** change the members by e-mail address (admin scope).
 
 - **list_join_requests** lists who asks to join the team; **approve_join_request** and **reject_join_request** answer them (admin scope).
+- **list_access_requests** lists which members ask for more access or for a dataset; **approve_access_request** and **reject_access_request** answer them (admin scope).
 
 Creating a team and making somebody an admin stay in the web UI.
 
@@ -1048,7 +1049,7 @@ COGNEE_MCP_TOOL_MODE=all       # no search transform; advertise every tool
 
 Also settable per-process with `--tool-mode`. In `default`/`minimal` an agent calls `search_tools(query=...)` to find a tool and either calls it by name or goes through the `call_tool` proxy. Tiers are declared per tool via `@registry.tool(tags={...})` in `src/server.py`, so the pinned set is derived from the decorators rather than a separate list.
 
-`search_tools` returns up to `TOOL_SEARCH_MAX_RESULTS` (15) tools, sized for a catalog that will grow. The window only costs context on turns that actually call search; `tools/list` stays constant either way. See `tests/test_tool_search_benchmark.py` for the recall sweep behind the number.
+`search_tools` returns up to `TOOL_SEARCH_MAX_RESULTS` (30) tools, sized for a catalog that will grow. The window only costs context on turns that actually call search; `tools/list` stays constant either way. See `tests/test_tool_search_benchmark.py` for the recall sweep behind the number.
 
 #### Writing a tool so search can find it
 

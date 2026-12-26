@@ -82,6 +82,23 @@ class Api:
                     }
                 ],
             },
+            f"/permissions/tenants/{TEAM}/access-requests": {
+                "requests": [
+                    {
+                        "id": REQUEST,
+                        "email": "Member@example.com",
+                        "current_access": "read",
+                        "access": "write",
+                        "created_at": "2026-12-25T00:00:00Z",
+                    }
+                    | asked
+                    for asked in (
+                        {"kind": "access", "about": None, "message": "I write the minutes"},
+                        {"kind": "dataset", "about": "the notes", "message": None},
+                    )
+                ],
+                "datasets": [],
+            },
             "/system-accounts": {
                 "accounts": [
                     {
@@ -175,6 +192,31 @@ async def test_join_requests(api):
     path = f"/api/v1/permissions/tenants/{TEAM}/requests/{REQUEST}"
     assert api.changes() == [
         ("POST", f"{path}/accept", {}, {"access": "read", "reason": None}),
+        ("POST", f"{path}/reject", {}, {"reason": "No"}),
+    ]
+
+
+async def test_access_requests(api):
+    listed = await call("list_access_requests")
+    assert "- Member@example.com, has read and asks for write, since 2026-12-25" in listed
+    assert "'I write the minutes'" in listed and f"id {REQUEST}" in listed
+    assert "wants to write a dataset: 'the notes'" in listed
+    given = await call("approve_access_request", request_id=REQUEST, access="write")
+    assert "approved: write in the team" in given
+    given = await call(
+        "approve_access_request", request_id=REQUEST, access="read", dataset_id=NOTES
+    )
+    assert "approved: read on dataset 'notes'" in given
+    assert "rejected" in await call("reject_access_request", request_id=REQUEST, reason="No")
+    # Nothing is sent for what is no request or no dataset of the team.
+    assert "Error" in await call("reject_access_request", request_id="../../accounts")
+    assert "Error" in await call(
+        "approve_access_request", request_id=REQUEST, access="read", dataset_id=OTHER_TEAM
+    )
+    path = f"/api/v1/permissions/tenants/{TEAM}/access-requests/{REQUEST}"
+    assert api.changes() == [
+        ("POST", f"{path}/accept", {}, {"access": "write", "dataset_id": None, "reason": None}),
+        ("POST", f"{path}/accept", {}, {"access": "read", "dataset_id": NOTES, "reason": None}),
         ("POST", f"{path}/reject", {}, {"reason": "No"}),
     ]
 
