@@ -20,3 +20,8 @@ from .get_readable_datasets import get_readable_datasets
 from .get_permitted_dataset_ids import get_permitted_dataset_ids
 from .get_dataset_grants import get_dataset_grants
 from .get_dataset_space import DatasetSpace, get_dataset_space
+from .dataset_sharing import (
+    ShareChange,
+    authorized_change_dataset_sharing,
+    authorized_get_dataset_sharing,
+)

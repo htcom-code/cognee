@@ -1,3 +1,4 @@
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select
@@ -14,11 +15,14 @@ from cognee.modules.users.system_accounts.kind import account_kind, agent_label
 from cognee.modules.users.team_access.levels import stored_mcp_scope
 
 
-async def get_users_in_tenant(tenant_id: UUID, user: User):
-    # Ensure the requesting user has permission to view tenant users
-    # TODO: Consider if regular users should be able to see the list of users in the tenant
+async def get_users_in_tenant(tenant_id: UUID, user: User) -> list[dict[str, Any]]:
+    """The members of the tenant with their roles and levels, for its managers."""
     await has_user_management_permission(user.id, tenant_id)
+    return await list_members(tenant_id)
 
+
+async def list_members(tenant_id: UUID) -> list[dict[str, Any]]:
+    """What ``get_users_in_tenant`` tells. The caller checks who may know it."""
     tenant = await get_tenant(tenant_id)
 
     db_engine = get_relational_engine()
@@ -80,6 +84,11 @@ async def get_users_in_tenant(tenant_id: UUID, user: User):
 async def get_agents_in_tenant(tenant_id: UUID, user: User) -> list[dict[str, str]]:
     """The agent accounts that work in the tenant and who created each, for its managers."""
     await has_user_management_permission(user.id, tenant_id)
+    return await list_agents(tenant_id)
+
+
+async def list_agents(tenant_id: UUID) -> list[dict[str, str]]:
+    """What ``get_agents_in_tenant`` tells. The caller checks who may know it."""
     creator = aliased(User)
     async with get_relational_engine().get_async_session() as session:
         rows = await session.execute(

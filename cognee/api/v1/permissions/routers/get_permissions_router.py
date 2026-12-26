@@ -1,8 +1,9 @@
+from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Body, Depends, Query
 from fastapi.responses import JSONResponse
-from pydantic import EmailStr
+from pydantic import EmailStr, Field
 
 from cognee import __version__ as cognee_version
 from cognee.api.DTO import InDTO
@@ -36,6 +37,17 @@ class SelectTenantDTO(InDTO):
 
 class AddTenantUserDTO(InDTO):
     email: EmailStr
+
+
+class ShareChangeDTO(InDTO):
+    principal_id: UUID
+    permissions: list[Literal["read", "write", "delete", "share"]] = Field(
+        description="Everything the principal has on the dataset afterwards. Empty ends the share."
+    )
+
+
+class ChangeDatasetSharingDTO(InDTO):
+    changes: list[ShareChangeDTO]
 
 
 def get_permissions_router() -> APIRouter:
@@ -601,6 +613,75 @@ def get_permissions_router() -> APIRouter:
 
         return JSONResponse(
             status_code=200, content=await authorized_get_personal_grants(dataset_id, user)
+        )
+
+    @permissions_router.get("/datasets/{dataset_id}/sharing")
+    async def get_dataset_sharing(dataset_id: UUID, user: User = Depends(get_authenticated_user)):
+        """
+        Everything a dialog to share a dataset shows, in one answer.
+
+        ## Response
+        - **dataset**: `{"id", "name"}`
+        - **team**: null for a dataset in no tenant, else `{"id", "name", "member_count",
+          "permissions", "may_share"}`. `permissions` is what everybody in the tenant was given,
+          `may_share` whether the caller can give it to everybody
+        - **grants**: as `GET /datasets/{dataset_id}/grants`, with `is_you`, `created_by` (who
+          made an agent) and `reads_only` (their level in the tenant lets them only read)
+        - **candidates**: the members, agents and system accounts of the tenant without a grant
+          of their own, by name: `{"id", "name", "kind", "created_by", "reads_only"}`
+
+        ## Error Codes
+        - **403 Forbidden**: Caller has no share permission on the dataset, is an agent or a
+          system account, or asks through MCP without the admin scope
+        """
+        from cognee.modules.users.permissions.methods import authorized_get_dataset_sharing
+
+        return JSONResponse(
+            status_code=200, content=await authorized_get_dataset_sharing(dataset_id, user)
+        )
+
+    @permissions_router.put("/datasets/{dataset_id}/sharing")
+    async def change_dataset_sharing(
+        dataset_id: UUID,
+        payload: ChangeDatasetSharingDTO,
+        user: User = Depends(get_authenticated_user),
+    ):
+        """
+        Change what several principals have on a dataset: all of the changes, or none.
+
+        A principal is a person, an agent, a system account, a role or a tenant. Each one named
+        has exactly the given permissions afterwards; the others keep theirs.
+
+        ## Response
+        The sharing after the changes, as `GET` gives it, or null when the caller gave up their
+        own right to see it.
+
+        ## Error Codes
+        - **400 Bad Request**: The dataset's owner is named, or a principal is named twice
+        - **403 Forbidden**: As for `GET`. Giving something to a role or a tenant also takes
+          managing that tenant
+        - **404 Not Found**: A principal does not exist
+        """
+        from cognee.modules.users.permissions.methods import (
+            ShareChange,
+            authorized_change_dataset_sharing,
+        )
+
+        send_telemetry(
+            "Permissions API Endpoint Invoked",
+            user,
+            additional_properties={
+                "endpoint": f"PUT /v1/permissions/datasets/{dataset_id!s}/sharing",
+                "cognee_version": cognee_version,
+            },
+        )
+        changes = [
+            ShareChange(change.principal_id, frozenset(change.permissions))
+            for change in payload.changes
+        ]
+        return JSONResponse(
+            status_code=200,
+            content=await authorized_change_dataset_sharing(dataset_id, changes, user),
         )
 
     @permissions_router.get("/tenants/{tenant_id}/agents")
