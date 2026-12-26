@@ -108,7 +108,7 @@ const POD_DEPENDENT_LINKS = new Set([
   "/datasets",
   "/search",
   "/skills",
-  "/knowledge-graph",
+  "/graph",
   "/activity",
 ]);
 
@@ -133,7 +133,7 @@ const NAV_SECTIONS: NavSection[] = [
           { text: "skills", link: "/skills", icon: SkillsIcon },
         ],
       },
-      { text: "graph", link: "/knowledge-graph", icon: GraphIcon },
+      { text: "graph", link: "/graph", icon: GraphIcon },
       { text: "search", link: "/search", icon: SearchIcon },
       // The log of a self-hosted server. Cloud shows its activity elsewhere.
       ...(isCloudEnvironment() ? [] : [{ text: "activity", link: "/activity", icon: ActivityIcon } as const]),

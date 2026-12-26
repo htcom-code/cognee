@@ -63,7 +63,7 @@ async function home(teamId: string): Promise<StartAnswer<Home>> {
   const { team, members: people } = members.value;
   const newest = [...overview.body.datasets].sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at));
   return { ok: true, value: {
-    team: { ...team, memberCount: people.length, ownerEmail: people.find(({ isOwner }) => isOwner)?.email ?? "" },
+    team: { ...team, memberCount: people.filter(({ isSystem }) => !isSystem).length, ownerEmail: people.find(({ isOwner }) => isOwner)?.email ?? "" },
     level: people.find(({ isYou }) => isYou)?.level ?? "read",
     datasets: newest.map((one) => ({
       id: one.id, name: one.name, ownerEmail: one.owner, isYours: one.is_yours, level: mostOf(one.permissions), documentCount: one.document_count,

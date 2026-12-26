@@ -262,7 +262,9 @@ async def _start_in_team(session: AsyncSession, user_id: UUID, tenant_id: UUID) 
     )
 
 
-async def note_member_added(session: AsyncSession, user_id: UUID, tenant_id: UUID, actor_id: UUID):
+async def note_member_added(
+    session: AsyncSession, user_id: UUID, tenant_id: UUID, actor_id: UUID, access: str
+):
     """An admin added the person directly: their open request to the team is answered with it."""
     await _start_in_team(session, user_id, tenant_id)
     await session.execute(
@@ -275,7 +277,7 @@ async def note_member_added(session: AsyncSession, user_id: UUID, tenant_id: UUI
         .values(state="accepted", decided_at=datetime.now(timezone.utc))
         .execution_options(synchronize_session=False)
     )
-    await _note_member(session, "member_added", user_id, tenant_id, actor_id)
+    await _note_member(session, "member_added", user_id, tenant_id, actor_id, access)
 
 
 async def note_member_removed(
@@ -284,11 +286,19 @@ async def note_member_removed(
     await _note_member(session, "member_removed", user_id, tenant_id, actor_id)
 
 
-async def _note_member(session, action, user_id: UUID, tenant_id: UUID, actor_id: UUID) -> None:
+async def _note_member(
+    session,
+    action,
+    user_id: UUID,
+    tenant_id: UUID,
+    actor_id: UUID,
+    access: str | None = None,
+) -> None:
     record_event(
         session,
         action,
         user=await session.get(User, user_id),
         actor=await session.get(User, actor_id),
         team=await session.get(Tenant, tenant_id),
+        access=access,
     )

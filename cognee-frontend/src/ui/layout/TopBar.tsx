@@ -63,10 +63,10 @@ function Slash() {
 const ROUTE_LABELS: Record<string, keyof typeof en["header"]["pages"]> = {
   "/": "overview", "/dashboard": "overview",
   "/datasets": "datasets", "/sessions": "sessions", "/search": "search",
-  "/knowledge-graph": "mindmap",
-  // /business is the same page as /knowledge-graph (page.tsx re-exports
+  "/graph": "mindmap",
+  // /business is the same page as /graph (page.tsx re-exports
   // BusinessPage) but had no entry here, so visiting it directly fell back
-  // to a derived "Business" breadcrumb while the nav-linked /knowledge-graph
+  // to a derived "Business" breadcrumb while the nav-linked /graph
   // correctly showed "Mindmap" for identical content.
   "/business": "mindmap",
   "/integrations": "integrations",

@@ -150,7 +150,7 @@ async def insert_members(
         if member.access == "admin":
             await insert_grants(session, member.user_id, tenant_id, [MANAGE_USERS], actor_id)
         if account_approval_enabled():
-            await note_member_added(session, member.user_id, tenant_id, actor_id)
+            await note_member_added(session, member.user_id, tenant_id, actor_id, member.access)
 
 
 async def add_new_members(

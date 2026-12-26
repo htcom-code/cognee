@@ -146,6 +146,7 @@ it("puts the first page together, the newest dataset first", async () => {
     [`GET ${TEAM}/members`]: { team: { id: "t1", name: "Harbor" }, may_manage: false, may_make_admins: false, members: [
       { id: "u1", name: "mina@example.com", kind: "person", is_owner: true, is_you: false, access: "admin" },
       { id: "u9", name: "ada@example.com", kind: "person", is_owner: false, is_you: true, access: "write" },
+      { id: "s1", name: "nightly", kind: "system", is_owner: false, is_you: false, access: "read" },
     ] },
     "GET /v1/datasets/overview": { may_create: true, datasets: [
       { ...dataset, id: "d1", name: "a", permissions: ["read"], updated_at: "2026-12-01T00:00:00Z" },
