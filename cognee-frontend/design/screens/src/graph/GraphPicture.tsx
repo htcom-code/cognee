@@ -1,0 +1,71 @@
+import { Button, cn } from "@cognee-ui/core";
+import { Minus, Plus } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useTranslations } from "use-intl";
+import { namesThatFit, placeAll } from "./place";
+import type { GraphView } from "./types";
+
+const FILLS = ["fill-person", "fill-agent", "fill-system"], DOTS = ["bg-person", "bg-agent", "bg-system"];
+/** Three types have a colour. The others share a quiet one, and their names say the rest. */
+const colourOf = (types: GraphView["types"], type: string) => { const at = types.findIndex(({ name }) => name === type); return at >= 0 && at < FILLS.length ? at : null; };
+export const TypeDot = ({ types, type }: { types: GraphView["types"]; type: string }) => { const at = colourOf(types, type); return <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", at === null ? "bg-line-strong" : DOTS[at])} />; };
+
+interface GraphPictureProps { view: GraphView; types: GraphView["types"]; open: string | null; onOpen: (id: string | null) => void; className?: string }
+
+/** The things as dots and their connections as lines. Everything in it can be reached in the lists beside it too. */
+export function GraphPicture({ view, types, open, onOpen, className }: GraphPictureProps) {
+  const t = useTranslations("graph"), frame = useRef<HTMLDivElement>(null);
+  const [{ wide, high }, setRoom] = useState({ wide: 800, high: 560 });
+  const [zoom, setZoom] = useState(1), [shift, setShift] = useState({ x: 0, y: 0 }), [over, setOver] = useState<string | null>(null);
+  const held = useRef<{ x: number; y: number; from: { x: number; y: number }; moved: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const box = frame.current!;
+    const measure = () => { if (box.clientWidth) setRoom({ wide: box.clientWidth, high: box.clientHeight }); };
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(box);
+    return () => watch.disconnect();
+  }, []);
+  const places = useMemo(() => placeAll(view.things.map(({ id }) => id), view.links), [view]);
+  const pad = 44;
+  const spot = (id: string) => { const { x, y } = places.get(id)!; return { x: wide / 2 + (pad + x * (wide - 2 * pad) - wide / 2) * zoom + shift.x, y: high / 2 + (pad + y * (high - 2 * pad - 12) - high / 2) * zoom + shift.y }; };
+  const shown = open !== null && places.has(open) ? open : null, near = new Set(shown ? [shown, ...view.links.flatMap(({ from, to }) => from === shown ? [to] : to === shown ? [from] : [])] : []);
+  const most = Math.max(1, ...view.things.map(({ links }) => links));
+  const dots = view.things.map((thing) => ({ ...thing, ...spot(thing.id), size: (4 + 9 * Math.sqrt(thing.links / most)) * (wide < 500 ? 0.8 : 1) }));
+  const rank = ({ id }: { id: string }) => id === over ? 0 : id === shown ? 1 : near.has(id) ? 2 : 3;
+  const names = namesThatFit([...dots].sort((a, b) => rank(a) - rank(b)).filter((one) => !shown || near.has(one.id) || one.id === over), wide, high);
+  const to = (next: number) => { const now = Math.min(6, Math.max(1, next)); setZoom(now); setShift(now === 1 ? { x: 0, y: 0 } : { x: shift.x * (now / zoom), y: shift.y * (now / zoom) }); };
+  const move = (event: PointerEvent) => {
+    const hold = held.current;
+    if (!hold) return;
+    const x = event.clientX - hold.x, y = event.clientY - hold.y;
+    if (Math.abs(x) + Math.abs(y) > 4) hold.moved = true;
+    if (zoom > 1) setShift({ x: hold.from.x + x, y: hold.from.y + y });
+  };
+  /** The nearest dot within reach of a finger. */
+  const press = (event: PointerEvent) => {
+    const hold = held.current;
+    held.current = null;
+    if (!hold || hold.moved) return;
+    const box = frame.current!.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top;
+    const found = dots.map((one) => ({ id: one.id, far: Math.hypot(one.x - x, one.y - y) - one.size })).sort((a, b) => a.far - b.far)[0];
+    onOpen(found && found.far < 16 ? found.id : null);
+  };
+  return (
+    <div className={cn("relative overflow-hidden rounded-card border border-line bg-surface", className)}>
+      <div ref={frame} className="absolute inset-0">
+        <svg role="img" aria-label={t("picture", { count: view.things.length })} width={wide} height={high} className={cn("block select-none", zoom > 1 && "cursor-grab touch-none")}
+          onPointerDown={(event) => { held.current = { x: event.clientX, y: event.clientY, from: shift, moved: false }; }} onPointerMove={move} onPointerUp={press} onPointerLeave={() => { held.current = null; setOver(null); }}>
+          {view.links.map(({ from, to: end }) => { const a = spot(from), b = spot(end), lit = shown !== null && (from === shown || end === shown); return <line key={`${from} ${end}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} strokeWidth={lit ? 2 : 1} className={lit ? "stroke-primary" : "stroke-line-strong"} opacity={lit ? 1 : shown ? 0.2 : 0.55} />; })}
+          {dots.map(({ id, type, x, y, size }) => { const at = colourOf(types, type); return <circle key={id} cx={x} cy={y} r={size} opacity={!shown || near.has(id) ? 1 : 0.25} strokeWidth={id === shown ? 3 : 1} className={cn("cursor-pointer", at === null ? "fill-line-strong" : FILLS[at], id === shown ? "stroke-foreground" : "stroke-surface")} onPointerEnter={() => setOver(id)} onPointerLeave={() => setOver(null)} />; })}
+          {names.map(({ id, x, y, name }) => <text key={id} x={x} y={y} textAnchor="middle" strokeWidth="4" paintOrder="stroke" className={cn("pointer-events-none fill-foreground stroke-surface text-caption", (id === shown || id === over) && "font-semibold")}>{name}</text>)}
+        </svg>
+      </div>
+      <div className="absolute bottom-2 right-2 flex gap-1">
+        {zoom > 1 && <Button onClick={() => to(1)}>{t("all")}</Button>}
+        <Button size="icon" aria-label={t("smaller")} disabled={zoom === 1} onClick={() => to(zoom / 1.6)}><Minus aria-hidden className="size-4" /></Button>
+        <Button size="icon" aria-label={t("larger")} disabled={zoom === 6} onClick={() => to(zoom * 1.6)}><Plus aria-hidden className="size-4" /></Button>
+      </div>
+    </div>
+  );
+}

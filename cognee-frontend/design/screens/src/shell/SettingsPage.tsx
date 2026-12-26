@@ -1,11 +1,11 @@
 import { useTranslations } from "use-intl";
 import { useApp } from "./context";
 
-/** The way to the pages of the settings. */
-export function SettingsPage({ administers }: { administers: boolean }) {
+/** The way to the pages of the settings. `builds`: whether the person adds to datasets anywhere. */
+export function SettingsPage({ administers, builds = true }: { administers: boolean; builds?: boolean }) {
   const t = useTranslations("settings");
   const { Link } = useApp();
-  const pages = [{ id: "profile" as const, href: "/settings/profile" }, ...(administers ? [{ id: "accounts" as const, href: "/settings/accounts" }, { id: "login" as const, href: "/settings/login" }, { id: "mail" as const, href: "/settings/mail" }, { id: "notify" as const, href: "/settings/notifications" }, { id: "records" as const, href: "/settings/records" }] : [])];
+  const pages = [{ id: "profile" as const, href: "/settings/profile" }, ...(builds ? [{ id: "methods" as const, href: "/settings/methods" }] : []), { id: "extraction" as const, href: "/settings/extraction" }, ...(administers ? [{ id: "accounts" as const, href: "/settings/accounts" }, { id: "login" as const, href: "/settings/login" }, { id: "mail" as const, href: "/settings/mail" }, { id: "notify" as const, href: "/settings/notifications" }, { id: "records" as const, href: "/settings/records" }] : [])];
   return (
     <div className="mx-auto grid max-w-2xl gap-5">
       <h1 className="text-title">{t("title")}</h1>

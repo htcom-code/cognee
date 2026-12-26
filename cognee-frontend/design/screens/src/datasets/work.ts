@@ -1,4 +1,4 @@
-import type { DatasetDetails, DatasetsProblem } from "./types";
+import type { DatasetsProblem } from "./types";
 
 /** What is in one dataset and what is done with it: documents, the graph made of them, and how it is made. */
 
@@ -29,7 +29,12 @@ export type WorkAnswer<Value> = { ok: true; value: Value } | { ok: false; proble
 export interface DocumentPage { documents: StoredDocument[]; hasMore: boolean }
 
 /** @pending `find`: the server lists documents page by page, and looks for none by name. */
-export interface Contents extends DocumentPage, Pick<DatasetDetails, "topics" | "topicLinks"> { build: Build }
+export interface Contents extends DocumentPage {
+  build: Build;
+  /** The entities with the most connections, most first, and which of them are connected. */
+  topics: { id: string; name: string }[];
+  topicLinks: [from: string, to: string][];
+}
 
 /** How documents are turned into a graph. Null is the way cognee does it by itself. */
 export type GraphMethod = "model" | "prompt" | "ontology";

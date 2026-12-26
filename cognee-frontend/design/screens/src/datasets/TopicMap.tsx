@@ -1,7 +1,7 @@
-import type { DatasetDetails } from "./types";
+import type { Contents } from "./work";
 
 /** The most connected entity in the middle, the others around it. Read out as a list. */
-export function TopicMap({ topics, topicLinks, label }: Pick<DatasetDetails, "topics" | "topicLinks"> & { label: string }) {
+export function TopicMap({ topics, topicLinks, label }: Pick<Contents, "topics" | "topicLinks"> & { label: string }) {
   const around = topics.length - 1;
   const place = new Map(topics.map(({ id }, index) => {
     if (index === 0) return [id, { x: 240, y: 120 }];
