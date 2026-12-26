@@ -9,6 +9,8 @@ import { trackEvent } from "@/modules/analytics";
 import { isAgentIntegrationKey } from "@/modules/agents/getAgentConnections";
 import type { AgentIntegrationKey } from "@/modules/agents/getAgentConnections";
 import Modal from "@/ui/elements/Modal/Modal";
+import { useSignInMcp } from "@/app/(app)/settings/elements/useSignInMcp";
+import ConnectAgentModal from "@/ui/elements/ConnectAgentModal";
 import { ApiKeyNote } from "@/ui/elements/ApiKeyNote";
 import { OsToggle } from "@/ui/elements/OsToggle";
 import { useOsPreference } from "@/ui/layout/OsPreferenceContext";
@@ -56,6 +58,7 @@ export function AgentConnectionSection({
   const tCon = useTranslations("connectors");
   const router = useRouter();
   const { os } = useOsPreference();
+  const signIn = useSignInMcp();
   const [activeKey, setActiveKey] = useState<AciAgentKey | null>(null);
   const [stepIndexMap, setStepIndexMap] = useState<Partial<Record<AciAgentKey, number>>>({});
   const baseUrl = serviceUrl ?? "https://your-tenant.aws.cognee.ai";
@@ -89,7 +92,9 @@ export function AgentConnectionSection({
     setStepIndexMap((prev) => ({ ...prev, [key]: idx }));
   }
 
-  const popupOpen = activeKey !== null && activeKey !== "upload";
+  const isOpen = activeKey !== null && activeKey !== "upload";
+  const connectsBySignIn = signIn.mcp !== null || signIn.isError;
+  const popupOpen = isOpen && !signIn.isLoading && !connectsBySignIn;
   const cards = cardsCfg(t);
   const activeCfg = cards.find((c) => c.key === activeKey);
   const activeSteps = activeKey ? getSteps(activeKey, stepOpts, tCon) : [];
@@ -207,6 +212,7 @@ export function AgentConnectionSection({
       <Modal isOpen={popupOpen} onClose={() => setActiveKey(null)}>
         {popupContent}
       </Modal>
+      {isOpen && connectsBySignIn && activeCfg && <ConnectAgentModal name={activeCfg.name} onClose={() => setActiveKey(null)} />}
     </div>
   );
 }

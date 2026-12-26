@@ -38,6 +38,8 @@ export interface SetupConnectorCfg {
    * instructions are identical either way just invites pointless clicking.
    */
   osAware?: boolean;
+  /** An automation platform: it works with a key by itself, and nobody is there to sign in. */
+  forAutomation?: boolean;
 }
 
 /**

@@ -1,3 +1,8 @@
+const mockSignIn = jest.fn(() => ({ mcp: null as object | null, isLoading: false, isError: false }));
+jest.mock("@/app/(app)/settings/elements/useSignInMcp", () => ({ useSignInMcp: () => mockSignIn() }));
+jest.mock("@/app/(app)/settings/elements/McpConnect", () => ({ __esModule: true, default: () => <p>sign in at the address</p> }));
+const SIGN_IN = { mcp: {}, isLoading: false, isError: false };
+
 const mockPush = jest.fn();
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
@@ -101,4 +106,13 @@ describe("AgentOnboarding", () => {
     await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/dashboard"));
     expect(mockTrack).toHaveBeenCalledWith({ pageName: "Onboarding", eventName: "onboarding_skipped" });
   });
+});
+
+it("explains the sign-in in place of the plugin steps where there is one", () => {
+  mockSignIn.mockReturnValue(SIGN_IN);
+  renderPage();
+  expect(screen.getByText("sign in at the address")).toBeInTheDocument();
+  expect(screen.queryByText(/COGNEE_API_KEY/)).not.toBeInTheDocument();
+  expect(mockAgentConnectionStatus).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Continue" })).toBeInTheDocument();
 });

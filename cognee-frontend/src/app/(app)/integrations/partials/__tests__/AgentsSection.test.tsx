@@ -8,6 +8,7 @@ jest.mock("@/modules/tenant/TenantProvider", () => ({
   useCogniInstance: () => ({ localInstance: { fetch: mockFetch } }),
   useTenant: () => ({ tenant: { tenant_id: "t-1", tenant_name: "Example" } }),
 }));
+jest.mock("@/utils/isCloudEnvironment", () => ({ __esModule: true, default: () => false }));
 jest.mock("../useAgentConnectionStatus", () => ({ useAgentConnectionStatus: () => ({ connected: mockConnected, lastSeenAt: {}, running: new Set(), loading: false }) }));
 jest.mock("@/ui/elements/AgentSetupModal", () => ({ AgentSetupModal: () => null }));
 

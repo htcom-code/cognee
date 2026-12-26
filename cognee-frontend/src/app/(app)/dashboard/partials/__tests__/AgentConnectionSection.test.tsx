@@ -1,3 +1,8 @@
+const mockSignIn = jest.fn(() => ({ mcp: null as object | null, isLoading: false, isError: false }));
+jest.mock("@/app/(app)/settings/elements/useSignInMcp", () => ({ useSignInMcp: () => mockSignIn() }));
+jest.mock("@/app/(app)/settings/elements/McpConnect", () => ({ __esModule: true, default: () => <p>sign in at the address</p> }));
+const SIGN_IN = { mcp: {}, isLoading: false, isError: false };
+
 jest.mock("next/navigation", () => ({
   useRouter: () => ({ push: jest.fn() }),
 }));
@@ -86,4 +91,13 @@ describe("AgentConnectionSection plugin-agent routing", () => {
     expect(onUploadClick).toHaveBeenCalledTimes(1);
     expect(onOpenAgentSetup).not.toHaveBeenCalled();
   });
+});
+
+it.each(["Openclaw", "API / MCP"])("explains the sign-in in place of the steps of %s where there is one", async (name) => {
+  mockSignIn.mockReturnValue(SIGN_IN);
+  renderSection();
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(name) }));
+  expect(await screen.findByText("sign in at the address")).toBeInTheDocument();
+  expect(screen.queryByText(/COGNEE_API_KEY/)).not.toBeInTheDocument();
+  mockSignIn.mockReturnValue({ mcp: null, isLoading: false, isError: false });
 });

@@ -1,3 +1,8 @@
+const mockSignIn = jest.fn(() => ({ mcp: null as object | null, isLoading: false, isError: false }));
+jest.mock("@/app/(app)/settings/elements/useSignInMcp", () => ({ useSignInMcp: () => mockSignIn() }));
+jest.mock("@/app/(app)/settings/elements/McpConnect", () => ({ __esModule: true, default: () => <p>sign in at the address</p> }));
+const SIGN_IN = { mcp: {}, isLoading: false, isError: false };
+
 jest.mock("@/modules/tenant/TenantProvider", () => ({
   useCogniInstance: () => ({ cogniInstance: null, serviceUrl: "https://t.aws.cognee.ai", apiKey: "key", isInitializing: false }),
 }));
@@ -15,6 +20,7 @@ jest.mock("../SetupWizardModal", () => ({
   SetupWizardModal: ({ cfg }: { cfg: { key: string } }) => <div data-testid="wizard-modal">{cfg.key}</div>,
 }));
 
+import { MantineProvider } from "@mantine/core";
 import { render, screen } from "@testing-library/react";
 import { AgentSetupModal } from "../AgentSetupModal";
 import type { SetupConnectorCfg } from "@/modules/integrations/types";
@@ -70,5 +76,32 @@ describe("AgentSetupModal", () => {
     render(<AgentSetupModal cards={CARDS} connectedKeys={{ cursor: true }} activeKey="cursor" onClose={jest.fn()} />);
 
     expect(screen.getByTestId("wizard-modal")).toHaveTextContent("cursor");
+  });
+
+  describe("where AI tools connect by signing in", () => {
+    const N8N = cfg({ key: "n8n", name: "n8n", forAutomation: true });
+    const open = (key: string, connected = {}) => render(<MantineProvider><AgentSetupModal cards={[...CARDS, N8N]} connectedKeys={connected} activeKey={key} onClose={jest.fn()} /></MantineProvider>);
+
+    it.each(["claude-code", "cursor"])("explains that in place of the steps of %s", async (key) => {
+      mockSignIn.mockReturnValueOnce(SIGN_IN);
+      open(key);
+      expect(await screen.findByRole("dialog", { name: /^Connect / })).toBeInTheDocument();
+      expect(screen.queryByTestId("wizard-modal")).not.toBeInTheDocument();
+    });
+
+    it("keeps the summary of a connected plugin, and the steps of an automation", () => {
+      mockSignIn.mockReturnValueOnce(SIGN_IN);
+      open("claude-code", { "claude-code": true });
+      expect(screen.getByTestId("connected-modal")).toBeInTheDocument();
+      mockSignIn.mockReturnValueOnce(SIGN_IN);
+      open("n8n");
+      expect(screen.getByTestId("wizard-modal")).toHaveTextContent("n8n");
+    });
+
+    it("shows no steps before it is known", () => {
+      mockSignIn.mockReturnValueOnce({ mcp: null, isLoading: true, isError: false });
+      open("cursor");
+      expect(screen.queryByTestId("wizard-modal")).not.toBeInTheDocument();
+    });
   });
 });
