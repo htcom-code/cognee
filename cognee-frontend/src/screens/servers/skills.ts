@@ -4,7 +4,7 @@ import getSkill from "@/modules/skills/getSkill";
 import getSkills from "@/modules/skills/getSkills";
 import rememberSkill from "@/modules/skills/rememberSkill";
 import type { Skill as StoredSkill } from "@/modules/skills/types";
-import { localInstance } from "@/modules/tenant/TenantContext";
+import { localInstance } from "@/modules/instances/localInstance";
 import { ask, asked, problemOf, type Asked } from "./ask";
 import { listDatasets } from "./datasets";
 

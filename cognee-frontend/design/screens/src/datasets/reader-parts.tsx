@@ -1,9 +1,10 @@
 import { Badge, Button, cn, Loading, Notice } from "@cognee-ui/core";
 import { ExternalLink, Trash2 } from "lucide-react";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "use-intl";
 import { useAnswer, useApp } from "../shell/context";
 import { Markdown } from "../shell/Markdown";
+import { Segments } from "../shell/Segments";
 import { useAgo } from "../shell/time";
 import type { Dataset } from "./types";
 import type { DatasetWorkServer, OpenDocument } from "./work";
@@ -40,15 +41,6 @@ export function markdownIn({ document, extracted }: OpenDocument): "file" | "may
 }
 
 type Shown = "page" | "text" | "formatted" | "written";
-function ShowAs({ ways, value, onChange }: { ways: Shown[]; value: Shown; onChange: (way: Shown) => void }) {
-  const t = useTranslations("work"), name = useId();
-  return (
-    <fieldset className="flex w-fit gap-1 rounded-control bg-sunken p-1"><legend className="sr-only">{t("shows")}</legend>
-      {ways.map((one) => <label key={one} className={cn("flex min-h-11 cursor-pointer items-center rounded-control px-4 text-control has-focus-visible:outline-2 has-focus-visible:outline-primary", value === one ? "bg-surface font-semibold" : "text-muted")}><input type="radio" name={name} className="sr-only" checked={value === one} onChange={() => onChange(one)} />{t(`showsAs.${one}`)}</label>)}
-    </fieldset>
-  );
-}
-
 /** The file as it was added, or the text cognee took out of it. Where there are two ways to show it one changes between them. `under`: the level of the heading with its name. */
 export function DocumentBody({ asked, under = 1 }: { asked: AskedDocument; under?: 1 | 2 }) {
   const t = useTranslations("work"), { answer, retry } = asked, [wanted, setWanted] = useState<Shown | null>(null);
@@ -59,7 +51,7 @@ export function DocumentBody({ asked, under = 1 }: { asked: AskedDocument; under
   const shown = wanted && ways.includes(wanted) ? wanted : markdown === "maybe" && ways.includes("written") ? "written" : ways[0];
   return (
     <section aria-label={document.name} className="grid min-w-0 gap-3">
-      {ways.length > 1 && <ShowAs ways={ways} value={shown} onChange={setWanted} />}
+      {ways.length > 1 && <Segments label={t("shows")} value={shown} onChange={setWanted} options={ways.map((one) => ({ value: one, label: t(`showsAs.${one}`) }))} />}
       {shown === "page" ? <iframe title={document.name} src={`${page}#navpanes=0`} className="h-[70dvh] w-full rounded-card border border-line bg-surface" />
         : text === null ? <p className="rounded-card border border-line bg-surface px-5 py-10 text-center text-control text-muted">{t(document.ready ? "notText" : "notReadYet")}</p> : (
           <>

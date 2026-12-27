@@ -244,9 +244,15 @@
       "notAllowed": "이 작업을 할 권한이 없습니다.",
       "gone": "이미 팀에 없는 멤버입니다.",
       "offline": "서버에 연결할 수 없습니다. 바뀐 것은 없습니다.",
-      "unknown": "서버에서 문제가 생겼습니다. 바뀐 것은 없습니다."
+      "unknown": "서버에서 문제가 생겼습니다. 바뀐 것은 없습니다.",
+      "ownsDatasets": "이 멤버의 데이터셋을 맡을 사람을 먼저 골라야 합니다. 바뀐 것은 없습니다."
     },
-    "waitingRequests": "기다리는 요청 {count}개"
+    "waitingRequests": "기다리는 요청 {count}개",
+    "owns": "{name} 님이 이 팀에 가진 데이터셋 {count}개",
+    "ownsOthers": "외 {count}개",
+    "takesOver": "이어서 맡을 사람",
+    "takesOverNote": "맡은 사람은 이 데이터셋들을 모두 보고, 바꾸고, 지우고, 공유할 수 있습니다. 소유자 이름은 {name} 님으로 남습니다.",
+    "ownsMore": "그사이 데이터셋이 새로 생겨 아직 내보내지 않았습니다. 목록을 다시 확인하세요."
   },
   "members": {
     "title": "{team} 팀에 멤버 추가",
@@ -1410,6 +1416,7 @@
       "connection_ended": "AI 도구 연결을 끊음",
       "login_changed": "로그인 방법을 바꿈",
       "mail_changed": "메일 서버를 바꿈",
+      "contact_changed": "서버 관리자에게 묻는 곳을 바꿈",
       "notifications_changed": "알림을 바꿈",
       "keeping_changed": "보관 기간을 바꿈",
       "connection_requested": "AI 도구 연결을 요청함",
@@ -1622,6 +1629,7 @@
       "try_notifications": "알림 시험",
       "send_notification_again": "알림 다시 보내기",
       "change_mail_settings": "메일 설정 변경",
+      "change_contact": "묻는 곳 변경",
       "send_test_mail": "시험 메일 보내기",
       "change_login_settings": "로그인 설정 변경",
       "check_login_settings": "로그인 설정 확인",
@@ -1669,6 +1677,7 @@
       "account": "계정",
       "sender": "보내는 주소",
       "link_address": "링크의 주소",
+      "address": "묻는 곳",
       "log": "서버 로그 보관",
       "calls": "호출 기록 보관",
       "enabled": "AI 도구 사용",
@@ -1720,7 +1729,8 @@
       "outdated": "만드는 방법이 바뀌었습니다.",
       "outdatedNote": "지금 그래프는 전의 방법으로 만든 것입니다. 다시 만들 때까지 그대로 쓰입니다.",
       "behind": "문서 {total}개 중 {missing}개가 아직 그래프에 없습니다.",
-      "behindNote": "이미 들어간 것은 전과 같이 검색됩니다."
+      "behindNote": "이미 들어간 것은 전과 같이 검색됩니다.",
+      "anewWho": "그래프와 대화 기록을 지우는 일이라 이 데이터셋을 지울 수 있는 사람만 다시 만들 수 있습니다. 소유자({email})나 지울 권한이 있는 사람에게 말하세요."
     },
     "answers": {
       "nothing": "아직 이 데이터셋에서는 답을 찾을 수 없습니다.",
@@ -1795,6 +1805,15 @@
       "wrongKind": "넣을 수 없는 종류의 파일이 있습니다. 넣을 수 있는 것: {kinds}",
       "changed": "같은 이름의 문서가 이미 있고 내용이 다릅니다.",
       "notAllowed": "이 작업을 할 권한이 없습니다."
+    },
+    "anew": {
+      "question": "{name}의 지식 그래프를 처음부터 다시 만들까요?",
+      "do": "지우고 다시 만들기",
+      "documents": "문서 {count}개는 그대로 남습니다.",
+      "graph": "지금 그래프를 지우고, 지금 고른 방법으로 모든 문서를 다시 읽습니다.",
+      "empty": "다 만들 때까지 그래프가 비어 있거나 일부만 있어서, 검색이 찾지 못하는 것이 있습니다.",
+      "talks": "이 데이터셋에 대한 모든 사람의 대화 기록도 지워집니다.",
+      "back": "되돌릴 수 없습니다."
     }
   },
   "methods": {
@@ -2355,5 +2374,73 @@
     "front": "문서 정보",
     "footnotes": "각주",
     "back": "본문으로 돌아가기"
+  },
+  "search": {
+    "title": "검색",
+    "loading": "불러오는 중…",
+    "retry": "다시 시도",
+    "more": "더 보기",
+    "talk": "질문과 답",
+    "course": "묻고 답한 것",
+    "about": "데이터셋:",
+    "new": "새 질문",
+    "whole": "이전 것은 대화 기록에서 보기",
+    "dataset": "물을 데이터셋",
+    "choose": "데이터셋 고르기",
+    "question": "질문",
+    "questionHint": "데이터셋에 있는 문서에 대해 물어보세요.",
+    "next": "이어서 묻기",
+    "nextHint": "이어서 물어보세요.",
+    "ask": "묻기",
+    "way": "받을 것",
+    "ways": {
+      "answer": "답으로 받기",
+      "passages": "찾은 내용만 보기"
+    },
+    "wayNotes": {
+      "answer": "언어 모델이 문서와 지식 그래프에서 찾은 내용으로 답하고, 어디에서 나왔는지 함께 보여 줍니다.",
+      "passages": "질문과 가까운 대목을 문서에 적힌 그대로 보여 줍니다. 언어 모델이 답을 쓰지 않아 빠릅니다."
+    },
+    "finding": "관련된 내용을 찾는 중…",
+    "answering": "답을 쓰는 중…",
+    "takesTime": "모델에 따라 몇 분 걸릴 수 있습니다.",
+    "stop": "멈추기",
+    "stopped": "기다리기를 멈췄습니다. 서버는 답을 계속 쓰고 있을 수 있습니다.",
+    "again": "다시 묻기",
+    "arrived": "답이 왔습니다.",
+    "nothing": "이 데이터셋에서 맞는 내용을 찾지 못했습니다.",
+    "nothingNote": "다른 말로 묻거나, 새 질문에서 다른 데이터셋을 골라 보세요.",
+    "passagesInstead": "찾은 내용만 보기",
+    "partly": "찾은 내용이 길어 일부만 답에 썼습니다. 질문과 관련이 높은 것부터 썼습니다.",
+    "found": "찾은 내용",
+    "foundCount": "찾은 내용 {count}개",
+    "sources": "근거",
+    "places": "읽은 대목 {count}개 보기",
+    "fromGraph": "지식 그래프",
+    "noSources": "어디에서 나온 답인지 서버가 알려 주지 않았습니다.",
+    "notKept": "어디에서 나왔는지는 남아 있지 않습니다.",
+    "earlier": "앞선 질문",
+    "noEarlier": "물어본 것이 여기에 남습니다.",
+    "keepsNone": "이 서버는 대화를 남기지 않습니다. 질문마다 따로 답하고 앞의 질문을 기억하지 못합니다.",
+    "noDatasets": "아직 물어볼 데이터셋이 없습니다",
+    "noDatasetsNote": "데이터셋을 만들어 문서를 넣거나, 다른 사람에게 공유받으면 여기에서 물어볼 수 있습니다.",
+    "toDatasets": "데이터셋으로 가기",
+    "emptyDataset": "이 데이터셋에는 아직 문서가 없습니다.",
+    "addDocuments": "문서 넣기",
+    "goneDataset": "없어진 데이터셋",
+    "goneNote": "이 데이터셋은 지워졌거나 더는 공유되지 않아 이어서 물을 수 없습니다.",
+    "goneTalk": "이 질문은 지워졌거나 볼 수 없게 됐습니다.",
+    "problems": {
+      "notAllowed": "이 데이터셋에 물을 권한이 없습니다.",
+      "gone": "이 데이터셋은 지워졌거나 더는 공유되지 않습니다.",
+      "tooLong": "질문이 모델에 너무 깁니다. 줄여서 다시 물어보세요.",
+      "noAnswer": "언어 모델이 답하지 못했습니다. 잠시 뒤에 다시 묻거나, 찾은 내용만 볼 수 있습니다.",
+      "off": "이 서버는 대화를 남기지 않습니다.",
+      "offline": "서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.",
+      "unknown": "서버에서 문제가 생겼습니다."
+    },
+    "staysKept": "다른 화면에 가 있어도 답은 앞선 질문에 남습니다.",
+    "waiting": "답을 기다리는 중…",
+    "longTalk": "이 대화가 길어져서일 수도 있습니다. 그러면 「새 질문」에서 물어보세요."
   }
 }

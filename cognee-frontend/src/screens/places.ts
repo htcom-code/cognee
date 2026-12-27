@@ -36,7 +36,7 @@ export function returnedFrom(said: Pick<URLSearchParams, "get">): Returned | nul
   return failed ? { provider: failed, outcome: said.get("reason") === "error_already_connected" ? "taken" : "failed" } : null;
 }
 
-/** The conversation an address below /sessions names. Undefined when it names nothing, and null for the list. */
+/** The conversation an address below /sessions or /search names. Undefined when it names nothing, and null for the list. */
 export function sessionPlace([sessionId, ...more]: string[]): string | null | undefined {
   return more.length > 0 ? undefined : sessionId ?? null;
 }

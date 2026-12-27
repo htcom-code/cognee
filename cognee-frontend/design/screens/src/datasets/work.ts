@@ -72,7 +72,10 @@ export interface DatasetWorkServer {
   addText(datasetId: string, name: string, text: string): Promise<WorkAnswer<Contents>>;
   read(datasetId: string, documentId: string): Promise<WorkAnswer<OpenDocument>>;
   removeDocument(datasetId: string, documentId: string): Promise<WorkAnswer<Contents>>;
+  /** Goes on with the documents that are not in the graph yet. What is in it stays. */
   rebuild(datasetId: string): Promise<WorkAnswer<Contents>>;
+  /** Deletes the graph and everybody's conversations about the dataset, and builds it anew from all documents. Only for those who may delete the dataset. */
+  buildAnew(datasetId: string): Promise<WorkAnswer<Contents>>;
   methods(datasetId: string): Promise<WorkAnswer<GraphMethods>>;
   /** The graph stays as it is, and is outdated until the next build. */
   setMethods(datasetId: string, chosen: Record<GraphMethod, string | null>): Promise<WorkAnswer<Contents>>;

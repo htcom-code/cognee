@@ -22,13 +22,14 @@ export async function asked<Body>(request: () => Promise<Body>): Promise<Asked<B
 }
 
 /** Send a request to the backend, as JSON or as a form. */
-export function ask<Body>(method: string, path: string, body?: unknown): Promise<Asked<Body>> {
+export function ask<Body>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Asked<Body>> {
   const asItIs = body === undefined || body instanceof URLSearchParams || body instanceof FormData;
   return asked(async () => {
     const response = await localFetch(path, {
       method,
       headers: asItIs ? undefined : { "Content-Type": "application/json" },
       body: asItIs ? body : JSON.stringify(body),
+      signal,
     });
     // 204 has no body to read.
     return (response.status === 204 ? undefined : await response.json()) as Body;

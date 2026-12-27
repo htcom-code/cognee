@@ -1,0 +1,60 @@
+import localFetch from "@/modules/instances/localFetch";
+import { HttpError } from "@/services/http/errors";
+import { searchServer } from "../servers/search";
+
+jest.mock("@/modules/instances/localFetch");
+const fetchMock = localFetch as jest.MockedFunction<typeof localFetch>;
+
+function server(answer: unknown) {
+  fetchMock.mockReset();
+  fetchMock.mockImplementation(async () => {
+    if (answer instanceof Error) throw answer;
+    return { status: 200, json: async () => answer } as Response;
+  });
+}
+const refusal = (status: number, code?: string) => new HttpError(status, "", "", code === undefined ? undefined : { code });
+const sent = () => { const [path, init] = fetchMock.mock.lastCall!; return `${init?.method} ${path}`; };
+
+const found = { way: "answer", answer: "In 1904.", passages: [{ document: { id: "f1", name: "ships.pdf" }, text: "The Ida was built in 1904." }], partly: true } as const;
+const turn = { id: "t1", question: "When was the Ida built?", at: "2026-12-27T02:10:00Z", found };
+const question = { datasetId: "d1", question: turn.question, way: "answer", talkId: null } as const;
+const never = new AbortController().signal;
+
+it("asks one dataset, and gives the way to stop waiting on", async () => {
+  server({ conversationId: "me:search_1", turn });
+  expect(await searchServer.ask(question, never, () => {})).toEqual({ ok: true, value: { talkId: "me:search_1", turn } });
+  expect(sent()).toBe("POST /v1/conversations/ask");
+  const [, init] = fetchMock.mock.lastCall!;
+  expect(JSON.parse(String(init?.body))).toEqual({ datasetId: "d1", question: turn.question, way: "answer", conversationId: null });
+  expect(init?.signal).toBe(never);
+});
+
+it.each([
+  [422, "input_too_long", "tooLong"], [502, "no_answer", "noAnswer"], [403, undefined, "notAllowed"],
+  [404, undefined, "gone"], [409, "other_dataset", "unknown"], [500, undefined, "unknown"],
+])("names the problem of a %d %s", async (status, code, problem) => {
+  server(refusal(status, code));
+  expect(await searchServer.ask(question, never, () => {})).toEqual({ ok: false, problem });
+});
+
+it("lists only what was begun on this screen", async () => {
+  server({ conversations: [{ id: "me:search_1", title: "Ida", tool: null, dataset: null, lastAt: turn.at, state: "kept" }], hasMore: false, tools: [] });
+  expect(await searchServer.talks("me:search_2")).toEqual({ ok: true, value: { talks: [{ id: "me:search_1", title: "Ida", lastAt: turn.at }], hasMore: false } });
+  expect(sent()).toBe("GET /v1/conversations?begunIn=search&range=all&after=me%3Asearch_2");
+  server(refusal(409));
+  expect(await searchServer.talks(null)).toEqual({ ok: false, problem: "off" });
+});
+
+it("opens one, also with what was asked in it elsewhere", async () => {
+  const dataset = { id: "d1", name: "harbor" };
+  const { id, question: asked, at } = turn;
+  server({ dataset, hasEarlier: false, entries: [
+    { kind: "asked", id, question: asked, at, answer: "In 1904.", found },
+    { kind: "noted", id: "n1", at },
+    { kind: "asked", id: "t2", question: "And the Bo?", at, answer: "In 1911.", found: null },
+  ] });
+  expect(await searchServer.open("me:search_1")).toEqual({ ok: true, value: { id: "me:search_1", dataset, hasEarlier: false, turns: [
+    turn, { id: "t2", question: "And the Bo?", at, found: { way: "answer", answer: "In 1911.", passages: null, partly: false } },
+  ] } });
+  expect(sent()).toBe("GET /v1/conversations/me%3Asearch_1");
+});

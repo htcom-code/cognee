@@ -168,7 +168,7 @@ npm run design pull <path to the clone> [commit]
 A screen knows nothing of the server or of Next.js. `src/screens/` connects it: `servers/` turns the
 answers of the backend into the types of a screen, and `ScreensApp.tsx` gives it the account, the
 teams, the theme and the address. The pages are in `src/app/(screens)/`, which has its own root layout
-and stylesheet. The pages not moved yet use Mantine and `src/ui/layout/OlderPages.tsx`.
+and stylesheet.
 
 ## Learn More
 

@@ -244,9 +244,15 @@
       "notAllowed": "You are not allowed to do this.",
       "gone": "This member is gone.",
       "offline": "The server cannot be reached. Nothing was changed.",
-      "unknown": "Something went wrong on the server. Nothing was changed."
+      "unknown": "Something went wrong on the server. Nothing was changed.",
+      "ownsDatasets": "Somebody has to take care of the datasets of this member first. Nothing was changed."
     },
-    "waitingRequests": "{count, plural, one {1 request waits} other {# requests wait}}"
+    "waitingRequests": "{count, plural, one {1 request waits} other {# requests wait}}",
+    "owns": "{count, plural, one {{name} owns a dataset in this team} other {{name} owns # datasets in this team}}",
+    "ownsOthers": "and {count} more",
+    "takesOver": "Who takes care of them",
+    "takesOverNote": "This person may then see, change, delete and share all of them. {name} stays named as the owner.",
+    "ownsMore": "There is a new dataset, so nobody was removed yet. Please look at the list again."
   },
   "members": {
     "title": "Add members to {team}",
@@ -1410,6 +1416,7 @@
       "connection_ended": "Ended the connection of an AI tool",
       "login_changed": "Changed a way to sign in",
       "mail_changed": "Changed the mail server",
+      "contact_changed": "Changed where to ask for help",
       "notifications_changed": "Changed notifications",
       "keeping_changed": "Changed how long logs are kept",
       "connection_requested": "Asked to connect an AI tool",
@@ -1622,6 +1629,7 @@
       "try_notifications": "Try notifications",
       "send_notification_again": "Send notification again",
       "change_mail_settings": "Change mail settings",
+      "change_contact": "Change where to ask for help",
       "send_test_mail": "Send test mail",
       "change_login_settings": "Change sign-in settings",
       "check_login_settings": "Check sign-in settings",
@@ -1669,6 +1677,7 @@
       "account": "Account",
       "sender": "Sender",
       "link_address": "Address for links",
+      "address": "Where to ask",
       "log": "Server log kept",
       "calls": "Call log kept",
       "enabled": "Use of AI tools",
@@ -1720,7 +1729,8 @@
       "outdated": "The way it is made was changed.",
       "outdatedNote": "The graph was made the old way. It stays in use until you build it again.",
       "behind": "{missing} of {total} documents are not in the graph yet.",
-      "behindNote": "What is in it already can be searched as before."
+      "behindNote": "What is in it already can be searched as before.",
+      "anewWho": "This deletes the graph and conversations, so only those who may delete the dataset can build it anew. Ask the owner ({email}) or somebody else who may delete it."
     },
     "answers": {
       "nothing": "This dataset cannot answer questions yet.",
@@ -1795,6 +1805,15 @@
       "wrongKind": "Some files are of a kind that cannot be added. These can: {kinds}",
       "changed": "There is already a document with this name, and its content is different.",
       "notAllowed": "You may not do this."
+    },
+    "anew": {
+      "question": "Build the knowledge graph of {name} anew?",
+      "do": "Delete and build anew",
+      "documents": "{count, plural, one {The document stays} other {All # documents stay}}.",
+      "graph": "The graph there is now is deleted, and all documents are read again in the way that is chosen now.",
+      "empty": "Until it is done the graph is empty or has only a part, so a search does not find everything.",
+      "talks": "Everybody's conversations about this dataset are deleted too.",
+      "back": "This cannot be undone."
     }
   },
   "methods": {
@@ -2355,5 +2374,73 @@
     "front": "About this document",
     "footnotes": "Footnotes",
     "back": "Back to the text"
+  },
+  "search": {
+    "title": "Search",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "more": "Show more",
+    "talk": "Questions and answers",
+    "course": "What was asked and answered",
+    "about": "Dataset:",
+    "new": "New question",
+    "whole": "See the earlier ones in the conversations",
+    "dataset": "Dataset to ask about",
+    "choose": "Choose a dataset",
+    "question": "Question",
+    "questionHint": "Ask about the documents in the dataset.",
+    "next": "Ask further",
+    "nextHint": "Ask further.",
+    "ask": "Ask",
+    "way": "What to get",
+    "ways": {
+      "answer": "An answer",
+      "passages": "Only what is found"
+    },
+    "wayNotes": {
+      "answer": "A language model answers from what is found in the documents and the knowledge graph, and you see where it comes from.",
+      "passages": "Shows the places closest to your question as they are written. No language model writes an answer, so it is quick."
+    },
+    "finding": "Looking for what fits…",
+    "answering": "Writing the answer…",
+    "takesTime": "This may take a few minutes, depending on the model.",
+    "stop": "Stop",
+    "stopped": "You stopped waiting. The server may still be writing the answer.",
+    "again": "Ask again",
+    "arrived": "The answer is here.",
+    "nothing": "Nothing that fits was found in this dataset.",
+    "nothingNote": "Try other words, or begin a new question with another dataset.",
+    "passagesInstead": "Show only what is found",
+    "partly": "More was found than fits into one question to the model. The answer uses what is closest to your question.",
+    "found": "What was found",
+    "foundCount": "{count, plural, one {# place found} other {# places found}}",
+    "sources": "Where it comes from",
+    "places": "{count, plural, one {Show the place that was read} other {Show the # places that were read}}",
+    "fromGraph": "Knowledge graph",
+    "noSources": "The server did not say where this comes from.",
+    "notKept": "Where it came from was not kept.",
+    "earlier": "Earlier questions",
+    "noEarlier": "What you ask is kept here.",
+    "keepsNone": "This server keeps no conversations. Each question is answered by itself, without the ones before.",
+    "noDatasets": "There is no dataset to ask about yet",
+    "noDatasetsNote": "Make a dataset and add documents, or have one shared with you. Then you can ask about it here.",
+    "toDatasets": "Go to the datasets",
+    "emptyDataset": "There are no documents in this dataset yet.",
+    "addDocuments": "Add documents",
+    "goneDataset": "A dataset that is gone",
+    "goneNote": "This dataset was deleted or is not shared with you any more, so you cannot ask further.",
+    "goneTalk": "These questions were deleted, or are not open to you any more.",
+    "problems": {
+      "notAllowed": "You are not allowed to ask about this dataset.",
+      "gone": "This dataset was deleted or is not shared with you any more.",
+      "tooLong": "The question is too long for the model. Please make it shorter.",
+      "noAnswer": "The language model could not answer. Ask again in a moment, or see only what is found.",
+      "off": "This server keeps no conversations.",
+      "offline": "The server cannot be reached. Check your connection to the internet.",
+      "unknown": "Something went wrong on the server."
+    },
+    "staysKept": "You can go to another page: the answer is kept with your earlier questions.",
+    "waiting": "Waiting for the answer…",
+    "longTalk": "It may also be that this conversation has become too long. Then begin a new question."
   }
 }
