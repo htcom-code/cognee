@@ -210,6 +210,15 @@ def test_it_manages_no_other_team_and_none_when_it_reads(client, world):
         assert answer.status_code == status, (team, access, answer.text)
 
 
+@pytest.mark.parametrize(("of", "access"), [("team", "write"), ("other", "read")])
+def test_it_lists_the_teams_of_a_person_who_manages_one_it_may_not(client, world, of, access):
+    _, send, _ = _tool(client, world.person, getattr(world, of), access=access)
+    answer = send("GET", "/api/v1/permissions/tenants/me")
+    assert answer.status_code == 200, answer.text
+    teams = {team["id"]: team["member_count"] for team in answer.json()}
+    assert teams == {str(world.team): None, str(world.other): None}
+
+
 def test_with_a_limit_it_makes_nothing_that_would_outlast_it(client, world):
     for send in (
         _with_key(client, _key(client, world.person, world.team)),

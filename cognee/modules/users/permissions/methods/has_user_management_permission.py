@@ -1,5 +1,6 @@
 from uuid import UUID
 
+from cognee.modules.users.connections.credential import ConnectionLimitError
 from cognee.modules.users.exceptions import CapabilityDeniedError
 from cognee.modules.users.permissions.methods.has_grant_permission import has_grant_permission
 from cognee.modules.users.permissions.permission_types import MANAGE_USERS
@@ -46,5 +47,5 @@ async def may_manage_users(requester_id: UUID, tenant_id: UUID) -> bool:
     """has_user_management_permission as an answer, for where a no is an ordinary outcome."""
     try:
         return await has_user_management_permission(requester_id, tenant_id, log_level="DEBUG")
-    except CapabilityDeniedError:
+    except (CapabilityDeniedError, ConnectionLimitError):
         return False
