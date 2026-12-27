@@ -514,6 +514,24 @@ def test_the_history_has_every_step_and_no_key(client, world):
     ]
 
 
+def test_the_audit_record_has_the_keys_of_people_and_of_their_agents(client, world):
+    send = _as(client, world.member)
+    own = send("POST", "/api/v1/auth/api-keys", json={"name": "laptop"}).json()
+    send("DELETE", f"/api/v1/auth/api-keys/{own['id']}")
+    agent = send("POST", "/api/v1/agents/create?name=Jira helper").json()
+    send("DELETE", f"/api/v1/agents/{agent['agentId']}")
+
+    events = client.portal.call(lambda: _events(user_id=world.member.id))
+    keys = [event for event in events if event.action.startswith("key_")]
+    assert [(event.action, event.reason) for event in keys] == [
+        ("key_issued", "laptop"),
+        ("key_revoked", "laptop"),
+        ("key_issued", "jira-helper"),
+        ("key_revoked", "jira-helper"),
+    ]
+    assert {event.actor_email for event in keys} == {world.member.email}
+
+
 def test_a_key_is_written_nowhere(client, world, caplog):
     caplog.set_level(logging.DEBUG)
     account = _create(client, world, apiAccess=True)

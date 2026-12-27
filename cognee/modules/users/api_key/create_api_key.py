@@ -12,6 +12,7 @@ from cognee.shared.logging_utils import get_logger
 from .exceptions import ApiKeyCreationError
 from .get_api_keys import get_api_keys
 from .hash_api_key import prepare_api_key
+from .record_key import record_key
 
 logger = get_logger(__name__)
 
@@ -60,6 +61,7 @@ async def create_api_key(user: User, name: str | None = None):
         session.add(user_api_key)
 
         try:
+            await record_key(session, "key_issued", user_api_key)
             await session.commit()
             user_api_key.api_key = api_key  # return raw key so caller can show it once
             return user_api_key
