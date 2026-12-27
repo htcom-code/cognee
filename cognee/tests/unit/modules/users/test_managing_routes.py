@@ -54,6 +54,7 @@ MANAGING = {
         "user_id": t.outsider,
         "params": {"tenant_id": str(t.id)},
     },
+    f"GET {P}/tenants/{{tenant_id}}/users/{{user_id}}/datasets": lambda t, who: {},
     f"DELETE {P}/tenants/{{tenant_id}}/users/{{user_id}}": lambda t, who: {},
     f"PATCH {P}/tenants/{{tenant_id}}/users/{{user_id}}/access": lambda t, who: {
         "json": {"access": "read"}
@@ -156,6 +157,8 @@ POST /api/v1/auth/sign-up/confirm
 GET /api/v1/mail
 PUT /api/v1/mail
 POST /api/v1/mail/test
+GET /api/v1/contact
+PUT /api/v1/contact
 GET /api/v1/notifications
 PUT /api/v1/notifications/events/{event}
 POST /api/v1/notifications/failures/{failure_id}/retry

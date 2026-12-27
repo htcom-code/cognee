@@ -60,6 +60,7 @@ Action = Literal[
     "password_reset",
     "login_changed",
     "mail_changed",
+    "contact_changed",
     "notifications_changed",
     "keeping_changed",
     "connection_method_changed",
@@ -71,6 +72,7 @@ _SETTINGS = frozenset(
     {
         "login_changed",
         "mail_changed",
+        "contact_changed",
         "notifications_changed",
         "keeping_changed",
         "connection_method_changed",

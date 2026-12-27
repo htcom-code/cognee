@@ -461,9 +461,32 @@ def get_permissions_router() -> APIRouter:
 
         return JSONResponse(status_code=200, content={"message": "User added to tenant"})
 
+    @permissions_router.get("/tenants/{tenant_id}/users/{user_id}/datasets")
+    async def get_datasets_to_hand_over_endpoint(
+        tenant_id: UUID, user_id: UUID, user: User = Depends(get_authenticated_user)
+    ) -> list[dict[str, str]]:
+        """
+        The datasets a user and their agents have in a tenant, for whoever removes them.
+
+        Whoever removes the user names a member who takes care of these.
+
+        ## Response
+        A list of `{"id", "name"}`, by name.
+
+        ## Error Codes
+        - **403 Forbidden**: The requester may not manage the users of the tenant
+        """
+        from cognee.modules.users.tenants.methods import get_datasets_to_hand_over
+
+        datasets = await get_datasets_to_hand_over(user_id, tenant_id, user.id)
+        return [{"id": str(dataset.id), "name": dataset.name} for dataset in datasets]
+
     @permissions_router.delete("/tenants/{tenant_id}/users/{user_id}")
     async def remove_user_from_tenant_endpoint(
-        tenant_id: UUID, user_id: UUID, user: User = Depends(get_authenticated_user)
+        tenant_id: UUID,
+        user_id: UUID,
+        successor_id: UUID | None = None,
+        user: User = Depends(get_authenticated_user),
     ):
         """
         Remove a user from a tenant.
@@ -474,11 +497,15 @@ def get_permissions_router() -> APIRouter:
         owner cannot be removed from their own tenant. This removes the user
         from all roles in the tenant and revokes their permissions on datasets
         belonging to the tenant. Data owned by the removed user (e.g. datasets they
-        created) remains in the tenant.
+        created) remains in the tenant, and the successor gets every permission on it.
 
         ## Path Parameters
         - **tenant_id** (UUID): The UUID of the tenant
         - **user_id** (UUID): The UUID of the user to remove from the tenant
+
+        ## Query Parameters
+        - **successor_id** (Optional[UUID]): The member who takes care of the user's
+          datasets from now on. Needed when there are any.
 
         ## Response
         Returns a success message indicating the user was removed from the tenant.
@@ -488,7 +515,9 @@ def get_permissions_router() -> APIRouter:
         - **403 Forbidden**: Requester is not the tenant owner and does not have
           ``has_user_management_permission`` in the tenant, or the user is an admin and
           the requester may not revoke capabilities
-        - **404 Not Found**: Tenant not found, user not found, or user not in tenant
+        - **404 Not Found**: Tenant not found, user or successor not found or not in the tenant
+        - **409 Conflict**: The user has datasets in the tenant and no successor was named
+          (`code` is `successor_needed`)
         - **500 Internal Server Error**: Error removing user from tenant
         """
         send_telemetry(
@@ -504,7 +533,9 @@ def get_permissions_router() -> APIRouter:
 
         from cognee.modules.users.tenants.methods import remove_user_from_tenant
 
-        await remove_user_from_tenant(user_id=user_id, tenant_id=tenant_id, owner_id=user.id)
+        await remove_user_from_tenant(
+            user_id=user_id, tenant_id=tenant_id, owner_id=user.id, successor_id=successor_id
+        )
 
         return JSONResponse(status_code=200, content={"message": "User removed from tenant"})
 

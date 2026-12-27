@@ -120,6 +120,7 @@ ACTIONS: dict[tuple[str, str], str] = {
     ("POST", "/notifications/failures/{failure_id}/retry"): "send_notification_again",
     ("PUT", "/mail"): "change_mail_settings",
     ("POST", "/mail/test"): "send_test_mail",
+    ("PUT", "/contact"): "change_contact",
     ("PUT", "/login-settings/providers/{provider}"): "change_login_settings",
     ("DELETE", "/login-settings/providers/{provider}"): "change_login_settings",
     ("POST", "/login-settings/providers/{provider}/check"): "check_login_settings",

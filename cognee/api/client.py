@@ -43,6 +43,7 @@ from cognee.api.v1.cloud.routers import get_checks_router
 from cognee.api.v1.cognify.routers import get_cognify_router
 from cognee.api.v1.conflicts.routers import get_conflicts_router
 from cognee.api.v1.connections.routers import get_connections_router
+from cognee.api.v1.contact.routers import get_contact_router
 from cognee.api.v1.datasets.routers import get_dataset_contents_router, get_datasets_router
 from cognee.api.v1.delete.routers import get_delete_router
 from cognee.api.v1.enola.routers import get_enola_router
@@ -527,6 +528,7 @@ app.include_router(
 app.include_router(get_records_router(), prefix="/api/v1/records", tags=["records"])
 
 app.include_router(get_mail_router(), prefix="/api/v1/mail", tags=["notifications"])
+app.include_router(get_contact_router(), prefix="/api/v1/contact", tags=["contact"])
 
 app.include_router(get_add_router(), prefix="/api/v1/add", tags=["add"])
 

@@ -30,6 +30,7 @@ from cognee.modules.users.permissions.methods import (
     give_permission_on_dataset,
 )
 from cognee.modules.users.roles.methods import add_user_to_role, create_role
+from cognee.modules.users.system_accounts.methods import create_system_account
 from cognee.modules.users.team_access import AccessLimitedError, get_own_level
 from cognee.modules.users.team_access.check_request import _READ_ROUTES
 from cognee.modules.users.tenants.methods import (
@@ -429,6 +430,40 @@ def test_an_agent_never_manages(client, team, creator):
     assert _create_team(as_agent).status_code == 403
 
 
+def test_the_datasets_of_a_removed_member_get_a_successor(client, team):
+    agent = client.portal.call(_person, team.member.id)
+    client.portal.call(add_user_to_tenant, agent.id, team.id, team.owner.id)
+    client.portal.call(select_tenant, agent.id, team.id)
+    agent = client.portal.call(get_user, agent.id)
+    client.portal.call(create_authorized_dataset, "of the agent", agent)
+    administrator = client.portal.call(
+        partial(create_user, f"{uuid4()}@example.com", "secret", is_superuser=True)
+    )
+    system_id = client.portal.call(
+        create_system_account, "a program", team.id, "write", administrator
+    )
+    path = f"/api/v1/permissions/tenants/{team.id}/users/{team.member.id}"
+
+    assert _as(client, team.member).get(f"{path}/datasets").status_code == 403
+    as_admin = _as(client, team.admin)
+    listed = as_admin.get(f"{path}/datasets").json()
+    assert [one["name"] for one in listed] == ["of the agent", "own"]
+
+    # Nobody, the member themselves, a stranger, an account no person sits behind.
+    for successor in (None, team.member.id):
+        refused = as_admin.delete(path, params={"successor_id": successor} if successor else {})
+        assert (refused.status_code, refused.json()["code"]) == (409, "successor_needed")
+    for successor in (client.portal.call(_person).id, system_id):
+        assert as_admin.delete(path, params={"successor_id": successor}).status_code == 404
+    assert _names(client, team.member, "share") == ["of the agent", "own"]
+
+    removed = as_admin.delete(path, params={"successor_id": team.admin.id})
+    assert removed.status_code == 200, removed.text
+    for permission in ("read", "write", "delete", "share"):
+        assert {"of the agent", "own"} <= set(_names(client, team.admin, permission))
+    assert as_admin.get(f"{path}/datasets").status_code == 200
+
+
 def _create_team(client, **kwargs):
     params = {"tenant_name": f"new {uuid4()}"}
     return client.post("/api/v1/permissions/tenants", params=params, **kwargs)
@@ -441,7 +476,9 @@ def test_who_may_create_a_team(client, team):
     for person in (team.member, in_no_team):
         assert _create_team(_as(client, person)).status_code == 403
 
-    client.portal.call(remove_user_from_tenant, team.member.id, team.id, team.owner.id)
+    client.portal.call(
+        remove_user_from_tenant, team.member.id, team.id, team.owner.id, team.owner.id
+    )
     removed = client.portal.call(get_user, team.member.id)
     assert _create_team(_as(client, removed)).status_code == 403
 

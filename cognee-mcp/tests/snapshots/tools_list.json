@@ -1327,12 +1327,23 @@
         "destructiveHint": true,
         "readOnlyHint": false
       },
-      "description": "Remove a person from the team I work in, only when the user asks for that person.\n\nThe person loses access to the datasets shared with the team. Pass the\nfull e-mail address, see list_team_members; ask if several people match.\nOnly the team's owner and admins may remove members.",
+      "description": "Remove a person from the team I work in, only when the user asks for that person.\n\nThe person loses access to the datasets shared with the team. Pass the\nfull e-mail address, see list_team_members; ask if several people match.\nIf the person has datasets in the team, removing is refused until\nsuccessor_email names the member who gets every permission on them. Ask\nthe user who that is.\nOnly the team's owner and admins may remove members.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
           "email": {
             "type": "string"
+          },
+          "successor_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [

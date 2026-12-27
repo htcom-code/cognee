@@ -85,6 +85,7 @@ _READ_ROUTES = _ALWAYS | {
     ("POST", "/settings"),
     ("PUT", "/mail"),
     ("POST", "/mail/test"),
+    ("PUT", "/contact"),
     ("PUT", "/login-settings/sign-up"),
     ("PUT", "/login-settings/allowed"),
     ("PUT", "/login-settings/providers/{provider}"),

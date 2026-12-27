@@ -858,7 +858,7 @@ These need a Cognee API server. They act as the signed-in user, and the API deci
 - **share_dataset** shares a dataset with every member of the team (admin scope). `access="read"` lets them search and read it, `"edit"` also lets them add data. Sharing with `"read"` takes `"edit"` away again.
 - **unshare_dataset** takes the team's access away. No data is deleted.
 - **list_team_members** lists the members with their roles (admin scope).
-- **add_team_member** and **remove_team_member** change the members by e-mail address (admin scope).
+- **add_team_member** and **remove_team_member** change the members by e-mail address (admin scope). Removing somebody who has datasets in the team needs `successor_email`, the member who gets every permission on them.
 
 - **list_join_requests** lists who asks to join the team; **approve_join_request** and **reject_join_request** answer them (admin scope).
 - **list_access_requests** lists which members ask for more access or for a dataset; **approve_access_request** and **reject_access_request** answer them (admin scope).
