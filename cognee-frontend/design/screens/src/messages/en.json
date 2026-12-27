@@ -106,7 +106,24 @@
       "offline": "The server cannot be reached. Check your connection.",
       "unknown": "Something went wrong on the server.",
       "noName": "Enter a name."
-    }
+    },
+    "state": "State",
+    "states": {
+      "all": "All states",
+      "ready": "Ready",
+      "building": "Building",
+      "attention": "Needs attention",
+      "empty": "No documents"
+    },
+    "stateOf": {
+      "building": "Graph is being built",
+      "failed": "Graph not finished",
+      "outdated": "Made the old way",
+      "behind": "Not all in the graph"
+    },
+    "notSent": "{count, plural, one {1 file not sent} other {# files not sent}}",
+    "noneInState": "No dataset is in this state.",
+    "notFoundInState": "No dataset in this state matches “{query}”."
   },
   "share": {
     "title": "Share “{name}”",
@@ -1810,6 +1827,15 @@
       "empty": "Until it is done the graph is empty or has only a part, so a search does not find everything.",
       "talks": "Everybody's conversations about this dataset are deleted too.",
       "back": "This cannot be undone."
+    },
+    "kept": {
+      "left": "{count, plural, one {1 file has} other {# files have}} not been sent yet.",
+      "leftNote": "They are still in this browser, so you can go on without choosing them again.",
+      "mayNot": "You may no longer add documents to this dataset.",
+      "send": "Go on sending",
+      "drop": "Do not send",
+      "sending": "{count, plural, one {1 file is} other {# files are}} being sent.",
+      "sendingNote": "It goes on in this or another window. Keep that window open until all is sent."
     }
   },
   "methods": {

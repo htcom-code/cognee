@@ -1,4 +1,4 @@
-import type { MemberLevel, TeamAnswer, TeamServer, TeamTools, ToolLimit } from "@cognee-ui/screens";
+import type { BuildState, MemberLevel, TeamAnswer, TeamServer, TeamTools, ToolLimit } from "@cognee-ui/screens";
 import { ask, problemOf, type Asked } from "./ask";
 import { teamLevelOf } from "./levels";
 
@@ -17,11 +17,12 @@ export interface MembersBody {
   members: { id: string; name: string; kind: "person" | "system"; is_owner: boolean; is_you: boolean; access: MemberLevel; mcp_scope?: ToolLimit | null }[];
 }
 export interface OverviewBody {
+  team_id: string | null;
   may_create: boolean;
   datasets: {
     id: string; name: string; owner: string; is_yours: boolean; permissions: string[];
     shared: { team_permissions: string[]; others: number } | null;
-    document_count: number; has_graph: boolean; updated_at: string;
+    document_count: number; has_graph: boolean; state: Exclude<BuildState, "outdated">; updated_at: string;
   }[];
 }
 

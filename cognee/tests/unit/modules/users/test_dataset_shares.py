@@ -15,6 +15,7 @@ import pytest
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.data.methods import create_authorized_dataset
 from cognee.modules.data.models import Data
+from cognee.modules.pipelines.models import PipelineRun, PipelineRunStatus
 from cognee.modules.pipelines.models.DataItemStatus import DataItemStatus
 from cognee.modules.users.api_key import hash_api_key as hashing
 from cognee.modules.users.methods import get_user
@@ -26,6 +27,7 @@ from cognee.modules.users.roles.methods import add_user_to_role, create_role
 from cognee.modules.users.system_accounts.mcp_server import SECRET_HEADER
 from cognee.modules.users.team_access import set_member_access
 from cognee.modules.users.tenants.methods import add_user_to_tenant, create_tenant, select_tenant
+from cognee.shared.pipeline_names import COGNIFY_PIPELINE_NAME
 from cognee.tests.unit.modules.users.test_account_approval import (
     MCP,
     SETTINGS,
@@ -491,6 +493,47 @@ def test_the_overview_says_whether_a_graph_has_anything_in_it(client, shared):
     done = {str(shared.id): DataItemStatus.DATA_ITEM_PROCESSING_COMPLETED.value}
     client.portal.call(partial(_add, pipeline_status={"cognify_pipeline": done}))
     assert has_graph() is True
+
+
+def test_the_overview_says_how_far_a_graph_is_as_the_open_dataset_does(client, shared):
+    reader = _as(client, shared.reader)
+    done = {"cognify_pipeline": {str(shared.id): "DATA_ITEM_PROCESSING_COMPLETED"}}
+
+    async def _store(row):
+        async with get_relational_engine().get_async_session() as session:
+            session.add(row)
+            await session.commit()
+
+    def _add(**values):
+        client.portal.call(_store, Data(id=uuid4(), dataset_id=shared.id, name="x", **values))
+
+    def _run(status):
+        run = PipelineRun(
+            pipeline_run_id=uuid4(),
+            pipeline_id=uuid4(),
+            pipeline_name=COGNIFY_PIPELINE_NAME,
+            dataset_id=shared.id,
+            status=status,
+        )
+        client.portal.call(_store, run)
+
+    def state():
+        listed = _overview(reader, shared.id)[1]["state"]
+        opened = reader("GET", f"/api/v1/datasets/{shared.id}/contents").json()["build"]["state"]
+        assert listed == opened
+        return listed
+
+    assert state() == "empty"
+    _add(pipeline_status=done)
+    assert state() == "ready"
+    _add()
+    assert state() == "behind"
+    _run(PipelineRunStatus.DATASET_PROCESSING_STARTED)
+    assert state() == "building"
+    _run(PipelineRunStatus.DATASET_PROCESSING_ERRORED)
+    assert state() == "failed"
+    team = reader("GET", "/api/v1/datasets/overview").json()["team_id"]
+    assert team == str(shared.world.team_id)
 
 
 def test_the_overview_says_who_may_not_create_a_dataset(client, shared):

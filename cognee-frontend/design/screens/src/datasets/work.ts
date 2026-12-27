@@ -64,11 +64,30 @@ export interface Contents extends DocumentPage {
 export type GraphMethod = "model" | "prompt" | "ontology";
 export type GraphMethods = Record<GraphMethod, { chosen: string | null; choices: { id: string; name: string }[] }>;
 
+/** Files that were chosen for a dataset and have not arrived: the window was closed on the way, or the server was out of reach. */
+export interface KeptFiles {
+  datasetId: string;
+  names: string[];
+  /** They are on their way right now, from this window or another one. */
+  sending: boolean;
+}
+
+/** What `addFiles` could not send, kept in this browser for this person alone. It has no end of its own: they send it or drop it. */
+export interface FileKeeper {
+  /** All that this person has kept for the team they work in. */
+  list(): Promise<KeptFiles[]>;
+  /** Sends what is left and builds the graph, like `addFiles`. */
+  send(datasetId: string, sent: (part: number) => void): Promise<WorkAnswer<Contents>>;
+  drop(datasetId: string): Promise<void>;
+}
+
 export interface DatasetWorkServer {
   open(datasetId: string): Promise<WorkAnswer<Contents>>;
   documents(datasetId: string, which: { find: string; after: string | null }): Promise<WorkAnswer<DocumentPage>>;
   /** `sent` is told how much of all of it has arrived, from 0 to 1. Then the graph is built. */
   addFiles(datasetId: string, files: File[], sent: (part: number) => void): Promise<WorkAnswer<Contents>>;
+  /** Left out where files cannot be kept. */
+  kept?: FileKeeper;
   addText(datasetId: string, name: string, text: string): Promise<WorkAnswer<Contents>>;
   read(datasetId: string, documentId: string): Promise<WorkAnswer<OpenDocument>>;
   removeDocument(datasetId: string, documentId: string): Promise<WorkAnswer<Contents>>;

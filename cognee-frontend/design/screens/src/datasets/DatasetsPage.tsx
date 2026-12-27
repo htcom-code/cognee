@@ -1,13 +1,14 @@
 import { Button, cn, Dialog, Input, Loading, Notice } from "@cognee-ui/core";
 import { ArrowLeft, UserPlus } from "lucide-react";
-import { useState, type ComponentType, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ComponentType, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { useAnswer, useApp } from "../shell/context";
+import { useFresh } from "../shell/time";
 import { Beside } from "./Beside";
 import { ReaderPage, type ReaderLayoutProps } from "./ReaderPage";
 import { SharedWith } from "./work-parts";
 import { datasetName, type Dataset, type DatasetsProblem, type DatasetsServer } from "./types";
-import type { DatasetWorkServer } from "./work";
+import type { DatasetWorkServer, KeptFiles } from "./work";
 
 export const DATASET_TABS = ["documents", "topics", "method"] as const;
 export type DatasetTab = (typeof DATASET_TABS)[number];
@@ -22,6 +23,9 @@ export interface DatasetsLayoutProps {
   onCreate: (() => void) | null;
   /** What such a person reads and can ask for, above the list or in its place. */
   reader: ReactNode;
+  /** Files that have not arrived, of all datasets. */
+  kept: KeptFiles[];
+  onKept: () => Promise<void>;
   onShare: (dataset: Dataset) => void;
   onChanged: () => void;
   onGone: () => void;
@@ -40,10 +44,27 @@ export interface DatasetsPageProps {
   Reader?: ComponentType<ReaderLayoutProps>;
 }
 
+/** Asks again by itself while files are on their way from another window. */
+function useKept({ kept: keeper }: DatasetWorkServer) {
+  const [kept, setKept] = useState<KeptFiles[]>([]), sending = kept.some((one) => one.sending);
+  const look = useCallback(async () => { if (keeper) setKept(await keeper.list()); }, [keeper]);
+  useEffect(() => { void look(); }, [look]);
+  useEffect(() => {
+    if (!sending) return;
+    const timer = setInterval(() => void look(), 5000);
+    return () => clearInterval(timer);
+  }, [sending, look]);
+  return { kept, look };
+}
+
 export function DatasetsPage({ server, work, datasetId, tab, documentId, renderShare, renderReader, Layout = Beside, Reader = ReaderPage }: DatasetsPageProps) {
   const t = useTranslations("datasets");
   const { go } = useApp();
-  const { answer, retry, refresh } = useAnswer(() => server.list(), "list");
+  const { answer, retry, refresh, look } = useAnswer(() => server.list(), "list");
+  const { kept, look: lookKept } = useKept(work);
+  // Only a build changes the list by itself.
+  const building = answer?.ok === true && answer.value.datasets.some(({ state }) => state === "building");
+  useFresh(useCallback(() => { if (building) look(); }, [building, look]));
   const [creating, setCreating] = useState(false);
   const [sharing, setSharing] = useState<Dataset | null>(null);
   if (!answer?.ok) {
@@ -59,7 +80,7 @@ export function DatasetsPage({ server, work, datasetId, tab, documentId, renderS
   return (
     <>
       <Layout datasets={datasets} datasetId={datasetId} tab={tab} work={work} onCreate={mayCreate ? () => setCreating(true) : null} reader={mayCreate ? null : renderReader(datasets.length)}
-        onShare={setSharing} onChanged={refresh} onGone={() => { refresh(); go("/datasets"); }} />
+        kept={kept} onKept={lookKept} onShare={setSharing} onChanged={refresh} onGone={() => { refresh(); go("/datasets"); }} />
       {creating && (
         <CreateDialog server={server} onClose={() => setCreating(false)}
           onCreated={(dataset) => { setCreating(false); refresh(); go(`/datasets/${dataset.id}`); setSharing(dataset); }} />

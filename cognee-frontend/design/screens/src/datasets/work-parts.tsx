@@ -6,7 +6,7 @@ import { useAnswer, useApp } from "../shell/context";
 import { useAgo } from "../shell/time";
 import { TopicMap } from "./TopicMap";
 import type { Dataset } from "./types";
-import { FILE_KINDS, MOST_FILES, type Build, type Contents, type DatasetWorkServer, type DocumentPage, type GraphMethod, type GraphMethods, type StoredDocument, type WorkAnswer, type WorkProblem } from "./work";
+import { FILE_KINDS, MOST_FILES, type Build, type Contents, type DatasetWorkServer, type DocumentPage, type GraphMethod, type GraphMethods, type KeptFiles, type StoredDocument, type WorkAnswer, type WorkProblem } from "./work";
 
 export type Told = WorkProblem | "tooMany" | null;
 export interface WorkProps { dataset: Dataset; server: DatasetWorkServer; contents: Contents; onChanged: (contents: Contents) => void }
@@ -97,18 +97,37 @@ function AnewDialog({ dataset, server, onDone, onClose }: { dataset: Dataset; se
   );
 }
 
+/** What was chosen and has not arrived. The files are in this browser, so nobody has to look for them again. */
+function Kept({ kept, mayAdd, onSend, onDrop }: { kept: KeptFiles; mayAdd: boolean; onSend: () => void; onDrop: () => void }) {
+  const t = useTranslations("work.kept"), named = useTranslations("work.problems"), count = kept.names.length, more = count - NAMED;
+  return (
+    <Notice tone={kept.sending ? "info" : "warning"} action={!kept.sending && <span className="flex flex-wrap gap-2"><Button onClick={onDrop}>{t("drop")}</Button>{mayAdd && <Button variant="primary" onClick={onSend}>{t("send")}</Button>}</span>}>
+      <span className="block font-semibold">{t(kept.sending ? "sending" : "left", { count })}</span>
+      <span className="block break-words">{kept.names.slice(0, NAMED).join(", ")}{more > 0 && ` ${named("moreFiles", { count: more })}`}</span>
+      <span className="block">{t(kept.sending ? "sendingNote" : mayAdd ? "leftNote" : "mayNot")}</span>
+    </Notice>
+  );
+}
+
 /** Files by dropping or choosing, or a text. Counts and kinds are checked before anything is sent. */
-export function useAdding({ dataset, server, onChanged, onPartly }: Omit<WorkProps, "contents"> & { /** Some may have been added: what is in it has to be read again. */ onPartly: () => void }) {
+export function useAdding({ dataset, server, kept, onKept, onChanged, onPartly }: Omit<WorkProps, "contents"> & { kept?: KeptFiles; /** Looks again at what has not arrived. */ onKept: () => Promise<void>; /** Some may have been added: what is in it has to be read again. */ onPartly: () => void }) {
   const t = useTranslations("work"), { busy, problem, files: refused, partly, setProblem, run } = useWork();
   const [sent, setSent] = useState(0), [writing, setWriting] = useState(false), [over, setOver] = useState(false);
   const field = useRef<HTMLInputElement>(null);
+  function send(way: (sent: (part: number) => void) => Promise<WorkAnswer<Contents>>) {
+    setSent(0);
+    void run(async () => { const answer = await way(setSent); await onKept(); return answer; }, onChanged, onPartly);
+  }
+  // Another window has sent the last of them.
+  const elsewhere = !busy && kept?.sending === true, before = useRef(elsewhere), tell = useRef(onPartly);
+  tell.current = onPartly;
+  useEffect(() => { if (before.current && !elsewhere && !busy) tell.current(); before.current = elsewhere; }, [elsewhere, busy]);
   function add(files: File[]) {
     if (files.length === 0 || busy) return;
     if (files.length > MOST_FILES) return setProblem("tooMany");
     const wrong = files.map(({ name }) => name).filter((name) => !FILE_KINDS.some((kind) => name.toLowerCase().endsWith(kind)));
     if (wrong.length > 0) return setProblem("wrongKind", wrong);
-    setSent(0);
-    void run(() => server.addFiles(dataset.id, files, setSent), onChanged, onPartly);
+    send((sent) => server.addFiles(dataset.id, files, sent));
   }
   const drop = !mayEdit(dataset) ? {} : {
     onDragOver: (event: DragEvent) => { event.preventDefault(); setOver(true); },
@@ -124,7 +143,8 @@ export function useAdding({ dataset, server, onChanged, onPartly }: Omit<WorkPro
   );
   const status = (
     <>
-      <Trouble told={problem} files={refused} partly={partly} mayDelete={dataset.level === "editAndDelete"} />
+      <Trouble told={problem} files={refused} partly={partly && !kept} mayDelete={dataset.level === "editAndDelete"} />
+      {kept && !busy && server.kept && <Kept kept={kept} mayAdd={mayEdit(dataset)} onSend={() => send((sent) => server.kept!.send(dataset.id, sent))} onDrop={() => void server.kept!.drop(dataset.id).then(onKept)} />}
       {busy && <div role="status" className="grid gap-1.5 rounded-card border border-line bg-sunken p-4 text-control"><p className="font-semibold">{t("sending", { percent: Math.round(sent * 100) })}</p><p className="text-muted">{t("sendingNote")}</p><Bar label={t("sendingLabel")} part={sent} /></div>}
     </>
   );

@@ -1,4 +1,4 @@
-import { Badge, Button, cn, Loading, Notice, SearchInput } from "@cognee-ui/core";
+import { Badge, Button, cn, Loading, Notice, SearchInput, Select } from "@cognee-ui/core";
 import { Plus, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
@@ -6,13 +6,20 @@ import { useApp } from "../shell/context";
 import { STAYS } from "../shell/stays";
 import { DatasetHead, type DatasetsLayoutProps, type DatasetTab } from "./DatasetsPage";
 import type { Dataset } from "./types";
-import type { DatasetWorkServer } from "./work";
+import type { BuildState, DatasetWorkServer, KeptFiles } from "./work";
 import { BuildLine, DeleteDataset, Documents, mayEdit, MethodForm, SharedWith, Topics, useAdding, useContents } from "./work-parts";
 
+const SORTED = ["ready", "building", "attention", "empty"] as const;
+type Sorted = (typeof SORTED)[number];
+/** What somebody can do something about stands out: files that did not arrive, and a graph that does not have all there is. */
+const sortOf = (state: BuildState, kept?: KeptFiles): Sorted => (kept && !kept.sending ? "attention" : state === "failed" || state === "outdated" || state === "behind" ? "attention" : state);
+
 /** The list stays, and the open dataset is beside it. In a narrow window one takes the place of the other. */
-export function Beside({ datasets, datasetId, tab, work, onCreate, reader, onShare, onChanged, onGone }: DatasetsLayoutProps) {
-  const t = useTranslations("datasets"), [query, setQuery] = useState("");
-  const found = datasets.filter(({ name }) => name.toLowerCase().includes(query.trim().toLowerCase()));
+export function Beside({ datasets, datasetId, tab, work, onCreate, reader, kept, onKept, onShare, onChanged, onGone }: DatasetsLayoutProps) {
+  const t = useTranslations("datasets"), [query, setQuery] = useState(""), [sort, setSort] = useState<Sorted | "all">("all");
+  const keptOf = (id: string) => kept.find(({ datasetId: of }) => of === id), told = datasets.some(({ state }) => state);
+  const isOf = (one: Sorted) => ({ id, state }: Dataset) => state !== undefined && sortOf(state, keptOf(id)) === one;
+  const found = datasets.filter(({ name }) => name.toLowerCase().includes(query.trim().toLowerCase())).filter(sort === "all" ? () => true : isOf(sort));
   const open = datasets.find(({ id }) => id === datasetId) ?? (datasetId === null ? datasets[0] : undefined), hidden = datasetId !== null && "max-lg:hidden";
   return (
     <div className="mx-auto max-w-7xl">
@@ -21,20 +28,23 @@ export function Beside({ datasets, datasetId, tab, work, onCreate, reader, onSha
       {datasets.length === 0 ? onCreate && <div className="rounded-card border border-line bg-surface px-6 py-14 text-center"><h2 className="text-heading">{t("empty")}</h2><p className="mx-auto mt-1 max-w-md text-body text-muted">{t("emptyNote")}</p></div> : (
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
           <section aria-label={t("list")} className={cn("min-w-0", STAYS, hidden)}>
-            <SearchInput aria-label={t("find")} placeholder={t("find")} value={query} onChange={(event) => setQuery(event.target.value)} className="mb-3" />
+            <div className="mb-3 flex flex-wrap gap-2">
+              <SearchInput aria-label={t("find")} placeholder={t("find")} value={query} onChange={(event) => setQuery(event.target.value)} className="min-w-0 flex-1 basis-48" />
+              {told && <Select aria-label={t("state")} value={sort} onChange={setSort} options={[{ value: "all" as const, label: t("states.all") }, ...SORTED.map((value) => ({ value, label: `${t(`states.${value}`)} ${datasets.filter(isOf(value)).length}` }))]} />}
+            </div>
             <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
-              {found.map((dataset) => <Row key={dataset.id} dataset={dataset} open={dataset === open} onShare={() => onShare(dataset)} />)}
-              {found.length === 0 && <li className="px-4 py-8 text-center text-control text-muted">{t("notFound", { query })}</li>}
+              {found.map((dataset) => <Row key={dataset.id} dataset={dataset} open={dataset === open} kept={keptOf(dataset.id)} onShare={() => onShare(dataset)} />)}
+              {found.length === 0 && <li className="px-4 py-8 text-center text-control text-muted">{sort === "all" ? t("notFound", { query }) : query.trim() ? t("notFoundInState", { query }) : t("noneInState")}</li>}
             </ul>
           </section>
-          <div className={cn("min-w-0", datasetId === null && "max-lg:hidden")}>{open ? <Pane key={open.id} dataset={open} tab={tab} work={work} onShare={() => onShare(open)} onChanged={onChanged} onGone={onGone} /> : <Notice tone="warning">{t("gone")}</Notice>}</div>
+          <div className={cn("min-w-0", datasetId === null && "max-lg:hidden")}>{open ? <Pane key={open.id} dataset={open} tab={tab} work={work} kept={keptOf(open.id)} onKept={onKept} onShare={() => onShare(open)} onChanged={onChanged} onGone={onGone} /> : <Notice tone="warning">{t("gone")}</Notice>}</div>
         </div>
       )}
     </div>
   );
 }
 
-function Row({ dataset, open, onShare }: { dataset: Dataset; open: boolean; onShare: () => void }) {
+function Row({ dataset, open, kept, onShare }: { dataset: Dataset; open: boolean; kept?: KeptFiles; onShare: () => void }) {
   const t = useTranslations("datasets");
   const { Link } = useApp();
   return (
@@ -45,6 +55,8 @@ function Row({ dataset, open, onShare }: { dataset: Dataset; open: boolean; onSh
           {dataset.owner.isYou ? t("ownerYou") : t("owner", { email: dataset.owner.email })} · {t("documentCount", { count: dataset.documentCount })}
         </span>
         <span className="mt-1.5 flex flex-wrap gap-1.5">
+          {dataset.state && dataset.state !== "ready" && dataset.state !== "empty" && <Badge tone={dataset.state === "failed" ? "danger" : dataset.state === "building" ? "plain" : "warning"}>{t(`stateOf.${dataset.state}`)}</Badge>}
+          {kept && !kept.sending && <Badge tone="warning">{t("notSent", { count: kept.names.length })}</Badge>}
           <SharedWith dataset={dataset} />
           {!dataset.owner.isYou && <Badge>{t("yourLevel", { level: t(`levels.${dataset.level}`) })}</Badge>}
         </span>
@@ -57,11 +69,15 @@ function Row({ dataset, open, onShare }: { dataset: Dataset; open: boolean; onSh
 }
 
 /** Everything of one dataset under one another, with the way to each part in sight. An address with a part of it goes to that part. */
-function Pane({ dataset, tab, work, onShare, onChanged, onGone }: { dataset: Dataset; tab: DatasetTab; work: DatasetWorkServer; onShare: () => void; onChanged: () => void; onGone: () => void }) {
+function Pane({ dataset, tab, work, kept, onKept, onShare, onChanged, onGone }: { dataset: Dataset; tab: DatasetTab; work: DatasetWorkServer; kept?: KeptFiles; onKept: () => Promise<void>; onShare: () => void; onChanged: () => void; onGone: () => void }) {
   const t = useTranslations("work"), open = useContents(work, dataset.id);
   const changed = (value: Parameters<typeof open.changed>[0]) => { open.changed(value); onChanged(); };
-  const adding = useAdding({ dataset, server: work, onChanged: changed, onPartly: () => { open.look(); onChanged(); } });
+  const adding = useAdding({ dataset, server: work, kept, onKept, onChanged: changed, onPartly: () => { open.look(); onChanged(); } });
   const props = { dataset, server: work, onChanged: changed };
+  // The open dataset is asked more often than the list, which is told when the two differ.
+  const state = open.answer?.ok ? open.answer.value.build.state : undefined, tell = useRef(onChanged);
+  tell.current = onChanged;
+  useEffect(() => { if (state && dataset.state && state !== dataset.state) tell.current(); }, [state]);
   const { Link } = useApp(), parts = useRef<Partial<Record<DatasetTab, HTMLDivElement | null>>>({}), ready = !!open.answer?.ok;
   // Unfolded here and not by the address, so that what was chosen and not saved stays when somebody looks at another part.
   const show = (to: DatasetTab) => { const part = parts.current[to], fold = part?.querySelector("details"); if (to === "method" && fold) fold.open = true; part?.scrollIntoView?.({ block: "start" }); };

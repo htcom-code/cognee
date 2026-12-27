@@ -12,6 +12,7 @@ import { withBasePath } from "@/utils/withBasePath";
 import { Administers, AskTeamsAgain, ShowContact } from "./administers";
 import { ask, problemOf } from "./servers/ask";
 import { contactServer } from "./servers/contact";
+import { canKeep, dropAllOf } from "./servers/kept-files";
 import { toNamedTeam, type NamedTeamBody } from "./servers/named-team";
 import { afterSignIn } from "./servers/sign-in";
 import type { AccountBody } from "./servers/start";
@@ -162,7 +163,11 @@ function Screens({ start: { account, teams }, locale, children }: { start: Start
     // What an address names belongs to the team one works in, so another team starts at the section. Settings are not a team's.
     selectTeam: (teamId) => void ask("POST", "/v1/permissions/tenants/select", { tenantId: teamId })
       .then(() => loadPage(path.startsWith("/settings/") ? path : `/${path.split("/")[1]}`)),
-    signOut: () => window.location.assign(withBasePath("/sign-out")),
+    signOut: () => {
+      // Documents that were not sent must not stay in the browser of a shared computer.
+      const dropped = canKeep() ? dropAllOf(account.email).catch(() => {}) : Promise.resolve();
+      void dropped.then(() => window.location.assign(withBasePath("/sign-out")));
+    },
     help: { links: [DOCS, ...contactLink(contact)], version },
   }), [account, contact, teams, path, router, shared, version]);
 

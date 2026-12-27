@@ -9,6 +9,7 @@ from .memory_status import (
     SEARCH_LEVEL_CHUNKS,
     SEARCH_LEVEL_GRAPH,
     SEARCH_LEVEL_NONE,
+    MemoryStatus,
     datasets_with_indexed_items,
     get_memory_status,
 )
@@ -25,20 +26,22 @@ class BuildState:
     reason: str | None = None
 
 
+def state_of(done: int, total: int, memory: MemoryStatus) -> str:
+    """The word for a graph with ``done`` of ``total`` documents in it, and what ran on it."""
+    if total == 0:
+        return "empty"
+    if memory.is_active:
+        return "building"
+    if memory.is_failure:
+        return "failed"
+    # Behind: documents came in after the last build, or were only added. Nothing went wrong.
+    return "behind" if done < total else "ready"
+
+
 async def get_build_state(dataset_id: UUID) -> BuildState:
     done, total = await count_documents_in_graph(dataset_id)
     memory = (await get_memory_status([dataset_id]))[str(dataset_id)]
-    if total == 0:
-        state = "empty"
-    elif memory.is_active:
-        state = "building"
-    elif memory.is_failure:
-        state = "failed"
-    elif done < total:
-        # Documents came in after the last build, or were only added. Nothing went wrong.
-        state = "behind"
-    else:
-        state = "ready"
+    state = state_of(done, total, memory)
     level = memory.search_level
     if level == SEARCH_LEVEL_GRAPH and done == 0:
         # The graph was built once and has been emptied since, to be built anew. The runs of

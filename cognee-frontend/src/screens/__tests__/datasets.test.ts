@@ -1,7 +1,8 @@
 import localFetch from "@/modules/instances/localFetch";
 import { HttpError } from "@/services/http/errors";
 import { datasetPlace, graphPlace } from "../places";
-import { datasetsServer, datasetWorkServer } from "../servers/datasets";
+import { datasetsPageServer, datasetsServer, datasetWorkServer as workServer } from "../servers/datasets";
+import type { KeptFile, KeptFiles } from "../servers/kept-files";
 import { graphServer } from "../servers/graph";
 
 jest.mock("@/modules/instances/localFetch");
@@ -18,6 +19,7 @@ function answer(answers: Record<string, unknown>) {
     return { ok: true, status: 200, json: async () => found } as Response;
   });
 }
+const datasetWorkServer = workServer();
 const calls = () => fetchMock.mock.calls.map(([path, options]) => `${options?.method ?? "GET"} ${String(path)}`);
 const bodyOf = (call: string) => fetchMock.mock.calls[calls().indexOf(call)][1]?.body;
 
@@ -33,7 +35,7 @@ const empty = { ...ready, documents: [], build: { state: "empty", done: 0, total
 const stored = (config: object) => [{ name: "graph-models", configuration: config }];
 const row = {
   id: "d1", name: "harbor", owner: "mina@example.com", is_yours: false, permissions: ["read", "write", "share"],
-  shared: { team_permissions: ["read"], others: 2 }, document_count: 4, updated_at: "2026-12-01T00:00:00Z",
+  shared: { team_permissions: ["read"], others: 2 }, document_count: 4, state: "ready", updated_at: "2026-12-01T00:00:00Z",
 };
 
 it("lists the datasets with what the person may do in each", async () => {
@@ -91,6 +93,77 @@ it("says that a part is in when a later request is refused", async () => {
   fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({}) } as Response).mockRejectedValueOnce(refused(415, ["10.exe"]));
   const files = Array.from({ length: 11 }, (_, index) => new File(["a"], `${index}.txt`));
   expect(await datasetWorkServer.addFiles("d1", files, () => {})).toEqual({ ok: false, problem: "wrongKind", files: ["10.exe"], partly: true });
+});
+
+/** The store of the browser, which jsdom has not got. */
+function memory(room = true) {
+  let rows: (KeptFile & { datasetId: string })[] = [], next = 1;
+  const kept: KeptFiles = {
+    put: async (datasetId, files) => {
+      if (!room) throw new Error("QuotaExceededError");
+      const added = files.map((file) => ({ id: next++, file, datasetId }));
+      rows.push(...added);
+      return added;
+    },
+    of: async (datasetId) => rows.filter((row) => row.datasetId === datasetId),
+    list: async () => [],
+    forget: async (files) => { rows = rows.filter(({ id }) => !files.some((one) => one.id === id)); },
+    drop: async (datasetId) => { rows = rows.filter((row) => row.datasetId !== datasetId); },
+    dropOthers: async (ids) => { rows = rows.filter((row) => ids.includes(row.datasetId)); },
+    whileSending: (_datasetId, _how, work) => work(),
+  };
+  return { kept, names: () => rows.map(({ file }) => file.name) };
+}
+const eleven = () => Array.from({ length: 11 }, (_, index) => new File(["a"], `${index}.txt`));
+const inBatches = (...second: [unknown]) => {
+  fetchMock.mockReset();
+  fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({}) } as Response).mockRejectedValueOnce(second[0]);
+};
+
+it.each([
+  ["the connection broke", new TypeError("Failed to fetch"), ["10.txt"]],
+  ["the server failed", new HttpError(500, "", ""), ["10.txt"]],
+  ["the login ran out", new HttpError(401, "", ""), ["10.txt"]],
+  ["a file was refused", refused(415, ["10.txt"]), []],
+  ["the dataset is gone", new HttpError(404, "", ""), []],
+])("keeps what has not arrived and can be sent again, when %s", async (_, second, left) => {
+  const { kept, names } = memory();
+  inBatches(second);
+  expect(await workServer(kept).addFiles("d1", eleven(), () => {})).toMatchObject({ ok: false });
+  expect(names()).toEqual(left);
+});
+
+it("keeps the files that were refused only because of another one", async () => {
+  const { kept, names } = memory();
+  answer({ "POST /v1/add": refused(409, ["3.txt"]) });
+  await workServer(kept).addFiles("d1", eleven(), () => {});
+  expect(names()).toEqual(eleven().map(({ name }) => name).filter((name) => name !== "3.txt"));
+});
+
+it("sends what is left, builds, and has nothing left", async () => {
+  const { kept, names } = memory(), work = workServer(kept);
+  await kept.put("d1", oneFile);
+  answer({ "POST /v1/add": {}, "POST /v1/cognify": {}, [CONTENTS]: ready, [CONFIG]: [] });
+  expect(await work.kept!.send("d1", () => {})).toMatchObject({ ok: true, value: { build: { state: "building" } } });
+  expect((bodyOf("POST /v1/add") as FormData).getAll("data")).toHaveLength(1);
+  expect(names()).toEqual([]);
+});
+
+it("sends the files also when the browser has no room for them", async () => {
+  answer({ "POST /v1/add": {}, "POST /v1/cognify": {}, [CONTENTS]: ready, [CONFIG]: [] });
+  expect(await workServer(memory(false).kept).addFiles("d1", oneFile, () => {})).toMatchObject({ ok: true });
+});
+
+it("lists the state, and forgets the files of a dataset that is gone from this team alone", async () => {
+  const { kept, names } = memory();
+  await kept.put("d9", oneFile);
+  const listed = (team_id: string) => ({ "GET /v1/datasets/overview": { team_id, may_create: true, datasets: [row, { ...row, id: "d2", state: "behind" }] }, [CONFIG]: stored({ outdatedDatasets: ["d1", "d2"] }) });
+  answer(listed("t2"));
+  await datasetsPageServer("t1", kept).list();
+  expect(names()).toEqual(["a.txt"]);
+  answer(listed("t1"));
+  expect(await datasetsPageServer("t1", kept).list()).toMatchObject({ ok: true, value: { datasets: [{ state: "outdated" }, { state: "behind" }] } });
+  expect(names()).toEqual([]);
 });
 
 it("adds a text under its name, also one with a comma", async () => {
