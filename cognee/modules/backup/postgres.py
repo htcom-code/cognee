@@ -2,8 +2,9 @@
 
 The definitions come from the catalog, in the words Postgres itself finds for them, so that
 this needs no knowledge of the tables: next to the ones of the models there is a schema with
-vector tables for each dataset. What there is no definition for here (views, domains, row
-security, the partitions of PGVECTOR_COLLECTION_PARTITIONS) is refused rather than left out.
+vector tables for each dataset. As ``pg_dump`` does it, a partition is made and filled as a
+table of its own and attached afterwards, and its indexes to those of the whole. What there
+is no definition for here (views, domains, row security) is refused rather than left out.
 """
 
 import json
@@ -24,7 +25,11 @@ def _own(catalog: str, oid: str) -> str:
 
 _UNKNOWN = f"""
     SELECT c.oid::regclass::text FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE (c.relkind IN ('v', 'm', 'p', 'f') OR c.relispartition OR c.relrowsecurity)
+    WHERE (c.relkind IN ('v', 'm', 'f') OR c.relrowsecurity
+        OR (NOT c.relispartition AND c.relkind = 'r'
+            AND EXISTS (SELECT 1 FROM pg_inherits h WHERE h.inhrelid = c.oid))
+        OR ((c.relispartition OR c.relkind = 'p') AND EXISTS (
+            SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attidentity <> '')))
       AND {_own("pg_class", "c.oid")}
     UNION ALL
     SELECT t.oid::regtype::text FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
@@ -70,7 +75,7 @@ _BEFORE = (
     WHERE p.prokind IN ('f', 'p') AND {_own("pg_proc", "p.oid")} ORDER BY p.oid
     """,
     f"""
-    SELECT format('CREATE %s TABLE %I.%I (%s) %s',
+    SELECT format('CREATE %s TABLE %I.%I (%s) %s %s',
         CASE c.relpersistence WHEN 'u' THEN 'UNLOGGED' ELSE '' END, n.nspname, c.relname,
         string_agg(format('%I %s%s%s%s', a.attname, format_type(a.atttypid, a.atttypmod),
             CASE WHEN a.attcollation <> 0 AND a.attcollation <> t.typcollation
@@ -85,14 +90,15 @@ _BEFORE = (
                 WHEN d.adbin IS NOT NULL THEN ' DEFAULT ' || pg_get_expr(d.adbin, d.adrelid)
                 ELSE '' END,
             CASE WHEN a.attnotnull THEN ' NOT NULL' ELSE '' END), ', ' ORDER BY a.attnum),
+        CASE c.relkind WHEN 'p' THEN 'PARTITION BY ' || pg_get_partkeydef(c.oid) ELSE '' END,
         CASE WHEN c.reloptions IS NULL THEN ''
             ELSE format('WITH (%s)', array_to_string(c.reloptions, ', ')) END)
     FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
     JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
     JOIN pg_type t ON t.oid = a.atttypid
     LEFT JOIN pg_attrdef d ON d.adrelid = c.oid AND d.adnum = a.attnum
-    WHERE c.relkind = 'r' AND {_own("pg_class", "c.oid")}
-    GROUP BY n.nspname, c.relname, c.relpersistence, c.reloptions ORDER BY n.nspname, c.relname
+    WHERE c.relkind IN ('r', 'p') AND {_own("pg_class", "c.oid")}
+    GROUP BY c.oid, n.nspname, c.relname, c.relpersistence, c.reloptions ORDER BY n.nspname, c.relname
     """,
 )
 # ... and after them, when keys and indexes are made faster and no trigger or reference is in
@@ -109,13 +115,26 @@ _AFTER = (
       AND d.deptype = 'a' AND {_own("pg_class", "c.oid")}
     ORDER BY n.nspname, c.relname
     """,
-    # Foreign keys last: they need the keys they point at. NOT NULL is with the column.
     f"""
-    SELECT format('ALTER TABLE %I.%I ADD CONSTRAINT %I %s',
+    SELECT format('ALTER TABLE ONLY %I.%I ATTACH PARTITION %I.%I %s',
+        wn.nspname, w.relname, n.nspname, c.relname, pg_get_expr(c.relpartbound, c.oid))
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_inherits h ON h.inhrelid = c.oid JOIN pg_class w ON w.oid = h.inhparent
+    JOIN pg_namespace wn ON wn.oid = w.relnamespace
+    WHERE c.relispartition AND c.relkind IN ('r', 'p') AND {_own("pg_class", "c.oid")}
+    ORDER BY n.nspname, c.relname
+    """,
+    # Foreign keys last: they need the keys they point at. NOT NULL is with the column. A key
+    # is made on the whole ONLY, since each partition has its own; what a partition has from
+    # the whole otherwise comes with that.
+    f"""
+    SELECT format('ALTER TABLE %s %I.%I ADD CONSTRAINT %I %s',
+        CASE WHEN c.relkind = 'p' AND k.contype IN ('p', 'u', 'x') THEN 'ONLY' ELSE '' END,
         n.nspname, c.relname, k.conname, pg_get_constraintdef(k.oid))
     FROM pg_constraint k JOIN pg_class c ON c.oid = k.conrelid
     JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE k.contype IN ('p', 'u', 'x', 'c', 'f') AND {_own("pg_class", "c.oid")}
+      AND (k.contype <> 'c' OR k.conislocal) AND (k.contype <> 'f' OR k.conparentid = 0)
     ORDER BY k.contype = 'f', n.nspname, c.relname, k.conname
     """,
     f"""
@@ -127,13 +146,22 @@ _AFTER = (
     ORDER BY n.nspname, c.relname
     """,
     f"""
+    SELECT format('ALTER INDEX %I.%I ATTACH PARTITION %I.%I',
+        wn.nspname, w.relname, n.nspname, c.relname)
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_inherits h ON h.inhrelid = c.oid JOIN pg_class w ON w.oid = h.inhparent
+    JOIN pg_namespace wn ON wn.oid = w.relnamespace
+    WHERE c.relkind IN ('i', 'I') AND {_own("pg_class", "c.oid")}
+    ORDER BY n.nspname, c.relname
+    """,
+    f"""
     SELECT pg_get_triggerdef(t.oid) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
     JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE NOT t.tgisinternal AND {_own("pg_class", "c.oid")} ORDER BY t.oid
+    WHERE NOT t.tgisinternal AND t.tgparentid = 0 AND {_own("pg_class", "c.oid")} ORDER BY t.oid
     """,
 )
 
-# Of a generated column the value is not in the rows.
+# Of a generated column the value is not in the rows. A partitioned table has none itself.
 _TABLES = f"""
     SELECT n.nspname AS schema, c.relname AS name,
         array_agg(a.attname::text ORDER BY a.attnum) FILTER (WHERE a.attgenerated = '') AS columns

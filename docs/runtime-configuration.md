@@ -370,7 +370,7 @@ No backup starts while a dataset is built or changed, and what would change one 
 
 An administrator can set the https address of a git remote and an access token, which is encrypted with `INTEGRATION_CREDENTIALS_KEYS`. Each backup is then pushed to its branch `main`, never by force. The database file is not: copy it elsewhere yourself.
 
-A backup needs `DB_PROVIDER` `sqlite` or `postgres`, access control on, both root directories on a local disk, and vectors in LanceDB directories or in the relational database (`VECTOR_DATASET_DATABASE_HANDLER=pgvector_shared`, without `PGVECTOR_COLLECTION_PARTITIONS`). Not in it: a session cache in Redis or in another database, sign-ins of the MCP server, logs, and the environment. Keep `INTEGRATION_CREDENTIALS_KEYS`, `FILE_ENCRYPTION_*` and the other secrets of `.env` yourself.
+A backup needs `DB_PROVIDER` `sqlite` or `postgres`, access control on, both root directories on a local disk, and vectors in LanceDB directories or in the relational database (`VECTOR_DATASET_DATABASE_HANDLER=pgvector_shared`). Not in it: a session cache in Redis or in another database, sign-ins of the MCP server, logs, and the environment. Keep `INTEGRATION_CREDENTIALS_KEYS`, `FILE_ENCRYPTION_*` and the other secrets of `.env` yourself.
 
 To restore, take an empty installation with the same root directories and environment, and the same version of cognee or a newer one. Before its server starts for the first time, run:
 

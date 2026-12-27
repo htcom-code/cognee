@@ -45,6 +45,16 @@ CREATE TABLE "ds_One".part (
     entity uuid REFERENCES "ds_One"."Entity_name" (id) ON DELETE CASCADE,
     name text COLLATE "C" CHECK (name <> '')
 );
+CREATE TABLE "ds_One"."Chunk_text" (id uuid PRIMARY KEY, payload json, vector halfvec(3))
+    PARTITION BY HASH (id);
+CREATE TABLE "ds_One"."Chunk_text_p0" PARTITION OF "ds_One"."Chunk_text"
+    FOR VALUES WITH (MODULUS 2, REMAINDER 0);
+CREATE TABLE "ds_One"."Chunk_text_p1" PARTITION OF "ds_One"."Chunk_text"
+    FOR VALUES WITH (MODULUS 2, REMAINDER 1);
+CREATE INDEX "Chunk_text_hnsw" ON "ds_One"."Chunk_text"
+    USING hnsw ((binary_quantize(vector)::bit(3)) bit_hamming_ops);
+INSERT INTO "ds_One"."Chunk_text" (id, payload, vector)
+    SELECT gen_random_uuid(), '{"text": "a"}', '[1,2,3]' FROM generate_series(1, 20);
 INSERT INTO "ds_One"."Entity_name" (id, payload, vector)
     VALUES ('00000000-0000-0000-0000-000000000001', '{"text": "tab\\t 보고서"}', '[1,0.5,-2]'),
            ('00000000-0000-0000-0000-000000000002', NULL, NULL);
@@ -94,6 +104,15 @@ async def test_a_loaded_dump_is_the_same_database(tmp_path):
             await load_postgres(target, archive, before[0])
         assert not await is_empty_postgres(target)
         assert await _dump(names[1], tmp_path / "after.zip") == before
+
+        # The partitions belong to their table again, with their keys and indexes.
+        upsert = """
+            INSERT INTO "ds_One"."Chunk_text" (id, payload)
+            SELECT id, '{"text": "b"}' FROM "ds_One"."Chunk_text"
+            ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload
+        """
+        assert await target.execute(upsert) == "INSERT 0 20"
+        assert not await target.fetchval("SELECT count(*) FROM pg_index WHERE NOT indisvalid")
 
         # The sequences go on, and the audit record still cannot be changed.
         await target.execute(
