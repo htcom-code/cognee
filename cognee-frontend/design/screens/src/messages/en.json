@@ -33,16 +33,14 @@
       "notCopied": "Could not copy. Select the text to copy it.",
       "links": {
         "docs": "Documentation",
-        "contact": "Ask who runs the server",
+        "contact": "Ask an administrator",
         "report": "Report a problem",
-        "community": "Community",
         "releases": "What has changed"
       },
       "notes": {
         "docs": "How to begin, and what each part does",
         "contact": "About signing in, access and the settings of this server",
         "report": "When something does not work as it should. Please name the version.",
-        "community": "Questions and answers of others who use cognee",
         "releases": "What was added and corrected in each version"
       }
     },
@@ -1020,7 +1018,11 @@
     "extraction": "Extraction and search",
     "extractionNote": "How documents are cut, how many results a search gives, and their sources",
     "teams": "Your teams",
-    "teamsNote": "The teams you are in, joining another, creating one"
+    "teamsNote": "The teams you are in, joining another, creating one",
+    "contact": "Where to ask",
+    "contactNote": "“Ask an administrator” in the help menu",
+    "backup": "Backup",
+    "backupNote": "Save the data of the server, and send documents and graphs elsewhere too"
   },
   "login": {
     "title": "Ways to sign in",
@@ -1427,7 +1429,9 @@
       "password_reset": "Set a new password with the link in the mail",
       "connection_method_changed": "Changed a way to connect",
       "settings_changed": "Changed the model settings of the server",
-      "team_settings_changed": "Changed the model or MCP settings of a team"
+      "team_settings_changed": "Changed the model or MCP settings of a team",
+      "backup_started": "Began a backup",
+      "backup_settings_changed": "Changed where backups are sent"
     },
     "details": {
       "level": "access: {value}",
@@ -1677,7 +1681,7 @@
       "account": "Account",
       "sender": "Sender",
       "link_address": "Address for links",
-      "address": "Where to ask",
+      "address": "Address",
       "log": "Server log kept",
       "calls": "Call log kept",
       "enabled": "Use of AI tools",
@@ -1735,7 +1739,7 @@
     "answers": {
       "nothing": "This dataset cannot answer questions yet.",
       "text": "Questions are already answered from the text of the documents.",
-      "all": "Search works as before in the meantime."
+      "all": "Searches already find what is in the graph so far."
     },
     "progress": "Documents in the graph",
     "buildAgain": "Go on building",
@@ -2442,5 +2446,81 @@
     "staysKept": "You can go to another page: the answer is kept with your earlier questions.",
     "waiting": "Waiting for the answer…",
     "longTalk": "It may also be that this conversation has become too long. Then begin a new question."
+  },
+  "backup": {
+    "title": "Backup",
+    "note": "Saves all this server holds as it is: datasets, documents, knowledge graphs and accounts.",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "list": "Backups",
+    "start": "Back up now",
+    "running": "Backing up…",
+    "none": "There is no backup yet.",
+    "more": "Show {count} more",
+    "documents": "{count, plural, one {# document} other {# documents}}",
+    "things": "{count, plural, one {# graph node} other {# graph nodes}}",
+    "relations": "{count, plural, one {# relation} other {# relations}}",
+    "missing": "{count, plural, one {# document is not in it, because its file could not be read.} other {# documents are not in it, because their files could not be read.}}",
+    "commit": "Commit in the repository:",
+    "sending": "Sending documents and graphs to the other repository…",
+    "sent": "Documents and graphs were also sent to the other repository.",
+    "restore": "You cannot restore one from here. It replaces everything there is now, so it is done with a command on the server. It needs both the database file and the repository. The secret keys and the environment settings of the server are not in a backup: keep them somewhere yourself.",
+    "failures": {
+      "interrupted": "The server stopped before it was done.",
+      "noSpace": "It could not be finished: the server has too little space left.",
+      "failed": "The backup failed. The server log says why."
+    },
+    "pushes": {
+      "wrongToken": "The repository does not take the token. Please enter a new one.",
+      "notFound": "There is no repository at the address, or the token does not open it.",
+      "rejected": "The repository refused it. It may hold something else already, or a file may be too large.",
+      "noAnswer": "The repository did not answer.",
+      "failed": "Documents and graphs could not be sent to the other repository. The server log says why."
+    },
+    "remote": "Send documents and graphs elsewhere too",
+    "remoteNote": "With every backup, documents and knowledge graphs also go to another git repository. The database file with accounts, teams, sharing and settings is never sent and stays on this server alone. To get everything back after the server breaks, you have to copy that file somewhere else yourself.",
+    "private": "It has to be a private repository: documents and knowledge graphs are in it as they are, not encrypted. Accounts are not in it. Documents deleted here stay in its history.",
+    "lastSent": "Documents and graphs last sent {time}",
+    "lastFailed": "Sending documents and graphs failed {time}.",
+    "address": "Address of the repository",
+    "addressNote": "An https address, without an account or a password in it.",
+    "token": "Access token",
+    "tokenNote": "One that may write to this repository. It is kept encrypted and never shown again.",
+    "tokenKept": "One is saved. Leave this empty to keep it.",
+    "tokenAgain": "For another address the token has to be entered again.",
+    "noKeyNote": "This server has no key for encryption, so it cannot keep a token. Whoever runs it has to set one first.",
+    "ends": "Saving this ends the sending and deletes the token. Documents and graphs that were sent stay in that repository.",
+    "save": "Save",
+    "saved": "Saved. From the next backup on, documents and graphs are sent there.",
+    "ended": "Saved. Documents and graphs now stay on this server alone, too.",
+    "problems": {
+      "notAllowed": "Only administrators of the server may see this.",
+      "running": "A backup is already under way.",
+      "busy": "A dataset is being built or changed. Try again when that is done.",
+      "notSupported": "The databases of this server cannot be backed up from here. Whoever runs it has to do it in another way.",
+      "addressRefused": "This address cannot be used. It has to be an https address that holds no account or password.",
+      "noKey": "This server has no key for encryption, so it cannot keep the token.",
+      "offline": "The server cannot be reached. Check your connection to the internet.",
+      "unknown": "Something went wrong on the server."
+    },
+    "size": "database file {size}",
+    "file": "Database file:"
+  },
+  "contact": {
+    "title": "Where to ask",
+    "note": "Where people of this server go for help. It is in the help menu as “Ask an administrator”.",
+    "loading": "Loading…",
+    "retry": "Try again",
+    "address": "Email address or link",
+    "addressNote": "A link has to be an https address. Left empty, the line is not in the help menu. Everybody who signs in sees it.",
+    "save": "Save",
+    "saved": "Saved. It is in the help menu now.",
+    "ended": "Saved. The line is gone from the help menu.",
+    "problems": {
+      "notAllowed": "Only administrators of the server may change this.",
+      "invalid": "Please enter an email address, or a link with https.",
+      "offline": "The server cannot be reached. Check your connection to the internet.",
+      "unknown": "Something went wrong on the server."
+    }
   }
 }
