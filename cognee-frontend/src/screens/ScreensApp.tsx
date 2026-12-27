@@ -10,6 +10,7 @@ import { localeCookie, type Locale } from "@/i18n/locale";
 import loadPage from "@/utils/loadPage";
 import { withBasePath } from "@/utils/withBasePath";
 import { Administers, AskTeamsAgain, ShowContact } from "./administers";
+import { placeInOtherTeam } from "./places";
 import { ask, problemOf } from "./servers/ask";
 import { contactServer } from "./servers/contact";
 import { canKeep, dropAllOf } from "./servers/kept-files";
@@ -160,9 +161,8 @@ function Screens({ start: { account, teams }, locale, children }: { start: Start
     account: { email: account.email },
     teams,
     teamId: account.team_id,
-    // What an address names belongs to the team one works in, so another team starts at the section. Settings are not a team's.
     selectTeam: (teamId) => void ask("POST", "/v1/permissions/tenants/select", { tenantId: teamId })
-      .then(() => loadPage(path.startsWith("/settings/") ? path : `/${path.split("/")[1]}`)),
+      .then(() => loadPage(placeInOtherTeam(path))),
     signOut: () => {
       // Documents that were not sent must not stay in the browser of a shared computer.
       const dropped = canKeep() ? dropAllOf(account.email).catch(() => {}) : Promise.resolve();

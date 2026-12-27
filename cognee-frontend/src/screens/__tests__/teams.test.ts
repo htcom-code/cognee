@@ -3,6 +3,7 @@ import { HttpError } from "@/services/http/errors";
 import { teamServer } from "../servers/team";
 import { teamSettingsServer } from "../servers/team-settings";
 import { teamsServer } from "../servers/teams";
+import { placeInOtherTeam } from "../places";
 
 jest.mock("@/modules/instances/localFetch");
 const fetchMock = localFetch as jest.MockedFunction<typeof localFetch>;
@@ -98,3 +99,11 @@ it("removes a member, and asks who takes care of their datasets", async () => {
   fetchMock.mockImplementation(async () => { throw new HttpError(409, "", "", { code: "successor_needed" }); });
   expect(await teamServer.remove("t1", "u2", null)).toEqual({ ok: false, problem: "ownsDatasets" });
 });
+
+test.each([
+  ["/team/datasets", "/team/datasets"],
+  ["/team", "/team"],
+  ["/settings/accounts", "/settings/accounts"],
+  ["/datasets/d1/documents/f1", "/datasets"],
+  ["/graph/d1~d2/t1", "/graph"],
+])("after choosing another team %s goes on at %s", (path, expected) => expect(placeInOtherTeam(path)).toBe(expected));

@@ -43,3 +43,10 @@ export function returnedFrom(said: Pick<URLSearchParams, "get">): Returned | nul
 export function sessionPlace([sessionId, ...more]: string[]): string | null | undefined {
   return more.length > 0 ? undefined : sessionId ?? null;
 }
+
+/** Where one goes on after choosing another team at an address. What an address names belongs to its team, but the tabs of a team and the settings are the same in all. */
+export function placeInOtherTeam(path: string): string {
+  const [section, named] = path.split("/").slice(1);
+  if (section === "settings") return path;
+  return section === "team" && named ? `/team/${named}` : `/${section}`;
+}
