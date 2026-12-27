@@ -46,6 +46,15 @@ def _sort_key(thing: Thing) -> tuple[int, str, str]:
     return -thing.links, thing.name, thing.id
 
 
+def _one_spelling(types: dict[str, str]) -> dict[str, str]:
+    """Types that differ only in capitals are one: the engine's ``Timestamp`` and a language
+    model's ``timestamp``. The spelling that more things have is taken."""
+    by_word = {}
+    for name, _ in Counter(sorted(types.values())).most_common():
+        by_word.setdefault(name.casefold(), name)
+    return {node_id: by_word[name.casefold()] for node_id, name in types.items()}
+
+
 def build_thing_graph(nodes: list, edges: list) -> ThingGraph:
     """Pick the things out of what ``get_graph_data`` returned."""
     from cognee.modules.visualization.preprocessor import (
@@ -60,6 +69,10 @@ def build_thing_graph(nodes: list, edges: list) -> ThingGraph:
     types = resolve_semantic_types(
         list(infos.values()),
         [{"source": a, "target": b, "relationship_type": label} for a, b, label in triples],
+    )
+
+    types = _one_spelling(
+        {node_id: types[node_id] for node_id in infos if stages[node_id] == "entity"}
     )
 
     links, piece_of, found_in = [], defaultdict(set), defaultdict(set)

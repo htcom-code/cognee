@@ -264,3 +264,16 @@ def test_nobody_else_reads_it(client, world, owner, dataset):  # noqa: F811
     for path in ("contents", "documents", document, f"{document}/file", "things", "things/ida"):
         answer = _as(client, world.member)("GET", f"{DATASETS}/{dataset}/{path}")
         assert answer.status_code == 403, (path, answer.text)
+
+
+def test_types_that_differ_only_in_capitals_are_one():
+    engine = {"type": "Timestamp", "metadata": {"identity_fields": ["time_at"]}}
+    nodes = [
+        *((f"engine{number}", engine | {"name": f"2024-0{number}"}) for number in "123"),
+        ("model", {"type": "Entity", "name": "2024-04"}),
+        ("kind", {"type": "EntityType", "name": "timestamp"}),
+    ]
+    graph = build_thing_graph(nodes, [("model", "kind", "is_a", {})])
+    view = read_things.describe_view(graph, 10, "Timestamp")
+    assert view["types"] == [{"name": "Timestamp", "count": 4}]
+    assert len(view["things"]) == 4
