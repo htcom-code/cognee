@@ -14,7 +14,7 @@ type What = "approve" | "reject" | "manage";
 
 /** For an administrator of the server: those who wait first, then everybody. */
 export function AccountsPage({ server }: { server: AccountsServer }) {
-  const t = useTranslations("accounts"), tStart = useTranslations("start");
+  const t = useTranslations("accounts"), tStart = useTranslations("start"), tRecords = useTranslations("records");
   const { Link, account: you, teams: yourTeams } = useApp();
   const { answer, retry, look, show } = useAnswer(() => server.list(), "accounts");
   const [open, setOpen] = useState<{ id: string; what: What } | null>(null);
@@ -44,7 +44,7 @@ export function AccountsPage({ server }: { server: AccountsServer }) {
 
   return (
     <div className="mx-auto grid max-w-4xl gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-title">{t("title")}</h1><div className="flex flex-wrap gap-2"><Link href="/settings/accounts/system" className={linkButton(false)}>{t("systemAccounts")}</Link><Link href="/settings/accounts/history" className={linkButton(false)}>{t("history")}</Link></div></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-title">{t("title")}</h1><div className="flex flex-wrap gap-2"><Link href="/settings/accounts/system" className={linkButton(false)}>{t("systemAccounts")}</Link><Link href="/settings/records" className={linkButton(false)}>{tRecords("tabs.audit")}</Link></div></div>
       {told && (
         <Notice tone="success" action={told.next && yourTeams.length > 0 && <Link href={told.next === "share" ? "/team/datasets" : "/team/members"} className={linkButton(false)}>{t(told.next === "share" ? "nextShare" : "nextTeam")}</Link>}>{told.text}</Notice>
       )}

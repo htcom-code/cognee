@@ -196,12 +196,6 @@ it("tells the last administrator apart from a decision that came too late", asyn
   expect(await accountsServer.setAdministrator("a2", true)).toEqual({ ok: false, problem: "decided" });
 });
 
-it("reads the history of accounts from where the list ends", async () => {
-  const event = { id: 7, created_at: "2026-12-27T01:00:00Z", action: "account_approved", user_email: "a@example.com", actor_email: null, team: "Harbor", access: "write", reason: null, via: "server" };
-  answer({ "GET /v1/accounts/history?limit=50&offset=50": { total: 52, events: [event, { ...event, id: 6, access: "default" }] } });
-  expect(await accountsServer.history(50)).toMatchObject({ ok: true, value: { total: 52, events: [{ id: "7", level: "write", at: event.created_at, actorEmail: null }, { id: "6", level: "default" }] } });
-});
-
 it("makes the first team of a server, whose name may hold anything", async () => {
   answer({
     "POST /v1/permissions/tenants?tenant_name=Harbor+%26+Sons": { tenant_id: "t1" },

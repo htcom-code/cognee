@@ -37,7 +37,7 @@ function Audit({ server, note, List }: { server: AuditServer; note: string; List
   const wanted = useSettled(account);
   const pages = usePages<AuditRow, Page<AuditRow>>((after) => server.rows({ kind: kind === "all" ? null : kind, account: wanted, after }), `${kind} ${wanted}`);
   const what = (action: string) => { const key = `actions.${action}`; return t.has(key as "actions.signed_in") ? t(key as "actions.signed_in") : tAccounts.has(key as "actions.key_issued") ? tAccounts(key as "actions.key_issued") : action; };
-  const word = (value: string) => (value === "null" ? t("keep.always") : level.has(value as "read") ? level(value as "read") : t.has(`reasons.${value}` as "reasons.wrong_password") ? t(`reasons.${value}` as "reasons.wrong_password") : value);
+  const word = (value: string) => (value === "null" ? t("keep.always") : level.has(value as "read") ? level(value as "read") : tAccounts.has(`toolLevels.${value}` as "toolLevels.off") ? tAccounts(`toolLevels.${value}` as "toolLevels.off") : t.has(`reasons.${value}` as "reasons.wrong_password") ? t(`reasons.${value}` as "reasons.wrong_password") : value);
   const change = useChange();
   const detail = ([name, raw]: [string, string]) => {
     if (name === "way") return raw === "password" ? t("byPassword") : t("details.way", { value: providerName(raw) });

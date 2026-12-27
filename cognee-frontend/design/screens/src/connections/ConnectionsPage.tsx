@@ -4,6 +4,7 @@ import { useState, type ComponentType } from "react";
 import { useTranslations } from "use-intl";
 import { useApp, useAnswer } from "../shell/context";
 import { useTeamNames } from "../shell/team-names";
+import { useFresh } from "../shell/time";
 import { OwnToolsNotice } from "../team-settings/limits";
 import { ConnectionTable } from "./ConnectionTable";
 import { AccessCards, AddDialog, DaysSelect, EndDialog, Field, KeyOnce, ManageDialog, OwnRequests, Problem, useChange, useName, useWanted, useWhen, type ListProps } from "./parts";
@@ -24,7 +25,8 @@ type Open = { id: string; what: "manage" | "end" } | null;
 export function ConnectionsPage({ server, tab, List = OwnTable }: { server: ConnectionsServer; /** From the address. */ tab: ConnectionTab; /** Another way to show the own ones. */ List?: ComponentType<ListProps> }) {
   const t = useTranslations("connections");
   const { Link } = useApp();
-  const { answer, retry, show } = useAnswer(() => server.list(), "connections");
+  const { answer, retry, look, show } = useAnswer(() => server.list(), "connections");
+  useFresh(look);
   const [adding, setAdding] = useState(false);
   const [open, setOpen] = useState<Open>(null);
   const [key, setKey] = useState<string | null>(null);
@@ -113,7 +115,8 @@ function Tools({ server }: { server: ConnectionsServer }) {
 function Everybody({ server }: { server: ConnectionsServer }) {
   const t = useTranslations("connections");
   const { account } = useApp();
-  const { answer, retry, refresh } = useAnswer(() => server.everybody(), "everybody");
+  const { answer, retry, refresh, look } = useAnswer(() => server.everybody(), "everybody");
+  useFresh(look);
   const [open, setOpen] = useState<Open>(null);
   const [word, setWord] = useState("");
   const [told, setTold] = useState<string | null>(null);
