@@ -128,6 +128,8 @@ ACTIONS: dict[tuple[str, str], str] = {
     ("PUT", "/login-settings/allowed"): "change_login_settings",
     ("PUT", "/auth/password"): "change_password",
     ("PUT", "/records/keeping"): "change_keeping",
+    ("POST", "/backups"): "start_backup",
+    ("PUT", "/backups/settings"): "change_backup_settings",
     ("POST", "/settings"): "change_settings",
     ("PATCH", "/users/me"): "change_account",
     ("PATCH", "/users/{id}"): "change_account",

@@ -34,6 +34,9 @@ class BaseConfig(BaseSettings):
     repos_root_directory: str = os.getenv(
         "COGNEE_REPOS_DIR", str(Path.home() / ".cognee" / "repos")
     )
+    # Where backups of the server are kept (cognee/modules/backup). Unset: "backups" below
+    # the system root directory. Always a local directory: git writes a working tree.
+    backup_root_directory: str | None = None
     monitoring_tool: object = Observer.NONE
     # Default blend weight for the learned feedback signal during graph search.
     # Opt-in by default to preserve existing retrieval behavior.

@@ -358,6 +358,27 @@ Both examples use the `postgres` extra and share one Postgres database between `
 
 With `SYSTEM_ROOT_DIRECTORY` on an S3 bucket or an Azure container, use Postgres for relational data and LanceDB or pgvector for vectors. LanceDB keeps its tables in object storage. Server-backed graph providers, including Neo4j and `ladybug-remote` (also named `kuzu-remote`), connect to their configured server URL. SQLite and embedded `ladybug` and `kuzu` require local database paths, as does the graph backend for `turso`. To keep using the embedded defaults, set `SYSTEM_ROOT_DIRECTORY` to a local directory and keep `DATA_ROOT_DIRECTORY` on the bucket. Existing setups that kept SQLite or Ladybug files in the bucket can download those files into the new local system root, or move to Postgres and Neo4j.
 
+### Backups of the server
+
+A server administrator starts a backup in the web UI (`/api/v1/backups`). It is kept below `BACKUP_ROOT_DIRECTORY` (default: `backups` below `SYSTEM_ROOT_DIRECTORY`) in two parts:
+
+- `databases/<id>.zip`: the relational database with all its schemas, the SQLite session cache, LanceDB directories and the anchors of the provenance ledger. It holds password hashes and encrypted tokens, only the user of the server can read it, and it is never pushed.
+- `repository`: a git repository with one commit for each backup. It has the documents as files, the text read from them, uploaded ontologies, and the graph of each dataset as sorted JSON Lines. The files are not encrypted there, also with `FILE_ENCRYPTION_ENABLED`.
+
+No backup starts while a dataset is built or changed, and what would change one waits until the backup has ended. That holds for the API server; do not let another process write to the same databases meanwhile. Nothing deletes old backups.
+
+An administrator can set the https address of a git remote and an access token, which is encrypted with `INTEGRATION_CREDENTIALS_KEYS`. Each backup is then pushed to its branch `main`, never by force. The database file is not: copy it elsewhere yourself.
+
+A backup needs `DB_PROVIDER` `sqlite` or `postgres`, access control on, both root directories on a local disk, and vectors in LanceDB directories or in the relational database (`VECTOR_DATASET_DATABASE_HANDLER=pgvector_shared`, without `PGVECTOR_COLLECTION_PARTITIONS`). Not in it: a session cache in Redis or in another database, sign-ins of the MCP server, logs, and the environment. Keep `INTEGRATION_CREDENTIALS_KEYS`, `FILE_ENCRYPTION_*` and the other secrets of `.env` yourself.
+
+To restore, take an empty installation with the same root directories and environment, and the same version of cognee or a newer one. Before its server starts for the first time, run:
+
+```bash
+python -m cognee.modules.backup.restore <id>.zip <repository>
+```
+
+`<repository>` is the directory of that name, or a clone of the remote. In Docker, run it in place of the entrypoint of the image, which would create the database first. An installation that is not empty is refused. Times at which a graph database wrote a node, and the pipeline run that wrote it, are not restored.
+
 ## Security Considerations
 
 Several security environment variables in `.env`:
