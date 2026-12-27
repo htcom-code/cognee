@@ -2,7 +2,7 @@ from collections import defaultdict
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.models import ACL, Permission, User
@@ -29,9 +29,10 @@ async def get_datasets_overview(user: User) -> dict[str, Any]:
     """The datasets the user reads where they work now, as a list of them shows them, by name.
 
     ``shared`` says with whom, to people who may share the dataset; it is None for others.
+    ``updated_at`` is when its newest document came in, or when it was created.
     ``may_create`` says whether the user may create a dataset there.
     """
-    from cognee.modules.data.methods.get_dataset_data import count_datasets_data
+    from cognee.modules.data.models import Data
     from cognee.modules.users.approval.access import works_without_team
     from cognee.modules.users.team_access import get_content_level
 
@@ -44,10 +45,18 @@ async def get_datasets_overview(user: User) -> dict[str, Any]:
         for dataset in datasets:
             held[dataset.id].append(permission)
     ids = [dataset.id for dataset in readable]
-    counts = await count_datasets_data(ids)
     shareable = [id_ for id_ in ids if "share" in held[id_]] if await _may_know_shares(user) else []
 
     async with get_relational_engine().get_async_session() as session:
+        # Not the date of the dataset's own row: sharing it changes that one, a document does not.
+        documents = {
+            dataset_id: (count, newest)
+            for dataset_id, count, newest in await session.execute(
+                select(Data.dataset_id, func.count(), func.max(Data.created_at))
+                .where(Data.dataset_id.in_(ids))
+                .group_by(Data.dataset_id)
+            )
+        }
         owners = {
             owner.id: shown_name(owner)
             for owner in await session.scalars(
@@ -61,6 +70,13 @@ async def get_datasets_overview(user: User) -> dict[str, Any]:
             .where(ACL.dataset_id.in_(shareable))
         ):
             given[dataset_id][principal_id].add(permission)
+
+    def describe_documents(dataset) -> dict[str, Any]:
+        count, newest = documents.get(dataset.id, (0, None))
+        return {
+            "document_count": count,
+            "updated_at": (newest or dataset.created_at).isoformat(),
+        }
 
     def describe_shares(dataset) -> dict[str, Any]:
         principals = given[dataset.id]
@@ -81,8 +97,7 @@ async def get_datasets_overview(user: User) -> dict[str, Any]:
                 "is_yours": dataset.owner_id == user.id,
                 "permissions": held[dataset.id],
                 "shared": describe_shares(dataset) if dataset.id in shareable else None,
-                "document_count": counts[dataset.id],
-                "updated_at": (dataset.updated_at or dataset.created_at).isoformat(),
+                **describe_documents(dataset),
             }
             for dataset in sorted(readable, key=lambda one: (one.name, str(one.id)))
         ],

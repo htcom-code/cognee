@@ -42,7 +42,7 @@ CHUNK_BYTES = 1024 * 1024
 
 
 class BuildDTO(OutDTO):
-    state: Literal["empty", "building", "ready", "failed"]
+    state: Literal["empty", "building", "ready", "behind", "failed"]
     done: int
     total: int
     answers: Literal["nothing", "text", "all"]
@@ -93,7 +93,7 @@ class ThingTypeDTO(OutDTO):
 
 
 class GraphViewDTO(OutDTO):
-    state: Literal["empty", "building", "ready", "failed"]
+    state: Literal["empty", "building", "ready", "behind", "failed"]
     document_count: int
     things: list[ThingDTO]
     links: list[tuple[str, str]]
@@ -166,9 +166,9 @@ def get_dataset_contents_router() -> APIRouter:
         What is in a dataset: how far its graph is, its topics and its newest documents.
 
         ## Response
-        - **build**: `state` (`empty`, `building`, `ready`, `failed`), how many documents are in
-          the graph (`done` of `total`), what a search `answers` from now (`nothing`, `text`,
-          `all`) and the `reason` of a failure
+        - **build**: `state` (`empty`, `building`, `ready`, `failed`, or `behind` when documents
+          wait for a build), how many documents are in the graph (`done` of `total`), what a
+          search `answers` from now (`nothing`, `text`, `all`) and the `reason` of a failure
         - **topics**, **topicLinks**: the most connected things and which of them are connected
         - **documents**, **hasMore**: the first page of `GET /{dataset_id}/documents`
         """

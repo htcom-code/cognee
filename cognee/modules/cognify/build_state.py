@@ -12,7 +12,7 @@ from .memory_status import SEARCH_LEVEL_CHUNKS, SEARCH_LEVEL_NONE, get_memory_st
 class BuildState:
     """``done`` of ``total`` documents are in the graph; ``reason`` is why a build failed."""
 
-    state: str  # empty, building, ready or failed
+    state: str  # empty, building, ready, behind or failed
     done: int
     total: int
     answers: str  # what a search reads right now: nothing, text or all
@@ -26,9 +26,11 @@ async def get_build_state(dataset_id: UUID) -> BuildState:
         state = "empty"
     elif memory.is_active:
         state = "building"
-    elif memory.is_failure or done < total:
-        # Documents that no build took in are as good as a build that failed: both need another.
+    elif memory.is_failure:
         state = "failed"
+    elif done < total:
+        # Documents came in after the last build, or were only added. Nothing went wrong.
+        state = "behind"
     else:
         state = "ready"
     answers = {SEARCH_LEVEL_NONE: "nothing", SEARCH_LEVEL_CHUNKS: "text"}.get(

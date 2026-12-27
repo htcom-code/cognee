@@ -163,7 +163,7 @@ def test_documents_as_they_were_added(owner, dataset):
     assert owner("GET", f"{path}/{pasted['document']['id']}/file").status_code == 404
     # Nothing was built of them yet.
     build = owner("GET", f"{DATASETS}/{dataset}/contents").json()["build"]
-    assert (build["state"], build["done"], build["total"]) == ("failed", 0, 2)
+    assert (build["state"], build["done"], build["total"]) == ("behind", 0, 2)
 
 
 def test_only_the_beginning_of_a_long_text(owner, dataset, monkeypatch):
