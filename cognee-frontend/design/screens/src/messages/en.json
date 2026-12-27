@@ -267,7 +267,15 @@
     "ownsOthers": "and {count} more",
     "takesOver": "Who takes care of them",
     "takesOverNote": "This person may then see, change, delete and share all of them. {name} stays named as the owner.",
-    "ownsMore": "There is a new dataset, so nobody was removed yet. Please look at the list again."
+    "ownsMore": "There is a new dataset, so nobody was removed yet. Please look at the list again.",
+    "agents": {
+      "title": "Accounts of AI tools",
+      "note": "Members made these for their AI tools. Each works here as long as the person who made it works in this team. That person deletes its keys in “Connections”.",
+      "by": "Made by {email}",
+      "noKey": "No key",
+      "used": "Used {ago}",
+      "neverUsed": "Never used"
+    }
   },
   "members": {
     "title": "Add members to {team}",
@@ -2033,6 +2041,32 @@
       "gone": "It is not in the graph now. It may have gone with a new build.",
       "offline": "The server cannot be reached. Check your internet connection.",
       "unknown": "Something went wrong on the server. Try again."
+    },
+    "inDatasets": "in {count} datasets",
+    "path": {
+      "title": "The way between two",
+      "back": "Back",
+      "from": "Show the way to another one",
+      "ask": "To which one?",
+      "other": "Show the way to another one",
+      "others": "Other ways",
+      "nth": "Way {at}",
+      "long": "{count, plural, one {1 connection} other {# connections}} from one to the other.",
+      "none": "In this graph the two are not connected."
+    },
+    "several": {
+      "chosen": "{count, plural, one {1 dataset} other {# datasets}}",
+      "choose": "Datasets to show in the graph",
+      "close": "Close",
+      "cancel": "Cancel",
+      "show": "Show",
+      "noGraph": "It has no graph yet",
+      "shared": "Only what is in several datasets {count}",
+      "ring": "What has a ring is in several datasets.",
+      "pick": "Choose several…",
+      "again": "Choose again",
+      "gone": "One of the chosen datasets was deleted or is no longer shared with you. Choose again.",
+      "sameName": "Things with the same name are shown as one. They may be different things."
     }
   },
   "skills": {

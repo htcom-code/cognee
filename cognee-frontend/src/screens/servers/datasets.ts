@@ -91,18 +91,18 @@ export function documentsOf(datasetId: string, { find, after }: { find: string; 
 }
 
 /** A graph is outdated when the way it is made was changed after it was built. Only the stored methods know that. */
-export async function stateOf(datasetId: string, state: Exclude<Build["state"], "outdated">): Promise<Asked<Build["state"]>> {
+export async function stateOf(datasetIds: string[], state: Exclude<Build["state"], "outdated">): Promise<Asked<Build["state"]>> {
   if (state !== "ready") return { ok: true, body: state };
   const stored = await asked(() => fetchGraphModelsConfig(localInstance));
   if (!stored.ok) return stored;
-  return { ok: true, body: stored.body.outdatedDatasets?.includes(datasetId) ? "outdated" : state };
+  return { ok: true, body: stored.body.outdatedDatasets?.some((id) => datasetIds.includes(id)) ? "outdated" : state };
 }
 
 async function open(datasetId: string): Promise<WorkAnswer<Contents>> {
   const answer = await ask<ContentsBody>("GET", pathOf(datasetId, "/contents"));
   if (!answer.ok) return failed(answer);
   const { build, topics, topicLinks } = answer.body;
-  const state = await stateOf(datasetId, build.state as Exclude<Build["state"], "outdated">);
+  const state = await stateOf([datasetId], build.state as Exclude<Build["state"], "outdated">);
   if (!state.ok) return failed(state);
   return { ok: true, value: { ...toPage(answer.body), build: { ...build, state: state.body }, topics: topics.map(({ id, name }) => ({ id, name })), topicLinks } };
 }

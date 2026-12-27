@@ -28,7 +28,7 @@ const person = { kind: "person", is_owner: false, is_you: false, access: "write"
 
 it("tells the limits of AI tools and how much waits to who manages the team, and leaves them out for others", async () => {
   const body = { team: { id: "t1", name: "Harbor" }, may_manage: true, may_make_admins: true };
-  answer({ [`GET ${TEAM}/members`]: { ...body, waiting_requests: 2, mcp: { enabled: true, default_scope: "read" }, members: [{ ...person, id: "u1", name: "a", mcp_scope: null }, { ...person, id: "u2", name: "b", mcp_scope: "off" }] } });
+  answer({ [`GET ${TEAM}/members`]: { ...body, waiting_requests: 2, mcp: { enabled: true, default_scope: "read" }, members: [{ ...person, id: "u1", name: "a", mcp_scope: null }, { ...person, id: "u2", name: "b", mcp_scope: "off" }] }, [`GET ${TEAM}/agents`]: [] });
   expect(await teamServer.members("t1")).toMatchObject({ ok: true, value: { waitingRequests: 2, tools: { enabled: true, usual: "read" }, members: [{ toolLimit: null }, { toolLimit: "off" }] } });
 
   answer({ [`GET ${TEAM}/members`]: { ...body, may_manage: false, waiting_requests: null, mcp: null, members: [{ ...person, id: "u1", name: "a" }] } });

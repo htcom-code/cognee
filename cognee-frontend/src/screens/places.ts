@@ -12,9 +12,12 @@ export function datasetPlace([datasetId, named = "documents", documentId, ...mor
   return { datasetId: datasetId ?? null, tab, documentId: documentId ?? null };
 }
 
-/** What an address below /graph names: `<dataset>/<thing>`. Null when it names nothing. */
-export function graphPlace([datasetId, thingId, ...more]: string[]): { datasetId: string | null; thingId: string | null } | null {
-  return more.length > 0 ? null : { datasetId: datasetId ?? null, thingId: thingId ?? null };
+export interface GraphPlace { datasetId: string | null; thingId: string | null; toId: string | null }
+
+/** What an address below /graph names: `<dataset>/<thing>`, or `<dataset>/<thing>/to/<thing>` for the ways between two. Null when it names nothing. */
+export function graphPlace([datasetId, thingId, to, toId, ...more]: string[]): GraphPlace | null {
+  if (more.length > 0 || (to !== undefined && (to !== "to" || toId === undefined))) return null;
+  return { datasetId: datasetId ?? null, thingId: thingId ?? null, toId: toId ?? null };
 }
 
 /** What an address below /skills names: `<dataset>/<skill>`. Undefined when it names nothing, and null for the list. */

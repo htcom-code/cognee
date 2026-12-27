@@ -26,6 +26,8 @@ export interface OverviewBody {
   }[];
 }
 
+interface AgentBody { id: string; name: string; created_by: string; has_key: boolean; last_used_at: string | null }
+
 function toAnswer<Body, Value>(answer: Asked<Body>, toValue: (body: Body) => Value): TeamAnswer<Value> {
   return answer.ok
     ? { ok: true, value: toValue(answer.body) }
@@ -34,8 +36,13 @@ function toAnswer<Body, Value>(answer: Asked<Body>, toValue: (body: Body) => Val
 
 export const teamServer: TeamServer = {
   async members(teamId) {
-    return toAnswer(await ask<MembersBody>("GET", `/v1/permissions/tenants/${teamId}/members`), (body) => ({
+    const answer = await ask<MembersBody>("GET", `/v1/permissions/tenants/${teamId}/members`);
+    // Others are refused the accounts of AI tools.
+    const agents = answer.ok && answer.body.may_manage ? await ask<AgentBody[]>("GET", `/v1/permissions/tenants/${teamId}/agents`) : null;
+    if (agents && !agents.ok) return toAnswer<never, never>(agents, (body) => body);
+    return toAnswer(answer, (body) => ({
       team: body.team,
+      ...(agents && { agents: agents.body.map((one) => ({ id: one.id, name: one.name, createdBy: one.created_by, hasKey: one.has_key, lastUsedAt: one.last_used_at })) }),
       mayManage: body.may_manage,
       mayMakeAdmins: body.may_make_admins,
       ...(body.mcp && { tools: toTools(body.mcp) }),

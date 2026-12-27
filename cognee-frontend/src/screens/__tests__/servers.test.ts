@@ -146,6 +146,15 @@ it("tells somebody who waits which teams they asked, without asking for teams th
   expect(await startServer.askToJoin("t1")).toEqual({ ok: false, problem: "alreadyAsked" });
 });
 
+it("asks for the accounts of AI tools only for those who manage the team", async () => {
+  const members = (may_manage: boolean) => ({ team: { id: "t1", name: "Harbor" }, may_manage, may_make_admins: false, mcp: null, waiting_requests: null, members: [] });
+  answer({ [`GET ${TEAM}/members`]: members(true), [`GET ${TEAM}/agents`]: [{ id: "a1", name: "helper", created_by: "mina@example.com", has_key: false, last_used_at: null }] });
+  expect(await teamServer.members("t1")).toMatchObject({ ok: true, value: { agents: [{ id: "a1", name: "helper", createdBy: "mina@example.com", hasKey: false, lastUsedAt: null }] } });
+  answer({ [`GET ${TEAM}/members`]: members(false) });
+  const seen = await teamServer.members("t1");
+  expect(seen.ok && "agents" in seen.value).toBe(false);
+});
+
 it("puts the first page together, the newest dataset first", async () => {
   const dataset = { owner: "mina@example.com", is_yours: false, shared: null, document_count: 3 };
   answer({

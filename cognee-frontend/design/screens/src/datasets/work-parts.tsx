@@ -54,14 +54,14 @@ function Bar({ label, part }: { label: string; part: number }) {
 }
 
 const NAMED = 5;
-export function Trouble({ told, files = [], partly, mayDelete }: { told: Told; files?: string[]; /** Some may have been added all the same. */ partly?: boolean; mayDelete?: boolean }) {
+export function Trouble({ told, files = [], partly, rest, mayDelete }: { told: Told; files?: string[]; /** Some may have been added all the same. */ partly?: boolean; /** The others are told of beside it, so it is not said that nothing was added, nor to look. */ rest?: boolean; mayDelete?: boolean }) {
   const t = useTranslations("work.problems"), some = useTranslations("work.partly"), more = files.length - NAMED;
   return told && (
     <Notice tone="danger">
-      <span className="block">{partly && some.has(told as "tooBig") ? some(told as "tooBig", { kinds: FILE_KINDS.join(" ") }) : t(told, { most: MOST_FILES, kinds: FILE_KINDS.join(" ") })}</span>
+      <span className="block">{(partly || rest) && some.has(told as "tooBig") ? some(told as "tooBig", { kinds: FILE_KINDS.join(" ") }) : t(told, { most: MOST_FILES, kinds: FILE_KINDS.join(" ") })}</span>
       {files.length > 0 && <span className="block break-words font-semibold">{files.slice(0, NAMED).join(", ")}{more > 0 && ` ${t("moreFiles", { count: more })}`}</span>}
       {told === "changed" && <span className="block">{t(mayDelete ? "changedHint" : "changedHintOthers")}</span>}
-      {partly && <span className="block font-semibold">{some("look")}</span>}
+      {partly && !rest && <span className="block font-semibold">{some("look")}</span>}
     </Notice>
   );
 }
@@ -143,7 +143,7 @@ export function useAdding({ dataset, server, kept, onKept, onChanged, onPartly }
   );
   const status = (
     <>
-      <Trouble told={problem} files={refused} partly={partly && !kept} mayDelete={dataset.level === "editAndDelete"} />
+      <Trouble told={problem} files={refused} partly={partly} rest={!!kept} mayDelete={dataset.level === "editAndDelete"} />
       {kept && !busy && server.kept && <Kept kept={kept} mayAdd={mayEdit(dataset)} onSend={() => send((sent) => server.kept!.send(dataset.id, sent))} onDrop={() => void server.kept!.drop(dataset.id).then(onKept)} />}
       {busy && <div role="status" className="grid gap-1.5 rounded-card border border-line bg-sunken p-4 text-control"><p className="font-semibold">{t("sending", { percent: Math.round(sent * 100) })}</p><p className="text-muted">{t("sendingNote")}</p><Bar label={t("sendingLabel")} part={sent} /></div>}
     </>

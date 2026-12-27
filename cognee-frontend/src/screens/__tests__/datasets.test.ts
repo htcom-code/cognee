@@ -228,15 +228,31 @@ it("reads the graph of a dataset, a word in it, and one thing with a sign in its
     "GET /v1/datasets/d1/things?most=120": view, "GET /v1/datasets/d1/things?most=120&type=ship": 404,
     "GET /v1/datasets/d1/things/find?word=busan": [ready.topics[1]], "GET /v1/datasets/d1/things/a%2Fb?after=c": thing,
   });
-  expect(await graphServer.view("d1", { most: 120, type: null })).toMatchObject({ ok: true, value: { state: "building", links: [{ from: "a", to: "b" }] } });
-  expect(await graphServer.view("d1", { most: 120, type: "ship" })).toEqual({ ok: false, problem: "gone" });
-  expect(await graphServer.find("d1", "busan")).toEqual({ ok: true, value: [ready.topics[1]] });
-  expect(await graphServer.thing("d1", "a/b", "c")).toEqual({ ok: true, value: thing });
+  expect(await graphServer.view(["d1"], { most: 120, type: null, shared: false })).toMatchObject({ ok: true, value: { state: "building", links: [{ from: "a", to: "b" }] } });
+  expect(await graphServer.view(["d1"], { most: 120, type: "ship", shared: false })).toEqual({ ok: false, problem: "gone" });
+  expect(await graphServer.find(["d1"], "busan")).toEqual({ ok: true, value: [ready.topics[1]] });
+  expect(await graphServer.thing(["d1"], "a/b", "c")).toEqual({ ok: true, value: thing });
+});
+
+it("asks for several datasets as one graph, and for the ways between two things", async () => {
+  const both = ["d1", "d2"], view = { state: "ready", things: [], links: [] };
+  const step = { thing: ready.topics[0], label: null, outward: true };
+  answer({
+    "GET /v1/datasets/d1/things?most=120&shared=true&with=d2": view, [CONFIG]: stored({ outdatedDatasets: ["d2"] }),
+    "GET /v1/datasets/d1/things/a%2Fb/paths?to=c&with=d2": [[step]], "GET /v1/datasets/d1/things/find?word=x&with=d2": 403,
+    "GET /v1/datasets/d1/things/find?word=x": 403,
+  });
+  expect(await graphServer.view(both, { most: 120, type: null, shared: true })).toMatchObject({ ok: true, value: { state: "outdated" } });
+  expect(await graphServer.path(both, "a/b", "c")).toEqual({ ok: true, value: [[step]] });
+  expect(await graphServer.find(both, "x")).toEqual({ ok: false, problem: "gone" });
+  expect(await graphServer.find(["d1"], "x")).toEqual({ ok: false, problem: "notAllowed" });
 });
 
 it("reads the place from the address, and names nothing for others", () => {
   expect(datasetPlace([])).toEqual({ datasetId: null, tab: "documents", documentId: null });
   expect(datasetPlace(["d1", "documents", "f1"])).toEqual({ datasetId: "d1", tab: "documents", documentId: "f1" });
   expect([datasetPlace(["d1", "topics", "f1"]), datasetPlace(["d1", "nothing"]), graphPlace(["d1", "a", "b"])]).toEqual([null, null, null]);
-  expect(graphPlace(["d1", "a"])).toEqual({ datasetId: "d1", thingId: "a" });
+  expect(graphPlace(["d1", "a"])).toEqual({ datasetId: "d1", thingId: "a", toId: null });
+  expect(graphPlace(["d1~d2", "a", "to", "b"])).toEqual({ datasetId: "d1~d2", thingId: "a", toId: "b" });
+  expect([graphPlace(["d1", "a", "to"]), graphPlace(["d1", "a", "to", "b", "c"])]).toEqual([null, null]);
 });
