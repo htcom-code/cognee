@@ -46,7 +46,7 @@ export function SessionsPage({ server, openId, Layout = SessionsBeside }: Sessio
   const open = openId && <ConversationView key={openId} server={server} id={openId} onGone={() => { change(look); go("/sessions"); }} />;
   return (
     <div className="mx-auto grid max-w-6xl gap-5">
-      <header className={cn(openId && "max-lg:sr-only")}><h1 className="text-title">{t("title")}</h1><p className="mt-1 max-w-prose text-control text-muted">{t("note")}</p></header>
+      <header className={cn(openId && "max-lg:sr-only")}><h1 className="text-title">{t("title")}</h1><p className="mt-1 max-w-prose text-control text-muted">{t("note")} {t("whoSees")}</p></header>
       <Layout list={list} open={open || null} any={all.length > 0} />
     </div>
   );

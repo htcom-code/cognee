@@ -1,7 +1,8 @@
-import { Avatar, Button, cn, Dialog, Select } from "@cognee-ui/core";
+import { Button, cn, Dialog, Select } from "@cognee-ui/core";
 import { CloudDownload, Database, History, House, LogOut, Menu, MessagesSquare, Moon, Plug, ScrollText, Search, Settings, Sun, Users, Waypoints } from "lucide-react";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
+import { AccountMenu } from "./AccountMenu";
 import { useApp } from "./context";
 import { HelpMenu } from "./HelpMenu";
 import { LANGUAGES, type Help, type Language } from "./types";
@@ -53,9 +54,7 @@ export function AppShell({ children, HelpButton = HelpMenu, moreTeams = false }:
             {dark ? <Sun aria-hidden className="size-5" /> : <Moon aria-hidden className="size-5" />}
           </Button>
           {app.help && <HelpButton help={app.help} />}
-          <app.Link href="/settings" aria-label={t("yourAccount", { email: app.account.email })} className="grid size-11 place-items-center rounded-full">
-            <Avatar kind="person" name={app.account.email} />
-          </app.Link>
+          <AccountMenu />
         </header>
         <main id="content" tabIndex={-1} className="flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8">{children}</main>
       </div>

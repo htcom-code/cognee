@@ -62,7 +62,7 @@ export function TeamsPage({ server, onTeams }: { server: TeamsServer; onTeams: (
           </section>
           <section className="grid gap-3">
             <h2 className="text-heading">{t("create")}</h2>
-            {data.mayCreate ? <Create busy={busy === "create"} problem={failed("create")} onCreate={(name) => run("create", () => server.create(name), ({ teamId: id, all: value }) => { all(value); setMade(id); })} />
+            {data.mayCreate ? <Create names={data.teams.map(({ name }) => name)} busy={busy === "create"} problem={failed("create")} onCreate={(name) => run("create", () => server.create(name), ({ teamId: id, all: value }) => { all(value); setMade(id); })} />
               : <p className="rounded-card border border-line bg-surface px-4 py-3 text-control">{t("whoCreates")}</p>}
           </section>
         </>
@@ -71,14 +71,17 @@ export function TeamsPage({ server, onTeams }: { server: TeamsServer; onTeams: (
   );
 }
 
-function Create({ busy, problem, onCreate }: { busy: boolean; problem: StartProblem | null; /** Whether it was created. */ onCreate: (name: string) => Promise<boolean> }) {
+function Create({ names, busy, problem, onCreate }: { names: string[]; busy: boolean; problem: StartProblem | null; /** Whether it was created. */ onCreate: (name: string) => Promise<boolean> }) {
   const t = useTranslations("teams"), start = useTranslations("start");
   const [name, setName] = useState(""), id = useId();
+  // The server takes the same name twice, and nothing tells the two apart afterwards.
+  const same = !busy && names.find((one) => one.trim().toLowerCase() === name.trim().toLowerCase());
   return (
     <form className="grid gap-4 rounded-card border border-line bg-surface p-4" onSubmit={(event) => { event.preventDefault(); void onCreate(name.trim()).then((made) => { if (made) setName(""); }); }}>
       <p className="text-control text-muted">{t("createNote")}</p>
       <div className="grid gap-1.5"><label htmlFor={id} className="text-control font-semibold">{start("teamName")}</label><Input id={id} required maxLength={80} value={name} placeholder={start("teamNameExample")} onChange={(event) => setName(event.target.value)} /></div>
       <Problem state={{ problem }} />
+      {same && <Notice tone="warning">{t("sameName", { team: same })}</Notice>}
       <Button type="submit" variant="primary" busy={busy} disabled={!name.trim()} className="justify-self-start">{start("createTeam")}</Button>
     </form>
   );

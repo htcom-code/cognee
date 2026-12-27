@@ -55,7 +55,10 @@
     },
     "moreTeams": "Other teams…",
     "moreTeamsNote": "Join one or create one",
-    "firstTeam": "Join a team"
+    "firstTeam": "Join a team",
+    "account": "Your account",
+    "signedInAs": "Signed in as",
+    "profile": "Your profile"
   },
   "status": {
     "notFound": "This page does not exist",
@@ -454,7 +457,8 @@
     "orJoin": "Or join a team there is",
     "backToStart": "Back to the start",
     "withdraw": "Withdraw",
-    "withdrawNamed": "Withdraw the request to join {team}"
+    "withdrawNamed": "Withdraw the request to join {team}",
+    "teamOnly": "Datasets belong to teams."
   },
   "accounts": {
     "systemAccounts": "System accounts",
@@ -1710,7 +1714,9 @@
       "building": "The knowledge graph is being built. {done} of {total} documents are in it.",
       "failed": "The knowledge graph could not be finished. {done} of {total} documents are in it.",
       "outdated": "The way it is made was changed.",
-      "outdatedNote": "The graph was made the old way. It stays in use until you build it again."
+      "outdatedNote": "The graph was made the old way. It stays in use until you build it again.",
+      "behind": "{missing} of {total} documents are not in the graph yet.",
+      "behindNote": "What is in it already can be searched as before."
     },
     "answers": {
       "nothing": "This dataset cannot answer questions yet.",
@@ -1744,23 +1750,28 @@
       "prompt": "What the language model is told",
       "ontology": "Fixed terms and how they relate"
     },
-    "onlyEditors": "Only people who may edit can change this.",
     "problems": {
       "notAllowed": "You may not do this. Nothing was changed.",
       "nameTaken": "There is already a dataset with this name.",
       "offline": "The server cannot be reached. Check your internet connection.",
       "unknown": "Something went wrong on the server.",
       "gone": "It was deleted, or is no longer shared with you.",
-      "tooBig": "One of the files is larger than the server takes. Nothing was added.",
-      "tooMany": "You can add up to {most} at a time. Add them in parts.",
-      "wrongKind": "One of the files is of a kind that cannot be added. These can: {kinds}"
+      "tooBig": "Nothing was added, because some files are larger than the server takes.",
+      "tooMany": "Nothing was added, because you can add up to {most} at a time. Add them in parts.",
+      "wrongKind": "Nothing was added, because some files are of a kind that cannot be added. These can: {kinds}",
+      "moreFiles": "and {count} more",
+      "changed": "Nothing was added, because there is already a document with this name, and its content is different.",
+      "changedHint": "To replace it, delete that document from the list and add the new one.",
+      "changedHintOthers": "To replace it, somebody who may delete has to delete that document first."
     },
     "toMethods": "Make and change graph models, prompts and ontologies",
     "document": "Document",
     "shows": "What is shown",
     "showsAs": {
       "page": "Original",
-      "text": "What cognee read"
+      "text": "What cognee read",
+      "formatted": "Formatted",
+      "written": "As written"
     },
     "notReadYet": "This document has not been read yet. It is read when the knowledge graph is built.",
     "extracted": "This is the text cognee took out of the file. It does not look like the original, and has no pictures.",
@@ -1769,7 +1780,17 @@
     "things": "Found in this document",
     "noThings": "Nothing was found. The text of the document can still be searched.",
     "thingsLater": "Shown here once the document is in the graph.",
-    "moreThings": "And {count} more."
+    "moreThings": "And {count} more.",
+    "deleteDatasetNote": "Its documents, its knowledge graph and all shares are lost. This cannot be undone.",
+    "buildNow": "Build the graph",
+    "methodYours": "These are used when you build the graph. When somebody else builds it, theirs are used.",
+    "partly": {
+      "look": "Some files may have been added. Check the list.",
+      "tooBig": "Some files are larger than the server takes.",
+      "wrongKind": "Some files are of a kind that cannot be added. These can: {kinds}",
+      "changed": "There is already a document with this name, and its content is different.",
+      "notAllowed": "You may not do this."
+    }
   },
   "methods": {
     "title": "How graphs are made",
@@ -1938,18 +1959,21 @@
       "empty": "No documents yet",
       "building": "The graph is being built",
       "failed": "The graph could not be built",
-      "nothing": "There are documents, but nothing was found in them"
+      "nothing": "There are documents, but nothing was found in them",
+      "behind": "The graph has not been built yet"
     },
     "blankNote": {
       "empty": "The graph is made once this dataset has documents.",
       "building": "It shows up here once the first document is in. This page changes by itself.",
       "failed": "The dataset says why, and has the button to build it again.",
-      "nothing": "Their text can still be searched. What to look for can be set in the dataset, under “How it is made”."
+      "nothing": "The text of the documents can still be searched. Whoever may edit the dataset decides there what is looked for, under “How it is made”.",
+      "behind": "The documents are there. The button to build the graph is in the dataset."
     },
     "states": {
       "building": "The graph is being built. Some documents are not in it yet.",
       "failed": "The graph is not complete. Some documents are not in it.",
-      "outdated": "How the graph is made was changed. This one was made the way before."
+      "outdated": "How the graph is made was changed. This one was made the way before.",
+      "behind": "Some documents are not in the graph yet."
     },
     "problems": {
       "notAllowed": "You are not allowed to see this dataset.",
@@ -2205,7 +2229,8 @@
       "off": "This server keeps no conversations. Whoever runs it can turn that on.",
       "offline": "The server cannot be reached. Check your connection to the internet.",
       "unknown": "Something went wrong on the server."
-    }
+    },
+    "whoSees": "What was asked about a dataset can also be seen by everybody who can see that dataset."
   },
   "teamSettings": {
     "loading": "Loading…",
@@ -2305,6 +2330,17 @@
     "create": "Create a team",
     "createNote": "You will own it. You go on working in the team you are in now.",
     "made": "{team} was created.",
-    "whoCreates": "New teams are created by administrators of the server and by those who manage a team. If you need one, ask the owner of your team."
+    "whoCreates": "New teams are created by administrators of the server and by those who manage a team. If you need one, ask the owner of your team.",
+    "sameName": "You are already in a team called “{team}”. Two teams with the same name are hard to tell apart."
+  },
+  "markdown": {
+    "newTab": "(opens in a new tab)",
+    "image": "Image: {about}",
+    "done": "Done",
+    "open": "Not done",
+    "table": "Table",
+    "front": "About this document",
+    "footnotes": "Footnotes",
+    "back": "Back to the text"
   }
 }

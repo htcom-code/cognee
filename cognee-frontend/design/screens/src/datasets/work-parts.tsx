@@ -33,16 +33,19 @@ export function useContents(server: DatasetWorkServer, id: string) {
 }
 
 function useWork() {
-  const [busy, setBusy] = useState(false), [problem, setProblem] = useState<Told>(null);
-  async function run<Value>(ask: () => Promise<WorkAnswer<Value>>, done: (value: Value) => void) {
+  const [busy, setBusy] = useState(false), [told, setTold] = useState<{ problem: Told; files: string[]; partly: boolean }>({ problem: null, files: [], partly: false });
+  const setProblem = (problem: Told, files: string[] = [], partly = false) => setTold({ problem, files, partly });
+  async function run<Value>(ask: () => Promise<WorkAnswer<Value>>, done: (value: Value) => void, onPartly?: () => void) {
     if (busy) return;
     setBusy(true);
     setProblem(null);
     const answer = await ask();
     setBusy(false);
-    if (answer.ok) done(answer.value); else setProblem(answer.problem);
+    if (answer.ok) return done(answer.value);
+    setProblem(answer.problem, answer.files, answer.partly);
+    if (answer.partly) onPartly?.();
   }
-  return { busy, problem, setProblem, run };
+  return { busy, ...told, setProblem, run };
 }
 
 function Bar({ label, part }: { label: string; part: number }) {
@@ -50,9 +53,17 @@ function Bar({ label, part }: { label: string; part: number }) {
   return <span role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className="mt-2 block h-2 overflow-hidden rounded-badge bg-line"><span className="block h-full bg-primary" style={{ width: `${percent}%` }} /></span>;
 }
 
-export function Trouble({ told }: { told: Told }) {
-  const t = useTranslations("work.problems");
-  return told && <Notice tone="danger">{t(told, { most: MOST_FILES, kinds: FILE_KINDS.join(" ") })}</Notice>;
+const NAMED = 5;
+export function Trouble({ told, files = [], partly, mayDelete }: { told: Told; files?: string[]; /** Some may have been added all the same. */ partly?: boolean; mayDelete?: boolean }) {
+  const t = useTranslations("work.problems"), some = useTranslations("work.partly"), more = files.length - NAMED;
+  return told && (
+    <Notice tone="danger">
+      <span className="block">{partly && some.has(told as "tooBig") ? some(told as "tooBig", { kinds: FILE_KINDS.join(" ") }) : t(told, { most: MOST_FILES, kinds: FILE_KINDS.join(" ") })}</span>
+      {files.length > 0 && <span className="block break-words font-semibold">{files.slice(0, NAMED).join(", ")}{more > 0 && ` ${t("moreFiles", { count: more })}`}</span>}
+      {told === "changed" && <span className="block">{t(mayDelete ? "changedHint" : "changedHintOthers")}</span>}
+      {partly && <span className="block font-semibold">{some("look")}</span>}
+    </Notice>
+  );
 }
 
 /** What the graph is doing, and what a search can answer meanwhile. Says nothing when all is well. */
@@ -60,13 +71,13 @@ export function BuildLine({ dataset, server, contents, onChanged }: WorkProps) {
   const t = useTranslations("work"), { busy, problem, run } = useWork();
   const { state, done, total, answers, reason }: Build = contents.build;
   if (state === "empty" || state === "ready") return null;
-  const again = mayEdit(dataset) && state !== "building" && <Button busy={busy} onClick={() => void run(() => server.rebuild(dataset.id), onChanged)}>{t(state === "failed" ? "buildAgain" : "rebuild")}</Button>;
+  const again = mayEdit(dataset) && state !== "building" && <Button busy={busy} onClick={() => void run(() => server.rebuild(dataset.id), onChanged)}>{t(state === "failed" ? "buildAgain" : state === "behind" ? "buildNow" : "rebuild")}</Button>;
   return (
     <div className="grid gap-3">
-      <Notice tone={state === "failed" ? "danger" : state === "outdated" ? "warning" : "info"} action={again}>
-        <span className="block font-semibold">{t(`build.${state}`, { done, total })}</span>
+      <Notice tone={state === "failed" ? "danger" : state === "outdated" || state === "behind" ? "warning" : "info"} action={again}>
+        <span className="block font-semibold">{t(`build.${state}`, { done, total, missing: total - done })}</span>
         {reason && <span className="block break-words">{reason}</span>}
-        <span className="block">{state === "outdated" ? t("build.outdatedNote") : t(`answers.${answers}`)}</span>
+        <span className="block">{state === "outdated" ? t("build.outdatedNote") : state === "behind" && answers !== "nothing" ? t("build.behindNote") : t(`answers.${answers}`)}</span>
         {state === "building" && <Bar label={t("progress")} part={total ? done / total : 0} />}
       </Notice>
       <Trouble told={problem} />
@@ -75,16 +86,17 @@ export function BuildLine({ dataset, server, contents, onChanged }: WorkProps) {
 }
 
 /** Files by dropping or choosing, or a text. Counts and kinds are checked before anything is sent. */
-export function useAdding({ dataset, server, onChanged }: Omit<WorkProps, "contents">) {
-  const t = useTranslations("work"), { busy, problem, setProblem, run } = useWork();
+export function useAdding({ dataset, server, onChanged, onPartly }: Omit<WorkProps, "contents"> & { /** Some may have been added: what is in it has to be read again. */ onPartly: () => void }) {
+  const t = useTranslations("work"), { busy, problem, files: refused, partly, setProblem, run } = useWork();
   const [sent, setSent] = useState(0), [writing, setWriting] = useState(false), [over, setOver] = useState(false);
   const field = useRef<HTMLInputElement>(null);
   function add(files: File[]) {
     if (files.length === 0 || busy) return;
     if (files.length > MOST_FILES) return setProblem("tooMany");
-    if (files.some(({ name }) => !FILE_KINDS.some((kind) => name.toLowerCase().endsWith(kind)))) return setProblem("wrongKind");
+    const wrong = files.map(({ name }) => name).filter((name) => !FILE_KINDS.some((kind) => name.toLowerCase().endsWith(kind)));
+    if (wrong.length > 0) return setProblem("wrongKind", wrong);
     setSent(0);
-    void run(() => server.addFiles(dataset.id, files, setSent), onChanged);
+    void run(() => server.addFiles(dataset.id, files, setSent), onChanged, onPartly);
   }
   const drop = !mayEdit(dataset) ? {} : {
     onDragOver: (event: DragEvent) => { event.preventDefault(); setOver(true); },
@@ -100,21 +112,21 @@ export function useAdding({ dataset, server, onChanged }: Omit<WorkProps, "conte
   );
   const status = (
     <>
-      <Trouble told={problem} />
+      <Trouble told={problem} files={refused} partly={partly} mayDelete={dataset.level === "editAndDelete"} />
       {busy && <div role="status" className="grid gap-1.5 rounded-card border border-line bg-sunken p-4 text-control"><p className="font-semibold">{t("sending", { percent: Math.round(sent * 100) })}</p><p className="text-muted">{t("sendingNote")}</p><Bar label={t("sendingLabel")} part={sent} /></div>}
     </>
   );
-  const dialog = writing && <TextDialog onClose={() => setWriting(false)} add={(name, text) => server.addText(dataset.id, name, text)} onAdded={(contents) => { setWriting(false); onChanged(contents); }} />;
+  const dialog = writing && <TextDialog mayDelete={dataset.level === "editAndDelete"} onClose={() => setWriting(false)} add={(name, text) => server.addText(dataset.id, name, text)} onAdded={(contents) => { setWriting(false); onChanged(contents); }} />;
   return { buttons, status, dialog, drop, over };
 }
 
-function TextDialog({ add, onAdded, onClose }: { add: (name: string, text: string) => Promise<WorkAnswer<Contents>>; onAdded: (contents: Contents) => void; onClose: () => void }) {
-  const t = useTranslations("work"), id = useId(), { busy, problem, run } = useWork();
+function TextDialog({ mayDelete, add, onAdded, onClose }: { mayDelete: boolean; add: (name: string, text: string) => Promise<WorkAnswer<Contents>>; onAdded: (contents: Contents) => void; onClose: () => void }) {
+  const t = useTranslations("work"), id = useId(), { busy, problem, files, run } = useWork();
   const [name, setName] = useState(""), [text, setText] = useState("");
   return (
     <Dialog title={t("addText")} closeLabel={t("close")} onClose={onClose} footer={<><Button onClick={onClose}>{t("cancel")}</Button><Button variant="primary" busy={busy} disabled={!name.trim() || !text.trim()} onClick={() => void run(() => add(name.trim(), text), onAdded)}>{t("add")}</Button></>}>
       <div className="grid gap-4">
-        <Trouble told={problem} />
+        <Trouble told={problem} files={files} mayDelete={mayDelete} />
         <div className="grid gap-1.5"><label htmlFor={`${id}n`} className="text-control font-semibold">{t("textName")}</label><Input id={`${id}n`} value={name} maxLength={120} onChange={(event) => setName(event.target.value)} /></div>
         <div className="grid gap-1.5"><label htmlFor={`${id}t`} className="text-control font-semibold">{t("text")}</label><Textarea id={`${id}t`} rows={8} value={text} onChange={(event) => setText(event.target.value)} /></div>
       </div>
@@ -145,6 +157,8 @@ export function Documents({ columns, buttons, over, ...work }: WorkProps & { col
   const [deleting, setDeleting] = useState<StoredDocument | null>(null);
   const asked = useRef(0);
   const { documents, hasMore } = found ?? contents;
+  // The column is there for all lines or for none, so that the others stay below each other.
+  const marked = documents.some(({ ready }) => !ready);
   const { total, state } = contents.build, Title = columns ? "h2" : "h3";
   useEffect(() => setFound(null), [contents]);
   async function look(word: string) {
@@ -175,7 +189,7 @@ export function Documents({ columns, buttons, over, ...work }: WorkProps & { col
                       <span className={cn("block break-words text-control font-medium", columns && "lg:flex-1")}>{one.name}</span>
                       <span className={cn("block text-caption text-muted", columns && "lg:w-56 lg:shrink-0")}>{[one.kind !== "file" && t(`kinds.${one.kind}`), one.bytes !== null && size(one.bytes), ago(one.addedAt)].filter(Boolean).join(" · ")}</span>
                     </span>
-                    {!one.ready && <span className="shrink-0"><Badge tone={state === "building" ? "warning" : "danger"}>{t(state === "building" ? "waits" : "notIn")}</Badge></span>}
+                    {marked && (columns || !one.ready) && <span className={cn("shrink-0", columns && "lg:w-32 lg:text-right")}>{!one.ready && <Badge tone={state === "failed" ? "danger" : "warning"}>{t(state === "building" ? "waits" : "notIn")}</Badge>}</span>}
                   </Link>
                   {mayEdit(dataset) && dataset.level === "editAndDelete" && <Button variant="ghost" size="icon" aria-label={t("deleteNamed", { name: one.name })} onClick={() => setDeleting(one)}><Trash2 aria-hidden className="size-4" /></Button>}
                 </li>
@@ -195,12 +209,12 @@ export function Topics({ contents, alone }: { contents: Contents; alone?: boolea
   if (build.total === 0) return null;
   return (
     <section aria-label={t("topics")}><Title className="text-heading">{t("topics")}</Title>
-      {topics.length > 1 ? <TopicMap topics={topics} topicLinks={topicLinks} label={t("topics")} /> : <p className="mt-1 text-control text-muted">{t(build.state === "building" ? "topicsLater" : "noTopics")}</p>}
+      {topics.length > 1 ? <TopicMap topics={topics} topicLinks={topicLinks} label={t("topics")} /> : <p className="mt-1 text-control text-muted">{t(build.state === "building" || (build.state === "behind" && build.done === 0) ? "topicsLater" : "noTopics")}</p>}
     </section>
   );
 }
 
-/** What guides the making of the graph, and the end of the dataset. */
+/** What guides the making of the graph. Each person has their own, so it is for those who may build: to a reader it would tell nothing true. */
 export function MethodForm({ dataset, server, onChanged }: Omit<WorkProps, "contents">) {
   const { answer, retry } = useAnswer(() => server.methods(dataset.id), `methods ${dataset.id}`), t = useTranslations("work");
   if (!answer) return <Loading>{t("loading")}</Loading>;
@@ -217,13 +231,14 @@ function Choices({ saved, dataset, server, onChanged }: { saved: GraphMethods } 
   return (
     <div className="grid gap-4">
       <p className="max-w-prose text-control text-muted">{t("methodNote")}</p>
+      {!dataset.owner.isYou && <p className="max-w-prose text-control">{t("methodYours")}</p>}
       <Trouble told={problem} />
       {METHODS.map((one) => (
         <div key={one} className="flex flex-wrap items-center gap-x-6 gap-y-2"><div className="min-w-0 flex-1 basis-60"><p className="text-control font-semibold">{t(`methods.${one}`)}</p><p className="text-caption text-muted">{t(`methodNotes.${one}`)}</p></div>
-          <Select aria-label={t(`methods.${one}`)} disabled={!mayEdit(dataset) || busy} value={chosen[one] ?? "-"} onChange={(value) => setChosen({ ...chosen, [one]: value === "-" ? null : value })} options={[{ value: "-", label: t("byItself") }, ...saved[one].choices.map(({ id, name }) => ({ value: id, label: name }))]} /></div>
+          <Select aria-label={t(`methods.${one}`)} disabled={busy} value={chosen[one] ?? "-"} onChange={(value) => setChosen({ ...chosen, [one]: value === "-" ? null : value })} options={[{ value: "-", label: t("byItself") }, ...saved[one].choices.map(({ id, name }) => ({ value: id, label: name }))]} /></div>
       ))}
-      {mayEdit(dataset) && <Link href="/settings/methods" className="inline-flex min-h-11 items-center justify-self-start text-control font-semibold underline underline-offset-4">{t("toMethods")}</Link>}
-      {mayEdit(dataset) ? <Button className="justify-self-start" variant="primary" busy={busy} disabled={same} onClick={() => void run(() => server.setMethods(dataset.id, chosen), (contents) => { setKept(chosen); onChanged(contents); })}>{t("save")}</Button> : <p className="text-control text-muted">{t("onlyEditors")}</p>}
+      <Link href="/settings/methods" className="inline-flex min-h-11 items-center justify-self-start text-control font-semibold underline underline-offset-4">{t("toMethods")}</Link>
+      <Button className="justify-self-start" variant="primary" busy={busy} disabled={same} onClick={() => void run(() => server.setMethods(dataset.id, chosen), (contents) => { setKept(chosen); onChanged(contents); })}>{t("save")}</Button>
     </div>
   );
 }
@@ -232,9 +247,10 @@ export function DeleteDataset({ dataset, server, onGone }: { dataset: Dataset; s
   const t = useTranslations("work"), [asks, setAsks] = useState(false);
   if (dataset.level !== "editAndDelete") return null;
   return (
-    <>
-      <Button className="justify-self-start" onClick={() => setAsks(true)}>{t("deleteDataset")}…</Button>
+    <section aria-label={t("deleteDataset")} className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line-strong pt-6">
+      <div className="min-w-0 flex-1 basis-60"><p className="text-control font-semibold">{t("deleteDataset")}</p><p className="text-caption text-muted">{t("deleteDatasetNote")}</p></div>
+      <Button className="border-danger text-danger" onClick={() => setAsks(true)}>{t("deleteDataset")}…</Button>
       {asks && <DeleteDialog title={t("deleteQuestion", { name: dataset.name })} go={() => server.remove(dataset.id)} onGone={onGone} onClose={() => setAsks(false)}><ul className="grid list-disc gap-1.5 pl-5 text-body"><li>{t("deleteAll", { count: dataset.documentCount })}</li><li>{t("deleteShares")}</li><li>{t("deleteForGood")}</li></ul></DeleteDialog>}
-    </>
+    </section>
   );
 }

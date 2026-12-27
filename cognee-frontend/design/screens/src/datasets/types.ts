@@ -7,13 +7,10 @@ export interface Dataset {
   /** What the signed-in person may do with it. */
   level: DatasetLevel;
   mayShare: boolean;
-  /**
-   * With whom it is shared, or null when the signed-in person may not know it.
-   * @pending The list of datasets does not say it; it would take one call for each dataset.
-   */
+  /** With whom it is shared, or null when the signed-in person may not know it. */
   shared: { team: TeamLevel | null; others: number } | null;
-  /** @pending The list of datasets has no number of documents. */
   documentCount: number;
+  /** When its newest document came, or when it was made. Sharing does not change it. */
   updatedAt: string;
 }
 
@@ -21,7 +18,7 @@ export type DatasetsProblem = "notAllowed" | "nameTaken" | "offline" | "unknown"
 export type DatasetsAnswer<Value> = { ok: true; value: Value } | { ok: false; problem: DatasetsProblem };
 
 export interface DatasetsServer {
-  /** @pending `mayCreate` and the team: whether the person may create a dataset where they work now. */
+  /** `mayCreate`: whether the person may create a dataset where they work now. */
   list(): Promise<DatasetsAnswer<{ datasets: Dataset[]; mayCreate: boolean }>>;
   /** Answers with the dataset as it was saved, its name included. */
   /** The name has no spaces and dots any more, see `datasetName`. */

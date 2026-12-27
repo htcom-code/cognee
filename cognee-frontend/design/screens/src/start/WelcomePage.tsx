@@ -26,7 +26,7 @@ export function WelcomePage({ server }: WaitingProps) {
             standing.state === "rejected" ? { id: "ok", title: t("rejectedTitle"), is: "now", body: <AskAgain state={state} standing={standing} /> }
               : { id: "ok", title: approved ? t("steps.approved") : t("waitingTitle"), is: approved ? "done" : "now", note: approved ? undefined : `${t("waitingNote")} ${t("askedAt", { time: ago(standing.askedAt) })}` },
             team ? { id: "team", title: t("readyTitle", { team: team.name }), is: "done" }
-              : { id: "team", title: t(leads ? "firstTeamTitle" : approved ? "noTeamTitle" : "steps.team"), note: t(leads ? "firstTeamNote" : approved ? "noTeamNote" : "steps.teamNote"), is: approved ? "now" : "next", body: standing.state === "rejected" ? undefined : leads ? <FirstTeam state={state} standing={standing} /> : <JoinTeams state={state} standing={standing} /> },
+              : { id: "team", title: t(leads ? "firstTeamTitle" : approved ? "noTeamTitle" : "steps.team"), note: t(leads ? "firstTeamNote" : standing.openTeams.length === 0 ? "teamOnly" : approved ? "noTeamNote" : "steps.teamNote"), is: approved ? "now" : "next", body: standing.state === "rejected" ? undefined : leads ? <FirstTeam state={state} standing={standing} /> : <JoinTeams state={state} standing={standing} /> },
             { id: "data", title: t("steps.dataset"), note: t("steps.datasetNote"), is: team ? "now" : "next", body: team && <Link href="/home" className={linkButton(true)}>{t("begin")}</Link> },
           ]} />
         </div>

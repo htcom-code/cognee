@@ -1,11 +1,15 @@
 import localFetch from "@/modules/instances/localFetch";
 import { HttpError, isApiErrorBody } from "@/services/http/errors";
 
-/** `code` is the server's name for the reason, where one status has more than one. */
-export type Asked<Body> = { ok: true; body: Body } | { ok: false; status: number | null; code?: string };
+/** `code` is the server's name for the reason, where one status has more than one. `files` are the uploads it refused. */
+export type Asked<Body> = { ok: true; body: Body } | { ok: false; status: number | null; code?: string; files?: string[] };
 
-function codeOf({ body }: HttpError): string | undefined {
-  return isApiErrorBody(body) && typeof body.code === "string" ? body.code : undefined;
+function reasonOf({ body }: HttpError): { code?: string; files?: string[] } {
+  if (!isApiErrorBody(body)) return {};
+  return {
+    ...(typeof body.code === "string" && { code: body.code }),
+    ...(Array.isArray(body.files) && { files: body.files.map(String) }),
+  };
 }
 
 /** A failure of a request is an answer too: its status, or null when nothing came back. */
@@ -13,7 +17,7 @@ export async function asked<Body>(request: () => Promise<Body>): Promise<Asked<B
   try {
     return { ok: true, body: await request() };
   } catch (error) {
-    return error instanceof HttpError ? { ok: false, status: error.status, code: codeOf(error) } : { ok: false, status: null };
+    return error instanceof HttpError ? { ok: false, status: error.status, ...reasonOf(error) } : { ok: false, status: null };
   }
 }
 

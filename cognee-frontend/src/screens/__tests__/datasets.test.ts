@@ -7,12 +7,13 @@ import { graphServer } from "../servers/graph";
 jest.mock("@/modules/instances/localFetch");
 const fetchMock = localFetch as jest.MockedFunction<typeof localFetch>;
 
-/** Answer the requests by "METHOD path". A number is a status that fails. */
+/** Answer the requests by "METHOD path". A number is a status that fails, an error is thrown. */
 function answer(answers: Record<string, unknown>) {
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (path, { method = "GET" } = {}) => {
     const found = answers[`${method} ${String(path)}`];
     if (found === undefined) throw new Error(`not expected: ${method} ${String(path)}`);
+    if (found instanceof Error) throw found;
     if (typeof found === "number") throw new HttpError(found, "", "");
     return { ok: true, status: 200, json: async () => found } as Response;
   });
@@ -70,10 +71,26 @@ it("sends files in batches, tells how much arrived, and then builds with the met
   expect(JSON.parse(String(bodyOf("POST /v1/cognify")))).toMatchObject({ datasetIds: ["d1"], runInBackground: true, customPrompt: "Find ships." });
 });
 
-it("builds nothing when a file was refused", async () => {
-  answer({ "POST /v1/add": 415 });
-  expect(await datasetWorkServer.addFiles("d1", [new File(["a"], "a.txt")], () => {})).toEqual({ ok: false, problem: "wrongKind" });
+const oneFile = [new File(["a"], "a.txt")];
+const refused = (status: number, files: string[]) => new HttpError(status, "", "", { files });
+
+it.each([
+  ["names the files of a kind nobody reads", refused(415, ["a.exe"]), { problem: "wrongKind", files: ["a.exe"] }],
+  ["names the files that are there with other contents", refused(409, ["a.txt"]), { problem: "changed", files: ["a.txt"] }],
+  ["says that a part may be in when a file turned out to be broken", 415, { problem: "wrongKind", partly: true }],
+  ["says that a part may be in when the connection broke", new TypeError("Failed to fetch"), { problem: "offline", partly: true }],
+  ["says that nothing is in when it is too big", 413, { problem: "tooBig" }],
+])("builds nothing after a refusal and %s", async (_, answered, expected) => {
+  answer({ "POST /v1/add": answered });
+  expect(await datasetWorkServer.addFiles("d1", oneFile, () => {})).toEqual({ ok: false, ...expected });
   expect(calls()).toEqual(["POST /v1/add"]);
+});
+
+it("says that a part is in when a later request is refused", async () => {
+  fetchMock.mockReset();
+  fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => ({}) } as Response).mockRejectedValueOnce(refused(415, ["10.exe"]));
+  const files = Array.from({ length: 11 }, (_, index) => new File(["a"], `${index}.txt`));
+  expect(await datasetWorkServer.addFiles("d1", files, () => {})).toEqual({ ok: false, problem: "wrongKind", files: ["10.exe"], partly: true });
 });
 
 it("adds a text under its name, also one with a comma", async () => {

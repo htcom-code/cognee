@@ -52,12 +52,12 @@ function Opened({ server, datasetId, thingId, Layout }: { server: GraphServer; d
   if (!view) return <Loading>{t("loading")}</Loading>;
   const toDataset = <Link href={`/datasets/${datasetId}`} className={linkButton(false)}>{t("toDataset")}</Link>;
   if (view.thingCount === 0) {
-    const why = view.documentCount === 0 ? "empty" : view.state === "building" ? "building" : view.state === "failed" ? "failed" : "nothing";
+    const why = view.documentCount === 0 ? "empty" : view.state === "building" ? "building" : view.state === "failed" ? "failed" : view.state === "behind" ? "behind" : "nothing";
     return <Blank title={t(`blank.${why}`)} note={t(`blankNote.${why}`)}>{toDataset}</Blank>;
   }
   return (
     <>
-      {(view.state === "building" || view.state === "failed" || view.state === "outdated") && <Notice tone={view.state === "building" ? "info" : "warning"} action={toDataset}>{t(`states.${view.state}`)}</Notice>}
+      {(view.state === "building" || view.state === "failed" || view.state === "outdated" || view.state === "behind") && <Notice tone={view.state === "building" ? "info" : "warning"} action={toDataset}>{t(`states.${view.state}`)}</Notice>}
       <p className="text-control text-muted">{t("counts", { things: view.thingCount, links: view.linkCount })}</p>
       <Layout datasetId={datasetId} server={server} view={view} types={colours} type={type} onType={setType} open={thingId} onOpen={(id) => go(id ? `/graph/${datasetId}/${encodeURIComponent(id)}` : `/graph/${datasetId}`)} />
       {view.things.length === 0 && <Button onClick={() => setType(null)}>{t("allTypes")}</Button>}

@@ -32,6 +32,8 @@
   --ui-font-sans: "SUIT Variable", system-ui, sans-serif;
   --ui-font-heading: var(--ui-font-sans);
   --ui-font-mono: var(--ui-font-sans);
+  /* Code in a document, where the signs have to stand below each other. */
+  --ui-font-code: ui-monospace, monospace;
   --ui-weight-heading: 750;
   --ui-radius-control: 10px;
   --ui-radius-card: 14px;

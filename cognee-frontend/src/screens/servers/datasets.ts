@@ -22,6 +22,15 @@ const PROBLEMS = { 401: "notAllowed", 403: "notAllowed", 404: "gone", 413: "tooB
 type Failed = Extract<Asked<never>, { ok: false }>;
 const failed = ({ status }: Failed) => ({ ok: false, problem: problemOf(status, PROBLEMS) }) as const;
 
+/** The server looks at the names and kinds of a request before it stores any of it. What it finds later can leave a part. */
+function notAdded({ status, files }: Failed, before: boolean): Extract<WorkAnswer<never>, { ok: false }> {
+  const refusedWhole = files !== undefined || [401, 403, 404, 409, 413].includes(status ?? 0);
+  return {
+    ok: false, problem: problemOf(status, { ...PROBLEMS, 409: "changed" }),
+    ...(files && { files }), ...((before || !refusedWhole) && { partly: true }),
+  };
+}
+
 /** What somebody may do. More than reading is told by the strongest permission, as sharing is not a level. */
 function strongest(permissions: readonly string[]): DatasetLevel {
   if (permissions.includes("delete")) return "editAndDelete";
@@ -116,7 +125,7 @@ export const datasetWorkServer: DatasetWorkServer = {
     let arrived = 0;
     for (const { files: some, bytes } of batchFiles(files)) {
       const answer = await ask("POST", "/v1/add", formOf(datasetId, some.map((file) => ["data", file])));
-      if (!answer.ok) return failed(answer);
+      if (!answer.ok) return notAdded(answer, arrived > 0);
       arrived += bytes;
       sent(all ? arrived / all : 1);
     }
@@ -124,7 +133,7 @@ export const datasetWorkServer: DatasetWorkServer = {
   },
   async addText(datasetId, name, text) {
     const answer = await ask("POST", "/v1/add", formOf(datasetId, [["raw_data", text], ["labels", JSON.stringify([name])]]));
-    return answer.ok ? build(datasetId) : failed(answer);
+    return answer.ok ? build(datasetId) : notAdded(answer, false);
   },
   async read(datasetId, documentId) {
     const path = pathOf(datasetId, `/documents/${documentId}`);

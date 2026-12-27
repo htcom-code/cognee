@@ -3,6 +3,7 @@ import { ArrowLeft, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { useAnswer, useApp } from "../shell/context";
+import { Markdown } from "../shell/Markdown";
 import { useAgo, useFresh } from "../shell/time";
 import { StateBadge } from "./SessionsPage";
 import type { ConversationDetails, ConversationProblem, ConversationServer, Entry, Step, Turn } from "./types";
@@ -63,7 +64,7 @@ function Said({ turn }: { turn: Turn }) {
     <div className="grid gap-2">
       <p className="text-caption text-muted">{t(turn.kind)} · {format.dateTime(new Date(turn.at), { dateStyle: "short", timeStyle: "short" })}</p>
       {turn.question && <p className="w-fit max-w-prose whitespace-pre-wrap break-words rounded-card bg-selected px-4 py-3 text-body text-on-selected">{turn.question}</p>}
-      {turn.answer ? <p className="max-w-prose whitespace-pre-wrap break-words rounded-card border border-line bg-surface px-4 py-3 text-body">{turn.answer}</p> : turn.kind === "asked" && <p className="text-control text-muted">{t("noAnswer")}</p>}
+      {turn.answer ? <Markdown text={turn.answer} under={2} breaks className="rounded-card border border-line bg-surface px-4 py-3" /> : turn.kind === "asked" && <p className="text-control text-muted">{t("noAnswer")}</p>}
       {(turn.score !== null || turn.feedback) && <p className="flex flex-wrap items-center gap-2 text-control text-muted">{turn.score !== null && <Badge>{t("score", { score: turn.score })}</Badge>}<span className="min-w-0 break-words">{turn.feedback}</span></p>}
     </div>
   );

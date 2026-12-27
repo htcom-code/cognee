@@ -7,7 +7,7 @@ import { useAgo } from "../shell/time";
 import { DATASET_TABS, DatasetHead, type DatasetsLayoutProps, type DatasetTab } from "./DatasetsPage";
 import type { Dataset } from "./types";
 import type { DatasetWorkServer } from "./work";
-import { BuildLine, DeleteDataset, Documents, MethodForm, SharedWith, Topics, useAdding, useContents } from "./work-parts";
+import { BuildLine, DeleteDataset, Documents, mayEdit, MethodForm, SharedWith, Topics, useAdding, useContents } from "./work-parts";
 
 /** The list has the whole width, and an open dataset is a page of its own with tabs. */
 export function FullPage({ datasets, datasetId, tab, work, onCreate, reader, onShare, onChanged, onGone }: DatasetsLayoutProps) {
@@ -38,7 +38,7 @@ function List({ datasets, onShare }: Pick<DatasetsLayoutProps, "datasets" | "onS
             <Link href={`/datasets/${one.id}`} className="min-w-0 flex-1 rounded-control px-4 py-3 lg:flex lg:items-center lg:gap-4">
               <span className="min-w-0 flex-1"><span className="block break-words text-body font-semibold">{one.name}</span><span className="mt-0.5 block break-words text-caption text-muted">{one.owner.isYou ? t("ownerYou") : t("owner", { email: one.owner.email })}</span></span>
               <span className="mt-1.5 flex flex-wrap gap-1.5 lg:mt-0 lg:w-44"><SharedWith dataset={one} />{!one.owner.isYou && <Badge>{t("yourLevel", { level: t(`levels.${one.level}`) })}</Badge>}</span>
-              <span className="mt-1.5 block text-caption text-muted lg:mt-0 lg:w-40">{t("documentCount", { count: one.documentCount })} · {ago(one.updatedAt)}</span>
+              <span className="mt-1.5 block text-caption text-muted lg:mt-0 lg:w-56">{t("documentCount", { count: one.documentCount })} · {ago(one.updatedAt)}</span>
             </Link>
             <span className="w-11 shrink-0">{one.mayShare && <Button variant="ghost" size="icon" aria-label={t("shareNamed", { name: one.name })} onClick={() => onShare(one)}><UserPlus aria-hidden className="size-5" /></Button>}</span>
           </li>
@@ -49,16 +49,17 @@ function List({ datasets, onShare }: Pick<DatasetsLayoutProps, "datasets" | "onS
   );
 }
 
-function Opened({ dataset, work, tab, onShare, onChanged, onGone }: { dataset: Dataset; work: DatasetWorkServer; tab: DatasetTab; onShare: () => void; onChanged: () => void; onGone: () => void }) {
+function Opened({ dataset, work, tab: asked, onShare, onChanged, onGone }: { dataset: Dataset; work: DatasetWorkServer; tab: DatasetTab; onShare: () => void; onChanged: () => void; onGone: () => void }) {
   const t = useTranslations("work"), { Link } = useApp(), open = useContents(work, dataset.id);
+  const tabs = DATASET_TABS.filter((one) => one !== "method" || mayEdit(dataset)), tab = tabs.includes(asked) ? asked : "documents";
   const changed = (value: Parameters<typeof open.changed>[0]) => { open.changed(value); onChanged(); };
-  const adding = useAdding({ dataset, server: work, onChanged: changed });
+  const adding = useAdding({ dataset, server: work, onChanged: changed, onPartly: () => { open.look(); onChanged(); } });
   const props = { dataset, server: work, onChanged: changed };
   return (
     <article className="mx-auto grid max-w-5xl gap-5" {...adding.drop}>
       <DatasetHead alone dataset={dataset} onShare={onShare} />
       <nav aria-label={dataset.name} className="flex gap-1 border-b border-line">
-        {DATASET_TABS.map((one) => <Link key={one} href={`/datasets/${dataset.id}${one === "documents" ? "" : `/${one}`}`} aria-current={one === tab ? "page" : undefined} className={cn("-mb-px flex min-h-11 min-w-11 items-center justify-center border-b-2 px-2 text-control sm:px-3", one === tab ? "border-primary font-semibold" : "border-transparent text-muted")}>{t(`tabs.${one}`)}</Link>)}
+        {tabs.map((one) => <Link key={one} href={`/datasets/${dataset.id}${one === "documents" ? "" : `/${one}`}`} aria-current={one === tab ? "page" : undefined} className={cn("-mb-px flex min-h-11 min-w-11 items-center justify-center border-b-2 px-2 text-control sm:px-3", one === tab ? "border-primary font-semibold" : "border-transparent text-muted")}>{t(`tabs.${one}`)}</Link>)}
       </nav>
       {!open.answer ? <Loading>{t("loading")}</Loading> : !open.answer.ok ? <Notice tone="danger" action={<Button onClick={open.retry}>{t("retry")}</Button>}>{t(`problems.${open.answer.problem}`, { most: "", kinds: "" })}</Notice> : (
         <>
