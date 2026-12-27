@@ -18,17 +18,19 @@ export interface ModelPageProps {
 }
 
 export function ModelPage({ server, modelId, Types = TypesOnMap }: ModelPageProps) {
-  const t = useTranslations("methods"), { Link } = useApp();
-  const { answer, retry } = useAnswer(async () => modelId === "new" ? { ok: true as const, value: null } : server.model(modelId), `model ${modelId}`);
+  const t = useTranslations("methods"), { Link, go } = useApp();
+  // What was made here gets its own address and stays open as it is.
+  const [made, setMade] = useState<string | null>(null), opened = modelId === made ? "new" : modelId;
+  const { answer, retry } = useAnswer(async () => opened === "new" ? { ok: true as const, value: null } : server.model(opened), `model ${opened}`);
   return (
     <div className="mx-auto grid max-w-6xl gap-5">
       <Link href="/settings/methods" className="flex min-h-11 items-center gap-2 justify-self-start text-control text-muted"><ArrowLeft aria-hidden className="size-4" />{t("title")}</Link>
-      {answer?.ok ? <Editor key={modelId} saved={answer.value} server={server} Types={Types} /> : <><h1 className="text-title">{t("model")}</h1>{answer ? <MethodTrouble problem={answer.problem} retry={answer.problem === "gone" ? undefined : retry} /> : <Loading>{t("loading")}</Loading>}</>}
+      {answer?.ok ? <Editor key={opened} saved={answer.value} server={server} Types={Types} onMade={(id) => { setMade(id); go(`/settings/methods/model/${encodeURIComponent(id)}`, "replace"); }} /> : <><h1 className="text-title">{t("model")}</h1>{answer ? <MethodTrouble problem={answer.problem} retry={answer.problem === "gone" ? undefined : retry} /> : <Loading>{t("loading")}</Loading>}</>}
     </div>
   );
 }
 
-function Editor({ saved: first, server, Types }: { saved: GraphModel | null; server: MethodsServer; Types: ComponentType<TypesProps> }) {
+function Editor({ saved: first, server, Types, onMade }: { saved: GraphModel | null; server: MethodsServer; Types: ComponentType<TypesProps>; onMade: (id: string) => void }) {
   const t = useTranslations("methods"), { busy, problem, run } = useAsk();
   const [saved, setSaved] = useState(first), [name, setName] = useState(first?.name ?? ""), [types, setTypes] = useState<EntityType[]>(first?.types ?? []);
   const [open, setOpen] = useState<string | null>(null), [tried, setTried] = useState(false), [proposing, setProposing] = useState(false), [done, setDone] = useState(false);
@@ -47,7 +49,7 @@ function Editor({ saved: first, server, Types }: { saved: GraphModel | null; ser
       if (wrong.length > 0 && !wrong.some(({ id }) => id === open)) setOpen(wrong[0].id);
       return setStopped((count) => count + 1);
     }
-    void run(() => server.saveModel({ id: saved?.id ?? null, name: name.trim(), types }), (model) => { setSaved(model); setName(model.name); setTypes(model.types); setTried(false); setDone(true); });
+    void run(() => server.saveModel({ id: saved?.id ?? null, name: name.trim(), types }), (model) => { setSaved(model); setName(model.name); setTypes(model.types); setTried(false); setDone(true); if (!saved) onMade(model.id); });
   }
   const add = () => { const type = emptyType(); change([...types, type]); setOpen(type.id); };
   return (

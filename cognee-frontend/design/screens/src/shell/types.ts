@@ -23,7 +23,8 @@ export interface AppContext {
   Link: ComponentType<LinkProps>;
   /** Where the person is now, for example "/datasets/1". */
   path: string;
-  go(path: string): void;
+  /** With "replace" the address takes the place of the one before, so that the way back does not lead there. */
+  go(path: string, how?: "replace"): void;
   theme: Theme;
   setTheme(theme: Theme): void;
   language: Language;

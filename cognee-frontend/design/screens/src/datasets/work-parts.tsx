@@ -204,12 +204,12 @@ export function Documents({ columns, buttons, over, ...work }: WorkProps & { col
   );
 }
 
-export function Topics({ contents, alone }: { contents: Contents; alone?: boolean }) {
-  const t = useTranslations("work"), { build, topics, topicLinks } = contents, Title = alone ? "h2" : "h3";
+export function Topics({ contents, datasetId, alone }: { contents: Contents; datasetId: string; alone?: boolean }) {
+  const t = useTranslations("work"), { Link } = useApp(), { build, topics, topicLinks } = contents, Title = alone ? "h2" : "h3";
   if (build.total === 0) return null;
   return (
     <section aria-label={t("topics")}><Title className="text-heading">{t("topics")}</Title>
-      {topics.length > 1 ? <TopicMap topics={topics} topicLinks={topicLinks} label={t("topics")} /> : <p className="mt-1 text-control text-muted">{t(build.state === "building" || (build.state === "behind" && build.done === 0) ? "topicsLater" : "noTopics")}</p>}
+      {topics.length > 1 ? <><TopicMap topics={topics} topicLinks={topicLinks} label={t("topics")} /><Link href={`/graph/${datasetId}`} className="inline-flex min-h-11 items-center text-control font-semibold text-primary">{t("inGraph")}</Link></> : <p className="mt-1 text-control text-muted">{t(build.state === "building" || (build.state === "behind" && build.done === 0) ? "topicsLater" : "noTopics")}</p>}
     </section>
   );
 }

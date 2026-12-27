@@ -13,7 +13,7 @@ export const useDocument = (server: DatasetWorkServer, datasetId: string, docume
 export type AskedDocument = ReturnType<typeof useDocument>;
 
 /** Its name, where it comes from, and what can be done with it. The name is there also before the answer. */
-export function DocumentHead({ asked, dataset, server, alone, onDeleted }: { asked: AskedDocument; dataset: Dataset; server: DatasetWorkServer; alone?: boolean; onDeleted: () => void }) {
+export function DocumentHead({ asked, dataset, server, building, alone, onDeleted }: { asked: AskedDocument; dataset: Dataset; server: DatasetWorkServer; /** Of the graph of the dataset. Left out as long as it is not known. */ building?: boolean; alone?: boolean; onDeleted: () => void }) {
   const t = useTranslations("work"), ago = useAgo(), size = useSize(), [deleting, setDeleting] = useState(false);
   const Title = alone ? "h1" : "h2", open = asked.answer?.ok ? asked.answer.value : null, document = open?.document;
   return (
@@ -21,7 +21,7 @@ export function DocumentHead({ asked, dataset, server, alone, onDeleted }: { ask
       <div className="min-w-0 flex-1 basis-72">
         <Title className={cn("break-words", alone ? "text-title" : "text-heading")}>{document?.name ?? t("document")}</Title>
         {document && <p className="mt-1 text-control text-muted">{[document.kind !== "file" && t(`kinds.${document.kind}`), document.bytes !== null && size(document.bytes), ago(document.addedAt)].filter(Boolean).join(" · ")}</p>}
-        {document && !document.ready && <p className="mt-2"><Badge tone="warning">{t("notIn")}</Badge></p>}
+        {document && !document.ready && building !== undefined && <p className="mt-2"><Badge tone="warning">{t(building ? "waits" : "notIn")}</Badge></p>}
       </div>
       {document && <div className="flex items-center gap-2">
         {open.file && <a href={open.file.address} download={document.name} className="inline-flex min-h-11 items-center gap-2 text-control font-semibold text-primary"><ExternalLink aria-hidden className="size-4" />{t("getFile")}</a>}

@@ -1,8 +1,9 @@
 import { Button, cn } from "@cognee-ui/core";
 import { Minus, Plus } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type SVGProps } from "react";
+import { useMemo, useRef, useState, type PointerEvent, type SVGProps } from "react";
 import { useTranslations } from "use-intl";
 import { namesThatFit, placeAll } from "./place";
+import { useRoom } from "./room";
 import { MOST_LISTED, type GraphView } from "./types";
 
 const FILLS = ["fill-person", "fill-agent", "fill-system"], SHAPES = 3;
@@ -23,17 +24,9 @@ interface GraphPictureProps { view: GraphView; types: GraphView["types"]; open: 
 /** The things as dots and their connections as lines. Everything in it can be reached in the lists beside it too. */
 export function GraphPicture({ view, types, open, onOpen, className }: GraphPictureProps) {
   const t = useTranslations("graph"), frame = useRef<HTMLDivElement>(null);
-  const [{ wide, high }, setRoom] = useState({ wide: 800, high: 560 });
+  const { wide, high } = useRoom(frame, { wide: 800, high: 560 });
   const [zoom, setZoom] = useState(1), [shift, setShift] = useState({ x: 0, y: 0 }), [over, setOver] = useState<string | null>(null);
   const held = useRef<{ x: number; y: number; from: { x: number; y: number }; moved: boolean } | null>(null);
-  useLayoutEffect(() => {
-    const box = frame.current!;
-    const measure = () => { if (box.clientWidth) setRoom({ wide: box.clientWidth, high: box.clientHeight }); };
-    measure();
-    const watch = new ResizeObserver(measure);
-    watch.observe(box);
-    return () => watch.disconnect();
-  }, []);
   const places = useMemo(() => placeAll(view.things.map(({ id }) => id), view.links), [view]);
   const pad = 44;
   const spot = (id: string) => { const { x, y } = places.get(id)!; return { x: wide / 2 + (pad + x * (wide - 2 * pad) - wide / 2) * zoom + shift.x, y: high / 2 + (pad + y * (high - 2 * pad - 12) - high / 2) * zoom + shift.y }; };

@@ -1,6 +1,7 @@
 import { Badge, Button, cn, Loading, Notice, SearchInput, Select } from "@cognee-ui/core";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
+import { STAYS } from "../shell/stays";
 import { useAnswer, useApp } from "../shell/context";
 import { useAgo, useFresh } from "../shell/time";
 import { ConversationView } from "./ConversationView";
@@ -72,7 +73,7 @@ export function SessionsBeside({ list, open, any, none }: SessionsLayoutProps) {
   const t = useTranslations("sessions");
   return (
     <div className={cn("grid items-start gap-6", (open || !none) && "lg:grid-cols-[20rem_minmax(0,1fr)]")}>
-      <div className={cn(open && "max-lg:hidden")}>{list}</div>
+      <div className={cn((open || !none) && STAYS, open && "max-lg:hidden")}>{list}</div>
       {open ?? (any && <p className="rounded-card border border-dashed border-line-strong px-6 py-14 text-center text-control text-muted max-lg:hidden">{t("choose")}</p>)}
     </div>
   );

@@ -151,7 +151,7 @@ function Screens({ start: { account, teams }, locale, children }: { start: Start
 
   const app = useMemo<AppContext>(() => ({
     ...shared,
-    go: (to) => router.push(to),
+    go: (to, how) => how === "replace" ? router.replace(to) : router.push(to),
     account: { email: account.email },
     teams,
     teamId: account.team_id,

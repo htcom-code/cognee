@@ -1693,6 +1693,7 @@
       "topics": "Topics",
       "method": "How it is made"
     },
+    "parts": "Parts of the dataset",
     "documents": "Documents",
     "find": "Find a document",
     "noneFound": "No document matches “{find}”.",
@@ -1741,6 +1742,7 @@
     "topics": "Most connected",
     "topicsLater": "They show here once the graph is built.",
     "noTopics": "There are documents, but nothing connected was found for the graph. The text of the documents can still be searched.",
+    "inGraph": "See all in the knowledge graph",
     "methodNote": "Decides what is looked for in the documents and how it becomes a graph. A change takes effect with the next build.",
     "byItself": "Automatic",
     "methods": {
