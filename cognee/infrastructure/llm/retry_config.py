@@ -12,9 +12,9 @@ state — so this single instance is safe to share across every retry decorator.
 
 Which failures are retried at all is a separate concern (``llm_retry_condition``):
 authentication, not-found, cancellation, a parameter litellm will not send to the
-model, payment/budget exhaustion, quota/billing exhaustion, and an answer cut off
-for length are terminal, while
-transient provider failures remain retryable.
+model, payment/budget exhaustion, quota/billing exhaustion, a request longer than the
+model takes, and an answer cut off for length are terminal, while transient provider
+failures remain retryable.
 """
 
 import asyncio
@@ -26,6 +26,7 @@ from cognee.infrastructure.llm.exceptions import (
     LLMPaymentRequiredError,
     LLMQuotaExceededError,
     is_budget_exhausted_error,
+    is_input_too_long_error,
 )
 
 # Minimum number of attempts before the call is allowed to give up.
@@ -86,6 +87,9 @@ def should_retry_llm_exception(error: BaseException) -> bool:
         litellm.exceptions.UnsupportedParamsError,
     )
     if isinstance(error, non_retryable):
+        return False
+    # The same request is too long the next time, too.
+    if is_input_too_long_error(error):
         return False
     # A configured spend cap cannot clear within a retry window, so budget
     # exhaustion is terminal for this call even when the budget resets on a

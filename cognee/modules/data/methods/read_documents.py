@@ -55,12 +55,16 @@ def original_file_name(data: Data) -> str | None:
     return _stored_name(data) or None
 
 
+def document_name(data: Data) -> str:
+    return original_file_name(data) or data.label or data.name
+
+
 def describe_document(data: Data, dataset_id: UUID) -> dict[str, Any]:
     from cognee.modules.pipelines.models.DataItemStatus import is_item_stamped
 
     return {
         "id": str(data.id),
-        "name": original_file_name(data) or data.label or data.name,
+        "name": document_name(data),
         "kind": document_kind(data),
         "bytes": data.data_size,
         "added_at": data.created_at,
@@ -107,6 +111,25 @@ async def get_document(dataset_id: UUID, data_id: UUID) -> Data | None:
         return None
     async with get_relational_engine().get_async_session() as session:
         return await session.get(Data, known)
+
+
+async def name_documents(dataset_id: UUID, data_ids: set[str]) -> dict[str, dict[str, Any]]:
+    """The present id and name of the documents that are still there, by the ids asked for."""
+    ids = {UUID(data_id) for data_id in data_ids}
+    if not ids:
+        return {}
+    async with get_relational_engine().get_async_session() as session:
+        rows = await session.scalars(
+            select(Data).where(
+                Data.dataset_id == dataset_id, or_(Data.id.in_(ids), Data.legacy_id.in_(ids))
+            )
+        )
+        found = {}
+        for data in rows:
+            described = {"id": data.id, "name": document_name(data)}
+            found[str(data.id)] = described
+            found.setdefault(str(data.legacy_id), described)
+    return found
 
 
 async def count_documents_in_graph(dataset_id: UUID) -> tuple[int, int]:

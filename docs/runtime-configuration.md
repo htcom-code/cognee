@@ -205,7 +205,8 @@ LLM_MODEL_CHOICES='[{"id": "local", "label": "Local", "provider": "ollama", "mod
 one; `endpoint`, `api_version` and `args` are optional. `args` are sent with every call to that
 model, as `LLM_ARGS` are to the server's, e.g. `{"num_ctx": 16384, "think": false}` for a local
 reasoning model on Ollama; `LLM_ARGS` itself is not sent to an entry. With `num_ctx` the documents
-that model analyses are also cut to fit it, in place of `OLLAMA_NUM_CTX`. They mean what the `LLM_*` settings of the same
+that model analyses are also cut to fit it, in place of `OLLAMA_NUM_CTX`, and a search gives it
+only as much of what was found [as fits](retrieval-internals.md#fitting-the-context). They mean what the `LLM_*` settings of the same
 name mean: for provider `ollama` that is the address without `/v1`, unless
 `STRUCTURED_OUTPUT_FRAMEWORK=instructor`. The server does not start with an entry it cannot use.
 Empty means not set. The server's own models are always offered and need no entry. A team stores the `id` of an

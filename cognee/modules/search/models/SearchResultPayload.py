@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, field_serializer
 from pydantic.alias_generators import to_camel
 
+from cognee.modules.retrieval.utils.fit_context import ContextUsed
 from cognee.modules.search.models.EvidenceReference import EvidenceReference
 from cognee.modules.search.types.SearchType import SearchType
 
@@ -44,6 +45,10 @@ class SearchResultPayload(BaseModel):
     # both are None and `result` falls back to `context`.
     user_prompt: str | None = None
     system_prompt: str | None = None
+
+    # How many of the pieces that were found the model was given. Only set when it could not
+    # take all of them.
+    context_used: ContextUsed | None = None
 
     dataset_name: str | None = None
     dataset_id: UUID | None = None

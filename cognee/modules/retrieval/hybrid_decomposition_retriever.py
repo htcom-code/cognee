@@ -28,6 +28,7 @@ from cognee.infrastructure.llm.prompts import read_query_prompt, render_prompt
 from cognee.modules.retrieval.exceptions.exceptions import QueryValidationError
 from cognee.modules.retrieval.hybrid.merge import merge_hybrid_results_union
 from cognee.modules.retrieval.hybrid_retriever import HybridRetriever
+from cognee.modules.retrieval.utils.fit_context import fit_context
 from cognee.modules.retrieval.utils.query_decomposition import decompose_query
 from cognee.shared.logging_utils import get_logger
 
@@ -96,10 +97,18 @@ class HybridDecompositionRetriever(HybridRetriever):
     async def _retrieve_one(self, query: str) -> dict[str, Any]:
         """Pass 1, context-primed decomposition, one hybrid retrieval per new subquery, union."""
         first = await super()._retrieve_one(query)
+        _, context = await fit_context(
+            self,
+            first,
+            render=lambda objects: self.get_context_from_objects(
+                query=query, retrieved_objects=objects
+            ),
+            prompts=lambda context: (f"{query}\n{context}", self._decomposition_prompt),
+        )
         subqueries = await decompose_query(
             query,
             system_prompt=self._decomposition_prompt,
-            context=await self.get_context_from_objects(query=query, retrieved_objects=first),
+            context=context,
             max_subqueries=self.max_subqueries,
         )
         logger.debug("Hybrid decomposition made %d subqueries", len(subqueries))

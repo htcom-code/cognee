@@ -30,6 +30,7 @@ MEMBER_ACTIONS = frozenset(
 ACTIONS: dict[tuple[str, str], str] = {
     ("POST", "/search"): "search",
     ("POST", "/recall"): "recall",
+    ("POST", "/conversations/ask"): "search",
     ("POST", "/responses"): "responses",
     ("DELETE", "/search/history"): "delete_search_history",
     ("POST", "/add"): "add",

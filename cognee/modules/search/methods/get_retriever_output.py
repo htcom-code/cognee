@@ -153,6 +153,7 @@ async def get_retriever_output(
         evidence=evidence,
         search_type=effective_query_type,
         only_context=only_context,
+        context_used=getattr(retriever_instance, "context_used", None),
         user_prompt=prompts[0] if prompts else None,
         system_prompt=prompts[1] if prompts else None,
         **_dataset_fields(kwargs),

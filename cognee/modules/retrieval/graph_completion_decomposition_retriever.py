@@ -8,6 +8,7 @@ from cognee.modules.graph.cognee_graph.CogneeGraphElements import Edge
 from cognee.modules.retrieval.exceptions.exceptions import NoDataError, QueryValidationError
 from cognee.modules.retrieval.graph_completion_retriever import GraphCompletionRetriever
 from cognee.modules.retrieval.utils.completion import generate_completion
+from cognee.modules.retrieval.utils.fit_context import ContextUsed
 from cognee.modules.retrieval.utils.query_decomposition import (
     DecompositionMode,
     DecompositionRunState,
@@ -112,13 +113,15 @@ class GraphCompletionDecompositionRetriever(GraphCompletionRetriever):
         self,
         subquery: str,
         edge_batch: list[Edge],
-    ) -> tuple[str, str]:
-        """Resolve context and answer for one subquery."""
+    ) -> tuple[str, str, int]:
+        """The context and answer of one subquery, and how many of its edges they are from."""
 
-        subquery_context = await super().get_context_from_objects(
-            query=subquery,
-            retrieved_objects=edge_batch,
-        )
+        async def render(edges: list[Edge]) -> str:
+            return await GraphCompletionRetriever.get_context_from_objects(
+                self, query=subquery, retrieved_objects=edges
+            )
+
+        kept, subquery_context = await self._fit_edges(subquery, edge_batch, render)
         subquery_context = subquery_context if isinstance(subquery_context, str) else ""
 
         subquery_answer = await generate_completion(
@@ -130,7 +133,7 @@ class GraphCompletionDecompositionRetriever(GraphCompletionRetriever):
             response_model=str,
         )
 
-        return subquery_context, subquery_answer
+        return subquery_context, subquery_answer, len(kept)
 
     async def get_retrieved_objects(
         self, query: str | None = None, query_batch: list[str] | None = None
@@ -181,15 +184,17 @@ class GraphCompletionDecompositionRetriever(GraphCompletionRetriever):
         self._validate_single_query_input(query, query_batch)
 
         state = await self._ensure_state(query)
-        if state.final_context is not None:
+        retrieved_objects = state.merged_edges if retrieved_objects is None else retrieved_objects
+        fewer = len(retrieved_objects) < len(state.merged_edges)
+        combined = self.decomposition_mode is DecompositionMode.COMBINED_TRIPLETS_CONTEXT
+        if state.final_context is not None and not (fewer and combined):
             return state.final_context
 
-        retrieved_objects = state.merged_edges if retrieved_objects is None else retrieved_objects
         if not retrieved_objects:
             state.final_context = ""
             return state.final_context
 
-        if self.decomposition_mode is DecompositionMode.COMBINED_TRIPLETS_CONTEXT:
+        if combined:
             state.final_context = await super().get_context_from_objects(
                 query=query,
                 retrieved_objects=retrieved_objects,
@@ -204,9 +209,13 @@ class GraphCompletionDecompositionRetriever(GraphCompletionRetriever):
                 for subquery_state in state.subqueries
             ]
         )
-        for subquery_state, (context, answer) in zip(state.subqueries, subquery_results):
+        for subquery_state, (context, answer, _) in zip(state.subqueries, subquery_results):
             subquery_state.context = context
             subquery_state.answer = answer
+        used = sum(kept for _, _, kept in subquery_results)
+        found = sum(len(subquery_state.edges) for subquery_state in state.subqueries)
+        if used < found:
+            self.context_used = ContextUsed(used, found)
 
         state.final_context = build_subquery_answer_context(state)
         return state.final_context

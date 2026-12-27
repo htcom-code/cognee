@@ -31,6 +31,7 @@ _READ_ROUTES = _ALWAYS | {
     # Searches and questions.
     ("POST", "/search"),
     ("POST", "/recall"),
+    ("POST", "/conversations/ask"),
     ("POST", "/responses"),
     ("POST", "/visualize/multi"),
     ("POST", "/datasets/{dataset_id}/sparql"),

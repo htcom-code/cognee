@@ -152,7 +152,7 @@ async def test_reported_framework_matches_actual_gateway_dispatch(monkeypatch):
     monkeypatch.setattr(settings, "get_llm_config", lambda: global_config)
     monkeypatch.setattr(gateway, "_inject_agent_memory", lambda text: text)
     monkeypatch.setattr(gateway, "_record_session_usage_after", lambda inner, **k: inner)
-    monkeypatch.setattr(gateway, "_fail_fast_on_quota", lambda inner: inner)
+    monkeypatch.setattr(gateway, "_fail_fast", lambda inner: inner)
     native = AsyncMock(return_value={})
     monkeypatch.setattr(
         native_module,

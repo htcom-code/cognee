@@ -1,4 +1,4 @@
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -16,6 +16,22 @@ def _validate_list_of_str(value: object, key: str) -> list[str]:
         if not isinstance(item, str):
             raise ValueError(f"{key}[{i}] must be a string")
     return value
+
+
+class FoundPassage(BaseModel):
+    """A piece of text, and the document that it stands in when it is from one."""
+
+    data_id: str | None
+    text: str
+
+
+class FoundPassages(BaseModel):
+    """What the search page showed for a question."""
+
+    way: Literal["answer", "passages"]
+    answer: str | None
+    passages: list[FoundPassage]
+    partly: bool
 
 
 class SessionQAEntry(BaseModel):
@@ -38,6 +54,7 @@ class SessionQAEntry(BaseModel):
             Values are bools, ints (attempt counters), strings (the applied rating's
             source) or lists of str (applied element ids).
         used_session_context_ids: Optional list of session-context entry ids served to this answer.
+        found: What was found for a question of the search page (``FoundPassages``), to show it again.
     """
 
     time: str
@@ -51,6 +68,7 @@ class SessionQAEntry(BaseModel):
     used_graph_element_ids: dict[str, list[str]] | None = None
     memify_metadata: dict[str, Any] | None = None
     used_session_context_ids: list[str] | None = None
+    found: FoundPassages | None = None
 
     @field_validator("used_graph_element_ids")
     @classmethod

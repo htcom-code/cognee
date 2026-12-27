@@ -7,6 +7,7 @@ from cognee.shared.logging_utils import get_logger
 logger = get_logger()
 
 if TYPE_CHECKING:
+    from cognee.modules.retrieval.utils.fit_context import ContextUsed
     from cognee.modules.search.models.EvidenceReference import EvidenceReference
 
 
@@ -73,6 +74,9 @@ class BaseRetriever(ABC):
     # legitimately answer without retrieval context (e.g. tool-driven agentic
     # flows) must leave this False.
     skip_completion_on_empty_context = False
+
+    # Set for a search whose context did not fit into the model as a whole.
+    context_used: "ContextUsed | None" = None
 
     @abstractmethod
     async def get_retrieved_objects(self, query: str | None, query_batch: str | None) -> Any:
@@ -161,6 +165,14 @@ class BaseRetriever(ABC):
         retriever's own completion that passes the ids to the session manager.
         """
         return None
+
+    def count_context_pieces(self, retrieved_objects: Any) -> int:
+        """How many pieces the context is made of that can be left out one by one."""
+        return len(retrieved_objects) if isinstance(retrieved_objects, list) else 0
+
+    def keep_context_pieces(self, retrieved_objects: Any, count: int) -> Any:
+        """The ``count`` most relevant pieces, in the shape of ``retrieved_objects``."""
+        return retrieved_objects[:count]
 
     def merge_retrieved_objects(self, primary: Any, secondary: Any) -> Any:
         """Combine two retrievals of this retriever's own result shape.

@@ -346,6 +346,7 @@ GET /api/v1/search
 POST /api/v1/search
 DELETE /api/v1/search/history
 GET /api/v1/conversations
+POST /api/v1/conversations/ask
 DELETE /api/v1/conversations/{conversation_id}
 GET /api/v1/conversations/{conversation_id}
 GET /api/v1/sessions
