@@ -93,13 +93,13 @@ async def list_accounts(requester: User) -> list[dict[str, Any]]:
         events = await _latest_events(session, [user.id for user in people])
         requested = await _teams_by_person(
             session,
-            select(TeamJoinRequest.user_id, Tenant.id, Tenant.name)
+            select(TeamJoinRequest.user_id, Tenant.id, Tenant.name, _OWNER)
             .join(Tenant, Tenant.id == TeamJoinRequest.tenant_id)
             .where(TeamJoinRequest.state == "waiting"),
         )
         teams = await _teams_by_person(
             session,
-            select(UserTenant.user_id, Tenant.id, Tenant.name).join(
+            select(UserTenant.user_id, Tenant.id, Tenant.name, _OWNER).join(
                 Tenant, Tenant.id == UserTenant.tenant_id
             ),
         )
@@ -126,25 +126,33 @@ async def list_accounts(requester: User) -> list[dict[str, Any]]:
     return [describe(user) for user in people]
 
 
+# Two teams may have the same name. Who owns one tells them apart.
+_OWNER = select(User.email).where(User.id == Tenant.owner_id).scalar_subquery()
+
+
 async def _teams_by_person(session: AsyncSession, query) -> dict[UUID, list[dict[str, str]]]:
     teams: dict[UUID, list[dict[str, str]]] = {}
-    for user_id, id_, name in await session.execute(query.order_by(Tenant.name, Tenant.id)):
-        teams.setdefault(user_id, []).append({"id": str(id_), "name": name})
+    for user_id, id_, name, owner in await session.execute(query.order_by(Tenant.name, Tenant.id)):
+        teams.setdefault(user_id, []).append({"id": str(id_), "name": name, "owner": owner})
     return teams
 
 
 async def list_all_teams(requester: User) -> list[dict[str, Any]]:
-    """The teams of the server, by name, and in which of them the requester can make admins."""
+    """The teams of the server, by name, and in which of them the requester can make admins.
+
+    ``owner`` is the address of who owns the team.
+    """
     await require_administrator(requester)
     async with get_relational_engine().get_async_session() as session:
-        teams = await session.scalars(select(Tenant).order_by(Tenant.name, Tenant.id))
+        teams = await session.execute(select(Tenant, _OWNER).order_by(Tenant.name, Tenant.id))
         return [
             {
                 "id": str(team.id),
                 "name": team.name,
+                "owner": owner,
                 "may_make_admins": team.owner_id == requester.id,
             }
-            for team in teams
+            for team, owner in teams
         ]
 
 

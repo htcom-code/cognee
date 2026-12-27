@@ -42,8 +42,10 @@ def get_accounts_router() -> APIRouter:
           "message", "teams", "requested_teams"}`. `status` is "waiting", "approved",
           "rejected", or "inactive" for an account that was switched off in another way.
           `reason` is what was written with the last decision, `message` what a waiting person
-          wrote when they asked again. A team is `{"id", "name"}`
-        - **teams**: all teams of the server, by name: `{"id", "name", "may_make_admins"}`
+          wrote when they asked again. A team is `{"id", "name", "owner"}`, the owner
+          by their address
+        - **teams**: all teams of the server, by name: `{"id", "name", "owner",
+          "may_make_admins"}`
         - **datasets_without_team** (int): Datasets nobody reaches while `ACCOUNT_APPROVAL` is on
 
         ## Error Codes

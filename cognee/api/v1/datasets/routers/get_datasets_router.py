@@ -537,7 +537,8 @@ def get_datasets_router() -> APIRouter:
         ## Response
         - **may_create**: whether the caller may create a dataset there
         - **datasets**: by name: `{"id", "name", "owner", "is_yours", "permissions", "shared",
-          "document_count", "updated_at"}`. `permissions` is what the caller may do with it.
+          "document_count", "has_graph", "updated_at"}`. `permissions` is what the caller may
+          do with it. `has_graph` is whether at least one document is in its graph.
           `shared` is null unless the caller may share the dataset, else `{"team_permissions",
           "others"}`: what everybody in the team has, and how many others were given it
         """

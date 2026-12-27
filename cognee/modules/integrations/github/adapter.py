@@ -61,6 +61,15 @@ class GithubIntegration(OAuthIntegration):
     provider = "github"
     display_name = "GitHub"
     settings_cls = GithubSettings
+    # An installed app has no redirect URI, and signs in with its own key.
+    required_settings = (
+        "client_id",
+        "client_secret",
+        "app_id",
+        "app_slug",
+        "app_private_key",
+        "frontend_base_url",
+    )
 
     def authorize_url(self, state: str) -> str:
         # The app-installation flow, not an OAuth consent screen: GitHub

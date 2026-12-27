@@ -7,6 +7,7 @@ from sqlalchemy import func, select
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.models import ACL, Permission, User
 from cognee.modules.users.system_accounts.kind import account_kind, shown_name
+from cognee.shared.pipeline_names import COGNIFY_PIPELINE_NAME
 
 from .get_all_user_permission_datasets import get_all_user_permission_datasets
 from .has_user_management_permission import may_manage_users
@@ -29,9 +30,11 @@ async def get_datasets_overview(user: User) -> dict[str, Any]:
     """The datasets the user reads where they work now, as a list of them shows them, by name.
 
     ``shared`` says with whom, to people who may share the dataset; it is None for others.
+    ``has_graph`` says whether at least one of its documents is in its graph.
     ``updated_at`` is when its newest document came in, or when it was created.
     ``may_create`` says whether the user may create a dataset there.
     """
+    from cognee.modules.data.methods.get_dataset_data import pending_data_condition
     from cognee.modules.data.models import Data
     from cognee.modules.users.approval.access import works_without_team
     from cognee.modules.users.team_access import get_content_level
@@ -57,6 +60,19 @@ async def get_datasets_overview(user: User) -> dict[str, Any]:
                 .group_by(Data.dataset_id)
             )
         }
+        # The state of a document stands under the id of its dataset, so each one is asked by itself.
+        in_graph = {
+            dataset_id
+            for dataset_id in documents
+            if await session.scalar(
+                select(Data.id)
+                .where(
+                    Data.dataset_id == dataset_id,
+                    ~pending_data_condition(dataset_id, COGNIFY_PIPELINE_NAME),
+                )
+                .limit(1)
+            )
+        }
         owners = {
             owner.id: shown_name(owner)
             for owner in await session.scalars(
@@ -75,6 +91,7 @@ async def get_datasets_overview(user: User) -> dict[str, Any]:
         count, newest = documents.get(dataset.id, (0, None))
         return {
             "document_count": count,
+            "has_graph": dataset.id in in_graph,
             "updated_at": (newest or dataset.created_at).isoformat(),
         }
 

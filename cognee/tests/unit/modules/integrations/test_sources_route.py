@@ -10,11 +10,12 @@ import pytest
 import pytest_asyncio
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from pydantic_settings import SettingsConfigDict
 
 from cognee.api.client import exception_handler as render_cognee_error
 from cognee.api.v1.integrations.routers.get_integrations_router import get_integrations_router
 from cognee.exceptions import CogneeApiError
-from cognee.modules.integrations.base import OAuthIntegration
+from cognee.modules.integrations.base import IntegrationSettings, OAuthIntegration
 from cognee.modules.integrations.ingestion import exclusive_sync
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.integrations.registry import supported_integrations, use_integration
@@ -25,10 +26,18 @@ from cognee.modules.users.models import User
 SOURCES = "/api/v1/integrations/sources"
 
 
+class _Settings(IntegrationSettings):
+    model_config = SettingsConfigDict(env_prefix="FAKE_", extra="ignore")
+
+
+class _OtherSettings(IntegrationSettings):
+    model_config = SettingsConfigDict(env_prefix="OTHER_", extra="ignore")
+
+
 class _Fake(OAuthIntegration):
     provider = "fake_files"
     display_name = "Fake Files"
-    settings_cls = None
+    settings_cls = _Settings
     resource_selection_key = "folders"
 
     def authorize_url(self, state):
@@ -47,10 +56,8 @@ class _Fake(OAuthIntegration):
 class _NotRegistered(_Fake):
     provider = "other"
     display_name = "OtherHub"
+    settings_cls = _OtherSettings
     resource_selection_key = None
-
-    def authorize_url(self, state):
-        raise RuntimeError("OTHER_CLIENT_ID is not configured")
 
 
 class _OnlyAPerson(_Fake):
@@ -105,7 +112,12 @@ def add(database):
 
 
 @pytest_asyncio.fixture
-async def http(database, person):
+async def http(database, person, monkeypatch):
+    monkeypatch.setenv("INTEGRATION_CREDENTIALS_KEYS", "{}")
+    for name in ("CLIENT_ID", "CLIENT_SECRET", "REDIRECT_URI", "FRONTEND_BASE_URL"):
+        monkeypatch.setenv(f"FAKE_{name}", "x")
+    monkeypatch.setenv("OTHER_CLIENT_ID", "x")
+    monkeypatch.setenv("OTHER_REDIRECT_URI", "x")
     app = FastAPI()
     app.include_router(get_integrations_router(), prefix="/api/v1/integrations")
     app.dependency_overrides[get_authenticated_user] = lambda: person
@@ -125,12 +137,32 @@ async def test_services_that_can_be_connected(http):
     answer = (await http.get(SOURCES)).json()
     assert answer == {
         "providers": [
-            {"id": "fake_files", "name": "Fake Files", "ready": True},
-            {"id": "other", "name": "OtherHub", "ready": False},
+            {"id": "fake_files", "name": "Fake Files", "ready": True, "needs": None},
+            {"id": "other", "name": "OtherHub", "ready": False, "needs": None},
         ],
         "sources": [],
         "administers": False,
     }
+
+
+@pytest.mark.asyncio
+async def test_an_administrator_sees_what_is_still_to_be_set(http, person, monkeypatch):
+    async def needs():
+        providers = (await http.get(SOURCES)).json()["providers"]
+        return {one["id"]: (one["ready"], one["needs"]) for one in providers}
+
+    person.is_superuser = True
+    missing = ["OTHER_CLIENT_SECRET", "OTHER_FRONTEND_BASE_URL"]
+    assert await needs() == {"fake_files": (True, []), "other": (False, missing)}
+    # Without it no token can be stored, whatever the service.
+    monkeypatch.delenv("INTEGRATION_CREDENTIALS_KEYS")
+    monkeypatch.delenv("INTEGRATION_CREDENTIALS_KEY", raising=False)
+    assert (await needs())["fake_files"] == (False, ["INTEGRATION_CREDENTIALS_KEYS"])
+
+
+def test_every_service_names_settings_it_has():
+    for one in supported_integrations.values():
+        assert set(one.required_settings) <= set(one.settings_cls.model_fields), one.provider
 
 
 @pytest.mark.asyncio

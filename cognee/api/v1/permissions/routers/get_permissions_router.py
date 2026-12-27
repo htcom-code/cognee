@@ -882,6 +882,8 @@ def get_permissions_router() -> APIRouter:
           what was set for the member's AI tools, null for the tenant's default; left out for
           a caller who does not manage
         - **mcp**: the tenant's own setting `{"enabled", "default_scope"}`, or null likewise
+        - **waiting_requests**: how many requests to join and of members wait for an answer, or
+          null likewise
 
         `GET /tenants/{tenant_id}/users` tells those who manage the tenant more.
 

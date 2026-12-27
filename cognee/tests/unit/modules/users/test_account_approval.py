@@ -491,6 +491,10 @@ def test_an_approval_puts_the_person_in_teams(client, world):
     assert {place["id"] for place in row["teams"]} == {team, own}
     # Their own request to the team is answered with it.
     assert row["requested_teams"] == []
+    # Two teams may have the same name.
+    owners = {place["id"]: place["owner"] for place in row["teams"]}
+    assert owners == {team: world.owner.email, own: world.administrator.email}
+    assert owners.items() <= {place["id"]: place["owner"] for place in answer["teams"]}.items()
     may_make_admins = {place["id"]: place["may_make_admins"] for place in answer["teams"]}
     assert (may_make_admins[team], may_make_admins[own]) == (False, True)
 

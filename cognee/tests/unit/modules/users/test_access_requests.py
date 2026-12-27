@@ -121,6 +121,16 @@ def test_a_reader_sees_their_level_and_whom_to_ask(client, team):
     ]
 
 
+def test_who_decides_sees_with_the_members_how_many_wait(client, team):
+    def waiting(person):
+        path = f"{TEAMS}/{team.world.team_id}/members"
+        return _as(client, person)("GET", path).json()["waiting_requests"]
+
+    assert waiting(team.world.admin) == 0
+    _asked(client, team, LEVEL)
+    assert (waiting(team.world.admin), waiting(team.reader)) == (1, None)
+
+
 def test_a_higher_level_is_asked_for_and_given(client, team):
     world, request_id = team.world, _asked(client, team, LEVEL)
     [request] = _mine(client, team)["requests"]

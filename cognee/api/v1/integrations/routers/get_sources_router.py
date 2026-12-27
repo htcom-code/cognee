@@ -39,6 +39,9 @@ class SourceProviderDTO(OutDTO):
     name: str
     # Its app is registered on this server. Without that nobody can connect it.
     ready: bool
+    # What a server administrator still has to set for that: names of environment variables,
+    # never a value. None for everybody else.
+    needs: list[str] | None = None
 
 
 class SourceNameDTO(OutDTO):
@@ -175,8 +178,14 @@ async def _all(user: User) -> SourcesDTO:
     return SourcesDTO(
         providers=sorted(
             (
-                SourceProviderDTO(id=key, name=one.display_name, ready=one.is_configured())
+                SourceProviderDTO(
+                    id=key,
+                    name=one.display_name,
+                    ready=not missing,
+                    needs=missing if user.is_superuser else None,
+                )
                 for key, one in integrations.items()
+                for missing in [one.missing_settings()]
             ),
             key=lambda one: one.name,
         ),

@@ -20,10 +20,15 @@ async def get_team_members(tenant_id: UUID, requester: User) -> dict[str, Any]:
 
     A member needs to know whom to ask. An agent or a system account does not, and a request
     through MCP needs what listing the members needs there: the admin scope.
+    ``waiting_requests`` counts what is to be decided, and is None for who does not decide it.
 
     Raises:
         PermissionDeniedError: If the requester is not in the team, or is no person.
     """
+    from cognee.modules.users.approval.team_requests import count_team_requests
+
+    from .access_requests import count_access_requests
+
     if account_kind(requester) != "person":
         raise PermissionDeniedError(message="Only a person can see who is in a team.")
     await require_tenant_membership(requester.id, tenant_id)
@@ -32,6 +37,11 @@ async def get_team_members(tenant_id: UUID, requester: User) -> dict[str, Any]:
     tenant = await get_tenant(tenant_id)
     manages = await may_manage_users(requester.id, tenant_id)
     settings = await get_team_mcp_settings(tenant_id) if manages else None
+    waiting = (
+        await count_team_requests(tenant_id) + await count_access_requests(tenant_id)
+        if manages
+        else None
+    )
     members = [
         {
             "id": member["id"],
@@ -50,6 +60,7 @@ async def get_team_members(tenant_id: UUID, requester: User) -> dict[str, Any]:
         "may_manage": manages,
         "may_make_admins": tenant.owner_id == requester.id,
         "mcp": settings.model_dump() if settings else None,
+        "waiting_requests": waiting,
         "members": sorted(
             members, key=lambda member: (not member["is_owner"], member["name"], member["id"])
         ),

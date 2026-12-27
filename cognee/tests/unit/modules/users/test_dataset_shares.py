@@ -6,6 +6,7 @@ and the addresses reach no agent, no system account, and no AI tool without the 
 """
 
 from datetime import datetime, timedelta, timezone
+from functools import partial
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
@@ -14,6 +15,7 @@ import pytest
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.data.methods import create_authorized_dataset
 from cognee.modules.data.models import Data
+from cognee.modules.pipelines.models.DataItemStatus import DataItemStatus
 from cognee.modules.users.api_key import hash_api_key as hashing
 from cognee.modules.users.methods import get_user
 from cognee.modules.users.permissions.methods import (
@@ -472,6 +474,23 @@ def test_the_overview_says_when_the_newest_document_came_in(client, shared):
     _, dataset = _overview(_as(client, shared.reader), shared.id)
     assert dataset["document_count"] == 2
     assert dataset["updated_at"].startswith("2030-01-02T00:00:00")
+
+
+def test_the_overview_says_whether_a_graph_has_anything_in_it(client, shared):
+    async def _add(**values):
+        async with get_relational_engine().get_async_session() as session:
+            session.add(Data(id=uuid4(), dataset_id=shared.id, name="x", **values))
+            await session.commit()
+
+    def has_graph():
+        return _overview(_as(client, shared.reader), shared.id)[1]["has_graph"]
+
+    assert has_graph() is False
+    client.portal.call(_add)
+    assert has_graph() is False
+    done = {str(shared.id): DataItemStatus.DATA_ITEM_PROCESSING_COMPLETED.value}
+    client.portal.call(partial(_add, pipeline_status={"cognify_pipeline": done}))
+    assert has_graph() is True
 
 
 def test_the_overview_says_who_may_not_create_a_dataset(client, shared):
