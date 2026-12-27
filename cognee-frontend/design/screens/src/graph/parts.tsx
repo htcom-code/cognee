@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslations } from "use-intl";
 import { useAnswer, useApp } from "../shell/context";
 import { TypeDot } from "./GraphPicture";
-import type { GraphProblem, GraphServer, GraphView, Thing, ThingDetails } from "./types";
+import { MOST_LISTED, type GraphProblem, type GraphServer, type GraphView, type Thing, type ThingDetails } from "./types";
 
 export interface GraphLayoutProps {
   datasetId: string;
@@ -48,7 +48,7 @@ export function FindThing({ datasetId, server, view, types, type, onType, onOpen
     if (asked.current !== mine) return;
     if (answer.ok) setFound(answer.value); else setProblem(answer.problem);
   }
-  const shown = found ?? view.things.slice(0, 12);
+  const shown = found ?? view.things.slice(0, MOST_LISTED);
   return (
     <div className="grid content-start gap-4">
       <SearchInput aria-label={t("find")} placeholder={t("find")} value={word} onChange={(event) => void look(event.target.value)} />

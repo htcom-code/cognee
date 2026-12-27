@@ -17,7 +17,7 @@ export interface SourcesPageProps {
   List?: ComponentType<SourceListProps>;
 }
 
-export function SourcesPage({ server, sourceId, returned, List = SourcesInRows }: SourcesPageProps) {
+export function SourcesPage({ server, sourceId, returned, List = SourcesByService }: SourcesPageProps) {
   const t = useTranslations("sources"), { answer, retry, look, show } = useAnswer(() => server.list(), "sources");
   const [busy, setBusy] = useState<string | null>(null), [problem, setProblem] = useState<SourceProblem | null>(null), [stillThere, setStillThere] = useState<string | null>(null);
   const syncing = answer?.ok === true && answer.value.sources.some(({ sync }) => sync.state === "syncing");
@@ -59,20 +59,22 @@ export function SourcesPage({ server, sourceId, returned, List = SourcesInRows }
   );
 }
 
-/** What is connected first, each account a line, and below it what can be connected. */
-export function SourcesInRows({ providers, sources, busy, onConnect }: SourceListProps) {
-  const t = useTranslations("sources"), brings = useBrings();
-  const sorted = [...sources].sort((a, b) => Number(a.ended !== null) - Number(b.ended !== null));
+/** A card for each service, with the accounts of it inside. */
+export function SourcesByService({ providers, sources, busy, onConnect }: SourceListProps) {
+  const brings = useBrings();
+  // A service that cannot be connected any more may still have accounts.
+  const all = [...providers, ...sources.map(({ provider }) => ({ ...provider, ready: false }))].filter((one, at, list) => list.findIndex(({ id }) => id === one.id) === at);
   return (
-    <>
-      {sorted.length > 0 && <section aria-label={t("connected")} className="grid gap-2"><h2 className="text-heading">{t("connected")}</h2><ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">{sorted.map((one) => <li key={one.id}><SourceRow source={one} /></li>)}</ul></section>}
-      {providers.length > 0 && (
-        <section aria-label={t("available")} className="grid gap-2"><h2 className="text-heading">{t("available")}</h2>
-          <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
-            {providers.map((one) => <li key={one.id} className="flex items-center gap-3 px-4 py-3"><SourceMark provider={one} /><span className="min-w-0 flex-1"><span className="block text-body font-semibold">{one.name}</span><span className="block text-caption text-muted">{brings(one.id)}</span></span><ConnectButton provider={one} again={sources.some(({ provider, ended }) => provider.id === one.id && !ended)} busy={busy} onConnect={onConnect} /></li>)}
-          </ul>
-        </section>
-      )}
-    </>
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      {all.map((one) => {
+        const mine = sources.filter(({ provider }) => provider.id === one.id);
+        return (
+          <section key={one.id} aria-label={one.name} className="overflow-hidden rounded-card border border-line bg-surface">
+            <div className="flex items-center gap-3 px-4 py-3"><SourceMark provider={one} /><div className="min-w-0 flex-1"><h2 className="text-heading">{one.name}</h2><p className="text-caption text-muted">{brings(one.id)}</p></div>{one.ready && <ConnectButton provider={one} again={mine.some(({ ended }) => !ended)} busy={busy} onConnect={onConnect} />}</div>
+            {mine.length > 0 && <ul className="divide-y divide-line border-t border-line">{mine.map((source) => <li key={source.id}><SourceRow named source={source} /></li>)}</ul>}
+          </section>
+        );
+      })}
+    </div>
   );
 }

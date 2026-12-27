@@ -2,7 +2,7 @@ import { Badge, Button, Checkbox, ChoiceCards, Dialog, Input, Notice, Select } f
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "use-intl";
 import { Field } from "../connections/parts";
-import { useTeamNames } from "../shell/team-names";
+import { useTeamNames, type NamedTeam } from "../shell/team-names";
 import { useAgo } from "../shell/time";
 import type { SystemAccount, SystemAccounts, SystemAccountsServer, SystemAnswer, SystemKey, SystemProblem } from "./types";
 
@@ -28,11 +28,11 @@ export function useSystemChange() {
 }
 
 /** The most recent use of any of its keys. */
-export function useSystemLine() {
-  const t = useTranslations("system"), level = useTranslations("team.levels"), ago = useAgo();
+export function useSystemLine(teams: NamedTeam[]) {
+  const t = useTranslations("system"), level = useTranslations("team.levels"), ago = useAgo(), named = useTeamNames(teams);
   return ({ team, access, keys }: SystemAccount) => {
     const last = keys.map(({ lastUsedAt }) => lastUsedAt).filter((one) => one !== null).sort().at(-1);
-    return [team ? `${team.name} · ${level(access)}` : null, t("keyCount", { count: keys.length }), keys.length > 0 && (last ? t("lastUsed", { time: ago(last) }) : t("neverUsed"))].filter(Boolean).join(" · ");
+    return [team ? `${named(team)} · ${level(access)}` : null, t("keyCount", { count: keys.length }), keys.length > 0 && (last ? t("lastUsed", { time: ago(last) }) : t("neverUsed"))].filter(Boolean).join(" · ");
   };
 }
 

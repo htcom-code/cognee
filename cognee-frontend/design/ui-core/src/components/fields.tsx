@@ -53,10 +53,10 @@ export function Select<Value extends string>({ value, options, onChange, disable
     <RadixSelect.Root value={value} onValueChange={(next) => onChange(next as Value)} disabled={disabled}>
       <RadixSelect.Trigger
         aria-label={rest["aria-label"]}
-        className={cn("inline-flex h-11 shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-control border px-3 text-control text-foreground xl:h-9",
+        className={cn("inline-flex h-11 min-w-0 max-w-full shrink-0 items-center justify-between gap-2 whitespace-nowrap rounded-control border px-3 text-control text-foreground xl:h-9",
           quiet ? "border-transparent bg-transparent hover:bg-sunken" : "border-line-strong bg-surface", "disabled:text-muted", className)}
       >
-        <span className="truncate">{options.find((option) => option.value === value)?.label ?? otherwise}</span>
+        <span className="min-w-0 truncate">{options.find((option) => option.value === value)?.label ?? otherwise}</span>
         <ChevronDown aria-hidden className="size-4 shrink-0" />
       </RadixSelect.Trigger>
       <RadixSelect.Portal>

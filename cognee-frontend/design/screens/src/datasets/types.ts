@@ -10,7 +10,7 @@ export interface Dataset {
   /** With whom it is shared, or null when the signed-in person may not know it. */
   shared: { team: TeamLevel | null; others: number } | null;
   documentCount: number;
-  /** Something was found in its documents, so that there is a graph to see. */
+  /** At least one of its documents went into the graph. It can still be that nothing was found in them. */
   hasGraph?: boolean;
   /** When its newest document came, or when it was made. Sharing does not change it. */
   updatedAt: string;

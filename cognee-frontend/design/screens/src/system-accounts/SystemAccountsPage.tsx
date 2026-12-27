@@ -10,7 +10,7 @@ import type { SystemAccounts, SystemAccountsServer } from "./types";
 
 /** The list stays in sight, with one account beside it. On a phone one of the two is shown. */
 function SideBySide({ open, setOpen, ...rest }: SystemProps) {
-  const t = useTranslations("system"), line = useSystemLine();
+  const t = useTranslations("system"), line = useSystemLine(rest.data.teams);
   const { accounts } = rest.data;
   const chosen = accounts.find(({ id }) => id === open);
   const account = chosen ?? accounts[0];

@@ -37,3 +37,5 @@ export interface GraphServer {
 
 /** More than these cannot be told apart in a picture. */
 export const MOST_SHOWN = 120;
+/** How many of the most connected stand in the list. The picture tells their names first. */
+export const MOST_LISTED = 12;

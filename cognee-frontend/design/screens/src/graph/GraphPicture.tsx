@@ -3,7 +3,7 @@ import { Minus, Plus } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type SVGProps } from "react";
 import { useTranslations } from "use-intl";
 import { namesThatFit, placeAll } from "./place";
-import type { GraphView } from "./types";
+import { MOST_LISTED, type GraphView } from "./types";
 
 const FILLS = ["fill-person", "fill-agent", "fill-system"], SHAPES = 3;
 /** The nine types with the most things look different: three colours, each as a circle, a square and a diamond. The others are small quiet circles. */
@@ -40,8 +40,9 @@ export function GraphPicture({ view, types, open, onOpen, className }: GraphPict
   const shown = open !== null && places.has(open) ? open : null, near = new Set(shown ? [shown, ...view.links.flatMap(({ from, to }) => from === shown ? [to] : to === shown ? [from] : [])] : []);
   const most = Math.max(1, ...view.things.map(({ links }) => links));
   const dots = view.things.map((thing) => ({ ...thing, ...spot(thing.id), size: (4 + 9 * Math.sqrt(thing.links / most)) * (wide < 500 ? 0.8 : 1) }));
-  const rank = ({ id }: { id: string }) => id === over ? 0 : id === shown ? 1 : near.has(id) ? 2 : 3;
-  const names = namesThatFit([...dots].sort((a, b) => rank(a) - rank(b)).filter((one) => !shown || near.has(one.id) || one.id === over).map((one) => ({ ...one, must: rank(one) < 2 })), dots.filter(({ id }) => !shown || near.has(id)), wide, high);
+  const listed = new Set(shown ? [] : view.things.slice(0, MOST_LISTED).map(({ id }) => id));
+  const rank = ({ id }: { id: string }) => id === over ? 0 : id === shown ? 1 : near.has(id) || listed.has(id) ? 2 : 3;
+  const names = namesThatFit([...dots].sort((a, b) => rank(a) - rank(b)).filter((one) => !shown || near.has(one.id) || one.id === over).map((one) => ({ ...one, must: rank(one) < 2 ? "any" as const : listed.has(one.id) ? "dots" as const : undefined })), dots.filter(({ id }) => !shown || near.has(id)), wide, high);
   const to = (next: number) => { const now = Math.min(6, Math.max(1, next)); setZoom(now); setShift(now === 1 ? { x: 0, y: 0 } : { x: shift.x * (now / zoom), y: shift.y * (now / zoom) }); };
   const move = (event: PointerEvent) => {
     const hold = held.current;

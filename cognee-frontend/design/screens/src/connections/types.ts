@@ -8,7 +8,6 @@ export type Method = "browser" | "key";
 export type Access = "read" | "write";
 export type ConnectionProblem = "notAllowed" | "decided" | "gone" | "tooWide" | "tooManyKeys" | "methodOff" | "offline" | "unknown";
 export type ConnectionAnswer<Value> = { ok: true; value: Value } | { ok: false; problem: ConnectionProblem };
-type Named = { id: string; name: string };
 
 /** `tools`: whether the team lets AI tools in, and what those of this person may do there at most. */
 export interface ToolTeam extends NamedTeam { mayWrite: boolean; tools?: { enabled: boolean; may: ToolLimit } }
@@ -20,8 +19,8 @@ export interface Connection {
   /** What signed in, as it named itself. Null for a key, which can be used anywhere. */
   tool: string | null;
   method: Method;
-  /** Null for one that follows the person, while they are in no team. */
-  team: Named | null;
+  /** Null for one that follows the person, while they are in no team. Its owner only in the list of everybody, for administrators. */
+  team: NamedTeam | null;
   /** An older key without a team of its own: it is used in the team the person works in. */
   followsTeam: boolean;
   access: Access;
@@ -42,7 +41,7 @@ export interface ConnectionRequest extends ConnectionTerms {
   name: string;
   method: Method;
   purpose: string;
-  team: Named;
+  team: NamedTeam;
   byEmail: string;
   askedAt: string;
   state: "waiting" | "rejected" | "approved";

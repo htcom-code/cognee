@@ -1,12 +1,12 @@
 import { Badge, Button, Checkbox, Dialog, Input, Loading, Notice, SearchInput, Select } from "@cognee-ui/core";
 import { ArrowLeft, Plus } from "lucide-react";
-import { useState, type ComponentType } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { useTranslations } from "use-intl";
 import { Field } from "../connections/parts";
 import { useAnswer, useApp } from "../shell/context";
 import { useAskBeforeLeaving } from "../shell/leaving";
 import { emptyType, faultsOf, MethodTrouble, useAsk, type TypesProps } from "./parts";
-import { TypesInWords } from "./TypesInWords";
+import { TypesOnMap } from "./TypesOnMap";
 import type { EntityType, GraphModel, MethodsServer } from "./types";
 
 export interface ModelPageProps {
@@ -17,11 +17,11 @@ export interface ModelPageProps {
   Types?: ComponentType<TypesProps>;
 }
 
-export function ModelPage({ server, modelId, Types = TypesInWords }: ModelPageProps) {
+export function ModelPage({ server, modelId, Types = TypesOnMap }: ModelPageProps) {
   const t = useTranslations("methods"), { Link } = useApp();
   const { answer, retry } = useAnswer(async () => modelId === "new" ? { ok: true as const, value: null } : server.model(modelId), `model ${modelId}`);
   return (
-    <div className="mx-auto grid max-w-4xl gap-5">
+    <div className="mx-auto grid max-w-6xl gap-5">
       <Link href="/settings/methods" className="flex min-h-11 items-center gap-2 justify-self-start text-control text-muted"><ArrowLeft aria-hidden className="size-4" />{t("title")}</Link>
       {answer?.ok ? <Editor key={modelId} saved={answer.value} server={server} Types={Types} /> : <><h1 className="text-title">{t("model")}</h1>{answer ? <MethodTrouble problem={answer.problem} retry={answer.problem === "gone" ? undefined : retry} /> : <Loading>{t("loading")}</Loading>}</>}
     </div>
@@ -36,15 +36,22 @@ function Editor({ saved: first, server, Types }: { saved: GraphModel | null; ser
   const users = saved?.datasets ?? [];
   const asking = useAskBeforeLeaving(changed);
   const change = (next: EntityType[]) => { setTypes(next); setDone(false); };
+  // Whoever is stopped goes on in the first field that has to be corrected.
+  const form = useRef<HTMLDivElement>(null), [stopped, setStopped] = useState(0);
+  useEffect(() => { if (stopped > 0) form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus(); }, [stopped]);
   function save() {
     setTried(true);
     setDone(false);
-    if (!name.trim() || types.length === 0 || faults.size > 0) return;
+    if (!name.trim() || types.length === 0 || faults.size > 0) {
+      const wrong = types.filter((type) => [type, ...type.properties, ...type.relations].some(({ id }) => faults.has(id)));
+      if (wrong.length > 0 && !wrong.some(({ id }) => id === open)) setOpen(wrong[0].id);
+      return setStopped((count) => count + 1);
+    }
     void run(() => server.saveModel({ id: saved?.id ?? null, name: name.trim(), types }), (model) => { setSaved(model); setName(model.name); setTypes(model.types); setTried(false); setDone(true); });
   }
   const add = () => { const type = emptyType(); change([...types, type]); setOpen(type.id); };
   return (
-    <>
+    <div ref={form} className="grid gap-5">
       <header className="flex flex-wrap items-center gap-3">
         <h1 className="min-w-0 flex-1 basis-60 break-words text-title">{saved?.name ?? t("newModel")}</h1>
         {changed && <Badge tone="warning">{t("notSaved")}</Badge>}
@@ -62,7 +69,7 @@ function Editor({ saved: first, server, Types }: { saved: GraphModel | null; ser
       </section>
       {asking}
       {proposing && <Propose server={server} replaces={types.length > 0} onClose={() => setProposing(false)} onTypes={(next) => { change(next); setOpen(null); setProposing(false); }} />}
-    </>
+    </div>
   );
 }
 

@@ -1,20 +1,39 @@
+import { Button, cn, Loading, Notice, SearchInput } from "@cognee-ui/core";
 import { ArrowLeft } from "lucide-react";
-import { useApp } from "../shell/context";
-import type { Dataset } from "./types";
-import type { DatasetWorkServer } from "./work";
+import { useState } from "react";
+import { useTranslations } from "use-intl";
+import { useAnswer, useApp } from "../shell/context";
 import { DocumentBody, DocumentHead, DocumentThings, useDocument } from "./reader-parts";
+import type { Dataset } from "./types";
+import type { DatasetWorkServer, DocumentPage } from "./work";
 
-/** Where an open document has its place. What is shown of it is the same in each. */
+/** Where an open document has its place. What is shown of it is the same in each. It stays while another document is opened. */
 export interface ReaderLayoutProps { dataset: Dataset; documentId: string; server: DatasetWorkServer; onDeleted: () => void }
 
-/** A document is a page of its own: the file has the width, and what was found in it stands beside. */
+/** The documents of the dataset stay at the side, and the next one is one press away. */
 export function ReaderPage({ dataset, documentId, server, onDeleted }: ReaderLayoutProps) {
-  const { Link } = useApp(), asked = useDocument(server, dataset.id, documentId);
+  const t = useTranslations("work"), { Link } = useApp(), asked = useDocument(server, dataset.id, documentId);
+  const [find, setFind] = useState(""), [rest, setRest] = useState<DocumentPage | null>(null);
+  const { answer, retry } = useAnswer(() => server.documents(dataset.id, { find, after: null }), `beside ${dataset.id} ${find}`);
+  const first = answer?.ok ? answer.value : null, documents = [...(first?.documents ?? []), ...(rest?.documents ?? [])], hasMore = (rest ?? first)?.hasMore;
+  // One further down in the list than what was read, opened by its address.
+  const elsewhere = first && !find.trim() && asked.answer?.ok && !documents.some(({ id }) => id === documentId) ? { id: documentId, name: asked.answer.value.document.name } : null;
+  async function more() {
+    const next = await server.documents(dataset.id, { find, after: documents.at(-1)?.id ?? null });
+    if (next.ok) setRest({ documents: [...(rest?.documents ?? []), ...next.value.documents], hasMore: next.value.hasMore });
+  }
   return (
-    <article className="mx-auto grid max-w-6xl gap-5">
-      <Link href={`/datasets/${dataset.id}`} className="flex min-h-11 items-center gap-2 justify-self-start text-control text-muted"><ArrowLeft aria-hidden className="size-4 shrink-0" /><span className="min-w-0 break-words">{dataset.name}</span></Link>
-      <DocumentHead alone asked={asked} dataset={dataset} server={server} onDeleted={onDeleted} />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]"><DocumentBody asked={asked} /><DocumentThings asked={asked} datasetId={dataset.id} /></div>
-    </article>
+    <div className="mx-auto grid max-w-6xl items-start gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]">
+      <div className="grid gap-3">
+        <Link href={`/datasets/${dataset.id}`} className="flex min-h-11 items-center gap-2 text-control text-muted"><ArrowLeft aria-hidden className="size-4 shrink-0" /><span className="min-w-0 break-words">{dataset.name}</span></Link>
+        <nav aria-label={t("documents")} className="hidden gap-3 lg:grid">
+          <SearchInput aria-label={t("find")} placeholder={t("find")} value={find} onChange={(event) => { setFind(event.target.value); setRest(null); }} />
+          {!answer ? <Loading>{t("loading")}</Loading> : !answer.ok ? <Notice tone="danger" action={<Button onClick={retry}>{t("retry")}</Button>}>{t(`problems.${answer.problem}`, { most: "", kinds: "" })}</Notice>
+            : <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">{[...(elsewhere ? [elsewhere] : []), ...documents].map(({ id, name }) => <li key={id}><Link href={`/datasets/${dataset.id}/documents/${id}`} aria-current={id === documentId ? "page" : undefined} className={cn("flex min-h-11 items-center px-3 py-2 text-control", id === documentId && "bg-selected font-semibold")}><span className="min-w-0 break-words">{name}</span></Link></li>)}</ul>}
+          {hasMore && <Button onClick={() => void more()}>{t("more")}</Button>}
+        </nav>
+      </div>
+      <article key={documentId} className="grid min-w-0 gap-5"><DocumentHead alone asked={asked} dataset={dataset} server={server} onDeleted={onDeleted} /><DocumentBody asked={asked} /><DocumentThings asked={asked} datasetId={dataset.id} /></article>
+    </div>
   );
 }

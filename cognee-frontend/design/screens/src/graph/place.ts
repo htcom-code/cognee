@@ -32,9 +32,9 @@ const meet = (one: Box, box: Box) => one.left < box.right && one.right > box.lef
 
 /**
  * The names that cover neither another one nor the dot of something else. What comes first goes first.
- * Each may stand below its dot, above it or beside it. `must` is what somebody points at or has open: that one is shown anyway.
+ * Each may stand below its dot, above it or beside it. `must`: "dots" may cover dots where there is no better place, "any" is what somebody points at or has open and is shown anyway.
  */
-export function namesThatFit(wanted: (Dot & { name: string; must?: boolean })[], dots: Dot[], wide: number, high: number): Label[] {
+export function namesThatFit(wanted: (Dot & { name: string; must?: "dots" | "any" })[], dots: Dot[], wide: number, high: number): Label[] {
   const taken: Box[] = [], shown: Label[] = [];
   for (const { id, x, y, name, size, must } of wanted) {
     // Letters of other scripts are about twice as wide.
@@ -42,7 +42,8 @@ export function namesThatFit(wanted: (Dot & { name: string; must?: boolean })[],
     const places = [{ x, y: y + size + 14 }, { x, y: y - size - 6 }, { x: x + beside, y: y + 4 }, { x: x - beside, y: y + 4 }].map((at) => ({ ...at, box: { left: at.x - half, right: at.x + half, top: at.y - 13, bottom: at.y + 5 } }));
     const inside = places.filter(({ box }) => box.left >= 0 && box.right <= wide && box.top >= 0 && box.bottom <= high);
     const free = inside.filter(({ box }) => !taken.some((one) => meet(one, box)));
-    const place = free.find(({ box }) => !dots.some((dot) => dot.id !== id && covers(box, dot))) ?? (must ? free[0] ?? inside[0] ?? places[0] : null);
+    const hidden = ({ box }: { box: Box }) => dots.filter((dot) => dot.id !== id && covers(box, dot)).length, best = free.map((at) => ({ at, count: hidden(at) })).sort((a, b) => a.count - b.count)[0];
+    const place = best && (must || best.count === 0) ? best.at : must === "any" ? inside[0] ?? places[0] : null;
     if (!place) continue;
     taken.push(place.box);
     shown.push({ id, x: place.x, y: place.y, name });

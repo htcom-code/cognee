@@ -3,7 +3,7 @@ import { ArrowLeft, UserPlus } from "lucide-react";
 import { useState, type ComponentType, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { useAnswer, useApp } from "../shell/context";
-import { FullPage } from "./FullPage";
+import { Beside } from "./Beside";
 import { ReaderPage, type ReaderLayoutProps } from "./ReaderPage";
 import { SharedWith } from "./work-parts";
 import { datasetName, type Dataset, type DatasetsProblem, type DatasetsServer } from "./types";
@@ -40,7 +40,7 @@ export interface DatasetsPageProps {
   Reader?: ComponentType<ReaderLayoutProps>;
 }
 
-export function DatasetsPage({ server, work, datasetId, tab, documentId, renderShare, renderReader, Layout = FullPage, Reader = ReaderPage }: DatasetsPageProps) {
+export function DatasetsPage({ server, work, datasetId, tab, documentId, renderShare, renderReader, Layout = Beside, Reader = ReaderPage }: DatasetsPageProps) {
   const t = useTranslations("datasets");
   const { go } = useApp();
   const { answer, retry, refresh } = useAnswer(() => server.list(), "list");
@@ -55,7 +55,7 @@ export function DatasetsPage({ server, work, datasetId, tab, documentId, renderS
     );
   }
   const { datasets, mayCreate } = answer.value, read = documentId ? datasets.find(({ id }) => id === datasetId) : undefined;
-  if (read && documentId) return <Reader key={documentId} dataset={read} documentId={documentId} server={work} onDeleted={() => { refresh(); go(`/datasets/${read.id}`); }} />;
+  if (read && documentId) return <Reader key={read.id} dataset={read} documentId={documentId} server={work} onDeleted={() => { refresh(); go(`/datasets/${read.id}`); }} />;
   return (
     <>
       <Layout datasets={datasets} datasetId={datasetId} tab={tab} work={work} onCreate={mayCreate ? () => setCreating(true) : null} reader={mayCreate ? null : renderReader(datasets.length)}
