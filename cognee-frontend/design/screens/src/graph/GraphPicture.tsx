@@ -23,20 +23,20 @@ interface GraphPictureProps { view: GraphView; types: GraphView["types"]; open: 
 
 /** The things as dots and their connections as lines. Everything in it can be reached in the lists beside it too. */
 export function GraphPicture({ view, types, open, onOpen, way, className }: GraphPictureProps) {
-  const t = useTranslations("graph"), frame = useRef<HTMLDivElement>(null);
-  const { wide, high } = useRoom(frame, { wide: 800, high: 560 });
+  const t = useTranslations("graph"), frame = useRef<HTMLDivElement>(null), buttons = useRef<HTMLDivElement>(null);
+  const { wide, high } = useRoom(frame, { wide: 800, high: 560 }), room = useRoom(buttons, { wide: 92, high: 44 });
   const [zoom, setZoom] = useState(1), [shift, setShift] = useState({ x: 0, y: 0 }), [over, setOver] = useState<string | null>(null);
   const held = useRef<{ x: number; y: number; from: { x: number; y: number }; moved: boolean } | null>(null);
   const places = useMemo(() => placeAll(view.things.map(({ id }) => id), view.links), [view]);
   const pad = 44;
-  const spot = (id: string) => { const { x, y } = places.get(id)!; return { x: wide / 2 + (pad + x * (wide - 2 * pad) - wide / 2) * zoom + shift.x, y: high / 2 + (pad + y * (high - 2 * pad - 12) - high / 2) * zoom + shift.y }; };
+  const spot = (id: string) => { const { x, y } = places.get(id)!; return { x: wide / 2 + (pad + x * (wide - 2 * pad) - wide / 2) * zoom + shift.x, y: high / 2 + (pad + y * (high - 2 * pad - 24) - high / 2) * zoom + shift.y }; };
   const shown = open !== null && places.has(open) ? open : null, near = new Set(way ?? (shown ? [shown, ...view.links.flatMap(({ from, to }) => from === shown ? [to] : to === shown ? [from] : [])] : []));
   const next = new Set(way?.slice(1).flatMap((id, at) => [`${way[at]} ${id}`, `${id} ${way[at]}`]));
   const most = Math.max(1, ...view.things.map(({ links }) => links));
   const dots = view.things.map((thing) => ({ ...thing, ...spot(thing.id), size: (4 + 9 * Math.sqrt(thing.links / most)) * (wide < 500 ? 0.8 : 1) }));
   const listed = new Set(shown ? [] : view.things.slice(0, MOST_LISTED).map(({ id }) => id));
   const rank = ({ id }: { id: string }) => id === over ? 0 : id === shown ? 1 : near.has(id) || listed.has(id) ? 2 : 3, named = (id: string) => way ? near.has(id) : listed.has(id);
-  const names = namesThatFit([...dots].sort((a, b) => rank(a) - rank(b)).filter((one) => !shown || near.has(one.id) || one.id === over).map((one) => ({ ...one, must: rank(one) < 2 ? "any" as const : named(one.id) ? "dots" as const : undefined })), dots.filter(({ id }) => !shown || near.has(id)), wide, high);
+  const names = namesThatFit([...dots].sort((a, b) => rank(a) - rank(b)).filter((one) => !shown || near.has(one.id) || one.id === over).map((one) => ({ ...one, must: rank(one) < 2 ? "any" as const : named(one.id) ? "dots" as const : undefined })), dots.filter(({ id }) => !shown || near.has(id)), wide, high, [{ left: wide - 8 - room.wide, right: wide, top: high - 8 - room.high, bottom: high }]);
   const to = (next: number) => { const now = Math.min(6, Math.max(1, next)); setZoom(now); setShift(now === 1 ? { x: 0, y: 0 } : { x: shift.x * (now / zoom), y: shift.y * (now / zoom) }); };
   const move = (event: PointerEvent) => {
     const hold = held.current;
@@ -64,7 +64,7 @@ export function GraphPicture({ view, types, open, onOpen, way, className }: Grap
           {names.map(({ id, x, y, name }) => <text key={id} x={x} y={y} textAnchor="middle" strokeWidth="4" paintOrder="stroke" className={cn("pointer-events-none fill-foreground stroke-surface text-caption", (id === shown || id === over) && "font-semibold")}>{name}</text>)}
         </svg>
       </div>
-      <div className="absolute bottom-2 right-2 flex gap-1">
+      <div ref={buttons} className="absolute bottom-2 right-2 flex gap-1">
         {zoom > 1 && <Button onClick={() => to(1)}>{t("all")}</Button>}
         <Button size="icon" aria-label={t("smaller")} disabled={zoom === 1} onClick={() => to(zoom / 1.6)}><Minus aria-hidden className="size-4" /></Button>
         <Button size="icon" aria-label={t("larger")} disabled={zoom === 6} onClick={() => to(zoom * 1.6)}><Plus aria-hidden className="size-4" /></Button>

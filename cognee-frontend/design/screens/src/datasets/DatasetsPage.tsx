@@ -62,9 +62,8 @@ export function DatasetsPage({ server, work, datasetId, tab, documentId, renderS
   const { go } = useApp();
   const { answer, retry, refresh, look } = useAnswer(() => server.list(), "list");
   const { kept, look: lookKept } = useKept(work);
-  // Only a build changes the list by itself.
-  const building = answer?.ok === true && answer.value.datasets.some(({ state }) => state === "building");
-  useFresh(useCallback(() => { if (building) look(); }, [building, look]));
+  // Others share datasets and take them back, and a build goes on.
+  useFresh(look);
   const [creating, setCreating] = useState(false);
   const [sharing, setSharing] = useState<Dataset | null>(null);
   if (!answer?.ok) {

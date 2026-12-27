@@ -20,7 +20,10 @@ export function Beside({ datasets, datasetId, tab, work, onCreate, reader, kept,
   const keptOf = (id: string) => kept.find(({ datasetId: of }) => of === id), told = datasets.some(({ state }) => state);
   const isOf = (one: Sorted) => ({ id, state }: Dataset) => state !== undefined && sortOf(state, keptOf(id)) === one;
   const found = datasets.filter(({ name }) => name.toLowerCase().includes(query.trim().toLowerCase())).filter(sort === "all" ? () => true : isOf(sort));
-  const open = datasets.find(({ id }) => id === datasetId) ?? (datasetId === null ? datasets[0] : undefined), hidden = datasetId !== null && "max-lg:hidden";
+  // Without one in the address the first is open, and stays so when another one comes in above it.
+  const [first, setFirst] = useState<string | null>(null), open = datasets.find(({ id }) => id === (datasetId ?? first)) ?? (datasetId === null ? datasets[0] : undefined), shown = datasetId === null ? open?.id ?? null : null;
+  useEffect(() => setFirst(shown), [shown]);
+  const hidden = datasetId !== null && "max-lg:hidden";
   return (
     <div className="mx-auto max-w-7xl">
       <div className={cn("flex flex-wrap items-center gap-3 lg:mb-5", datasetId === null && "mb-5")}><h1 className={cn("flex-1 text-title", datasetId !== null && "max-lg:sr-only")}>{t("title")}</h1>{onCreate && <Button variant="primary" className={cn(hidden)} onClick={onCreate}><Plus aria-hidden className="size-4" />{t("create")}</Button>}</div>

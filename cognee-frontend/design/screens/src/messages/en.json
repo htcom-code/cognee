@@ -1457,6 +1457,7 @@
       "reason": "reason: {value}",
       "to": "to {value}",
       "of": "connection of {value}",
+      "keyOf": "key of {value}",
       "way": "with {value}",
       "tries": "try {value}",
       "secret": "the secret was changed"
@@ -1940,7 +1941,7 @@
     "replaces": "This takes the place of all types here. The saved model stays as it is until you save.",
     "dataset": "Dataset",
     "documents": "Documents to read",
-    "noDatasets": "There is no dataset with documents yet. Add documents to one first.",
+    "noDatasets": "There is no dataset with documents yet. Add documents to one, or have one shared with you, and you can choose it here.",
     "noDocuments": "There are no documents in this dataset.",
     "problems": {
       "notAllowed": "You are not allowed to do this. Nothing was changed.",
@@ -2015,6 +2016,8 @@
     "toDatasets": "Go to the datasets",
     "noDatasets": "No datasets yet",
     "noDatasetsNote": "Add documents to a dataset, and what is found in them shows up here with its connections.",
+    "nothingShared": "Nothing is shared with you yet",
+    "nothingSharedNote": "What is found in the datasets shared with you shows up here with its connections. Ask for the ones you need on the page “Datasets”.",
     "goneDataset": "This dataset was deleted or is no longer shared with you. Choose another one above.",
     "blank": {
       "empty": "No documents yet",
@@ -2028,7 +2031,8 @@
       "building": "It shows up here once the first document is in. This page changes by itself.",
       "failed": "The dataset says why, and has the button to build it again.",
       "nothing": "The text of the documents can still be searched. Whoever may edit the dataset decides there what is looked for, under “How it is made”.",
-      "behind": "The documents are there. The button to build the graph is in the dataset."
+      "behind": "The documents are there. The button to build the graph is in the dataset.",
+      "reader": "It shows up here once somebody who may edit the dataset has built it."
     },
     "states": {
       "building": "The graph is being built. Some documents are not in it yet.",
@@ -2091,7 +2095,7 @@
     "empty": "No skills yet",
     "emptyNote": "Add one from a SKILL.md file, or write it here.",
     "emptyReader": "Skills appear here once somebody who may edit a dataset adds them.",
-    "noDatasets": "Skills are kept in datasets, so there has to be a dataset first.",
+    "noDatasets": "Skills are kept in datasets. Those of a dataset you make or that is shared with you appear here.",
     "unread": "The skills of these datasets could not be loaded: {names}",
     "failed": "It could not be added to: {names}",
     "name": "Name",
@@ -2480,6 +2484,7 @@
     "keepsNone": "This server keeps no conversations. Each question is answered by itself, without the ones before.",
     "noDatasets": "There is no dataset to ask about yet",
     "noDatasetsNote": "Make a dataset and add documents, or have one shared with you. Then you can ask about it here.",
+    "noDatasetsReader": "You can ask here once a dataset is shared with you. Ask for the ones you need on the page “Datasets”.",
     "toDatasets": "Go to the datasets",
     "emptyDataset": "There are no documents in this dataset yet.",
     "addDocuments": "Add documents",
