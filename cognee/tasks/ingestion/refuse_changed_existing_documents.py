@@ -107,7 +107,7 @@ async def refuse_changed_existing_documents(data: Any, user: User, dataset) -> N
                 select(
                     Data.id,
                     Data.name,
-                    Data.extension,
+                    Data.original_extension,
                     Data.original_data_location,
                     Data.content_hash,
                 ).filter(
