@@ -28,7 +28,6 @@ from cognee.modules.session_lifecycle.metrics import (
 from cognee.modules.session_lifecycle.models import SessionModelUsage, SessionRecord
 from cognee.modules.users.methods import get_authenticated_user, get_visible_user_ids
 from cognee.modules.users.models import User
-from cognee.modules.users.permissions.methods import get_permitted_dataset_ids
 from cognee.shared.logging_utils import get_logger
 from cognee.shared.session_id import require_session_id
 
@@ -113,11 +112,9 @@ def get_sessions_router() -> APIRouter:
         """
         since = range_since(range)
         try:
-            permitted = await get_permitted_dataset_ids(user.id)
             visible_ids = await get_visible_user_ids(user.id)
             page = await list_session_rows(
                 user_ids=visible_ids,
-                permitted_dataset_ids=permitted,
                 since=since,
                 status_filter=status,
                 limit=limit,
@@ -169,17 +166,11 @@ def get_sessions_router() -> APIRouter:
         """
         since = range_since(range)
         eff = get_effective_status_sql()
-        permitted = await get_permitted_dataset_ids(user.id)
         visible_ids = await get_visible_user_ids(user.id)
 
         engine = get_relational_engine()
         async with engine.get_async_session() as session:
-            visibility_terms = [SessionRecord.user_id.in_(visible_ids)]
-            if permitted:
-                visibility_terms.append(SessionRecord.dataset_id.in_(permitted))
-            base_filter = [
-                or_(*visibility_terms) if len(visibility_terms) > 1 else visibility_terms[0]
-            ]
+            base_filter = [SessionRecord.user_id.in_(visible_ids)]
             if since is not None:
                 base_filter.append(SessionRecord.last_activity_at >= since)
 
@@ -270,13 +261,9 @@ def get_sessions_router() -> APIRouter:
         - **range** (Literal): Time window: 24h, 7d, 30d, or all (default: 30d).
         """
         since = range_since(range)
-        permitted = await get_permitted_dataset_ids(user.id)
         visible_ids = await get_visible_user_ids(user.id)
         engine = get_relational_engine()
         async with engine.get_async_session() as session:
-            visibility_terms = [SessionRecord.user_id.in_(visible_ids)]
-            if permitted:
-                visibility_terms.append(SessionRecord.dataset_id.in_(permitted))
             stmt = (
                 select(
                     SessionModelUsage.model.label("model"),
@@ -292,7 +279,7 @@ def get_sessions_router() -> APIRouter:
                         SessionModelUsage.user_id == SessionRecord.user_id,
                     ),
                 )
-                .where(or_(*visibility_terms) if len(visibility_terms) > 1 else visibility_terms[0])
+                .where(SessionRecord.user_id.in_(visible_ids))
                 .group_by(SessionModelUsage.model)
                 .order_by(func.sum(SessionModelUsage.cost_usd).desc())
             )
@@ -432,8 +419,8 @@ def get_sessions_router() -> APIRouter:
 
         Removes the session's Q&A turns, agent traces, session context and
         watermarks, its Q&A vectors, and its dashboard and usage rows. Only the
-        caller's own sessions: read access to a session through a dataset grant
-        does not allow deleting it. Lessons already distilled from the session
+        caller's own sessions: a session of one of their agents can be read,
+        not deleted. Lessons already distilled from the session
         into a dataset stay; delete them with POST /api/v1/forget and their data id.
 
         ## Path Parameters
@@ -476,8 +463,8 @@ def get_sessions_router() -> APIRouter:
         question cut to 120 characters, else the first trace's origin function, else null),
         msg_count and tool_calls (counts over all Q&As and trace steps), and qas and traces
         trimmed to the last 20 entries.
-        A session is visible when the caller or one of their child agents owns it, or when
-        its dataset is readable by the caller; otherwise 404. When the session cache is
+        A session is visible when the caller or one of their child agents owns it; otherwise
+        404. When the session cache is
         unavailable, qas and traces are empty, label is null and both counts are 0; when only
         the trace read fails, qas are still returned.
 
@@ -492,13 +479,11 @@ def get_sessions_router() -> APIRouter:
           (default: true).
         """
         session_id = require_session_id(session_id)
-        permitted = await get_permitted_dataset_ids(user.id)
         visible_ids = await get_visible_user_ids(user.id)
         row = await get_session_row(
             session_id=session_id,
             user_id=user.id,
             user_ids=visible_ids,
-            permitted_dataset_ids=permitted,
         )
         if row is None:
             raise HTTPException(status_code=404, detail="session not found")
@@ -510,9 +495,9 @@ def get_sessions_router() -> APIRouter:
 
         # Pull the rich content (QAs + trace steps) from the session cache.
         # Important: cache entries are keyed by the session's OWNER, not
-        # the authenticated caller. A user with dataset-granted read
-        # permission is viewing someone else's session, so we need to
-        # query the cache under the owner's user_id from the row.
+        # the authenticated caller. A user may be viewing the session of
+        # one of their agents, so we need to query the cache under the
+        # owner's user_id from the row.
         from cognee.infrastructure.session.get_session_manager import get_session_manager
 
         owner_user_id = str(getattr(row, "user_id", ""))

@@ -109,7 +109,6 @@ async def test_merges_matched_and_falls_back_for_unmatched(monkeypatch):
 
     result = await agent_usage.build_sessions_with_agent_info_page(
         user=user,
-        permitted_dataset_ids=[],
         visible_user_ids=[user_id],
         since=None,
         status_filter=None,
@@ -164,7 +163,6 @@ async def test_warns_when_agent_connection_page_is_capped(monkeypatch, caplog):
     with caplog.at_level("WARNING"):
         await agent_usage.build_sessions_with_agent_info_page(
             user=user,
-            permitted_dataset_ids=[],
             visible_user_ids=[user_id],
             since=None,
             status_filter=None,
@@ -197,7 +195,7 @@ async def test_single_user_mode_falls_back_to_caller_only(monkeypatch):
     monkeypatch.setattr(agent_usage, "list_registered_agent_connections", list)
 
     result = await agent_usage.compute_cost_by_user_agent(
-        user=user, visible_user_ids=[user_id], permitted_dataset_ids=[], since=None
+        user=user, visible_user_ids=[user_id], since=None
     )
     by_type = {r["agent_type"]: r for r in result}
 
@@ -225,7 +223,7 @@ async def test_solo_mode_includes_child_agent_sessions(monkeypatch):
     monkeypatch.setattr(agent_usage, "list_registered_agent_connections", list)
 
     result = await agent_usage.compute_cost_by_user_agent(
-        user=user, visible_user_ids=[user_id, child_id], permitted_dataset_ids=[], since=None
+        user=user, visible_user_ids=[user_id, child_id], since=None
     )
     by_type = {r["agent_type"]: r for r in result}
 
@@ -269,7 +267,7 @@ async def test_tenant_mode_aggregates_across_users_and_sorts_by_cost(monkeypatch
     monkeypatch.setattr(agent_usage, "list_registered_agent_connections", list)
 
     result = await agent_usage.compute_cost_by_user_agent(
-        user=user, visible_user_ids=[caller_id], permitted_dataset_ids=[], since=None
+        user=user, visible_user_ids=[caller_id], since=None
     )
 
     # Highest spender first.
@@ -303,7 +301,7 @@ async def test_tenant_mode_member_falls_back_to_own_sessions(monkeypatch):
     monkeypatch.setattr(agent_usage, "list_registered_agent_connections", list)
 
     result = await agent_usage.compute_cost_by_user_agent(
-        user=user, visible_user_ids=[caller_id], permitted_dataset_ids=[], since=None
+        user=user, visible_user_ids=[caller_id], since=None
     )
 
     assert len(result) == 1
@@ -339,7 +337,7 @@ async def test_tenant_mode_member_keeps_child_agents_when_denied_tenant_view(mon
     monkeypatch.setattr(agent_usage, "list_registered_agent_connections", list)
 
     result = await agent_usage.compute_cost_by_user_agent(
-        user=user, visible_user_ids=[caller_id, child_id], permitted_dataset_ids=[], since=None
+        user=user, visible_user_ids=[caller_id, child_id], since=None
     )
     by_type = {r["agent_type"]: r for r in result}
 
@@ -361,9 +359,6 @@ async def test_get_sessions_with_agent_info_resolves_visibility_then_delegates(m
     user_id = uuid4()
     user = SimpleNamespace(id=user_id, tenant_id=None, email="me@example.com")
 
-    async def fake_permitted(_user):
-        return ["dataset-1"]
-
     async def fake_visible(_user):
         return [user_id]
 
@@ -373,7 +368,6 @@ async def test_get_sessions_with_agent_info_resolves_visibility_then_delegates(m
         captured.update(kwargs)
         return {"sessions": [], "total": 0, "limit": 50, "offset": 0, "has_more": False}
 
-    monkeypatch.setattr(agent_usage, "get_permitted_dataset_ids", fake_permitted)
     monkeypatch.setattr(agent_usage, "get_visible_user_ids", fake_visible)
     monkeypatch.setattr(agent_usage, "build_sessions_with_agent_info_page", fake_build_page)
 
@@ -389,7 +383,6 @@ async def test_get_sessions_with_agent_info_resolves_visibility_then_delegates(m
 
     assert result["total"] == 0
     assert captured["user"] is user
-    assert captured["permitted_dataset_ids"] == ["dataset-1"]
     assert captured["visible_user_ids"] == [user_id]
     assert captured["limit"] == 10
     assert captured["offset"] == 5
@@ -400,9 +393,6 @@ async def test_get_cost_by_user_agent_resolves_visibility_then_delegates(monkeyp
     user_id = uuid4()
     user = SimpleNamespace(id=user_id, tenant_id=None, email="me@example.com")
 
-    async def fake_permitted(_user):
-        return ["dataset-1"]
-
     async def fake_visible(_user):
         return [user_id]
 
@@ -412,7 +402,6 @@ async def test_get_cost_by_user_agent_resolves_visibility_then_delegates(monkeyp
         captured.update(kwargs)
         return [{"user_id": str(user_id)}]
 
-    monkeypatch.setattr(agent_usage, "get_permitted_dataset_ids", fake_permitted)
     monkeypatch.setattr(agent_usage, "get_visible_user_ids", fake_visible)
     monkeypatch.setattr(agent_usage, "compute_cost_by_user_agent", fake_compute)
 
@@ -420,7 +409,6 @@ async def test_get_cost_by_user_agent_resolves_visibility_then_delegates(monkeyp
 
     assert result == [{"user_id": str(user_id)}]
     assert captured["user"] is user
-    assert captured["permitted_dataset_ids"] == ["dataset-1"]
     assert captured["visible_user_ids"] == [user_id]
 
 
@@ -433,9 +421,6 @@ async def test_get_sessions_with_agent_info_defaults_user_when_omitted(monkeypat
     async def fake_get_default_user():
         return default_user
 
-    async def fake_permitted(_user):
-        return []
-
     async def fake_visible(_user):
         return [default_user.id]
 
@@ -446,7 +431,6 @@ async def test_get_sessions_with_agent_info_defaults_user_when_omitted(monkeypat
         return {"sessions": [], "total": 0, "limit": 50, "offset": 0, "has_more": False}
 
     monkeypatch.setattr(agent_usage, "get_default_user", fake_get_default_user)
-    monkeypatch.setattr(agent_usage, "get_permitted_dataset_ids", fake_permitted)
     monkeypatch.setattr(agent_usage, "get_visible_user_ids", fake_visible)
     monkeypatch.setattr(agent_usage, "build_sessions_with_agent_info_page", fake_build_page)
 
@@ -469,9 +453,6 @@ async def test_get_cost_by_user_agent_defaults_user_when_omitted(monkeypatch):
     async def fake_get_default_user():
         return default_user
 
-    async def fake_permitted(_user):
-        return []
-
     async def fake_visible(_user):
         return [default_user.id]
 
@@ -482,7 +463,6 @@ async def test_get_cost_by_user_agent_defaults_user_when_omitted(monkeypatch):
         return []
 
     monkeypatch.setattr(agent_usage, "get_default_user", fake_get_default_user)
-    monkeypatch.setattr(agent_usage, "get_permitted_dataset_ids", fake_permitted)
     monkeypatch.setattr(agent_usage, "get_visible_user_ids", fake_visible)
     monkeypatch.setattr(agent_usage, "compute_cost_by_user_agent", fake_compute)
 

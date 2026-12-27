@@ -109,7 +109,7 @@ async def test_tenant_admin_sees_members_sessions_on_the_tenants_datasets_only(m
     monkeypatch.setattr(agent_usage, "list_registered_agent_connections", list)
 
     result = await agent_usage.compute_cost_by_user_agent(
-        user=admin, visible_user_ids=[ids.admin_id], permitted_dataset_ids=[], since=None
+        user=admin, visible_user_ids=[ids.admin_id], since=None
     )
 
     by_user = {row["user_id"]: row for row in result}

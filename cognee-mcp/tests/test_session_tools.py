@@ -1259,14 +1259,10 @@ def no_serve(monkeypatch):
 @pytest.fixture(params=["stdio", "signed-in"])
 def local_user(monkeypatch, request):
     import cognee.modules.users.methods as users
-    import cognee.modules.users.permissions.methods as permissions
 
     user = SimpleNamespace(id=UUID(CALLER_ID))
     monkeypatch.setattr(
         users, "get_visible_user_ids", AsyncMock(return_value=[user.id, UUID(AGENT_ID)])
-    )
-    monkeypatch.setattr(
-        permissions, "get_permitted_dataset_ids", AsyncMock(return_value=[UUID(DATASET_ID)])
     )
     if request.param == "stdio":
         monkeypatch.setattr(users, "get_default_user", AsyncMock(return_value=user))
@@ -1368,7 +1364,6 @@ async def test_local_list_sessions_applies_the_sessions_api_visibility(
     ]
     assert listing.await_args.kwargs == {
         "user_ids": [local_user.id, UUID(AGENT_ID)],
-        "permitted_dataset_ids": [UUID(DATASET_ID)],
         "since": None,
         "status_filter": "running",
         "limit": 5,
@@ -1454,7 +1449,6 @@ async def test_local_get_session_reads_an_agents_session_under_its_owner(
         "session_id": "s",
         "user_id": local_user.id,
         "user_ids": [local_user.id, UUID(AGENT_ID)],
-        "permitted_dataset_ids": [UUID(DATASET_ID)],
     }
 
     await local_client().get_session("s", last_n=2)

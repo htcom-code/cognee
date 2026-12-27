@@ -11,9 +11,11 @@ from uuid import UUID, uuid4
 import pytest
 from sqlalchemy import update
 
+from cognee.api.v1.recall.recall import _resolve_session_cache_user_id
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.infrastructure.session import session_manager
 from cognee.infrastructure.session.get_session_manager import get_session_manager
+from cognee.modules.agents.create_agent import create_agent
 from cognee.modules.operations import record_operation
 from cognee.modules.session_lifecycle import conversations
 from cognee.modules.session_lifecycle.metrics import accumulate_usage, make_title
@@ -112,7 +114,7 @@ def test_the_first_question_names_it_and_finds_it(owner, say):
     assert _titles(owner, find="eva") == []
     [ida] = _list(owner, tool="Claude Code")["conversations"]
     assert ida["tool"] == "Claude Code" and ida["state"] == "running"
-    assert ida["owner"]["isYou"] and ida["dataset"] is None
+    assert ida["dataset"] is None
     both = _list(owner)
     assert both["conversations"][0]["tool"] is None and both["tools"] == ["Claude Code"]
 
@@ -236,23 +238,45 @@ def test_who_sees_and_who_deletes(client, world, owner, dataset, say):  # noqa: 
         json=[str(dataset)],
     )
     assert given.status_code == 200, given.text
-    [seen] = _list(member)["conversations"]
-    assert seen["title"] == "In the dataset?"
-    assert seen["owner"] == {"email": world.owner.email, "isYou": False}
-    assert not member("GET", f"{URL}/{seen['id']}").json()["mayDelete"]
-    assert member("DELETE", f"{URL}/{seen['id']}").status_code == 403
-    assert member("GET", f"{URL}/{world.owner.id}:own").status_code == 404
+    # What the owner asked is theirs alone, also about a dataset both may read.
+    assert _titles(member) == []
+    for name in ("shared", "own"):
+        assert member("GET", f"{URL}/{world.owner.id}:{name}").status_code == 404
+        assert member("DELETE", f"{URL}/{world.owner.id}:{name}").status_code == 404
+    assert member("GET", "/api/v1/sessions").json()["total"] == 0
+    assert member("GET", "/api/v1/sessions/stats").json()["sessions"] == 0
+    assert member("GET", "/api/v1/sessions/shared").status_code == 404
     assert member("GET", f"{URL}/nothing").status_code == 404
     assert outsider("GET", URL).status_code in (401, 403)
 
-    say("theirs", "May I?", person=world.member)
+    # Nor does the owner of the dataset and the team see what the member asked.
+    say("theirs", "May I?", person=world.member, dataset=dataset)
+    assert set(_titles(owner)) == {"In the dataset?", "Nobody's business?"}
+    assert owner("GET", f"{URL}/{world.member.id}:theirs").status_code == 404
+    assert owner("GET", "/api/v1/sessions/theirs").status_code == 404
+    assert client.portal.call(_resolve_session_cache_user_id, "theirs", str(world.owner.id)) == str(
+        world.owner.id
+    )
     client.portal.call(
         set_member_access, world.team_id, world.member.id, world.owner.id, {"access": "read"}
     )
     assert member("DELETE", f"{URL}/{world.member.id}:theirs").status_code == 204
     assert member("DELETE", f"{URL}/{world.member.id}:theirs").status_code == 404
-    assert owner("DELETE", f"{URL}/{seen['id']}").status_code == 204
-    assert _titles(member) == []
+    assert owner("DELETE", f"{URL}/{world.owner.id}:shared").status_code == 204
+    assert _titles(owner) == ["Nobody's business?"]
+
+
+def test_the_conversations_of_an_agent(client, world, owner, say):  # noqa: F811
+    agent, _ = client.portal.call(create_agent, "helper", world.owner)
+    say("cc_agent", "What did the agent ask?", person=agent)
+    [seen] = _list(owner)["conversations"]
+    assert seen["title"] == "What did the agent ask?"
+    assert not owner("GET", f"{URL}/{seen['id']}").json()["mayDelete"]
+    assert owner("DELETE", f"{URL}/{seen['id']}").status_code == 403
+    assert _titles(_as(client, world.member)) == []
+    assert client.portal.call(
+        _resolve_session_cache_user_id, "cc_agent", str(world.owner.id)
+    ) == str(agent.id)
 
 
 def test_a_server_that_keeps_none(owner, monkeypatch):

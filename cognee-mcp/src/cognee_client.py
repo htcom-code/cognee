@@ -1885,7 +1885,6 @@ class CogneeClient:
         from cognee.modules.session_lifecycle.metrics import list_session_rows
         from cognee.modules.users.exceptions.exceptions import UserNotFoundError
         from cognee.modules.users.methods import get_visible_user_ids
-        from cognee.modules.users.permissions.methods import get_permitted_dataset_ids
 
         empty = {"sessions": [], "total": 0, "limit": limit, "offset": offset, "has_more": False}
         window = SESSION_RANGES.get(time_range)
@@ -1894,11 +1893,9 @@ class CogneeClient:
                 user = await get_caller_user()
             except (DatabaseNotCreatedError, UserNotFoundError):
                 return empty  # nothing was ever stored, so there are no sessions
-            # The visibility the sessions API applies: the caller's sessions, its
-            # agents', and those in datasets it may read.
+            # The visibility the sessions API applies: the caller's sessions and its agents'.
             page = await list_session_rows(
                 user_ids=await get_visible_user_ids(user.id),
-                permitted_dataset_ids=await get_permitted_dataset_ids(user.id),
                 since=datetime.now(timezone.utc) - window if window else None,
                 status_filter=status,
                 limit=limit,
@@ -1917,7 +1914,7 @@ class CogneeClient:
 
         The record carries ``qas`` (each with its ``qa_id`` and any feedback),
         ``traces``, the session's ``dataset_id`` and ``owned_by_caller``
-        (False for an agent's or another user's session, which can be read but
+        (False for an agent's session, which can be read but
         not written to; None when the caller's id cannot be told). An API also
         returns ``label``, ``msg_count`` and ``tool_calls``, and at most the last
         20 turns.
@@ -1962,7 +1959,6 @@ class CogneeClient:
         from cognee.modules.session_lifecycle.metrics import get_session_row
         from cognee.modules.users.exceptions.exceptions import UserNotFoundError
         from cognee.modules.users.methods import get_visible_user_ids
-        from cognee.modules.users.permissions.methods import get_permitted_dataset_ids
 
         with redirect_stdout(sys.stderr):
             try:
@@ -1975,7 +1971,6 @@ class CogneeClient:
                 session_id=session_id,
                 user_id=user.id,
                 user_ids=await get_visible_user_ids(user.id),
-                permitted_dataset_ids=await get_permitted_dataset_ids(user.id),
             )
             if row is None:
                 return None
