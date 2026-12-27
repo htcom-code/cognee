@@ -122,9 +122,25 @@ async def list_connections(user: User) -> dict[str, Any]:
 
 
 async def list_everybodys_connections(requester: User) -> dict[str, Any]:
-    """Raises PermissionDeniedError if the requester is no server administrator."""
+    """The connections of everybody, and the requests that wait.
+
+    A team comes with its owner, as two teams may have the same name. The lists of a person leave
+    the owner out: they may hold a team the person is no longer in.
+
+    Raises:
+        PermissionDeniedError: If the requester is no server administrator.
+    """
     await require_administrator(requester)
-    return {"connections": await _list(), "requests": await list_waiting_requests()}
+    found = {"connections": await _list(), "requests": await list_waiting_requests()}
+    async with get_relational_engine().get_async_session() as session:
+        owners = await session.execute(
+            select(Tenant.id, User.email).join(User, User.id == Tenant.owner_id)
+        )
+        owner_of = {str(team_id): email for team_id, email in owners}
+    for one in found["connections"] + found["requests"]:
+        if one["team"] is not None:
+            one["team"]["owner"] = owner_of.get(one["team"]["id"])
+    return found
 
 
 async def _get(session: AsyncSession, connection_id: UUID, owner: User | None):

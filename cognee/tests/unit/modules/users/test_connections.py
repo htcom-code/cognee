@@ -490,7 +490,16 @@ def test_an_administrator_sees_and_ends_what_others_have(client, world):
     theirs = next(
         one for one in everybody["connections"] if one["owner_email"] == world.person.email
     )
+    # Two teams may have the same name. Only here are teams of others listed.
+    assert theirs["team"]["owner"] == world.owner.email
+    (own,) = _list(client, world.person)["connections"]
+    assert "owner" not in own["team"]
     assert _web(client, world.owner)("GET", f"{CONNECTIONS}/everybody").status_code == 403
+
+    _needs_approval(client, world)
+    _key(client, world.person, world.team, purpose="x")
+    (request,) = web("GET", f"{CONNECTIONS}/everybody").json()["requests"]
+    assert request["team"]["owner"] == world.owner.email
 
     path = f"{CONNECTIONS}/everybody/{theirs['id']}"
     assert _web(client, world.owner)("DELETE", path).status_code == 403
