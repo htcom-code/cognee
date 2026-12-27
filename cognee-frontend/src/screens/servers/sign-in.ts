@@ -1,4 +1,4 @@
-import type { ProfileServer, ProviderProblem, SignInAnswer, SignInProblem, SignInServer } from "@cognee-ui/screens";
+import type { ProfileServer, ProviderProblem, SignInAnswer, SignInProblem, SignInServer, SignOutServer } from "@cognee-ui/screens";
 import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
 import { ask, problemOf, type Asked } from "./ask";
 import type { AccountBody } from "./start";
@@ -51,6 +51,15 @@ export const signInServer: SignInServer = {
   askReset: async (email) => read(await ask("POST", `${AUTH}/password-link`, { email }), nothing),
   resetFor: async (token) => read(await ask<{ email: string }>("POST", `${AUTH}/password-link/read`, { token }), ({ email }) => ({ email })),
   reset: async (token, password) => read(await ask("PUT", `${AUTH}/password-link`, { token, password }), nothing),
+};
+
+export const signOutServer: SignOutServer = {
+  // From the browser to the server: the refresh cookie is sent to the login routes only, and only the
+  // server can delete it. Without renewing an expired login first, as `ask` would.
+  signOut: () => fetch(`${getLocalApiUrl()}/api${AUTH}/logout`, { method: "POST", credentials: "include" }).then(
+    ({ ok }) => (ok ? { ok } : { ok, problem: "unknown" }),
+    () => ({ ok: false, problem: "offline" }),
+  ),
 };
 
 export const profileServer: ProfileServer = {

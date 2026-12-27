@@ -32,6 +32,7 @@ from fastapi import Request
 from pydantic import BaseModel, ValidationError
 from pydantic_settings import BaseSettings
 
+from cognee.modules.integrations.crypto import has_credentials_key
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.users.models import User
 
@@ -151,6 +152,13 @@ class OAuthIntegration(ABC):
 
     provider: ClassVar[str]
     settings_cls: ClassVar[type[IntegrationSettings]]
+    # The fields of ``settings_cls`` that connecting an account and reading from it need.
+    required_settings: ClassVar[tuple[str, ...]] = (
+        "client_id",
+        "client_secret",
+        "redirect_uri",
+        "frontend_base_url",
+    )
     # Optional provider metadata key used by the generic resource picker.
     # ``None`` means this provider has no selectable sub-resources.
     resource_selection_key: ClassVar[str | None] = None
@@ -162,6 +170,24 @@ class OAuthIntegration(ABC):
     # set ``allow_inf_nan=False``. ``None`` means the provider takes none, and the selection
     # route refuses ``options`` for it.
     sync_options_model: ClassVar[type[BaseModel] | None] = None
+    # What people call the service, e.g. "Google Drive".
+    display_name: ClassVar[str]
+    # Whether what comes from the service lands in a dataset. False for one that only says
+    # who somebody is there (Slack's member link).
+    fills_dataset: ClassVar[bool] = True
+
+    def missing_settings(self) -> list[str]:
+        """The environment variables without which nobody can connect an account. Names only."""
+        settings = self.settings_cls()
+        prefix = settings.model_config["env_prefix"]
+        missing = [
+            f"{prefix}{name}".upper()
+            for name in self.required_settings
+            if not getattr(settings, name)
+        ]
+        if not has_credentials_key():
+            missing.append("INTEGRATION_CREDENTIALS_KEYS")
+        return missing
 
     @abstractmethod
     def authorize_url(self, state: str) -> str:

@@ -119,7 +119,7 @@ function Reset({ server, options, token, onDone }: Shared & { token: string; onD
 }
 
 /** One card in the middle, and nothing beside it. */
-function CardFrame({ children }: SignInFrameProps) {
+export function CardFrame({ children }: { children: ReactNode }) {
   return <div className="flex min-h-dvh flex-col"><OutsideHeader /><main className="mx-auto w-full max-w-lg flex-1 px-4 py-6 sm:py-12"><div className="rounded-card border border-line bg-surface p-6 sm:p-8">{children}</div></main></div>;
 }
 

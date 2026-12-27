@@ -10,15 +10,16 @@ export interface Relation { id: string; name: string; to: string; many: boolean 
 export interface EntityType { id: string; name: string; note: string; properties: Property[]; relations: Relation[] }
 export interface GraphModel { id: string; name: string; types: EntityType[]; datasets: string[] }
 
-/** `datasets` are the names of those that are built with it. */
-export interface MethodLine { id: string; name: string; datasets: string[]; changedAt: string }
+/** `datasets` are the names of those that are built with it. `changedAt` is null for one from before the time was kept. */
+export interface MethodLine { id: string; name: string; datasets: string[]; changedAt: string | null }
 export interface OwnMethods {
   models: (MethodLine & { types: string[] })[];
   prompts: (MethodLine & { text: string })[];
   ontologies: (MethodLine & { file: string; bytes: number; note: string; address: string })[];
 }
 
-export type MethodsProblem = "notAllowed" | "nameTaken" | "gone" | "wrongKind" | "notReadable" | "modelFails" | "offline" | "unknown";
+/** `notReadable` is about the file of an ontology, and `noText` about documents in which no text was found, such as a scanned PDF. */
+export type MethodsProblem = "notAllowed" | "nameTaken" | "gone" | "wrongKind" | "notReadable" | "noText" | "modelFails" | "offline" | "unknown";
 export type MethodsAnswer<Value> = { ok: true; value: Value } | { ok: false; problem: MethodsProblem };
 
 export interface MethodsServer {
@@ -31,7 +32,8 @@ export interface MethodsServer {
   /** Datasets that were built with it go on by themselves, without one. */
   remove(kind: keyof OwnMethods, id: string): Promise<MethodsAnswer<OwnMethods>>;
   datasets(): Promise<MethodsAnswer<{ id: string; name: string }[]>>;
-  documents(datasetId: string): Promise<MethodsAnswer<DocumentPage>>;
+  /** The newest first. */
+  documents(datasetId: string, which: { find: string; after: string | null }): Promise<MethodsAnswer<DocumentPage>>;
   /** Asks the language model which types are in these documents. Saves nothing. */
   proposeTypes(datasetId: string, documentIds: string[]): Promise<MethodsAnswer<EntityType[]>>;
   /** Asks the language model for a prompt that fits the model. Saves nothing. */

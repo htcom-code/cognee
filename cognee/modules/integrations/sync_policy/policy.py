@@ -47,14 +47,15 @@ class SyncPolicy(InDTO):
     # validation (pydantic), so it is not a way to change one.
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    interval_minutes: StrictInt
+    # None: only when somebody asks for it. On a connection it overrides the owner's default.
+    interval_minutes: StrictInt | None
     weekdays: tuple[StrictInt, ...] = ALL_WEEKDAYS
     timezone: StrictStr = "UTC"
 
     @field_validator("interval_minutes")
     @classmethod
-    def valid_interval(cls, value: int) -> int:
-        if not _is_allowed_interval(value):
+    def valid_interval(cls, value: int | None) -> int | None:
+        if value is not None and not _is_allowed_interval(value):
             raise ValueError(
                 f"interval_minutes must be one of {list(INTERVAL_PRESETS)} or whole hours "
                 f"from {CUSTOM_HOURS.start} to {CUSTOM_HOURS.stop - 1} "

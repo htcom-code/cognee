@@ -1,8 +1,8 @@
-import { isCallId, type ActivityServer, type AuditRow, type AuditServer, type CallRow, type Keeping, type LogLine, type LogServer, type Page, type RecordsAnswer } from "@cognee-ui/screens";
+import { isCallId, type ActivityServer, type AuditRow, type AuditServer, type CallRow, type Keeping, type LogLine, type LogServer, type Page, type RecordsAnswer, type SettingChange } from "@cognee-ui/screens";
 import { ask, problemOf, type Asked } from "./ask";
 
 interface PageBody<Row> { rows: Row[]; hasMore: boolean }
-type AuditBody = Omit<AuditRow, "id"> & { id: number };
+type AuditBody = Omit<AuditRow, "id" | "changes"> & { id: number; changes: SettingChange[] | null };
 interface CallsBody {
   hasMore: boolean;
   people: { id: string; email: string }[] | null;
@@ -26,7 +26,7 @@ const query = (values: Record<string, string | number | null>) =>
 export const auditServer = (teamId: string | null): AuditServer => ({
   rows: async ({ kind, account, after }) =>
     read(await ask<PageBody<AuditBody>>("GET", `${PATH}/audit?${query({ team_id: teamId, kind, account, after })}`), ({ rows, hasMore }): Page<AuditRow> => ({
-      rows: rows.map((row) => ({ ...row, id: String(row.id) })), hasMore,
+      rows: rows.map(({ id, changes, ...row }) => ({ ...row, id: String(id), changes: changes ?? undefined })), hasMore,
     })),
 });
 

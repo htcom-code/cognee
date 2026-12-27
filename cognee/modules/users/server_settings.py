@@ -1,7 +1,7 @@
 """What server administrators set in the web UI. It wins over the environment."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
@@ -17,6 +17,8 @@ class SettingEvent:
     actor: User
     # Which part was changed, where the action does not say it.
     subject: str | None = None
+    # What to call the ids that are in the value.
+    names: dict[str, str] = field(default_factory=dict)
 
 
 async def read_server_setting(name: str) -> tuple[dict[str, Any], datetime | None]:

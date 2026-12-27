@@ -131,7 +131,7 @@ it("asks for a level, and tells a second request from one that was decided", asy
   expect(await requestsServer.withdraw("t1", "7")).toEqual({ ok: false, problem: "decided" });
 });
 
-const account = { email: "ada@example.com", status: "waiting", since: "2026-12-26T10:00:00Z", reason: null, team_id: null, has_asked: false, has_connected: true, is_administrator: false };
+const account = { email: "ada@example.com", status: "waiting", since: "2026-12-26T10:00:00Z", reason: null, team_id: null, has_asked: false, has_connected: true, is_administrator: false, may_create_team: false };
 
 it("tells somebody who waits which teams they asked, without asking for teams they cannot see", async () => {
   answer({
@@ -150,7 +150,7 @@ it("puts the first page together, the newest dataset first", async () => {
   const dataset = { owner: "mina@example.com", is_yours: false, shared: null, document_count: 3 };
   answer({
     "GET /v1/account": { ...account, status: "approved", team_id: "t1" },
-    [`GET ${TEAM}/members`]: { team: { id: "t1", name: "Harbor" }, may_manage: false, may_make_admins: false, members: [
+    [`GET ${TEAM}/members`]: { team: { id: "t1", name: "Harbor" }, may_manage: false, may_make_admins: false, mcp: null, members: [
       { id: "u1", name: "mina@example.com", kind: "person", is_owner: true, is_you: false, access: "admin" },
       { id: "u9", name: "ada@example.com", kind: "person", is_owner: false, is_you: true, access: "write" },
       { id: "s1", name: "nightly", kind: "system", is_owner: false, is_you: false, access: "read" },
@@ -167,7 +167,7 @@ it("puts the first page together, the newest dataset first", async () => {
 });
 
 it("approves the account in the state that was on the screen, with its teams", async () => {
-  const row = { message: null, reason: null, is_administrator: false, teams: [], requested_teams: [{ id: "t1", name: "Harbor" }] };
+  const row = { message: null, reason: null, is_administrator: false, teams: [], requested_teams: [{ id: "t1", name: "Harbor", owner: null }] };
   answer({
     "GET /v1/accounts": { accounts: [
       { ...row, id: "a1", email: "a@example.com", status: "inactive", since: null },
@@ -261,7 +261,7 @@ describe("connections", () => {
   };
   const asked = { id: "r1", name: "Nightly", method: "key", purpose: "Reports", team: CLAUDE.team, access: "write", days: 90, by_email: "mina@example.com", asked_at: "2026-12-02T00:00:00Z", state: "approved", reason: "Less", given: { access: "read", days: 30 } };
   const all = {
-    connections: [CLAUDE], requests: [asked], teams: [{ id: "t1", name: "Harbor", may_write: true }], address: null, administers: false,
+    connections: [CLAUDE], requests: [asked], teams: [{ id: "t1", name: "Harbor", may_write: true, mcp: { enabled: true, scope: "read" } }], address: null, administers: false,
     methods: { browser: { on: true, needs_approval: false }, key: { on: true, needs_approval: true } },
   };
 
@@ -270,7 +270,7 @@ describe("connections", () => {
     expect(await connectionsServer.list()).toMatchObject({ ok: true, value: {
       connections: [{ id: "c1", keyStart: null, expiresAt: "2027-03-01T00:00:00Z", ownerEmail: "mina@example.com" }],
       requests: [{ byEmail: "mina@example.com", given: { access: "read", days: 30 } }],
-      teams: [{ mayWrite: true }], methods: { key: { on: true, needsApproval: true } }, address: null,
+      teams: [{ mayWrite: true, tools: { enabled: true, may: "read" } }], methods: { key: { on: true, needsApproval: true } }, address: null,
     } });
   });
 

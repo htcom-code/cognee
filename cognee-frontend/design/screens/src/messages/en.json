@@ -52,7 +52,15 @@
       "stay": "Keep editing",
       "leave": "Leave and lose it",
       "close": "Close"
-    }
+    },
+    "moreTeams": "Other teams…",
+    "moreTeamsNote": "Join one or create one",
+    "firstTeam": "Join a team",
+    "account": "Your account",
+    "signedInAs": "Signed in as",
+    "profile": "Your profile",
+    "teamOf": "{name} (owner: {owner})",
+    "ownerOf": "Owner: {owner}"
   },
   "status": {
     "notFound": "This page does not exist",
@@ -202,7 +210,8 @@
       "datasets": "Datasets",
       "requests": "Requests",
       "notifications": "Notifications",
-      "record": "Record"
+      "record": "Record",
+      "settings": "Settings"
     },
     "add": "Add members",
     "you": "You",
@@ -236,7 +245,8 @@
       "gone": "This member is gone.",
       "offline": "The server cannot be reached. Nothing was changed.",
       "unknown": "Something went wrong on the server. Nothing was changed."
-    }
+    },
+    "waitingRequests": "{count, plural, one {1 request waits} other {# requests wait}}"
   },
   "members": {
     "title": "Add members to {team}",
@@ -437,8 +447,7 @@
       "alreadyAsked": "You asked already. Wait for the answer.",
       "gone": "This team takes no requests any more.",
       "offline": "The server cannot be reached. Nothing was sent.",
-      "unknown": "Something went wrong on the server. Nothing was sent.",
-      "nameTaken": "There is a team with this name already."
+      "unknown": "Something went wrong on the server. Nothing was sent."
     },
     "failedTitle": "The page did not load",
     "firstTeamTitle": "Create the first team",
@@ -449,7 +458,10 @@
     "accountsNote": "You can see who waits for approval already now, without a team.",
     "toAccounts": "See the accounts",
     "orJoin": "Or join a team there is",
-    "backToStart": "Back to the start"
+    "backToStart": "Back to the start",
+    "withdraw": "Withdraw",
+    "withdrawNamed": "Withdraw the request to join {team}",
+    "teamOnly": "Datasets belong to teams."
   },
   "accounts": {
     "systemAccounts": "System accounts",
@@ -868,6 +880,15 @@
         "b": "All devices and connected tools are signed out.",
         "c": "Your datasets stay as they are."
       }
+    },
+    "signOutTitle": "Sign out",
+    "signingOut": "Signing out…",
+    "stillInTitle": "You are still signed in",
+    "stillInNote": "Signing out did not work. If others use this computer, stay until you are signed out.",
+    "goBackIn": "Go back",
+    "signOutProblems": {
+      "offline": "The server did not answer.",
+      "unknown": "Something went wrong on the server."
     }
   },
   "mails": {
@@ -991,7 +1012,9 @@
     "methods": "How graphs are made",
     "methodsNote": "Graph models, prompts and ontologies",
     "extraction": "Extraction and search",
-    "extractionNote": "How documents are cut, how many results a search gives, and their sources"
+    "extractionNote": "How documents are cut, how many results a search gives, and their sources",
+    "teams": "Your teams",
+    "teamsNote": "The teams you are in, joining another, creating one"
   },
   "login": {
     "title": "Ways to sign in",
@@ -1084,7 +1107,9 @@
       "noMail": "Something went wrong on the server.",
       "offline": "The server cannot be reached.",
       "unknown": "Something went wrong on the server."
-    }
+    },
+    "signUpOn": "Sign-up open",
+    "signUpOff": "Sign-up closed"
   },
   "system": {
     "title": "System accounts",
@@ -1607,6 +1632,52 @@
       "wrong_password": "wrong password",
       "not_approved": "account not approved",
       "turned_off": "account turned off"
+    },
+    "byPassword": "with a password",
+    "vectorDatabase": "Vector database",
+    "settings": {
+      "nothing": "none",
+      "serverModel": "model of the server",
+      "set": "{name}: {after}",
+      "changed": "{name}: {before} → {after}",
+      "sign_up": {
+        "on": "Sign-up with e-mail"
+      },
+      "allowed": {
+        "addresses": "Who may get in"
+      },
+      "browser": {
+        "on": "Connecting with browser sign-in",
+        "needs_approval": "Approval for browser sign-in"
+      },
+      "key": {
+        "on": "Connecting with an API key",
+        "needs_approval": "Approval for API keys"
+      },
+      "signIn": {
+        "on": "Sign-in with {name}",
+        "client_id": "{name} client ID",
+        "organization": "{name} organization"
+      },
+      "notify": {
+        "mail": "{event}, by mail",
+        "to": "{event}, by MCP server"
+      },
+      "host": "Server",
+      "port": "Port",
+      "security": "Security",
+      "account": "Account",
+      "sender": "Sender",
+      "link_address": "Address for links",
+      "log": "Server log kept",
+      "calls": "Call log kept",
+      "enabled": "Use of AI tools",
+      "default_scope": "Usual access of tools",
+      "provider": "Provider",
+      "model": "Model",
+      "url": "Address",
+      "analysis": "Model for analysis",
+      "answers": "Model for answers"
     }
   },
   "work": {
@@ -1622,6 +1693,7 @@
       "topics": "Topics",
       "method": "How it is made"
     },
+    "parts": "Parts of the dataset",
     "documents": "Documents",
     "find": "Find a document",
     "noneFound": "No document matches “{find}”.",
@@ -1646,7 +1718,9 @@
       "building": "The knowledge graph is being built. {done} of {total} documents are in it.",
       "failed": "The knowledge graph could not be finished. {done} of {total} documents are in it.",
       "outdated": "The way it is made was changed.",
-      "outdatedNote": "The graph was made the old way. It stays in use until you build it again."
+      "outdatedNote": "The graph was made the old way. It stays in use until you build it again.",
+      "behind": "{missing} of {total} documents are not in the graph yet.",
+      "behindNote": "What is in it already can be searched as before."
     },
     "answers": {
       "nothing": "This dataset cannot answer questions yet.",
@@ -1668,6 +1742,7 @@
     "topics": "Most connected",
     "topicsLater": "They show here once the graph is built.",
     "noTopics": "There are documents, but nothing connected was found for the graph. The text of the documents can still be searched.",
+    "inGraph": "See all in the knowledge graph",
     "methodNote": "Decides what is looked for in the documents and how it becomes a graph. A change takes effect with the next build.",
     "byItself": "Automatic",
     "methods": {
@@ -1680,23 +1755,28 @@
       "prompt": "What the language model is told",
       "ontology": "Fixed terms and how they relate"
     },
-    "onlyEditors": "Only people who may edit can change this.",
     "problems": {
       "notAllowed": "You may not do this. Nothing was changed.",
       "nameTaken": "There is already a dataset with this name.",
       "offline": "The server cannot be reached. Check your internet connection.",
       "unknown": "Something went wrong on the server.",
       "gone": "It was deleted, or is no longer shared with you.",
-      "tooBig": "One of the files is larger than the server takes. Nothing was added.",
-      "tooMany": "You can add up to {most} at a time. Add them in parts.",
-      "wrongKind": "One of the files is of a kind that cannot be added. These can: {kinds}"
+      "tooBig": "Nothing was added, because some files are larger than the server takes.",
+      "tooMany": "Nothing was added, because you can add up to {most} at a time. Add them in parts.",
+      "wrongKind": "Nothing was added, because some files are of a kind that cannot be added. These can: {kinds}",
+      "moreFiles": "and {count} more",
+      "changed": "Nothing was added, because there is already a document with this name, and its content is different.",
+      "changedHint": "To replace it, delete that document from the list and add the new one.",
+      "changedHintOthers": "To replace it, somebody who may delete has to delete that document first."
     },
     "toMethods": "Make and change graph models, prompts and ontologies",
     "document": "Document",
     "shows": "What is shown",
     "showsAs": {
       "page": "Original",
-      "text": "What cognee read"
+      "text": "What cognee read",
+      "formatted": "Formatted",
+      "written": "As written"
     },
     "notReadYet": "This document has not been read yet. It is read when the knowledge graph is built.",
     "extracted": "This is the text cognee took out of the file. It does not look like the original, and has no pictures.",
@@ -1705,7 +1785,17 @@
     "things": "Found in this document",
     "noThings": "Nothing was found. The text of the document can still be searched.",
     "thingsLater": "Shown here once the document is in the graph.",
-    "moreThings": "And {count} more."
+    "moreThings": "And {count} more.",
+    "deleteDatasetNote": "Its documents, its knowledge graph and all shares are lost. This cannot be undone.",
+    "buildNow": "Build the graph",
+    "methodYours": "These are used when you build the graph. When somebody else builds it, theirs are used.",
+    "partly": {
+      "look": "Some files may have been added. Check the list.",
+      "tooBig": "Some files are larger than the server takes.",
+      "wrongKind": "Some files are of a kind that cannot be added. These can: {kinds}",
+      "changed": "There is already a document with this name, and its content is different.",
+      "notAllowed": "You may not do this."
+    }
   },
   "methods": {
     "title": "How graphs are made",
@@ -1801,7 +1891,6 @@
     "replaces": "This takes the place of all types here. The saved model stays as it is until you save.",
     "dataset": "Dataset",
     "documents": "Documents to read",
-    "newestOnly": "Only the newest documents are shown.",
     "noDatasets": "There is no dataset with documents yet. Add documents to one first.",
     "noDocuments": "There are no documents in this dataset.",
     "problems": {
@@ -1810,10 +1899,19 @@
       "gone": "This was deleted or never existed.",
       "wrongKind": "A file of this kind cannot be added. These can: {kinds}",
       "notReadable": "What is in the file cannot be read as an ontology. Please check it.",
+      "noText": "No text was found in the documents you chose. Choose others that have text.",
       "modelFails": "The language model gave no answer. Nothing was changed. Try again in a while.",
       "offline": "The server cannot be reached. Check your internet connection.",
       "unknown": "Something went wrong on the server. Nothing was changed."
-    }
+    },
+    "unnamedProperty": "the one without a name",
+    "unnamedRelation": "the relation without a name",
+    "findDocument": "Find a document by name",
+    "chosenDocuments": "Chosen documents",
+    "noneFound": "No document has “{word}” in its name.",
+    "more": "Show more",
+    "propertyLabel": "Name of what to find out",
+    "relationLabel": "Name of the relation"
   },
   "extraction": {
     "title": "Extraction and search",
@@ -1873,18 +1971,21 @@
       "empty": "No documents yet",
       "building": "The graph is being built",
       "failed": "The graph could not be built",
-      "nothing": "There are documents, but nothing was found in them"
+      "nothing": "There are documents, but nothing was found in them",
+      "behind": "The graph has not been built yet"
     },
     "blankNote": {
       "empty": "The graph is made once this dataset has documents.",
       "building": "It shows up here once the first document is in. This page changes by itself.",
       "failed": "The dataset says why, and has the button to build it again.",
-      "nothing": "Their text can still be searched. What to look for can be set in the dataset, under “How it is made”."
+      "nothing": "The text of the documents can still be searched. Whoever may edit the dataset decides there what is looked for, under “How it is made”.",
+      "behind": "The documents are there. The button to build the graph is in the dataset."
     },
     "states": {
       "building": "The graph is being built. Some documents are not in it yet.",
       "failed": "The graph is not complete. Some documents are not in it.",
-      "outdated": "How the graph is made was changed. This one was made the way before."
+      "outdated": "How the graph is made was changed. This one was made the way before.",
+      "behind": "Some documents are not in the graph yet."
     },
     "problems": {
       "notAllowed": "You are not allowed to see this dataset.",
@@ -1976,9 +2077,9 @@
     "noneReady": "No service can be connected yet",
     "noneReadyNote": "Services appear here once whoever runs the server registers them.",
     "noneReadyAdmin": "Register an app at each service and put its values into the environment of the server. Then they appear here.",
-    "missing": "These cannot be connected, as the server has no app registered for them: {names}. Only administrators see this.",
     "returned": {
       "refused": "{name} was not connected, as you cancelled. Nothing was changed.",
+      "taken": "Somebody else has already connected this {name} account. Nothing was changed.",
       "failed": "{name} could not be connected. Try again."
     },
     "states": {
@@ -2076,7 +2177,9 @@
       "unknown": "Something went wrong on the server."
     },
     "partsThere": "What comes is chosen at {name}.",
-    "filled": "Dataset:"
+    "filled": "Dataset:",
+    "missingTitle": "Services that are not registered on the server",
+    "missingNote": "Register an app with the service and put the values it gives you into the environment variables of the server. Then people can connect it. Only administrators see this."
   },
   "sessions": {
     "title": "Conversations",
@@ -2139,6 +2242,118 @@
       "off": "This server keeps no conversations. Whoever runs it can turn that on.",
       "offline": "The server cannot be reached. Check your connection to the internet.",
       "unknown": "Something went wrong on the server."
+    },
+    "whoSees": "What was asked about a dataset can also be seen by everybody who can see that dataset."
+  },
+  "teamSettings": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "save": "Save",
+    "cancel": "Cancel",
+    "close": "Close",
+    "notSaved": "Not saved",
+    "tools": "AI tools",
+    "toolsNote": "What connected AI tools may do with the datasets of this team. A tool never does more than the person who connected it.",
+    "isOn": "On",
+    "isOff": "Off",
+    "toolsSaved": "Saved. Connected tools follow at once.",
+    "allowTools": "AI tools can be used in this team",
+    "allowToolsNote": "Off stops connected tools at once, too. The connections stay, and work again once this is on.",
+    "usual": "Usual in this team",
+    "usualNote": "For everybody without a setting of their own under Members.",
+    "limits": {
+      "off": "Not used",
+      "read": "Read",
+      "write": "Create and edit",
+      "admin": "Manage"
+    },
+    "usualNotes": {
+      "off": "Only for those you allow one by one.",
+      "read": "Tools search and answer, no more.",
+      "write": "Tools also add documents and change them."
+    },
+    "limitNotes": {
+      "off": "The tools of this person can do nothing in this team.",
+      "read": "Tools search and answer, no more.",
+      "write": "Tools also add documents and change them.",
+      "admin": "Tools also change members and what the whole team gets."
+    },
+    "asUsual": "As usual in this team ({limit})",
+    "asUsualNote": "Changes along with the team.",
+    "toolsOf": "AI tools of {name}",
+    "ownLimit": "AI tools: {limit}",
+    "limitNote": "What the AI tools this person has connected may do in this team.",
+    "teamIsOff": "This team has AI tools turned off. What you set here counts once they are on again.",
+    "notMoreThan": "This person may “{level}”, so their tools do no more than that.",
+    "own": {
+      "teamOff": "{team} has AI tools turned off. A connection does not work in this team. If you need it, ask who manages the team.",
+      "youOff": "Your AI tools are turned off in {team}. A connection does not work in this team. If you need it, ask who manages the team.",
+      "readOnly": "Your AI tools can only read in {team}. They add and change nothing. If you need that, ask who manages the team."
+    },
+    "models": "Language models",
+    "modelsNote": "Which model reads the documents and questions of this team. A change counts for new work.",
+    "modelsSaved": "Saved. It counts for new work.",
+    "noChoices": "This server offers no other models. Whoever runs it can add some.",
+    "serverModel": "Model of the server",
+    "summariesBy": "Summaries are written by {model}.",
+    "missing": "This server no longer has the chosen model “{id}”. This work fails, and nothing goes to another model instead. Choose another one.",
+    "uses": {
+      "analysis": "Reading documents",
+      "answers": "Answering questions",
+      "images": "Images",
+      "sound": "Sound and video",
+      "embedding": "Search index"
+    },
+    "useNotes": {
+      "analysis": "Reads documents into the knowledge graph, and sums them up.",
+      "answers": "Answers questions, and does all other work with text.",
+      "images": "Puts into words what an image shows.",
+      "sound": "Writes down what is said.",
+      "embedding": "Finds text with a similar meaning. The text of every document goes through this model."
+    },
+    "fixed": "Always done by the models of the server",
+    "fixedNote": "Whatever you choose above, these stay. Even with a model that runs on this server, the content of this work may leave it.",
+    "problems": {
+      "notAllowed": "Only those who manage the team can change this. Nothing was changed.",
+      "notOffered": "This server no longer has the chosen model. Nothing was changed. Choose another one.",
+      "offline": "The server cannot be reached. Nothing was changed.",
+      "unknown": "Something went wrong on the server. Nothing was changed."
+    },
+    "loadProblems": {
+      "notAllowed": "Only those who manage the team can see this.",
+      "notOffered": "Something went wrong on the server.",
+      "offline": "The server cannot be reached. Check your internet connection.",
+      "unknown": "Something went wrong on the server."
     }
+  },
+  "teams": {
+    "loading": "Loading…",
+    "retry": "Try again",
+    "title": "Your teams",
+    "note": "Datasets belong to a team. You can be in several, and work in one at a time.",
+    "mine": "Teams you are in",
+    "none": "You are in no team yet.",
+    "here": "You work here now",
+    "workIn": "Work in this team",
+    "workInNamed": "Work in {team}",
+    "youOwn": "Owner: you",
+    "line": "Owner: {owner} · You may: {level}",
+    "join": "Join another team",
+    "joinNote": "Whoever manages that team decides about your request.",
+    "create": "Create a team",
+    "createNote": "You will own it. You go on working in the team you are in now.",
+    "made": "{team} was created.",
+    "whoCreates": "New teams are created by administrators of the server and by those who manage a team. If you need one, ask the owner of your team.",
+    "sameName": "You are already in a team called “{team}”. Two teams with the same name are hard to tell apart."
+  },
+  "markdown": {
+    "newTab": "(opens in a new tab)",
+    "image": "Image: {about}",
+    "done": "Done",
+    "open": "Not done",
+    "table": "Table",
+    "front": "About this document",
+    "footnotes": "Footnotes",
+    "back": "Back to the text"
   }
 }

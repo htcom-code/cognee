@@ -28,6 +28,7 @@ jest.mock("react-markdown", () => ({
   __esModule: true,
   default: ({ children }: { children?: string }) => children ?? null,
 }));
+jest.mock("remark-gfm", () => ({ __esModule: true, default: () => {} }));
 
 // Components are rendered here without the provider from the root layout, so
 // useTranslations and useLocale answer in English unless a test wraps what it

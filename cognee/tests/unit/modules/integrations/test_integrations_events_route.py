@@ -168,7 +168,7 @@ def test_callback_passes_the_full_query_string_to_the_adapter(client, spawned):
     # upsert underneath it is stubbed out.
     with patch(
         "cognee.modules.integrations.connect.upsert_credential",
-        new=AsyncMock(return_value=type("C", (), {"provider_account_id": "ACC1"})()),
+        new=AsyncMock(return_value=type("C", (), {"id": uuid4(), "provider_account_id": "ACC1"})()),
     ):
         response = client.get(
             f"/api/v1/integrations/fake/callback"
@@ -176,7 +176,7 @@ def test_callback_passes_the_full_query_string_to_the_adapter(client, spawned):
             follow_redirects=False,
         )
 
-    assert "fake=connected" in response.headers["location"]
+    assert "/sources/fake/" in response.headers["location"]
     (params,) = integration.callback_params_seen
     assert params["installation_id"] == "12345"
     assert params["setup_action"] == "install"
@@ -184,7 +184,7 @@ def test_callback_passes_the_full_query_string_to_the_adapter(client, spawned):
 
 def test_callback_success_fires_on_installed_detached(client, spawned):
     state = start_install(client)
-    credential = type("C", (), {"provider_account_id": "ACC1"})()
+    credential = type("C", (), {"id": uuid4(), "provider_account_id": "ACC1"})()
 
     with patch.object(
         _router_module,
@@ -196,7 +196,7 @@ def test_callback_success_fires_on_installed_detached(client, spawned):
             follow_redirects=False,
         )
 
-    assert "fake=connected" in response.headers["location"]
+    assert "/sources/fake/" in response.headers["location"]
     descriptions = [description for _coro, description in spawned]
     assert descriptions == ["fake on_installed hook"]
 
@@ -214,5 +214,5 @@ def test_callback_failure_fires_no_on_installed(client, spawned):
             follow_redirects=False,
         )
 
-    assert "fake=error_exchange_failed" in response.headers["location"]
+    assert "/sources?failed=fake&reason=error_exchange_failed" in response.headers["location"]
     assert spawned == []

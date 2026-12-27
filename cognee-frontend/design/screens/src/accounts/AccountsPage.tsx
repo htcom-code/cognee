@@ -4,6 +4,7 @@ import { useTranslations } from "use-intl";
 import type { MemberLevel } from "../members/types";
 import { useAnswer, useApp } from "../shell/context";
 import { linkButton } from "../shell/link-button";
+import { useTeamNames } from "../shell/team-names";
 import { useAgo, useFresh } from "../shell/time";
 import { ManageAccount } from "./ManageAccount";
 import type { AccountRow, Accounts, AccountsAnswer, AccountsProblem, AccountsServer } from "./types";
@@ -21,6 +22,7 @@ export function AccountsPage({ server }: { server: AccountsServer }) {
   const [problem, setProblem] = useState<AccountsProblem | null>(null);
   const [told, setTold] = useState<Told | null>(null);
   useFresh(look);
+  const named = useTeamNames(answer?.ok ? answer.value.teams : []);
   if (answer && !answer.ok) return <><h1 className="mb-4 text-title">{t("title")}</h1><Notice tone="danger" action={<Button onClick={retry}>{tStart("retry")}</Button>}>{t(`loadProblems.${answer.problem}`)}</Notice></>;
   if (!answer) return <Loading>{t("loading")}</Loading>;
   const { accounts, teams, datasetsWithoutTeam } = answer.value;
@@ -67,7 +69,7 @@ export function AccountsPage({ server }: { server: AccountsServer }) {
             <li key={id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
               <Avatar kind="person" name={email} />
               <span className="min-w-0 flex-1 basis-52"><span className="flex flex-wrap items-center gap-x-2"><span className="min-w-0 break-words text-control font-medium">{email}</span>{isAdministrator && <Badge>{t("administrator")}</Badge>}</span>
-                <span className="block break-words text-caption text-muted">{state === "approved" ? (its.length ? its.map(({ name }) => name).join(", ") : t("inNoTeam")) : state === "blocked" ? t("switchedOff") : reason ?? t("noReason")}</span></span>
+                <span className="block break-words text-caption text-muted">{state === "approved" ? (its.length ? its.map(named).join(", ") : t("inNoTeam")) : state === "blocked" ? t("switchedOff") : reason ?? t("noReason")}</span></span>
               {state !== "approved" && <Badge tone="danger">{t(`states.${state}`)}</Badge>}
               {state === "rejected" && <Button aria-label={t("approveNamed", { email })} onClick={() => start(id, "approve")}>{t("approve")}</Button>}
               {state === "approved" && <span className="flex flex-wrap gap-2 max-sm:pl-12">{its.length === 0 && <Button aria-label={t("addToTeamNamed", { email })} onClick={() => start(id, "approve")}>{t("addToTeam")}</Button>}<Button aria-label={t("manageNamed", { email })} onClick={() => start(id, "manage")}>{t("manage")}</Button></span>}
@@ -77,7 +79,7 @@ export function AccountsPage({ server }: { server: AccountsServer }) {
       </section>
       {chosen && open?.what === "approve" && (
         <Approve key={chosen.id} account={chosen} teams={teams} busy={busy} problem={problem} onClose={() => setOpen(null)}
-          onDo={(into) => void decide(into.size > 0 ? { text: t("approvedInto", { email: chosen.email, teams: teams.filter(({ id }) => into.has(id)).map(({ name }) => name).join(", ") }), next: "share" } : chosen.teams.length > 0 ? { text: t("approvedAgain", { email: chosen.email, teams: chosen.teams.map(({ name }) => name).join(", ") }) } : { text: t("approvedNoTeam", { email: chosen.email }), next: "team" }, () => server.approve(chosen.id, [...into].map(([teamId, level]) => ({ teamId, level }))))} />
+          onDo={(into) => void decide(into.size > 0 ? { text: t("approvedInto", { email: chosen.email, teams: teams.filter(({ id }) => into.has(id)).map(named).join(", ") }), next: "share" } : chosen.teams.length > 0 ? { text: t("approvedAgain", { email: chosen.email, teams: chosen.teams.map(named).join(", ") }) } : { text: t("approvedNoTeam", { email: chosen.email }), next: "team" }, () => server.approve(chosen.id, [...into].map(([teamId, level]) => ({ teamId, level }))))} />
       )}
       {chosen && open?.what === "manage" && (
         <ManageAccount key={chosen.id} account={chosen} isYou={chosen.email === you.email} isLast={chosen.isAdministrator && accounts.filter(({ isAdministrator, state }) => isAdministrator && state === "approved").length === 1} busy={busy} problem={problem} onClose={() => setOpen(null)}
@@ -90,8 +92,8 @@ export function AccountsPage({ server }: { server: AccountsServer }) {
 
 function WaitingRow({ account, teams, closed, onChoose }: { account: AccountRow; teams: Accounts["teams"]; closed: boolean; onChoose: (what: "approve" | "reject") => void }) {
   const t = useTranslations("accounts");
-  const ago = useAgo();
-  const wanted = teams.filter(({ id }) => account.wantedTeamIds.includes(id)).map(({ name }) => name).join(", ");
+  const ago = useAgo(), named = useTeamNames(teams);
+  const wanted = teams.filter(({ id }) => account.wantedTeamIds.includes(id)).map(named).join(", ");
   return (
     <div className="flex flex-wrap items-start gap-3">
       <Avatar kind="person" name={account.email} />
@@ -107,15 +109,15 @@ function WaitingRow({ account, teams, closed, onChoose }: { account: AccountRow;
 
 /** The teams and what the person may do in each, in the same step as the approval. */
 function Approve({ account, teams, busy, problem, onClose, onDo }: { account: AccountRow; teams: Accounts["teams"]; busy: boolean; problem: AccountsProblem | null; onClose: () => void; onDo: (into: ReadonlyMap<string, MemberLevel>) => void }) {
-  const t = useTranslations("accounts"), level = useTranslations("team");
+  const t = useTranslations("accounts"), level = useTranslations("team"), named = useTeamNames(teams);
   const already = account.state === "approved";
   // Somebody who was blocked has kept the places in teams.
-  const has = account.teams.map(({ name }) => name).join(", ");
+  const has = account.teams.map(named).join(", ");
   const others = teams.filter(({ id }) => !account.teams.some((one) => one.id === id));
   const [into, setInto] = useState<ReadonlyMap<string, MemberLevel>>(new Map(account.wantedTeamIds.filter((id) => others.some((one) => one.id === id)).map((id) => [id, "read"])));
   const set = (id: string, next: MemberLevel | null) => { const all = new Map(into); if (next) all.set(id, next); else all.delete(id); setInto(all); };
   const levels = (admins: boolean) => (["read", "write", "admin"] as const).filter((value) => value !== "admin" || admins).map((value) => ({ value: value as MemberLevel, label: level(`levels.${value}`), note: level(`levelNotes.${value}`) }));
-  const noAdmins = teams.filter(({ id, mayMakeAdmins }) => into.has(id) && !mayMakeAdmins).map(({ name }) => name);
+  const noAdmins = teams.filter(({ id, mayMakeAdmins }) => into.has(id) && !mayMakeAdmins).map(named);
   return (
     <Dialog title={t(already ? "addToTeamNamed" : "approveNamed", { email: account.email })} closeLabel={t("close")} onClose={onClose}
       footer={<><Button onClick={onClose}>{t("cancel")}</Button><Button variant="primary" busy={busy} disabled={already && into.size === 0} onClick={() => onDo(into)}>{t(into.size === 0 ? (has ? "approve" : "approveOnly") : already ? "addToTeam" : "approveInto", { count: into.size })}</Button></>}>
@@ -123,7 +125,7 @@ function Approve({ account, teams, busy, problem, onClose, onDo }: { account: Ac
         {problem && <Notice tone="danger">{t(`problems.${problem}`)}</Notice>}
         <div><h3 className="text-control font-semibold">{t("whichTeams")}</h3><p className="text-control text-muted">{t("whichTeamsNote")}</p>{has && <p className="mt-2 text-control">{t("hasTeams", { teams: has })}</p>}</div>
         {others.length === 0 ? <p className="text-control text-muted">{t(teams.length === 0 ? "noTeams" : "noOtherTeams")}</p> : <ul aria-label={t("whichTeams")} className="rounded-card border border-line p-1">
-          {others.map(({ id, name, mayMakeAdmins }) => (
+          {others.map(({ mayMakeAdmins, ...team }) => ({ ...team, mayMakeAdmins, name: named(team) })).map(({ id, name, mayMakeAdmins }) => (
             <li key={id} className="flex flex-wrap items-center gap-x-2 rounded-control px-2">
               <label className="flex min-h-12 min-w-0 flex-1 basis-48 cursor-pointer items-center gap-3 py-1.5">
                 <Checkbox aria-label={name} checked={into.has(id)} onCheckedChange={(on) => set(id, on === true ? "read" : null)} />

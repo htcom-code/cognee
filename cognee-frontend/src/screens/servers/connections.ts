@@ -1,16 +1,17 @@
-import type { Access, Connection, ConnectionAnswer, ConnectionProblem, ConnectionRequest, Connections, ConnectionsServer, ConnectionTerms, Consent, ConsentServer, Methods, ToolInfo } from "@cognee-ui/screens";
+import type { Access, Connection, ConnectionAnswer, ConnectionProblem, ConnectionRequest, Connections, ConnectionsServer, ConnectionTerms, Consent, ConsentServer, Methods, ToolInfo, ToolLimit, ToolTeam } from "@cognee-ui/screens";
 import { ask, problemOf, type Asked } from "./ask";
+import { toNamedTeam, type NamedTeamBody } from "./named-team";
 import tools from "./mcp-tools.json";
 
 interface ConnectionBody {
-  id: string; name: string | null; tool: string | null; method: Connection["method"]; team: Connection["team"]; access: Access; key_start: string | null; follows_team: boolean;
+  id: string; name: string | null; tool: string | null; method: Connection["method"]; team: NamedTeamBody | null; access: Access; key_start: string | null; follows_team: boolean;
   state: Connection["state"]; issued_at: string; expires_at: string | null; last_used_at: string | null; owner_email: string;
 }
 interface RequestBody {
-  id: string; name: string; method: Connection["method"]; purpose: string; team: ConnectionRequest["team"]; access: Access; days: number | null;
+  id: string; name: string; method: Connection["method"]; purpose: string; team: NamedTeamBody; access: Access; days: number | null;
   by_email: string; asked_at: string; state: ConnectionRequest["state"]; reason: string | null; given: ConnectionTerms | null;
 }
-interface TeamBody { id: string; name: string; may_write: boolean }
+interface TeamBody extends NamedTeamBody { may_write: boolean; mcp: { enabled: boolean; scope: ToolLimit } }
 interface ListBody {
   connections: ConnectionBody[]; requests: RequestBody[]; methods: Record<keyof Methods, { on: boolean; needs_approval: boolean }>;
   teams: TeamBody[]; address: string | null; administers: boolean;
@@ -28,13 +29,15 @@ function failed({ status, code }: { status: number | null; code?: string }, name
   return { ok: false, problem: problemOf<Record<number, ConnectionProblem>>(status, { ...PROBLEMS, ...names }) };
 }
 
-const toTeams = (teams: TeamBody[]) => teams.map(({ id, name, may_write }) => ({ id, name, mayWrite: may_write }));
+const toTeams = (teams: TeamBody[]): ToolTeam[] => teams.map((one) => (
+  { ...toNamedTeam(one), mayWrite: one.may_write, tools: { enabled: one.mcp.enabled, may: one.mcp.scope } }
+));
 const toConnection = (one: ConnectionBody): Connection => ({
-  id: one.id, name: one.name, tool: one.tool, method: one.method, team: one.team, access: one.access, keyStart: one.key_start, followsTeam: one.follows_team, state: one.state,
+  id: one.id, name: one.name, tool: one.tool, method: one.method, team: one.team && toNamedTeam(one.team), access: one.access, keyStart: one.key_start, followsTeam: one.follows_team, state: one.state,
   issuedAt: one.issued_at, expiresAt: one.expires_at, lastUsedAt: one.last_used_at, ownerEmail: one.owner_email,
 });
 const toRequest = (one: RequestBody): ConnectionRequest => ({
-  id: one.id, name: one.name, method: one.method, purpose: one.purpose, team: one.team, access: one.access, days: one.days,
+  id: one.id, name: one.name, method: one.method, purpose: one.purpose, team: toNamedTeam(one.team), access: one.access, days: one.days,
   byEmail: one.by_email, askedAt: one.asked_at, state: one.state, reason: one.reason, given: one.given,
 });
 

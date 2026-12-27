@@ -148,7 +148,8 @@ def get_team_settings_router() -> APIRouter:
         - **analysis**, **answers** (Optional[str]): The chosen ids; null is the server's model.
           An id that is not in "choices" is no longer offered, and what needs it fails
         - **server**: the server's own model for "analysis", "summaries", "answers" and "other"
-          calls, each `{"provider", "model"}`, and the "embedding" model with its "dimensions"
+          calls, and for "images" and "sound" (videos too), each `{"provider", "model"}`, and
+          the "embedding" model with its "dimensions"
 
         ## Error Codes
         - **403 Forbidden**: Caller cannot manage users in the tenant
@@ -184,6 +185,14 @@ def get_team_settings_router() -> APIRouter:
                     **{
                         name: {"provider": config.llm_provider, "model": config.llm_model}
                         for name, config in stages.items()
+                    },
+                    "images": {
+                        "provider": server.llm_provider,
+                        "model": server.image_transcribe_model or server.llm_model,
+                    },
+                    "sound": {
+                        "provider": server.llm_provider,
+                        "model": server.transcription_model,
                     },
                     "embedding": {"provider": provider, "model": model, "dimensions": dimensions},
                 },

@@ -3,7 +3,7 @@ import type { DatasetLevel } from "../share/types";
 
 /** What somebody needs between signing up and their first dataset. */
 
-export type StartProblem = "notAllowed" | "alreadyAsked" | "gone" | "nameTaken" | "offline" | "unknown";
+export type StartProblem = "notAllowed" | "alreadyAsked" | "gone" | "offline" | "unknown";
 export type StartAnswer<Value> = { ok: true; value: Value } | { ok: false; problem: StartProblem };
 
 export interface Standing {
@@ -16,7 +16,7 @@ export interface Standing {
   teams: { id: string; name: string }[];
   /** Of the server. The first one on a new server is in no team, and has to make one. */
   isAdministrator: boolean;
-  /** Those that take requests to join, with what became of a request. Also while the account waits. */
+  /** Those that take requests to join, with what became of a request. Also while the account waits. The owner is not told to somebody who is not in the team. */
   openTeams: { id: string; name: string; asked: "waiting" | "rejected" | null }[];
 }
 
@@ -25,9 +25,9 @@ export interface Home {
   level: MemberLevel;
   /** Everything the person can read here, the newest first. */
   datasets: { id: string; name: string; ownerEmail: string; isYours: boolean; level: DatasetLevel; documentCount: number }[];
-  /** @pending They asked at least one question, here or through a tool. */
+  /** They asked at least one question, here or through a tool. */
   hasAsked: boolean;
-  /** @pending At least one tool is connected to their account. */
+  /** At least one tool is connected to their account. */
   hasConnected: boolean;
 }
 
@@ -38,6 +38,6 @@ export interface StartServer {
   askToJoin(teamId: string): Promise<StartAnswer<Standing>>;
   /** For an administrator of the server. They own the team, and work in it from now on. */
   createTeam(name: string): Promise<StartAnswer<Standing>>;
-  /** @pending In one answer. Today it takes several calls. */
+  /** The home page of this team. */
   home(teamId: string): Promise<StartAnswer<Home>>;
 }

@@ -1,6 +1,6 @@
 import { Button, Input, Notice, Select, Textarea } from "@cognee-ui/core";
 import { Plus, X } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslations } from "use-intl";
 import { Field } from "../connections/parts";
 import { ONTOLOGY_KINDS, type EntityType, type MethodsAnswer, type MethodsProblem, type Property, type PropertyKind, type Relation } from "./types";
@@ -65,20 +65,23 @@ export function TypeForm({ type, types, onChange, faults, tried }: Pick<TypesPro
   const put = (change: Partial<EntityType>) => onChange(types.map((one) => one.id === type.id ? { ...one, ...change } : one));
   const property = (id: string, change: Partial<Property>) => put({ properties: type.properties.map((one) => one.id === id ? { ...one, ...change } : one) });
   const relation = (id: string, change: Partial<Relation>) => put({ relations: type.relations.map((one) => one.id === id ? { ...one, ...change } : one) });
-  const fault = (id: string) => { const one = faults.get(id); return one && (tried || one !== "missing") ? <p className="basis-full text-caption text-danger">{t(`faults.${one}`)}</p> : null; };
+  const own = useId(), wrong = (id: string) => { const one = faults.get(id); return one && (tried || one !== "missing") ? one : null; };
+  const fault = (id: string) => { const one = wrong(id); return one && <p id={own + id} className="basis-full text-caption text-danger">{t(`faults.${one}`)}</p>; };
+  /** For the field with the name, so that it is told where the fault is. */
+  const marks = (id: string) => wrong(id) ? { "aria-invalid": true, "aria-describedby": own + id } : {};
   return (
     <div className="grid gap-5">
-      <div className="grid gap-1.5"><Field label={t("typeName")} note={t("typeNameNote")}>{(id) => <Input id={id} value={type.name} spellCheck={false} onChange={(event) => put({ name: event.target.value.trim() })} />}</Field>{fault(type.id)}</div>
+      <div className="grid gap-1.5"><Field label={t("typeName")} note={t("typeNameNote")}>{(id) => <Input id={id} value={type.name} spellCheck={false} {...marks(type.id)} onChange={(event) => put({ name: event.target.value.trim() })} />}</Field>{fault(type.id)}</div>
       <Field label={t("typeNote")} note={t("typeNoteNote")}>{(id) => <Textarea id={id} rows={2} value={type.note} onChange={(event) => put({ note: event.target.value })} />}</Field>
       <section aria-label={t("properties")} className="grid gap-2">
         <h4 className="text-control font-semibold">{t("properties")}</h4>
         <p className="text-caption text-muted">{t("nameAlways")}</p>
         {type.properties.map((one) => (
           <div key={one.id} className="flex flex-wrap items-center gap-2">
-            <Input aria-label={t("propertyName")} placeholder={t("propertyName")} className="min-w-0 flex-1 basis-32" value={one.name} spellCheck={false} onChange={(event) => property(one.id, { name: event.target.value.trim() })} />
-            <Select aria-label={t("kindOf", { name: one.name })} value={one.kind} onChange={(kind) => property(one.id, { kind })} options={KINDS.map((kind) => ({ value: kind, label: t(`kinds.${kind}`) }))} />
-            <Button variant="ghost" size="icon" aria-label={t("removeNamed", { name: one.name })} onClick={() => put({ properties: type.properties.filter(({ id }) => id !== one.id) })}><X aria-hidden className="size-4" /></Button>
-            {one.kind === "oneOf" && <ValuesInput values={one.values} label={t("valuesOf", { name: one.name })} hint={t("values")} onChange={(values) => property(one.id, { values })} />}
+            <Input aria-label={t("propertyLabel")} placeholder={t("propertyName")} className="min-w-0 flex-1 basis-32" value={one.name} spellCheck={false} {...marks(one.id)} onChange={(event) => property(one.id, { name: event.target.value.trim() })} />
+            <Select aria-label={t("kindOf", { name: one.name || t("unnamedProperty") })} value={one.kind} onChange={(kind) => property(one.id, { kind })} options={KINDS.map((kind) => ({ value: kind, label: t(`kinds.${kind}`) }))} />
+            <Button variant="ghost" size="icon" aria-label={t("removeNamed", { name: one.name || t("unnamedProperty") })} onClick={() => put({ properties: type.properties.filter(({ id }) => id !== one.id) })}><X aria-hidden className="size-4" /></Button>
+            {one.kind === "oneOf" && <ValuesInput values={one.values} label={t("valuesOf", { name: one.name || t("unnamedProperty") })} hint={t("values")} onChange={(values) => property(one.id, { values })} />}
             {fault(one.id)}
           </div>
         ))}
@@ -88,10 +91,10 @@ export function TypeForm({ type, types, onChange, faults, tried }: Pick<TypesPro
         <h4 className="text-control font-semibold">{t("relations")}</h4>
         {type.relations.map((one) => (
           <div key={one.id} className="flex flex-wrap items-center gap-2">
-            <Input aria-label={t("relationName")} placeholder={t("relationName")} className="min-w-0 flex-1 basis-32" value={one.name} spellCheck={false} onChange={(event) => relation(one.id, { name: event.target.value.trim() })} />
-            <Select aria-label={t("countOf", { name: one.name })} value={one.many ? "many" : "one"} onChange={(count) => relation(one.id, { many: count === "many" })} options={[{ value: "one", label: t("toOne") }, { value: "many", label: t("toMany") }]} />
-            <Select aria-label={t("targetOf", { name: one.name })} value={one.to} onChange={(to) => relation(one.id, { to })} options={types.map(({ id, name }) => ({ value: id, label: name || t("unnamed") }))} />
-            <Button variant="ghost" size="icon" aria-label={t("removeNamed", { name: one.name })} onClick={() => put({ relations: type.relations.filter(({ id }) => id !== one.id) })}><X aria-hidden className="size-4" /></Button>
+            <Input aria-label={t("relationLabel")} placeholder={t("relationName")} className="min-w-0 flex-1 basis-32" value={one.name} spellCheck={false} {...marks(one.id)} onChange={(event) => relation(one.id, { name: event.target.value.trim() })} />
+            <Select aria-label={t("countOf", { name: one.name || t("unnamedRelation") })} value={one.many ? "many" : "one"} onChange={(count) => relation(one.id, { many: count === "many" })} options={[{ value: "one", label: t("toOne") }, { value: "many", label: t("toMany") }]} />
+            <Select aria-label={t("targetOf", { name: one.name || t("unnamedRelation") })} value={one.to} onChange={(to) => relation(one.id, { to })} options={types.map(({ id, name }) => ({ value: id, label: name || t("unnamed") }))} />
+            <Button variant="ghost" size="icon" aria-label={t("removeNamed", { name: one.name || t("unnamedRelation") })} onClick={() => put({ relations: type.relations.filter(({ id }) => id !== one.id) })}><X aria-hidden className="size-4" /></Button>
             {fault(one.id)}
           </div>
         ))}

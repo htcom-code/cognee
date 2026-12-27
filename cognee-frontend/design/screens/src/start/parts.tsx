@@ -9,7 +9,7 @@ import type { Home, Standing, StartAnswer, StartProblem, StartServer } from "./t
 export interface WaitingProps { server: StartServer }
 export interface HomeProps { server: StartServer; teamId: string }
 
-const loadProblem = (problem: StartProblem) => (problem === "alreadyAsked" || problem === "nameTaken" ? "unknown" : problem);
+const loadProblem = (problem: StartProblem) => (problem === "alreadyAsked" ? "unknown" : problem);
 
 export function useStanding(server: StartServer) {
   const { answer, retry, look, show } = useAnswer(() => server.standing(), "standing");
@@ -33,7 +33,7 @@ export function useStanding(server: StartServer) {
 }
 export type StandingState = ReturnType<typeof useStanding>;
 
-export function Problem({ state }: { state: StandingState }) {
+export function Problem({ state }: { state: Pick<StandingState, "problem"> }) {
   const t = useTranslations("start");
   return state.problem && <Notice tone="danger">{t(`problems.${state.problem}`)}</Notice>;
 }
@@ -75,7 +75,7 @@ export function FirstTeam({ state, standing }: { state: StandingState; standing:
   );
 }
 
-export function JoinTeams({ state, standing }: { state: StandingState; standing: Standing }) {
+export function JoinTeams({ state, standing, onWithdraw }: { state: Pick<StandingState, "busy" | "problem" | "askToJoin">; standing: Pick<Standing, "openTeams">; /** Takes back a request that waits. */ onWithdraw?: (teamId: string) => void }) {
   const t = useTranslations("start");
   if (standing.openTeams.length === 0) return <p className="text-control text-muted">{t("noOpenTeams")}</p>;
   return (
@@ -85,8 +85,8 @@ export function JoinTeams({ state, standing }: { state: StandingState; standing:
         {standing.openTeams.map(({ id, name, asked }) => (
           <li key={id} className="flex min-h-16 flex-wrap items-center gap-3 px-4 py-2.5">
             <Avatar kind="team" name={name} />
-            <span className="min-w-0 flex-1 break-words text-control font-medium">{name}</span>
-            {asked === "waiting" ? <Badge tone="warning">{t("joinWaiting")}</Badge> : <>
+            <span className="min-w-0 flex-1 basis-32 break-words text-control font-medium">{name}</span>
+            {asked === "waiting" ? <><Badge tone="warning">{t("joinWaiting")}</Badge>{onWithdraw && <Button aria-label={t("withdrawNamed", { team: name })} disabled={state.busy} onClick={() => onWithdraw(id)}>{t("withdraw")}</Button>}</> : <>
               {asked === "rejected" && <Badge tone="danger">{t("joinRejected")}</Badge>}
               <Button aria-label={t("joinNamed", { team: name })} disabled={state.busy} onClick={() => void state.askToJoin(id)}>{t("join")}</Button>
             </>}

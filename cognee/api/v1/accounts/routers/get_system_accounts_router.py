@@ -62,12 +62,12 @@ def get_system_accounts_router() -> APIRouter:
         List every team of the server, to put a system account into.
 
         ## Response
-        A list of `{"id", "name"}`.
+        A list of `{"id", "name", "owner", "may_make_admins"}`, by name.
 
         ## Error Codes
         - **403 Forbidden**: Caller is no server administrator
         """
-        from cognee.modules.users.system_accounts.methods import list_all_teams
+        from cognee.modules.users.approval.accounts import list_all_teams
 
         return await list_all_teams(user)
 

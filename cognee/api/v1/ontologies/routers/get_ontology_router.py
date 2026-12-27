@@ -1,3 +1,5 @@
+from urllib.parse import quote
+
 from fastapi import APIRouter, Depends, File, Form, Path, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 
@@ -123,13 +125,17 @@ def get_ontology_router() -> APIRouter:
             }
         except DuplicateOntologyKeyError:
             logger.warning("Ontology upload rejected: ontology key already exists")
-            return JSONResponse(status_code=400, content={"error": "Ontology key already exists."})
+            return JSONResponse(
+                status_code=400,
+                content={"error": "Ontology key already exists.", "code": "name_taken"},
+            )
         except UnsupportedOntologyFormatError:
             # The message is built from the static accepted-format lists, not from
             # the exception, so no request or stack-trace text reaches the client.
             logger.warning("Ontology upload rejected: unsupported ontology format")
             return JSONResponse(
-                status_code=400, content={"error": unsupported_ontology_format_message()}
+                status_code=400,
+                content={"error": unsupported_ontology_format_message(), "code": "wrong_kind"},
             )
         except ValueError as error:
             logger.warning("Ontology upload request failed: %s", error)
@@ -332,14 +338,12 @@ def get_ontology_router() -> APIRouter:
             logger.exception("Ontology export failed")
             return JSONResponse(status_code=500, content={"error": "Ontology export failed."})
 
-        # ontology_key passed service validation (^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$),
-        # so it is safe to embed verbatim in the header.
+        # A key may be in any script, and a header only carries Latin letters.
+        file_name = quote(f"{ontology_key.strip()}.{extension}", safe="")
         return Response(
             content=payload,
             media_type=media_type,
-            headers={
-                "Content-Disposition": f'attachment; filename="{ontology_key.strip()}.{extension}"'
-            },
+            headers={"Content-Disposition": f"attachment; filename*=UTF-8''{file_name}"},
         )
 
     return router

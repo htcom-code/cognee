@@ -2,6 +2,12 @@
 
 export type AuditKind = "account" | "team" | "share" | "key" | "connection" | "signIn" | "setting";
 
+/**
+ * What is different in a setting, by the name the server gives it, such as "sign_up.on" or "port".
+ * Null is a value that is not set, and "" one that was saved empty. A list is one text with commas. Never a secret.
+ */
+export interface SettingChange { name: string; before: string | null; after: string | null }
+
 /** One line of the audit record. It is only ever added, and never holds a secret. */
 export interface AuditRow {
   id: string;
@@ -17,6 +23,8 @@ export interface AuditRow {
   team: string | null;
   /** By name, such as "level", "reason", "before" and "after". Of a secret only that it was changed. */
   details: Record<string, string>;
+  /** Of a setting, in place of "before" and "after" in the details. */
+  changes?: SettingChange[];
 }
 
 export type RecordsProblem = "notAllowed" | "changed" | "offline" | "unknown";
@@ -24,7 +32,7 @@ export type RecordsAnswer<Value> = { ok: true; value: Value } | { ok: false; pro
 /** The newest first. The next page begins after the last id. */
 export interface Page<Row> { rows: Row[]; hasMore: boolean }
 
-/** @pending All of it. For administrators of the server, and with the rows of one team for its owner and admins. */
+/** For administrators of the server, and with the rows of one team for its owner and admins. */
 export interface AuditServer {
   /** `account` is a part of an address or name, of who did it or whom it was about. */
   rows(which: { kind: AuditKind | null; account: string; after: string | null }): Promise<RecordsAnswer<Page<AuditRow>>>;
@@ -56,7 +64,7 @@ export interface CallRow {
   datasets: string[];
   target: string | null;
   durationMs: number;
-  /** Null when it worked. @pending */
+  /** Null when it worked. */
   problem: CallProblem | null;
 }
 export interface Calls extends Page<CallRow> {
@@ -71,7 +79,7 @@ export interface ActivityServer {
 export type Keep = number | null;
 export interface Keeping { log: Keep; calls: Keep; changed: { byEmail: string; at: string } | null }
 
-/** @pending All of it. For administrators of the server. */
+/** For administrators of the server. */
 export interface LogServer {
   /**
    * Of one day, as "2026-12-01". `level` also brings what is worse.

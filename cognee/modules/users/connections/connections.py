@@ -15,7 +15,7 @@ from cognee.modules.users.approval.administrators import is_administrator, requi
 from cognee.modules.users.models import McpConnection, Tenant, User, UserTenant
 from cognee.modules.users.models.UserApiKey import UserApiKey
 from cognee.modules.users.system_accounts.kind import agent_label
-from cognee.modules.users.team_access import get_own_level
+from cognee.modules.users.team_access import get_mcp_level, get_own_level, get_team_mcp_settings
 
 from .browser import works_for
 from .credential import as_utc, is_past
@@ -30,19 +30,33 @@ from .requests import (
 
 
 async def get_teams(user: User) -> list[dict[str, Any]]:
-    """The teams a connection can be made for, and whether the person may write there."""
+    """The teams a connection can be made for, whether the person may write there, and what the
+    team lets AI tools do for them: ``mcp.scope`` holds with every limit counted in.
+
+    ``owner`` is the address of who owns the team, as two teams may have the same name.
+    """
     async with get_relational_engine().get_async_session() as session:
         teams = (
             await session.execute(
-                select(Tenant.id, Tenant.name)
+                select(Tenant.id, Tenant.name, User.email)
                 .join(UserTenant, UserTenant.tenant_id == Tenant.id)
+                .outerjoin(User, User.id == Tenant.owner_id)
                 .where(UserTenant.user_id == user.id)
                 .order_by(Tenant.name, Tenant.id)
             )
         ).all()
     return [
-        {"id": str(id_), "name": name, "may_write": await get_own_level(user, id_) != "read"}
-        for id_, name in teams
+        {
+            "id": str(id_),
+            "name": name,
+            "owner": owner,
+            "may_write": await get_own_level(user, id_) != "read",
+            "mcp": {
+                "enabled": (await get_team_mcp_settings(id_)).enabled,
+                "scope": await get_mcp_level(user, id_),
+            },
+        }
+        for id_, name, owner in teams
     ]
 
 
@@ -108,9 +122,25 @@ async def list_connections(user: User) -> dict[str, Any]:
 
 
 async def list_everybodys_connections(requester: User) -> dict[str, Any]:
-    """Raises PermissionDeniedError if the requester is no server administrator."""
+    """The connections of everybody, and the requests that wait.
+
+    A team comes with its owner, as two teams may have the same name. The lists of a person leave
+    the owner out: they may hold a team the person is no longer in.
+
+    Raises:
+        PermissionDeniedError: If the requester is no server administrator.
+    """
     await require_administrator(requester)
-    return {"connections": await _list(), "requests": await list_waiting_requests()}
+    found = {"connections": await _list(), "requests": await list_waiting_requests()}
+    async with get_relational_engine().get_async_session() as session:
+        owners = await session.execute(
+            select(Tenant.id, User.email).join(User, User.id == Tenant.owner_id)
+        )
+        owner_of = {str(team_id): email for team_id, email in owners}
+    for one in found["connections"] + found["requests"]:
+        if one["team"] is not None:
+            one["team"]["owner"] = owner_of.get(one["team"]["id"])
+    return found
 
 
 async def _get(session: AsyncSession, connection_id: UUID, owner: User | None):

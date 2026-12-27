@@ -166,11 +166,13 @@ async def test_a_removed_answer_model_is_not_taken_for_a_server_without_a_model(
         llm_config_ctx.reset(token)
 
 
-def test_the_routes_show_and_change_the_choice_without_keys():
+def test_the_routes_show_and_change_the_choice_without_keys(monkeypatch):
     from cognee.api.client import app
     from cognee.tests.unit.modules.users.test_team_access import app_auth_dependency
 
     auth = app_auth_dependency()
+    monkeypatch.setattr(get_llm_config(), "image_transcribe_model", "sees")
+    monkeypatch.setattr(get_llm_config(), "transcription_model", "hears")
 
     with TestClient(app, raise_server_exceptions=False) as client:
         owner, team_id, _ = client.portal.call(_make_team)
@@ -186,4 +188,7 @@ def test_the_routes_show_and_change_the_choice_without_keys():
     body = shown.json()
     assert (body["analysis"], body["answers"]) == ("one", None)
     assert [set(choice) for choice in body["choices"]] == [{"id", "label", "provider", "model"}] * 2
+    # Neither is ever the model of the team, and they are not the model for text.
+    assert body["server"]["images"]["model"] == "sees"
+    assert body["server"]["sound"]["model"] == "hears"
     assert "k-1" not in shown.text

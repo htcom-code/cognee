@@ -192,6 +192,8 @@ def test_accounts_without_a_password_get_no_link(client, open_, mailbox):  # noq
     assert mailbox.mails == []
     account = _as(client, open_.member)("GET", "/api/v1/account").json()
     assert account["has_password"] is False
+    assert account["may_create_team"] is False
+    assert _as(client, open_.owner)("GET", "/api/v1/account").json()["may_create_team"] is True
 
 
 def test_changing_the_own_password_keeps_only_this_browser(client, open_):  # noqa: F811

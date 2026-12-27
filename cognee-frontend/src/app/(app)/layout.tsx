@@ -1,27 +1,25 @@
-import { CustomAppShell } from "@/ui/layout";
+import { getTranslations } from "next-intl/server";
+import Link from "next/link";
+import type { ReactElement, ReactNode } from "react";
 import AppProvider from "@/modules/tenant/AppProvider";
-import { NavbarProvider } from "@/ui/layout/NavbarContext";
 import { FilterProvider } from "@/ui/layout/FilterContext";
-import MobileMenuButton from "@/ui/layout/MobileMenuButton";
 import OlderPages from "@/ui/layout/OlderPages";
 
 // The backend's address is read when a page is asked for, not when the image is built.
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Cognee", description: "Build AI memory with knowledge graphs." };
 
-export default function AppLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+/** Around the search, until it is a screen of the design system too. */
+export default async function AppLayout({ children }: { children: ReactNode }): Promise<ReactElement> {
+  const t = await getTranslations("notFound");
   return (
     <OlderPages>
       <AppProvider>
         <FilterProvider>
-          <NavbarProvider>
-            <CustomAppShell>{children}</CustomAppShell>
-            <MobileMenuButton />
-          </NavbarProvider>
+          <div className="flex h-screen flex-col">
+            <Link href="/home" className="px-6 py-3 text-sm text-[#BC9BFF]">← {t("home")}</Link>
+            <main className="flex min-h-0 flex-1 flex-col overflow-auto">{children}</main>
+          </div>
         </FilterProvider>
       </AppProvider>
     </OlderPages>

@@ -121,7 +121,7 @@ export function StagedFooter({ count, saving, onSave, closing, onDiscard }: { co
   return (
     <>
       <span role="status" className="flex-1 text-control text-muted">{t("changeCount", { count })}</span>
-      <Button onClick={closing.close}>{t("cancel")}</Button>
+      <Button onClick={closing.close}>{t(count === 0 ? "close" : "cancel")}</Button>
       <Button variant="primary" busy={saving} disabled={count === 0} onClick={onSave}>{t("saveChanges")}</Button>
     </>
   );

@@ -44,6 +44,7 @@
   --font-sans: var(--ui-font-sans);
   --font-heading: var(--ui-font-heading);
   --font-mono: var(--ui-font-mono);
+  --font-code: var(--ui-font-code);
 
   --text-caption: 0.8125rem;
   --text-caption--line-height: 1.125rem;

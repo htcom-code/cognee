@@ -52,7 +52,15 @@
       "stay": "계속 고치기",
       "leave": "버리고 나가기",
       "close": "닫기"
-    }
+    },
+    "moreTeams": "다른 팀…",
+    "moreTeamsNote": "팀에 들어가거나 새로 만들기",
+    "firstTeam": "팀에 들어가기",
+    "account": "내 계정",
+    "signedInAs": "로그인한 계정",
+    "profile": "내 프로필",
+    "teamOf": "{name}(소유자: {owner})",
+    "ownerOf": "소유자: {owner}"
   },
   "status": {
     "notFound": "없는 페이지입니다",
@@ -202,7 +210,8 @@
       "datasets": "데이터셋",
       "requests": "요청",
       "notifications": "알림",
-      "record": "기록"
+      "record": "기록",
+      "settings": "설정"
     },
     "add": "멤버 추가",
     "you": "나",
@@ -236,7 +245,8 @@
       "gone": "이미 팀에 없는 멤버입니다.",
       "offline": "서버에 연결할 수 없습니다. 바뀐 것은 없습니다.",
       "unknown": "서버에서 문제가 생겼습니다. 바뀐 것은 없습니다."
-    }
+    },
+    "waitingRequests": "기다리는 요청 {count}개"
   },
   "members": {
     "title": "{team} 팀에 멤버 추가",
@@ -388,7 +398,7 @@
     },
     "waitingTitle": "계정 승인을 기다리고 있습니다",
     "waitingNote": "이 서버의 관리자가 승인하면 들어갈 수 있습니다. 승인되면 이 화면이 저절로 바뀝니다.",
-    "askedAt": "{time}에 요청했습니다.",
+    "askedAt": "{time} 요청했습니다.",
     "meanwhile": "기다리는 동안 팀 가입을 요청해 둘 수 있습니다. 계정과 함께 결정됩니다.",
     "rejectedTitle": "계정이 승인되지 않았습니다",
     "rejectedNote": "관리자가 남긴 이유입니다. 다시 요청할 수 있습니다.",
@@ -437,8 +447,7 @@
       "alreadyAsked": "이미 요청했습니다. 답변을 기다려 주세요.",
       "gone": "이 팀은 더 이상 가입 요청을 받지 않습니다.",
       "offline": "서버에 연결할 수 없습니다. 보낸 것은 없습니다.",
-      "unknown": "서버에서 문제가 생겼습니다. 보낸 것은 없습니다.",
-      "nameTaken": "같은 이름의 팀이 이미 있습니다."
+      "unknown": "서버에서 문제가 생겼습니다. 보낸 것은 없습니다."
     },
     "failedTitle": "화면을 불러오지 못했습니다",
     "firstTeamTitle": "첫 팀을 만드세요",
@@ -449,7 +458,10 @@
     "accountsNote": "승인을 기다리는 사람은 팀이 없어도 지금 볼 수 있습니다.",
     "toAccounts": "계정 보기",
     "orJoin": "이미 있는 팀에 들어가기",
-    "backToStart": "시작 화면으로"
+    "backToStart": "시작 화면으로",
+    "withdraw": "요청 취소",
+    "withdrawNamed": "{team} 팀 가입 요청 취소",
+    "teamOnly": "데이터셋은 팀에 있습니다."
   },
   "accounts": {
     "systemAccounts": "시스템 계정",
@@ -868,6 +880,15 @@
         "b": "새 비밀번호를 정하면 모든 기기와 연결한 도구가 로그아웃됩니다.",
         "c": "데이터셋은 그대로 있습니다."
       }
+    },
+    "signOutTitle": "로그아웃",
+    "signingOut": "로그아웃하는 중…",
+    "stillInTitle": "아직 로그인되어 있습니다",
+    "stillInNote": "로그아웃하지 못했습니다. 다른 사람도 쓰는 컴퓨터라면 로그아웃될 때까지 자리를 떠나지 마세요.",
+    "goBackIn": "돌아가기",
+    "signOutProblems": {
+      "offline": "서버가 응답하지 않았습니다.",
+      "unknown": "서버에서 문제가 생겼습니다."
     }
   },
   "mails": {
@@ -991,7 +1012,9 @@
     "methods": "그래프를 만드는 방법",
     "methodsNote": "그래프 모델, 지시문, 온톨로지",
     "extraction": "추출과 검색",
-    "extractionNote": "문서를 나누는 크기, 검색 결과의 수와 출처"
+    "extractionNote": "문서를 나누는 크기, 검색 결과의 수와 출처",
+    "teams": "내 팀",
+    "teamsNote": "들어가 있는 팀, 다른 팀에 들어가기, 새 팀 만들기"
   },
   "login": {
     "title": "로그인 방법",
@@ -1015,7 +1038,7 @@
       "environment": "환경 변수 {variable} 에서 온 값입니다.",
       "none": "여기에도 {variable} 에도 값이 없습니다."
     },
-    "changedBy": "{email} 님이 {time}에 바꿈",
+    "changedBy": "{time} {email} 님이 바꿈",
     "callback": "돌아올 주소",
     "callbackNote": "{provider}에 이 주소를 그대로 넣으세요.",
     "clientId": "클라이언트 ID",
@@ -1084,7 +1107,9 @@
       "noMail": "서버에서 문제가 생겼습니다.",
       "offline": "서버에 연결할 수 없습니다.",
       "unknown": "서버에서 문제가 생겼습니다."
-    }
+    },
+    "signUpOn": "가입 받는 중",
+    "signUpOff": "가입 안 받음"
   },
   "system": {
     "title": "시스템 계정",
@@ -1607,6 +1632,52 @@
       "wrong_password": "비밀번호가 다름",
       "not_approved": "승인되지 않은 계정",
       "turned_off": "꺼진 계정"
+    },
+    "byPassword": "비밀번호로",
+    "vectorDatabase": "벡터 데이터베이스",
+    "settings": {
+      "nothing": "없음",
+      "serverModel": "서버의 모델",
+      "set": "{name}: {after}",
+      "changed": "{name}: {before} → {after}",
+      "sign_up": {
+        "on": "이메일 가입"
+      },
+      "allowed": {
+        "addresses": "들어올 수 있는 주소"
+      },
+      "browser": {
+        "on": "브라우저 로그인으로 연결",
+        "needs_approval": "브라우저 로그인 연결에 승인 필요"
+      },
+      "key": {
+        "on": "API 키로 연결",
+        "needs_approval": "API 키 연결에 승인 필요"
+      },
+      "signIn": {
+        "on": "{name} 로그인",
+        "client_id": "{name} 클라이언트 ID",
+        "organization": "{name} 조직"
+      },
+      "notify": {
+        "mail": "{event}, 메일",
+        "to": "{event}, MCP 서버"
+      },
+      "host": "서버 주소",
+      "port": "포트",
+      "security": "보안",
+      "account": "계정",
+      "sender": "보내는 주소",
+      "link_address": "링크의 주소",
+      "log": "서버 로그 보관",
+      "calls": "호출 기록 보관",
+      "enabled": "AI 도구 사용",
+      "default_scope": "도구의 기본 권한",
+      "provider": "제공자",
+      "model": "모델",
+      "url": "주소",
+      "analysis": "분석 모델",
+      "answers": "답변 모델"
     }
   },
   "work": {
@@ -1622,6 +1693,7 @@
       "topics": "주제",
       "method": "만드는 방법"
     },
+    "parts": "데이터셋의 부분",
     "documents": "문서",
     "find": "문서 찾기",
     "noneFound": "‘{find}’에 맞는 문서가 없습니다.",
@@ -1646,7 +1718,9 @@
       "building": "지식 그래프를 만드는 중입니다. 문서 {total}개 중 {done}개가 들어갔습니다.",
       "failed": "지식 그래프를 다 만들지 못했습니다. 문서 {total}개 중 {done}개가 들어갔습니다.",
       "outdated": "만드는 방법이 바뀌었습니다.",
-      "outdatedNote": "지금 그래프는 전의 방법으로 만든 것입니다. 다시 만들 때까지 그대로 쓰입니다."
+      "outdatedNote": "지금 그래프는 전의 방법으로 만든 것입니다. 다시 만들 때까지 그대로 쓰입니다.",
+      "behind": "문서 {total}개 중 {missing}개가 아직 그래프에 없습니다.",
+      "behindNote": "이미 들어간 것은 전과 같이 검색됩니다."
     },
     "answers": {
       "nothing": "아직 이 데이터셋에서는 답을 찾을 수 없습니다.",
@@ -1668,6 +1742,7 @@
     "topics": "가장 많이 연결된 것",
     "topicsLater": "그래프가 만들어지면 여기에 보입니다.",
     "noTopics": "문서는 있지만 그래프에서 서로 연결된 것을 찾지 못했습니다. 문서의 글은 그대로 검색됩니다.",
+    "inGraph": "지식 그래프에서 모두 보기",
     "methodNote": "문서에서 무엇을 어떻게 찾아 그래프로 만들지 정합니다. 바꾸면 다시 만들 때부터 적용됩니다.",
     "byItself": "자동",
     "methods": {
@@ -1680,23 +1755,28 @@
       "prompt": "언어 모델에 주는 지시",
       "ontology": "정해진 용어와 그 관계"
     },
-    "onlyEditors": "편집할 수 있는 사람만 바꿀 수 있습니다.",
     "problems": {
       "notAllowed": "이 작업을 할 권한이 없습니다. 바뀐 것은 없습니다.",
       "nameTaken": "같은 이름의 데이터셋이 이미 있습니다.",
       "offline": "서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.",
       "unknown": "서버에서 문제가 생겼습니다.",
       "gone": "이미 지워졌거나 공유가 끝났습니다.",
-      "tooBig": "서버가 받을 수 있는 것보다 큰 파일이 있습니다. 넣은 것은 없습니다.",
-      "tooMany": "한 번에 {most}개까지 넣을 수 있습니다. 나누어 넣으세요.",
-      "wrongKind": "넣을 수 없는 종류의 파일이 있습니다. 넣을 수 있는 것: {kinds}"
+      "tooBig": "서버가 받을 수 있는 것보다 큰 파일이 있어서 아무것도 넣지 않았습니다.",
+      "tooMany": "한 번에 {most}개까지 넣을 수 있어서 아무것도 넣지 않았습니다. 나누어 넣으세요.",
+      "wrongKind": "넣을 수 없는 종류의 파일이 있어서 아무것도 넣지 않았습니다. 넣을 수 있는 것: {kinds}",
+      "moreFiles": "외 {count}개",
+      "changed": "같은 이름의 문서가 이미 있고 내용이 달라서 아무것도 넣지 않았습니다.",
+      "changedHint": "바꾸려면 목록에서 그 문서를 지우고 다시 넣으세요.",
+      "changedHintOthers": "바꾸려면 지울 수 있는 사람이 그 문서를 먼저 지워야 합니다."
     },
     "toMethods": "그래프 모델, 지시문, 온톨로지 만들고 고치기",
     "document": "문서",
     "shows": "보이는 것",
     "showsAs": {
       "page": "원본",
-      "text": "cognee가 읽은 글"
+      "text": "cognee가 읽은 글",
+      "formatted": "서식으로 보기",
+      "written": "원문 보기"
     },
     "notReadYet": "아직 읽지 않은 문서입니다. 지식 그래프를 만들 때 읽습니다.",
     "extracted": "cognee가 파일에서 읽어 낸 글입니다. 원본의 모양과 다르고, 그림은 없습니다.",
@@ -1705,7 +1785,17 @@
     "things": "이 문서에서 찾아낸 것",
     "noThings": "찾아낸 것이 없습니다. 문서의 글은 그대로 검색됩니다.",
     "thingsLater": "문서가 그래프에 들어가면 여기에 보입니다.",
-    "moreThings": "이 밖에 {count}개가 더 있습니다."
+    "moreThings": "이 밖에 {count}개가 더 있습니다.",
+    "deleteDatasetNote": "문서와 지식 그래프, 공유가 모두 없어집니다. 되돌릴 수 없습니다.",
+    "buildNow": "그래프 만들기",
+    "methodYours": "내가 만들 때 쓰는 방법입니다. 다른 사람이 만들 때는 그 사람의 방법을 씁니다.",
+    "partly": {
+      "look": "일부만 들어갔을 수 있습니다. 목록을 확인하세요.",
+      "tooBig": "서버가 받을 수 있는 것보다 큰 파일이 있습니다.",
+      "wrongKind": "넣을 수 없는 종류의 파일이 있습니다. 넣을 수 있는 것: {kinds}",
+      "changed": "같은 이름의 문서가 이미 있고 내용이 다릅니다.",
+      "notAllowed": "이 작업을 할 권한이 없습니다."
+    }
   },
   "methods": {
     "title": "그래프를 만드는 방법",
@@ -1769,8 +1859,8 @@
     "properties": "알아낼 것",
     "nameAlways": "이름은 언제나 알아냅니다. 여기에 넣지 않아도 됩니다.",
     "propertyName": "예: callSign",
-    "kindOf": "{name}의 형식",
-    "valuesOf": "{name}의 값",
+    "kindOf": "형식: {name}",
+    "valuesOf": "값: {name}",
     "values": "값을 쉼표로 나눠 적으세요",
     "addProperty": "알아낼 것 추가",
     "kinds": {
@@ -1782,8 +1872,8 @@
     },
     "relations": "관계",
     "relationName": "예: operated_by",
-    "countOf": "{name}의 수",
-    "targetOf": "{name}이 가리키는 종류",
+    "countOf": "수: {name}",
+    "targetOf": "가리키는 종류: {name}",
     "toOne": "하나",
     "toMany": "여럿",
     "addRelation": "관계 추가",
@@ -1801,7 +1891,6 @@
     "replaces": "지금 있는 종류를 모두 대신합니다. 저장하기 전에는 원래 모델이 그대로 있습니다.",
     "dataset": "데이터셋",
     "documents": "읽을 문서",
-    "newestOnly": "가장 최근 문서만 보입니다.",
     "noDatasets": "문서가 있는 데이터셋이 아직 없습니다. 먼저 데이터셋에 문서를 넣으세요.",
     "noDocuments": "이 데이터셋에는 문서가 없습니다.",
     "problems": {
@@ -1810,10 +1899,19 @@
       "gone": "지워졌거나 없는 것입니다.",
       "wrongKind": "올릴 수 없는 종류의 파일입니다. 올릴 수 있는 것: {kinds}",
       "notReadable": "파일의 내용을 온톨로지로 읽을 수 없습니다. 파일을 확인하세요.",
+      "noText": "고른 문서에서 읽은 글이 없습니다. 글이 있는 다른 문서를 고르세요.",
       "modelFails": "언어 모델이 답하지 못했습니다. 바뀐 것은 없습니다. 잠시 뒤 다시 시도하세요.",
       "offline": "서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.",
       "unknown": "서버에서 문제가 생겼습니다. 바뀐 것은 없습니다."
-    }
+    },
+    "unnamedProperty": "이름 없는 항목",
+    "unnamedRelation": "이름 없는 관계",
+    "findDocument": "문서 이름으로 찾기",
+    "chosenDocuments": "고른 문서",
+    "noneFound": "「{word}」이(가) 들어간 이름의 문서가 없습니다.",
+    "more": "더 보기",
+    "propertyLabel": "알아낼 것의 이름",
+    "relationLabel": "관계의 이름"
   },
   "extraction": {
     "title": "추출과 검색",
@@ -1873,18 +1971,21 @@
       "empty": "아직 문서가 없습니다",
       "building": "그래프를 만드는 중입니다",
       "failed": "그래프를 만들지 못했습니다",
-      "nothing": "문서는 있지만 찾아낸 것이 없습니다"
+      "nothing": "문서는 있지만 찾아낸 것이 없습니다",
+      "behind": "아직 그래프를 만들지 않았습니다"
     },
     "blankNote": {
       "empty": "이 데이터셋에 문서를 넣으면 그래프가 만들어집니다.",
       "building": "첫 문서가 다 들어가면 여기에 보입니다. 이 화면은 저절로 바뀝니다.",
       "failed": "이유와 다시 만드는 버튼은 데이터셋에 있습니다.",
-      "nothing": "문서의 글은 그대로 검색됩니다. 무엇을 찾을지는 데이터셋의 「만드는 방법」에서 정할 수 있습니다."
+      "nothing": "문서의 글은 그대로 검색됩니다. 무엇을 찾을지는 편집할 수 있는 사람이 데이터셋의 「만드는 방법」에서 정합니다.",
+      "behind": "문서는 들어 있습니다. 그래프를 만드는 버튼은 데이터셋에 있습니다."
     },
     "states": {
       "building": "그래프를 만드는 중입니다. 아직 들어가지 않은 문서가 있습니다.",
       "failed": "그래프를 다 만들지 못했습니다. 들어가지 않은 문서가 있습니다.",
-      "outdated": "만드는 방법이 바뀌었습니다. 이 그래프는 전의 방법으로 만든 것입니다."
+      "outdated": "만드는 방법이 바뀌었습니다. 이 그래프는 전의 방법으로 만든 것입니다.",
+      "behind": "아직 그래프에 없는 문서가 있습니다."
     },
     "problems": {
       "notAllowed": "이 데이터셋을 볼 권한이 없습니다.",
@@ -1976,9 +2077,9 @@
     "noneReady": "아직 연결할 수 있는 서비스가 없습니다",
     "noneReadyNote": "서버를 관리하는 사람이 서비스를 등록하면 여기에 보입니다.",
     "noneReadyAdmin": "서비스마다 앱을 등록하고 그 값을 서버의 환경 변수에 넣으면 여기에 보입니다.",
-    "missing": "서버에 앱이 등록되지 않아 연결할 수 없는 서비스: {names}. 관리자에게만 보입니다.",
     "returned": {
       "refused": "{name} 연결을 취소했습니다. 바뀐 것은 없습니다.",
+      "taken": "이 {name} 계정은 다른 사람이 이미 연결했습니다. 바뀐 것은 없습니다.",
       "failed": "{name}에 연결하지 못했습니다. 다시 시도하세요."
     },
     "states": {
@@ -1989,10 +2090,10 @@
       "catchingUp": "나누어 가져오는 중",
       "partly": "다 가져오지 못함"
     },
-    "last": "{ago}에 가져옴",
+    "last": "{ago} 가져옴",
     "never": "아직 가져온 적 없음",
     "items": "{count, number}개",
-    "endedAgo": "{ago}에 끊김",
+    "endedAgo": "{ago} 끊김",
     "byHand": "누를 때만",
     "everyMinutes": "{count}분마다",
     "everyHours": "{count}시간마다",
@@ -2076,7 +2177,9 @@
       "unknown": "서버에서 문제가 생겼습니다."
     },
     "partsThere": "무엇을 가져올지는 {name}에서 정합니다.",
-    "filled": "데이터셋:"
+    "filled": "데이터셋:",
+    "missingTitle": "서버에 등록되지 않은 서비스",
+    "missingNote": "서비스에 앱을 등록하고 받은 값을 서버의 환경 변수에 넣으면 연결할 수 있습니다. 관리자에게만 보입니다."
   },
   "sessions": {
     "title": "대화 기록",
@@ -2123,9 +2226,9 @@
     "stepsFailed": "{count}번 실패",
     "failedStep": "실패했습니다.",
     "learned": {
-      "done": "이 대화에서 배운 것을 {ago}에 지식 그래프로 옮겼습니다.",
+      "done": "이 대화에서 배운 것을 지식 그래프로 옮겼습니다({ago}).",
       "running": "이 대화에서 배운 것을 지식 그래프로 옮기는 중입니다.",
-      "failed": "{ago}에 이 대화에서 배운 것을 지식 그래프로 옮기지 못했습니다. 다음에 다시 시도합니다.",
+      "failed": "이 대화에서 배운 것을 지식 그래프로 옮기지 못했습니다({ago}). 다음에 다시 시도합니다.",
       "notYet": "대화가 한동안 멈추면 여기에서 배운 것이 지식 그래프로 옮겨집니다."
     },
     "delete": "이 대화 지우기",
@@ -2139,6 +2242,118 @@
       "off": "이 서버는 대화를 남기지 않습니다. 서버를 관리하는 사람이 켤 수 있습니다.",
       "offline": "서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.",
       "unknown": "서버에서 문제가 생겼습니다."
+    },
+    "whoSees": "한 데이터셋에 대해 묻고 답한 것은 그 데이터셋을 볼 수 있는 사람에게도 보입니다."
+  },
+  "teamSettings": {
+    "loading": "불러오는 중…",
+    "retry": "다시 시도",
+    "save": "저장",
+    "cancel": "취소",
+    "close": "닫기",
+    "notSaved": "저장하지 않음",
+    "tools": "AI 도구",
+    "toolsNote": "연결한 AI 도구가 이 팀의 데이터셋을 쓰는 것에 대한 설정입니다. 도구는 연결한 사람이 할 수 있는 것보다 더 하지 못합니다.",
+    "isOn": "켜짐",
+    "isOff": "꺼짐",
+    "toolsSaved": "저장했습니다. 연결된 도구에도 바로 적용됩니다.",
+    "allowTools": "이 팀에서 AI 도구를 쓸 수 있음",
+    "allowToolsNote": "끄면 이미 연결한 도구도 바로 멈춥니다. 연결은 남아 있어서 다시 켜면 그대로 씁니다.",
+    "usual": "팀 기본값",
+    "usualNote": "「멤버」에서 따로 정하지 않은 모든 사람에게 적용됩니다.",
+    "limits": {
+      "off": "사용 안 함",
+      "read": "읽기",
+      "write": "만들기와 편집",
+      "admin": "관리"
+    },
+    "usualNotes": {
+      "off": "따로 허용한 사람만 씁니다.",
+      "read": "도구가 찾고 답하기만 합니다.",
+      "write": "도구가 문서를 넣고 바꾸기도 합니다."
+    },
+    "limitNotes": {
+      "off": "이 사람의 도구는 이 팀에서 아무것도 하지 못합니다.",
+      "read": "도구가 찾고 답하기만 합니다.",
+      "write": "도구가 문서를 넣고 바꾸기도 합니다.",
+      "admin": "도구가 멤버와 팀 전체 공유도 바꿉니다."
+    },
+    "asUsual": "팀 기본값 ({limit})",
+    "asUsualNote": "팀 기본값이 바뀌면 함께 바뀝니다.",
+    "toolsOf": "{name}의 AI 도구",
+    "ownLimit": "AI 도구: {limit}",
+    "limitNote": "이 사람이 연결한 AI 도구가 이 팀에서 할 수 있는 일입니다.",
+    "teamIsOff": "이 팀은 AI 도구를 꺼 두었습니다. 여기에서 정한 것은 다시 켜면 적용됩니다.",
+    "notMoreThan": "이 사람의 권한이 「{level}」이라서 도구도 거기까지만 합니다.",
+    "own": {
+      "teamOff": "{team} 팀은 AI 도구를 꺼 두었습니다. 연결이 있어도 이 팀에서는 쓸 수 없습니다. 필요하면 팀 관리자에게 말하세요.",
+      "youOff": "{team} 팀에서 내 AI 도구가 꺼져 있습니다. 연결이 있어도 이 팀에서는 쓸 수 없습니다. 필요하면 팀 관리자에게 말하세요.",
+      "readOnly": "{team} 팀에서 내 AI 도구는 읽기만 합니다. 문서를 넣거나 바꾸지 못합니다. 필요하면 팀 관리자에게 말하세요."
+    },
+    "models": "언어 모델",
+    "modelsNote": "이 팀의 문서와 질문을 어느 모델이 읽을지 정합니다. 바꾸면 새 작업부터 적용됩니다.",
+    "modelsSaved": "저장했습니다. 새 작업부터 적용됩니다.",
+    "noChoices": "이 서버에는 고를 다른 모델이 없습니다. 서버를 운영하는 사람이 더할 수 있습니다.",
+    "serverModel": "서버 모델",
+    "summariesBy": "요약은 {model} 모델이 합니다.",
+    "missing": "이 서버에 「{id}」 모델이 더 이상 없습니다. 이 일은 실패하며, 다른 모델로 대신 보내지 않습니다. 다른 모델을 고르세요.",
+    "uses": {
+      "analysis": "문서 읽기",
+      "answers": "질문에 답하기",
+      "images": "그림",
+      "sound": "소리와 영상",
+      "embedding": "검색 색인"
+    },
+    "useNotes": {
+      "analysis": "문서를 읽어 지식 그래프를 만들고 요약합니다.",
+      "answers": "질문에 답하고, 글로 하는 나머지 일도 모두 합니다.",
+      "images": "그림에 있는 것을 글로 옮깁니다.",
+      "sound": "말소리를 글로 옮깁니다.",
+      "embedding": "뜻이 비슷한 글을 찾는 데 씁니다. 모든 문서의 글이 이 모델을 거칩니다."
+    },
+    "fixed": "언제나 서버 모델이 하는 일",
+    "fixedNote": "위에서 어떤 모델을 골라도 바뀌지 않습니다. 이 서버 안에서 도는 모델을 골라도, 이 일에 쓰이는 내용은 서버 밖으로 나갈 수 있습니다.",
+    "problems": {
+      "notAllowed": "팀을 관리하는 사람만 바꿀 수 있습니다. 바뀐 것은 없습니다.",
+      "notOffered": "고른 모델이 이 서버에 더 이상 없습니다. 바뀐 것은 없습니다. 다른 모델을 고르세요.",
+      "offline": "서버에 연결할 수 없습니다. 바뀐 것은 없습니다.",
+      "unknown": "서버에서 문제가 생겼습니다. 바뀐 것은 없습니다."
+    },
+    "loadProblems": {
+      "notAllowed": "팀을 관리하는 사람만 볼 수 있습니다.",
+      "notOffered": "서버에서 문제가 생겼습니다.",
+      "offline": "서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.",
+      "unknown": "서버에서 문제가 생겼습니다."
     }
+  },
+  "teams": {
+    "loading": "불러오는 중…",
+    "retry": "다시 시도",
+    "title": "내 팀",
+    "note": "데이터셋은 팀에 있습니다. 여러 팀에 들어가 있을 수 있고, 한 번에 한 팀에서 일합니다.",
+    "mine": "들어가 있는 팀",
+    "none": "아직 들어간 팀이 없습니다.",
+    "here": "지금 일하는 팀",
+    "workIn": "이 팀에서 일하기",
+    "workInNamed": "{team} 팀에서 일하기",
+    "youOwn": "소유자: 나",
+    "line": "소유자: {owner} · 내 권한: {level}",
+    "join": "다른 팀에 들어가기",
+    "joinNote": "요청하면 그 팀을 관리하는 사람이 결정합니다.",
+    "create": "새 팀 만들기",
+    "createNote": "만들면 이 팀의 소유자가 됩니다. 지금 일하는 팀은 그대로입니다.",
+    "made": "{team} 팀을 만들었습니다.",
+    "whoCreates": "새 팀은 서버 관리자와 팀을 관리하는 사람이 만들 수 있습니다. 필요하면 지금 팀의 소유자에게 부탁하세요.",
+    "sameName": "이미 「{team}」 팀에 들어가 있습니다. 같은 이름으로 만들면 두 팀을 구별하기 어렵습니다."
+  },
+  "markdown": {
+    "newTab": "(새 탭에서 열림)",
+    "image": "그림: {about}",
+    "done": "끝남",
+    "open": "아직 안 끝남",
+    "table": "표",
+    "front": "문서 정보",
+    "footnotes": "각주",
+    "back": "본문으로 돌아가기"
   }
 }

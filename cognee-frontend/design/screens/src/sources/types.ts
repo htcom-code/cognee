@@ -1,5 +1,5 @@
 /** Services whose files and messages come into a dataset by themselves. Each account belongs to the person who connected it. */
-export interface SourceProvider { id: string; name: string; /** Whoever runs the server has registered it there. Without that nobody can connect it. */ ready: boolean }
+export interface SourceProvider { id: string; name: string; /** Whoever runs the server has registered it there. Without that nobody can connect it. */ ready: boolean; /** The names of the environment variables that are still empty, never a value. Only for who may set the server up. */ needs?: string[] }
 
 /** Why the last time did not bring everything. The first that fits, in this order. */
 export const SYNC_REASONS = ["reconnect", "accessBlocked", "selectionGone", "limitReached", "itemUnreadable", "providerUnavailable", "rateLimited", "catchingUp", "internal"] as const;
@@ -53,4 +53,5 @@ export interface SourcesServer {
 }
 
 export const SYNC_EVERY = [15, 30, 60, 120, 240, 480, 1440];
-export interface Returned { provider: string; outcome: "refused" | "failed" }
+/** `refused`: the person said no there. `taken`: somebody else has connected this account here, so that trying again does not help. */
+export interface Returned { provider: string; outcome: "refused" | "taken" | "failed" }

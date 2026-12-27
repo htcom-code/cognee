@@ -43,7 +43,7 @@ from cognee.api.v1.cloud.routers import get_checks_router
 from cognee.api.v1.cognify.routers import get_cognify_router
 from cognee.api.v1.conflicts.routers import get_conflicts_router
 from cognee.api.v1.connections.routers import get_connections_router
-from cognee.api.v1.datasets.routers import get_datasets_router
+from cognee.api.v1.datasets.routers import get_dataset_contents_router, get_datasets_router
 from cognee.api.v1.delete.routers import get_delete_router
 from cognee.api.v1.enola.routers import get_enola_router
 from cognee.api.v1.forget.routers import get_forget_router
@@ -68,7 +68,7 @@ from cognee.api.v1.records import get_records_router
 from cognee.api.v1.remember.routers import get_remember_router
 from cognee.api.v1.responses.routers import get_responses_router
 from cognee.api.v1.search.routers import get_search_router
-from cognee.api.v1.sessions import get_sessions_router
+from cognee.api.v1.sessions import get_conversations_router, get_sessions_router
 from cognee.api.v1.settings.routers import get_settings_router
 from cognee.api.v1.skills.routers import get_skills_router
 from cognee.api.v1.slack.routers import get_slack_channels_router, get_slack_router
@@ -472,6 +472,9 @@ async def exception_handler(request: Request, exc: CogneeApiError) -> JSONRespon
         value = getattr(exc, attribute, None)
         if isinstance(value, str) and value:
             content[key] = value
+    # The uploads a refusal is about, by name.
+    if files := getattr(exc, "error_files", None):
+        content["files"] = files
     # A hint the caller can act on: the exception's own remediation first, else the
     # shared first-run table. Only present when a fix is known, so existing clients
     # that read only `detail` are unaffected.
@@ -549,6 +552,7 @@ app.include_router(
 app.include_router(get_conflicts_router(), prefix="/api/v1/conflicts", tags=["conflicts"])
 
 app.include_router(get_datasets_router(), prefix="/api/v1/datasets", tags=["datasets"])
+app.include_router(get_dataset_contents_router(), prefix="/api/v1/datasets", tags=["datasets"])
 
 app.include_router(get_ontology_router(), prefix="/api/v1/ontologies", tags=["ontologies"])
 
@@ -616,6 +620,12 @@ app.include_router(
 )
 
 # Sessions lifecycle + dashboard aggregates
+app.include_router(
+    get_conversations_router(),
+    prefix="/api/v1/conversations",
+    tags=["conversations"],
+)
+
 app.include_router(
     get_sessions_router(),
     prefix="/api/v1/sessions",

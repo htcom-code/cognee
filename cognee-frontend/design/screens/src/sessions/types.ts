@@ -28,7 +28,7 @@ export interface ConversationDetails extends Conversation {
   tokens: number;
   /** In US dollars. Null where the server has no price for the model. */
   cost: number | null;
-  /** What was learned here goes into the graph of the dataset. Null when that has not been done yet. */
+  /** What was learned here goes into the graph of the dataset. Null when that has not been done yet. The server keeps no note of one that is under way, so cognee never says "running". */
   learned: { state: "running" | "done" | "failed"; at: string } | null;
   mayDelete: boolean;
 }
@@ -42,10 +42,9 @@ export type ConversationProblem = "notAllowed" | "gone" | "off" | "offline" | "u
 export type ConversationAnswer<Value> = { ok: true; value: Value } | { ok: false; problem: ConversationProblem };
 
 export interface ConversationServer {
-  /** @pending The server finds none by its words, and does not give the title in a list. */
   list(wish: ConversationWish): Promise<ConversationAnswer<ConversationPage>>;
   read(id: string): Promise<ConversationAnswer<ConversationDetails>>;
-  /** @pending The server gives the last twenty alone. */
+  /** The entries that came before this one, oldest first. */
   earlier(id: string, before: string): Promise<ConversationAnswer<{ entries: Entry[]; hasEarlier: boolean }>>;
   remove(id: string): Promise<ConversationAnswer<null>>;
 }

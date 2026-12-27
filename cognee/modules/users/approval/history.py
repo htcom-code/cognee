@@ -126,7 +126,7 @@ def record_event(
     reason: str | None = None,
     request_id: UUID | None = None,
     names: dict[str, Any] | None = None,
-    details: dict[str, str] | None = None,
+    details: dict[str, Any] | None = None,
 ) -> None:
     """Add a row in the caller's transaction, so that it exists exactly when the change does.
 
@@ -169,17 +169,20 @@ _LEFT_OUT = frozenset({"changed_by", "changed_at"})
 _SECRETS = frozenset({"password", "secret", "credential", "api_key"})
 
 
-def _flatten(value: Any, name: str = "") -> dict[str, str]:
+def _flatten(value: Any, names: dict[str, str], name: str = "") -> dict[str, str | None]:
     if isinstance(value, dict):
         flat = {}
         for key, part in value.items():
             if key not in _LEFT_OUT:
-                flat |= _flatten(part, f"{name}.{key}" if name else str(key))
+                flat |= _flatten(part, names, f"{name}.{key}" if name else str(key))
         return flat
     if isinstance(value, list):
-        return {name: ", ".join(map(str, value)) or "–"}
-    shown = {None: "–", True: "on", False: "off"}
-    return {name: shown[value] if value is None or isinstance(value, bool) else str(value)}
+        return {name: ", ".join(names.get(str(one), str(one)) for one in value)}
+    if value is None:
+        return {name: None}
+    if isinstance(value, bool):
+        return {name: "on" if value else "off"}
+    return {name: str(value)}
 
 
 def record_setting(
@@ -190,17 +193,21 @@ def record_setting(
     team: Tenant | None = None,
 ) -> None:
     """Add a row that says what is different, and none if nothing is."""
-    old, new = _flatten(before), _flatten(after)
-    changed = [name for name in old | new if old.get(name) != new.get(name)]
+    old, new = _flatten(before, event.names), _flatten(after, event.names)
+    changed = [
+        name
+        for name in old | new
+        if (name in old) != (name in new) or old.get(name) != new.get(name)
+    ]
     if not changed:
         return
-    secrets = [name for name in changed if name.rpartition(".")[2] in _SECRETS]
-    details = {"subject": event.subject} if event.subject else {}
-    for word, values in (("before", old), ("after", new)):
-        shown = [f"{name} {values[name]}" for name in changed if name in values.keys() - secrets]
-        if shown:
-            details[word] = ", ".join(shown)
-    if secrets:
+    shown = [name for name in changed if name.rpartition(".")[2] not in _SECRETS]
+    details: dict[str, Any] = {"subject": event.subject} if event.subject else {}
+    if shown:
+        details["changes"] = [
+            {"name": name, "before": old.get(name), "after": new.get(name)} for name in shown
+        ]
+    if len(shown) < len(changed):
         details["secret"] = "changed"
     record_event(session, event.action, actor=event.actor, team=team, details=details)
 
@@ -269,6 +276,7 @@ def _describe(event: AccessEvent) -> dict[str, Any]:
     kind, details = get_kind(event.action), dict(event.details or {})
     action, about, reason = event.action, event.user_email, event.reason
     subject = details.pop("subject", None) or about
+    changes = details.pop("changes", None)
     if action == "dataset_shared":
         action = "share_changed" if "before" in details else "share_given"
     if action.startswith("share_"):
@@ -294,6 +302,7 @@ def _describe(event: AccessEvent) -> dict[str, Any]:
         "subject": subject or event.team_name,
         "team": event.team_name,
         "details": {name: value for name, value in details.items() if value},
+        "changes": changes,
     }
 
 

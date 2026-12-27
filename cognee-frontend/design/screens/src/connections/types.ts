@@ -1,4 +1,6 @@
+import type { NamedTeam } from "../shell/team-names";
 import type { Language } from "../shell/types";
+import type { ToolLimit } from "../team-settings/types";
 
 /** The AI tools and programs that work as somebody: signed in through the browser, or with an API key. */
 
@@ -6,9 +8,10 @@ export type Method = "browser" | "key";
 export type Access = "read" | "write";
 export type ConnectionProblem = "notAllowed" | "decided" | "gone" | "tooWide" | "tooManyKeys" | "methodOff" | "offline" | "unknown";
 export type ConnectionAnswer<Value> = { ok: true; value: Value } | { ok: false; problem: ConnectionProblem };
-type Named = { id: string; name: string };
 
-/** @pending The server lists API keys alone, without team, access and expiry. */
+/** `tools`: whether the team lets AI tools in, and what those of this person may do there at most. */
+export interface ToolTeam extends NamedTeam { mayWrite: boolean; tools?: { enabled: boolean; may: ToolLimit } }
+
 export interface Connection {
   id: string;
   /** Given by the person, and the name of the tool until then. Null for a key from before keys had names. */
@@ -16,8 +19,8 @@ export interface Connection {
   /** What signed in, as it named itself. Null for a key, which can be used anywhere. */
   tool: string | null;
   method: Method;
-  /** Null for one that follows the person, while they are in no team. */
-  team: Named | null;
+  /** Null for one that follows the person, while they are in no team. Its owner only in the list of everybody, for administrators. */
+  team: NamedTeam | null;
   /** An older key without a team of its own: it is used in the team the person works in. */
   followsTeam: boolean;
   access: Access;
@@ -38,7 +41,7 @@ export interface ConnectionRequest extends ConnectionTerms {
   name: string;
   method: Method;
   purpose: string;
-  team: Named;
+  team: NamedTeam;
   byEmail: string;
   askedAt: string;
   state: "waiting" | "rejected" | "approved";
@@ -55,7 +58,7 @@ export interface Connections {
   /** Those that wait or were decided and not seen yet. An approved key goes away once it was collected. */
   requests: ConnectionRequest[];
   methods: Methods;
-  teams: (Named & { mayWrite: boolean })[];
+  teams: ToolTeam[];
   /** What a tool is given to connect to. Null while whoever runs the server has not set it. */
   address: string | null;
   /** The person administers the server: sees and ends what others have connected. */
@@ -106,7 +109,7 @@ export interface Consent {
   /** The most it asks for. */
   access: Access;
   days: number;
-  teams: (Named & { mayWrite: boolean })[];
+  teams: ToolTeam[];
   needsApproval: boolean;
 }
 

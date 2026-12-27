@@ -2,6 +2,7 @@ import { Badge, Button, Checkbox, ChoiceCards, Dialog, Input, Notice, Select } f
 import { useState, type FormEvent } from "react";
 import { useTranslations } from "use-intl";
 import { Field } from "../connections/parts";
+import { useTeamNames, type NamedTeam } from "../shell/team-names";
 import { useAgo } from "../shell/time";
 import type { SystemAccount, SystemAccounts, SystemAccountsServer, SystemAnswer, SystemKey, SystemProblem } from "./types";
 
@@ -27,11 +28,11 @@ export function useSystemChange() {
 }
 
 /** The most recent use of any of its keys. */
-export function useSystemLine() {
-  const t = useTranslations("system"), level = useTranslations("team.levels"), ago = useAgo();
+export function useSystemLine(teams: NamedTeam[]) {
+  const t = useTranslations("system"), level = useTranslations("team.levels"), ago = useAgo(), named = useTeamNames(teams);
   return ({ team, access, keys }: SystemAccount) => {
     const last = keys.map(({ lastUsedAt }) => lastUsedAt).filter((one) => one !== null).sort().at(-1);
-    return [team ? `${team.name} · ${level(access)}` : null, t("keyCount", { count: keys.length }), keys.length > 0 && (last ? t("lastUsed", { time: ago(last) }) : t("neverUsed"))].filter(Boolean).join(" · ");
+    return [team ? `${named(team)} · ${level(access)}` : null, t("keyCount", { count: keys.length }), keys.length > 0 && (last ? t("lastUsed", { time: ago(last) }) : t("neverUsed"))].filter(Boolean).join(" · ");
   };
 }
 
@@ -49,6 +50,7 @@ function Question({ title, note, confirm, busy, onKeep, onDo }: { title: string;
 export function SystemDetails({ account, data, server, onChanged, onKey, onGone }: Pick<SystemProps, "data" | "server" | "onChanged" | "onKey"> & { account: SystemAccount; onGone: () => void }) {
   const t = useTranslations("system"), level = useTranslations("team.levels"), ago = useAgo();
   const { id, name, team } = account;
+  const named = useTeamNames(data.teams);
   const [asking, setAsking] = useState<"block" | "remove" | SystemKey | null>(null);
   const [keyName, setKeyName] = useState("");
   const [teamId, setTeamId] = useState(data.teams[0]?.id ?? "");
@@ -63,9 +65,9 @@ export function SystemDetails({ account, data, server, onChanged, onKey, onGone 
       <section className="grid gap-3">
         <h3 className="text-control font-semibold">{t("mayTitle")}</h3>
         {team ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><p className="min-w-0 flex-1 basis-40 break-words text-control">{t("worksIn", { team: team.name })}</p><Select aria-label={t("accessOf", { name })} value={account.access} disabled={busy} options={(["read", "write"] as const).map((value) => ({ value, label: level(value) }))} onChange={(access: Access) => change(() => server.change(id, { access }))} /></div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2"><p className="min-w-0 flex-1 basis-40 break-words text-control">{t("worksIn", { team: named(team) })}</p><Select aria-label={t("accessOf", { name })} value={account.access} disabled={busy} options={(["read", "write"] as const).map((value) => ({ value, label: level(value) }))} onChange={(access: Access) => change(() => server.change(id, { access }))} /></div>
         ) : (
-          <div className="grid gap-3"><Notice tone="warning">{t("noTeamNote")}</Notice><div className="flex flex-wrap gap-2"><Select aria-label={t("team")} value={teamId} options={data.teams.map((one) => ({ value: one.id, label: one.name }))} onChange={setTeamId} /><Button busy={busy} disabled={!teamId} onClick={() => change(() => server.change(id, { teamId }))}>{t("putIn")}</Button></div></div>
+          <div className="grid gap-3"><Notice tone="warning">{t("noTeamNote")}</Notice><div className="flex flex-wrap gap-2"><Select aria-label={t("team")} value={teamId} options={data.teams.map((one) => ({ value: one.id, label: named(one) }))} onChange={setTeamId} /><Button busy={busy} disabled={!teamId} onClick={() => change(() => server.change(id, { teamId }))}>{t("putIn")}</Button></div></div>
         )}
         {(["apiAccess", "renewsKeys"] as const).map((one) => (
           <label key={one} className="flex min-h-11 cursor-pointer items-start gap-3 py-1"><Checkbox aria-label={t(one)} className="mt-0.5" checked={account[one]} disabled={busy} onCheckedChange={(on) => change(() => server.change(id, { [one]: on === true }))} /><span className="min-w-0"><span className="block text-control font-medium">{t(one)}</span><span className="block text-caption text-muted">{t(`${one}Note`)}</span></span></label>
@@ -99,6 +101,7 @@ export function SystemDetails({ account, data, server, onChanged, onKey, onGone 
 
 export function CreateSystemAccount({ data, server, onCreated, onClose }: { data: SystemAccounts; server: SystemAccountsServer; onCreated: (id: string, all: SystemAccounts) => void; onClose: () => void }) {
   const t = useTranslations("system"), level = useTranslations("team.levels");
+  const named = useTeamNames(data.teams);
   const [name, setName] = useState(""), [teamId, setTeamId] = useState(data.teams[0]?.id ?? ""), [access, setAccess] = useState<Access>("read");
   const { busy, problem, run } = useSystemChange();
   return (
@@ -106,7 +109,7 @@ export function CreateSystemAccount({ data, server, onCreated, onClose }: { data
       <div className="grid gap-5">
         {problem && <Notice tone="danger">{t(`problems.${problem}`)}</Notice>}
         <Field label={t("name")} note={t("nameNote")}>{(id) => <Input id={id} maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />}</Field>
-        <div className="grid gap-1.5"><p className="text-control font-semibold">{t("team")}</p>{data.teams.length === 0 ? <Notice tone="warning">{t("noTeams")}</Notice> : <Select aria-label={t("team")} className="w-full" value={teamId} options={data.teams.map((one) => ({ value: one.id, label: one.name }))} onChange={setTeamId} />}</div>
+        <div className="grid gap-1.5"><p className="text-control font-semibold">{t("team")}</p>{data.teams.length === 0 ? <Notice tone="warning">{t("noTeams")}</Notice> : <Select aria-label={t("team")} className="w-full" value={teamId} options={data.teams.map((one) => ({ value: one.id, label: named(one) }))} onChange={setTeamId} />}</div>
         <div className="grid gap-1.5"><p className="text-control font-semibold">{t("access")}</p><ChoiceCards<Access> aria-label={t("access")} className="sm:grid-cols-2" value={access} onChange={setAccess} options={(["read", "write"] as const).map((value) => ({ value, label: level(value), note: t(`accessNotes.${value}`) }))} /></div>
       </div>
     </Dialog>

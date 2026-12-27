@@ -46,6 +46,12 @@ _DEFAULT_KEY_ID = "1"
 _NONCE_SIZE_BYTES = 12
 
 
+def has_credentials_key() -> bool:
+    return bool(
+        os.getenv("INTEGRATION_CREDENTIALS_KEYS") or os.getenv("INTEGRATION_CREDENTIALS_KEY")
+    )
+
+
 def _load_keyring() -> dict[str, bytes]:
     """Every currently-decryptable key, addressed by id.
 

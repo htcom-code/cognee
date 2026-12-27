@@ -11,15 +11,24 @@ export interface AccountBody {
   has_asked: boolean;
   has_connected: boolean;
   is_administrator: boolean;
+  may_create_team: boolean;
   has_password: boolean;
 }
 interface TeamBody { id: string; name: string }
-interface JoinBody { team_id: string; state: "waiting" | "accepted" | "rejected" | "withdrawn" }
+export interface JoinBody { id: string; team_id: string; state: "waiting" | "accepted" | "rejected" | "withdrawn" }
 
 const PROBLEMS = { 403: "notAllowed", 404: "gone", 409: "alreadyAsked" } as const;
 
-function failed(status: number | null): { ok: false; problem: ReturnType<typeof problemOf<typeof PROBLEMS>> } {
+export function failed(status: number | null): { ok: false; problem: ReturnType<typeof problemOf<typeof PROBLEMS>> } {
   return { ok: false, problem: problemOf(status, PROBLEMS) };
+}
+
+/** The teams that take requests, with how the last request of the person stands. The newest request comes first. */
+export function toOpenTeams(open: TeamBody[], asked: JoinBody[]): Standing["openTeams"] {
+  return open.map(({ id, name }) => {
+    const state = asked.find(({ team_id }) => team_id === id)?.state;
+    return { id, name, asked: state === "waiting" || state === "rejected" ? state : null };
+  });
 }
 
 async function standing(): Promise<StartAnswer<Standing>> {
@@ -36,11 +45,7 @@ async function standing(): Promise<StartAnswer<Standing>> {
   return { ok: true, value: {
     state: status, askedAt: since ?? "", reason, isAdministrator: is_administrator,
     teams: teams.body.map(({ id, name }) => ({ id, name })),
-    openTeams: open.body.map(({ id, name }) => {
-      // The newest request comes first.
-      const state = asked.body.find(({ team_id }) => team_id === id)?.state;
-      return { id, name, asked: state === "waiting" || state === "rejected" ? state : null };
-    }),
+    openTeams: toOpenTeams(open.body, asked.body),
   } };
 }
 

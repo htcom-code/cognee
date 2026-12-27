@@ -3,16 +3,17 @@ import { ExternalLink, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useAnswer, useApp } from "../shell/context";
+import { Markdown } from "../shell/Markdown";
 import { useAgo } from "../shell/time";
 import type { Dataset } from "./types";
-import type { DatasetWorkServer } from "./work";
+import type { DatasetWorkServer, OpenDocument } from "./work";
 import { DeleteDialog, mayEdit, useSize } from "./work-parts";
 
 export const useDocument = (server: DatasetWorkServer, datasetId: string, documentId: string) => useAnswer(() => server.read(datasetId, documentId), `document ${datasetId} ${documentId}`);
 export type AskedDocument = ReturnType<typeof useDocument>;
 
 /** Its name, where it comes from, and what can be done with it. The name is there also before the answer. */
-export function DocumentHead({ asked, dataset, server, alone, onDeleted }: { asked: AskedDocument; dataset: Dataset; server: DatasetWorkServer; alone?: boolean; onDeleted: () => void }) {
+export function DocumentHead({ asked, dataset, server, building, alone, onDeleted }: { asked: AskedDocument; dataset: Dataset; server: DatasetWorkServer; /** Of the graph of the dataset. Left out as long as it is not known. */ building?: boolean; alone?: boolean; onDeleted: () => void }) {
   const t = useTranslations("work"), ago = useAgo(), size = useSize(), [deleting, setDeleting] = useState(false);
   const Title = alone ? "h1" : "h2", open = asked.answer?.ok ? asked.answer.value : null, document = open?.document;
   return (
@@ -20,7 +21,7 @@ export function DocumentHead({ asked, dataset, server, alone, onDeleted }: { ask
       <div className="min-w-0 flex-1 basis-72">
         <Title className={cn("break-words", alone ? "text-title" : "text-heading")}>{document?.name ?? t("document")}</Title>
         {document && <p className="mt-1 text-control text-muted">{[document.kind !== "file" && t(`kinds.${document.kind}`), document.bytes !== null && size(document.bytes), ago(document.addedAt)].filter(Boolean).join(" · ")}</p>}
-        {document && !document.ready && <p className="mt-2"><Badge tone="warning">{t("notIn")}</Badge></p>}
+        {document && !document.ready && building !== undefined && <p className="mt-2"><Badge tone="warning">{t(building ? "waits" : "notIn")}</Badge></p>}
       </div>
       {document && <div className="flex items-center gap-2">
         {open.file && <a href={open.file.address} download={document.name} className="inline-flex min-h-11 items-center gap-2 text-control font-semibold text-primary"><ExternalLink aria-hidden className="size-4" />{t("getFile")}</a>}
@@ -31,25 +32,39 @@ export function DocumentHead({ asked, dataset, server, alone, onDeleted }: { ask
   );
 }
 
-/** The file as it was added, or the text cognee took out of it. Where both are there one changes between them. */
-export function DocumentBody({ asked }: { asked: AskedDocument }) {
-  const t = useTranslations("work"), { answer, retry } = asked, [wantsText, setWantsText] = useState(false), name = useId();
+/** Text that people often write in Markdown, whatever its file is called. A Markdown file opens formatted, and the others as they were written. */
+export function markdownIn({ document, extracted }: OpenDocument): "file" | "maybe" | null {
+  if (extracted || document.kind === "repository" || /\.(csv|json)$/i.test(document.name)) return null;
+  if (/\.(md|markdown)$/i.test(document.name)) return "file";
+  return document.kind === "text" || /\.txt$/i.test(document.name) ? "maybe" : null;
+}
+
+type Shown = "page" | "text" | "formatted" | "written";
+function ShowAs({ ways, value, onChange }: { ways: Shown[]; value: Shown; onChange: (way: Shown) => void }) {
+  const t = useTranslations("work"), name = useId();
+  return (
+    <fieldset className="flex w-fit gap-1 rounded-control bg-sunken p-1"><legend className="sr-only">{t("shows")}</legend>
+      {ways.map((one) => <label key={one} className={cn("flex min-h-11 cursor-pointer items-center rounded-control px-4 text-control has-focus-visible:outline-2 has-focus-visible:outline-primary", value === one ? "bg-surface font-semibold" : "text-muted")}><input type="radio" name={name} className="sr-only" checked={value === one} onChange={() => onChange(one)} />{t(`showsAs.${one}`)}</label>)}
+    </fieldset>
+  );
+}
+
+/** The file as it was added, or the text cognee took out of it. Where there are two ways to show it one changes between them. `under`: the level of the heading with its name. */
+export function DocumentBody({ asked, under = 1 }: { asked: AskedDocument; under?: 1 | 2 }) {
+  const t = useTranslations("work"), { answer, retry } = asked, [wanted, setWanted] = useState<Shown | null>(null);
   if (!answer) return <Loading>{t("loading")}</Loading>;
   if (!answer.ok) return <Notice tone="danger" action={answer.problem !== "gone" && <Button onClick={retry}>{t("retry")}</Button>}>{t(`problems.${answer.problem}`, { most: "", kinds: "" })}</Notice>;
-  const { document, text, extracted, cut, file } = answer.value, page = file?.page ?? null;
-  const shows = page && !(wantsText && text !== null) ? "page" : "text";
+  const { document, text, extracted, cut, file } = answer.value, page = file?.page ?? null, markdown = markdownIn(answer.value);
+  const ways: Shown[] = page ? (text === null ? ["page"] : ["page", "text"]) : text !== null && markdown ? ["formatted", "written"] : ["text"];
+  const shown = wanted && ways.includes(wanted) ? wanted : markdown === "maybe" && ways.includes("written") ? "written" : ways[0];
   return (
     <section aria-label={document.name} className="grid min-w-0 gap-3">
-      {page && text !== null && (
-        <fieldset className="flex w-fit gap-1 rounded-control bg-sunken p-1"><legend className="sr-only">{t("shows")}</legend>
-          {(["page", "text"] as const).map((one) => <label key={one} className={cn("flex min-h-11 cursor-pointer items-center rounded-control px-4 text-control has-focus-visible:outline-2 has-focus-visible:outline-primary", shows === one ? "bg-surface font-semibold" : "text-muted")}><input type="radio" name={name} className="sr-only" checked={shows === one} onChange={() => setWantsText(one === "text")} />{t(`showsAs.${one}`)}</label>)}
-        </fieldset>
-      )}
-      {shows === "page" ? <iframe title={document.name} src={`${page}#navpanes=0`} className="h-[70dvh] w-full rounded-card border border-line bg-surface" />
+      {ways.length > 1 && <ShowAs ways={ways} value={shown} onChange={setWanted} />}
+      {shown === "page" ? <iframe title={document.name} src={`${page}#navpanes=0`} className="h-[70dvh] w-full rounded-card border border-line bg-surface" />
         : text === null ? <p className="rounded-card border border-line bg-surface px-5 py-10 text-center text-control text-muted">{t(document.ready ? "notText" : "notReadYet")}</p> : (
           <>
             {extracted && <p className="text-control text-muted">{t("extracted")}</p>}
-            <div className="rounded-card border border-line bg-surface p-4 sm:p-6">{!extracted && /\.csv$/i.test(document.name) ? <Table text={text} label={document.name} /> : <p className="max-w-prose whitespace-pre-wrap break-words text-body">{text}</p>}</div>
+            <div className="min-w-0 rounded-card border border-line bg-surface p-4 sm:p-6">{shown === "formatted" ? <Markdown text={text} under={under} /> : !extracted && /\.csv$/i.test(document.name) ? <Table text={text} label={document.name} /> : <p className="max-w-prose whitespace-pre-wrap break-words text-body">{text}</p>}</div>
             {cut && <p className="text-control text-muted">{t(file ? "cut" : "cutText")}</p>}
           </>
         )}

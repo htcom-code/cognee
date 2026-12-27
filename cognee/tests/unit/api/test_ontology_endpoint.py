@@ -239,6 +239,25 @@ def test_upload_error_handling(client):
     )
     assert response_2.status_code == 400
     assert "already exists" in response_2.json()["error"]
+    assert response_2.json()["code"] == "name_taken"
+
+
+def test_ontology_named_in_another_script(client):
+    """A name in any language, with spaces, works from the upload to the download."""
+    path = "/api/v1/ontologies/항만 용어"
+    content = b"<rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'></rdf:RDF>"
+    uploaded = client.post(
+        "/api/v1/ontologies",
+        files={"ontology_file": ("terms.owl", content, "application/xml")},
+        data={"ontology_key": "항만 용어"},
+    )
+    assert uploaded.status_code == 200
+    exported = client.get(f"{path}/export")
+    assert exported.status_code == 200
+    assert exported.headers["content-disposition"] == (
+        "attachment; filename*=UTF-8''%ED%95%AD%EB%A7%8C%20%EC%9A%A9%EC%96%B4.ttl"
+    )
+    assert client.delete(path).status_code == 200
 
 
 def test_cognify_missing_ontology_key(client):

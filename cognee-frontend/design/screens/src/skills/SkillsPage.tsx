@@ -16,7 +16,7 @@ export interface SkillsPageProps {
   List?: ComponentType<SkillListProps>;
 }
 
-export function SkillsPage({ server, open, List = SkillsByName }: SkillsPageProps) {
+export function SkillsPage({ server, open, List = SkillsByDataset }: SkillsPageProps) {
   const t = useTranslations("skills"), { go } = useApp(), { answer, retry, show } = useAnswer(() => server.list(), "skills");
   const [adding, setAdding] = useState(false), [find, setFind] = useState(""), [failed, setFailed] = useState<string[]>([]);
   const shown = (value: Skills) => show({ ok: true, value });
@@ -55,15 +55,16 @@ export function SkillLink({ skill }: { skill: Skill }) {
   );
 }
 
-/** Each name once, with all datasets it is in. The first of them opens. */
-export function SkillsByName({ skills }: SkillListProps) {
-  const t = useTranslations("skills"), names = [...new Set(skills.map(({ name }) => name))].sort((a, b) => a.localeCompare(b));
+/** The datasets one after another, each with its skills. The same name stands in every dataset that has it. */
+export function SkillsByDataset({ skills }: SkillListProps) {
+  const datasets = [...new Map(skills.map(({ dataset }) => [dataset.id, dataset])).values()].sort((a, b) => a.name.localeCompare(b.name));
   return (
-    <ul aria-label={t("title")} className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
-      {names.map((name) => {
-        const same = skills.filter((one) => one.name === name);
-        return <li key={name} className="lg:flex lg:items-center"><SkillLink skill={same[0]} /><p className="flex flex-wrap gap-1.5 px-4 pb-3 lg:w-72 lg:shrink-0 lg:pt-3"><span className="sr-only">{t("in")}</span>{[...new Set(same.map((one) => one.dataset.name))].map((one) => <Badge key={one}>{one}</Badge>)}</p></li>;
-      })}
-    </ul>
+    <div className="grid gap-6">
+      {datasets.map(({ id, name }) => (
+        <section key={id} aria-label={name} className="grid gap-2"><h2 className="break-words text-heading">{name}</h2>
+          <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">{skills.filter(({ dataset }) => dataset.id === id).map((one) => <li key={one.id} className="flex"><SkillLink skill={one} /></li>)}</ul>
+        </section>
+      ))}
+    </div>
   );
 }

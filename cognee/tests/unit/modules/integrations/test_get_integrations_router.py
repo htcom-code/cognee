@@ -69,6 +69,9 @@ class _FakeIntegration(OAuthIntegration):
     def frontend_base_url(self):
         return "https://app.example.com"
 
+    async def revoke_remote(self, credential):
+        pass
+
 
 @pytest.fixture
 def client():
@@ -146,7 +149,7 @@ def test_callback_without_the_install_cookie_is_refused(client):
     response = client.get(
         f"/api/v1/integrations/fake/callback?code=abc&state={state}", follow_redirects=False
     )
-    assert "fake=error_invalid_state" in response.headers["location"]
+    assert "/sources?failed=fake&reason=error_invalid_state" in response.headers["location"]
 
 
 def test_callback_with_a_foreign_install_cookie_is_refused(client):
@@ -165,7 +168,7 @@ def test_callback_with_a_foreign_install_cookie_is_refused(client):
     response = client.get(
         f"/api/v1/integrations/fake/callback?code=abc&state={state}", follow_redirects=False
     )
-    assert "fake=error_invalid_state" in response.headers["location"]
+    assert "/sources?failed=fake&reason=error_invalid_state" in response.headers["location"]
 
 
 def test_authorize_surfaces_missing_config_as_503(client):
@@ -183,14 +186,14 @@ def test_callback_with_error_param_redirects_cancelled(client):
         "/api/v1/integrations/fake/callback?error=access_denied", follow_redirects=False
     )
     assert response.status_code in (302, 307)
-    assert "fake=cancelled" in response.headers["location"]
+    assert "/sources?refused=fake" in response.headers["location"]
 
 
 def test_callback_with_invalid_state_redirects_error(client):
     response = client.get(
         "/api/v1/integrations/fake/callback?code=abc&state=garbage", follow_redirects=False
     )
-    assert "fake=error_invalid_state" in response.headers["location"]
+    assert "/sources?failed=fake&reason=error_invalid_state" in response.headers["location"]
 
 
 def test_callback_surfaces_missing_frontend_url_as_503_not_a_raw_crash(client):
@@ -213,12 +216,12 @@ def test_callback_success_redirects_connected(client):
     with patch.object(
         _router_module,
         "complete_installation",
-        new=AsyncMock(return_value=type("C", (), {"provider_account_id": "ACC1"})()),
+        new=AsyncMock(return_value=type("C", (), {"id": uuid4(), "provider_account_id": "ACC1"})()),
     ):
         response = client.get(
             f"/api/v1/integrations/fake/callback?code=abc&state={state}", follow_redirects=False
         )
-    assert "fake=connected" in response.headers["location"]
+    assert "/sources/fake/" in response.headers["location"]
 
 
 def test_callback_cross_user_conflict_redirects_already_connected(client):
@@ -231,7 +234,7 @@ def test_callback_cross_user_conflict_redirects_already_connected(client):
         response = client.get(
             f"/api/v1/integrations/fake/callback?code=abc&state={state}", follow_redirects=False
         )
-    assert "fake=error_already_connected" in response.headers["location"]
+    assert "/sources?failed=fake&reason=error_already_connected" in response.headers["location"]
 
 
 def test_callback_unexpected_error_redirects_exchange_failed(client):
@@ -244,7 +247,7 @@ def test_callback_unexpected_error_redirects_exchange_failed(client):
         response = client.get(
             f"/api/v1/integrations/fake/callback?code=abc&state={state}", follow_redirects=False
         )
-    assert "fake=error_exchange_failed" in response.headers["location"]
+    assert "/sources?failed=fake&reason=error_exchange_failed" in response.headers["location"]
 
 
 def test_connection_status_reports_disconnected_by_default(client):
@@ -426,7 +429,11 @@ def test_disconnect_with_delete_data_forgets_the_providers_dataset(client):
     ):
         response = client.delete("/api/v1/integrations/fake/connection?delete_data=true")
 
-    assert response.json() == {"disconnected": True, "remoteRevokeSkipped": False}
+    assert response.json() == {
+        "disconnected": True,
+        "remoteRevokeSkipped": False,
+        "stillAtProvider": False,
+    }
     assert forget.await_args.kwargs["dataset"] == "fake_acme"
     # What the provider's app stored for the caller outside the dataset goes with it.
     related.assert_awaited_once()
@@ -652,7 +659,11 @@ def test_disconnect_calls_revoke_remote_and_revokes_locally(client):
     ):
         response = client.delete("/api/v1/integrations/fake/connection")
 
-    assert response.json() == {"disconnected": True, "remoteRevokeSkipped": False}
+    assert response.json() == {
+        "disconnected": True,
+        "remoteRevokeSkipped": False,
+        "stillAtProvider": False,
+    }
     revoke_remote.assert_awaited_once_with(fake_credential)
     revoke_local.assert_awaited_once_with("fake", "ACC1", revoked_by="owner")
 
@@ -708,9 +719,34 @@ def test_disconnect_reports_a_skipped_remote_revoke_while_outbound_http_is_disab
     ):
         response = client.delete("/api/v1/integrations/fake/connection")
 
-    assert response.json() == {"disconnected": True, "remoteRevokeSkipped": True}
+    assert response.json() == {
+        "disconnected": True,
+        "remoteRevokeSkipped": True,
+        "stillAtProvider": True,
+    }
     revoke_remote.assert_not_awaited()
     revoke_local.assert_awaited_once_with("fake", "ACC1", revoked_by="owner")
+
+
+def test_disconnect_says_when_the_provider_was_not_told(client):
+    """Its adapter has no way to tell it, or the request failed: cognee stays listed there."""
+
+    class _CannotTell(_FakeIntegration):
+        revoke_remote = OAuthIntegration.revoke_remote
+
+    class _Fails(_FakeIntegration):
+        async def revoke_remote(self, credential):
+            raise RuntimeError("the provider did not answer")
+
+    found = AsyncMock(return_value=type("Cred", (), {"provider_account_id": "ACC1"})())
+    for integration in (_CannotTell(), _Fails()):
+        with (
+            patch.dict(supported_integrations, {"fake": integration}),
+            patch.object(_router_module, "get_active_credential_for_user", new=found),
+            patch.object(_router_module, "revoke_credential_by_account", new=AsyncMock()),
+        ):
+            answer = client.delete("/api/v1/integrations/fake/connection").json()
+        assert answer["disconnected"] and answer["stillAtProvider"]
 
 
 def test_disconnect_with_no_active_credential_reports_false(client):
@@ -720,7 +756,11 @@ def test_disconnect_with_no_active_credential_reports_false(client):
         new=AsyncMock(return_value=None),
     ):
         response = client.delete("/api/v1/integrations/fake/connection")
-    assert response.json() == {"disconnected": False, "remoteRevokeSkipped": False}
+    assert response.json() == {
+        "disconnected": False,
+        "remoteRevokeSkipped": False,
+        "stillAtProvider": False,
+    }
 
 
 def _installed():
@@ -734,7 +774,7 @@ def _installed():
     return patch.object(
         _router_module,
         "complete_installation",
-        new=AsyncMock(return_value=type("C", (), {"provider_account_id": "ACC1"})()),
+        new=AsyncMock(return_value=type("C", (), {"id": uuid4(), "provider_account_id": "ACC1"})()),
     )
 
 
@@ -757,8 +797,8 @@ def test_two_tabs_on_one_provider_both_complete(client):
             follow_redirects=False,
         )
 
-    assert "fake=connected" in first.headers["location"]
-    assert "fake=connected" in second.headers["location"]
+    assert "/sources/fake/" in first.headers["location"]
+    assert "/sources/fake/" in second.headers["location"]
 
 
 def test_a_finished_install_does_not_cancel_the_tabs_still_waiting(client):
@@ -798,7 +838,7 @@ def test_a_callback_whose_nonce_is_unknown_leaves_the_other_tabs_alone(client):
     refused = client.get(
         f"/api/v1/integrations/fake/callback?code=abc&state={stale_state}", follow_redirects=False
     )
-    assert "fake=error_invalid_state" in refused.headers["location"]
+    assert "/sources?failed=fake&reason=error_invalid_state" in refused.headers["location"]
     assert pending_nonce_cookies(client) == before
 
     # Both tabs that were genuinely waiting still complete.
@@ -807,7 +847,7 @@ def test_a_callback_whose_nonce_is_unknown_leaves_the_other_tabs_alone(client):
             f"/api/v1/integrations/fake/callback?code=abc&state={open_state}",
             follow_redirects=False,
         )
-    assert "fake=connected" in response.headers["location"]
+    assert "/sources/fake/" in response.headers["location"]
 
 
 def test_an_unparseable_state_leaves_the_other_tabs_alone(client):
@@ -821,7 +861,7 @@ def test_an_unparseable_state_leaves_the_other_tabs_alone(client):
         "/api/v1/integrations/fake/callback?code=abc&state=forged:1:deadbeef",
         follow_redirects=False,
     )
-    assert "fake=error_invalid_state" in refused.headers["location"]
+    assert "/sources?failed=fake&reason=error_invalid_state" in refused.headers["location"]
     assert pending_nonce_cookies(client) == before
 
 
@@ -838,7 +878,7 @@ def test_nothing_bounds_how_many_installs_can_be_pending_at_once(client):
                 f"/api/v1/integrations/fake/callback?code=abc&state={state}",
                 follow_redirects=False,
             )
-            assert "fake=connected" in response.headers["location"]
+            assert "/sources/fake/" in response.headers["location"]
 
     assert pending_nonce_cookies(client) == []
 
@@ -1020,7 +1060,11 @@ def test_disconnect_revokes_the_named_account_only(client):
             "/api/v1/integrations/fake/connection", params={"account_id": "ACC2"}
         )
 
-    assert response.json() == {"disconnected": True, "remoteRevokeSkipped": False}
+    assert response.json() == {
+        "disconnected": True,
+        "remoteRevokeSkipped": False,
+        "stillAtProvider": False,
+    }
     revoke_remote.assert_awaited_once_with(credential)
     revoke_local.assert_awaited_once_with("fake", "ACC2", revoked_by="owner")
 
@@ -1180,7 +1224,11 @@ async def test_disconnect_with_delete_data_finishes_when_the_dataset_was_never_c
         supported_integrations.update(before)
 
     assert response.status_code == 200, response.text
-    assert response.json() == {"disconnected": True, "remoteRevokeSkipped": False}
+    assert response.json() == {
+        "disconnected": True,
+        "remoteRevokeSkipped": False,
+        "stillAtProvider": False,
+    }
     related.assert_awaited_once()
     assert related.await_args.args[0] is credential
 
@@ -1227,7 +1275,11 @@ def test_disconnect_without_delete_data_leaves_the_providers_related_data(client
     ):
         response = client.delete("/api/v1/integrations/fake/connection")
 
-    assert response.json() == {"disconnected": True, "remoteRevokeSkipped": False}
+    assert response.json() == {
+        "disconnected": True,
+        "remoteRevokeSkipped": False,
+        "stillAtProvider": False,
+    }
     related.assert_not_awaited()
 
 

@@ -120,7 +120,10 @@ def get_connections_router() -> APIRouter:
 
     @router.get("/everybody")
     async def get_everybodys_connections(user: User = Depends(get_web_user)):
-        """List the connections of everybody and the open requests, for administrators."""
+        """List the connections of everybody and the open requests, for administrators.
+
+        A team is `{"id", "name", "owner"}` here, the owner by their address.
+        """
         return await list_everybodys_connections(user)
 
     @router.delete("/everybody/{connection_id}", status_code=status.HTTP_204_NO_CONTENT)

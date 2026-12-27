@@ -51,7 +51,6 @@ export interface Failure {
   nextAt: string | null;
 }
 
-/** @pending All of it. */
 export interface NotifySettings {
   mailWorks: boolean;
   ways: Way[];
@@ -80,7 +79,7 @@ export interface NotifyServer {
   retry(failureId: string): Promise<NotifyAnswer>;
 }
 
-/** @pending How the server sends mail. For its administrators. */
+/** How the server sends mail. For its administrators. */
 export interface MailSettings {
   host: string;
   port: number;

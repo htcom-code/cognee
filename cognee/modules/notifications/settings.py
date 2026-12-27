@@ -177,22 +177,26 @@ async def choose(
     if tenant_id is not None and event not in TEAM_EVENTS:
         raise EntityNotFoundError(message="A team has no such notification.")
     async with get_relational_engine().get_async_session() as session:
-        ways = await session.scalars(select(NotificationWay.id).where(_of_scope(tenant_id)))
-        if not set(to) <= set(ways):
-            raise EntityNotFoundError(message="One of these MCP servers is gone.")
+        ways = await session.execute(
+            select(NotificationWay.id, NotificationWay.name).where(_of_scope(tenant_id))
+        )
+        names = {str(id_): name for id_, name in ways}
+    if not {str(id_) for id_ in to} <= names.keys():
+        raise EntityNotFoundError(message="One of these MCP servers is gone.")
+    setting_event = SettingEvent("notifications_changed", requester, names=names)
     choice = {"mail": mail, "to": [str(id_) for id_ in dict.fromkeys(to)]}
     if tenant_id is None:
         await change_server_setting(
             _NAME,
             lambda stored: {**stored, event: choice},
-            SettingEvent("notifications_changed", requester),
+            setting_event,
         )
     else:
         stored = await get_choices(tenant_id)
         await store_principal_configuration(tenant_id, _NAME, {**stored, event: choice})
         await record_team_setting(
             tenant_id,
-            SettingEvent("notifications_changed", requester),
+            setting_event,
             {event: stored.get(event, {})},
             {event: choice},
         )

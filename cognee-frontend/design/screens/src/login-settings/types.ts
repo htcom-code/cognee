@@ -35,7 +35,7 @@ export interface EmailSettings {
   changed: Changed | null;
 }
 
-/** @pending All of it. Today these are environment variables alone. */
+/** What is saved here wins over the environment variables. */
 export interface LoginSettings {
   callback: string;
   providers: ProviderSettings[];

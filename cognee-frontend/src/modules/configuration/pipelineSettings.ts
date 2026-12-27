@@ -44,17 +44,25 @@ export function storePipelineSettingsLocally(settings: PipelineSettings): void {
   }
 }
 
+/** Null when nothing was saved. Rejects when the settings cannot be read. */
+export async function fetchPipelineSettings(
+  instance: CogneeInstance,
+): Promise<PipelineSettings | null> {
+  const response = await instance.fetch("/configuration/get_user_configuration/");
+  if (!response.ok) throw new Error(`Failed to read pipeline settings: ${response.status}`);
+  const data = await response.json();
+  if (!Array.isArray(data)) return null;
+  const entry = data.find((c: { name: string }) => c.name === PIPELINE_SETTINGS_CONFIG_NAME);
+  if (!entry?.configuration) return null;
+  return { ...DEFAULT_PIPELINE_SETTINGS, ...(entry.configuration as Partial<PipelineSettings>) };
+}
+
+/** For callers that can do without them. */
 export async function loadPipelineSettings(
   instance: CogneeInstance,
 ): Promise<PipelineSettings | null> {
   try {
-    const response = await instance.fetch("/configuration/get_user_configuration/");
-    if (!response.ok) return null;
-    const data = await response.json();
-    if (!Array.isArray(data)) return null;
-    const entry = data.find((c: { name: string }) => c.name === PIPELINE_SETTINGS_CONFIG_NAME);
-    if (!entry?.configuration) return null;
-    return { ...DEFAULT_PIPELINE_SETTINGS, ...(entry.configuration as Partial<PipelineSettings>) };
+    return await fetchPipelineSettings(instance);
   } catch {
     return null;
   }

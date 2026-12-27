@@ -35,10 +35,10 @@ from cognee.shared.session_id import require_session_id
 logger = get_logger("sessions_api")
 
 
-_RangeLiteral = Literal["24h", "7d", "30d", "all"]
+RangeLiteral = Literal["24h", "7d", "30d", "all"]
 
 
-def _range_since(range_key: _RangeLiteral) -> datetime | None:
+def range_since(range_key: RangeLiteral) -> datetime | None:
     now = datetime.now(timezone.utc)
     if range_key == "24h":
         return now - timedelta(hours=24)
@@ -54,7 +54,7 @@ def get_sessions_router() -> APIRouter:
 
     @router.get("")
     async def list_sessions(
-        range: _RangeLiteral = Query(
+        range: RangeLiteral = Query(
             "30d",
             description=(
                 "Time window filtered on last_activity_at: last 24 hours (24h), "
@@ -111,7 +111,7 @@ def get_sessions_router() -> APIRouter:
         }
         ```
         """
-        since = _range_since(range)
+        since = range_since(range)
         try:
             permitted = await get_permitted_dataset_ids(user.id)
             visible_ids = await get_visible_user_ids(user.id)
@@ -142,7 +142,7 @@ def get_sessions_router() -> APIRouter:
 
     @router.get("/stats")
     async def get_stats(
-        range: _RangeLiteral = Query(
+        range: RangeLiteral = Query(
             "30d",
             description="Time window filtered on last_activity_at: 24h, 7d, 30d, or all.",
             examples=["30d"],
@@ -167,7 +167,7 @@ def get_sessions_router() -> APIRouter:
         - **completed** / **failed** / **abandoned** / **running** (int): Effective-status
           counts.
         """
-        since = _range_since(range)
+        since = range_since(range)
         eff = get_effective_status_sql()
         permitted = await get_permitted_dataset_ids(user.id)
         visible_ids = await get_visible_user_ids(user.id)
@@ -250,7 +250,7 @@ def get_sessions_router() -> APIRouter:
 
     @router.get("/cost-by-model")
     async def cost_by_model(
-        range: _RangeLiteral = Query(
+        range: RangeLiteral = Query(
             "30d",
             description=(
                 "Time window filtered on session_records.last_activity_at: 24h, 7d, 30d, or all."
@@ -269,7 +269,7 @@ def get_sessions_router() -> APIRouter:
         ## Request Parameters
         - **range** (Literal): Time window: 24h, 7d, 30d, or all (default: 30d).
         """
-        since = _range_since(range)
+        since = range_since(range)
         permitted = await get_permitted_dataset_ids(user.id)
         visible_ids = await get_visible_user_ids(user.id)
         engine = get_relational_engine()
@@ -316,7 +316,7 @@ def get_sessions_router() -> APIRouter:
 
     @router.get("/with-agent-info")
     async def list_sessions_with_agent_info(
-        range: _RangeLiteral = Query(
+        range: RangeLiteral = Query(
             "30d",
             description="Time window filtered on last_activity_at: 24h, 7d, 30d, or all.",
             examples=["30d"],
@@ -357,7 +357,7 @@ def get_sessions_router() -> APIRouter:
         - **status** (Optional[str]): Effective-status filter: running, completed, failed, or
           abandoned.
         """
-        since = _range_since(range)
+        since = range_since(range)
         try:
             result = await get_sessions_with_agent_info(
                 user=user,
@@ -380,7 +380,7 @@ def get_sessions_router() -> APIRouter:
 
     @router.get("/cost-by-user-agent")
     async def cost_by_user_agent(
-        range: _RangeLiteral = Query(
+        range: RangeLiteral = Query(
             "30d",
             description="Time window filtered on last_activity_at: 24h, 7d, 30d, or all.",
             examples=["30d"],
@@ -403,7 +403,7 @@ def get_sessions_router() -> APIRouter:
         - **range** (Literal['24h', '7d', '30d', 'all']): Time window filtered on last_activity_at:
           24h, 7d, 30d, or all. Defaults to '30d'.
         """
-        since = _range_since(range)
+        since = range_since(range)
         try:
             result = await get_cost_by_user_agent(user=user, since=since)
             return jsonable_encoder(result)

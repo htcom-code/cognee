@@ -5,12 +5,17 @@ given to and ends that at once, for that one only; the owner keeps every right w
 and the addresses reach no agent, no system account, and no AI tool without the admin scope.
 """
 
+from datetime import datetime, timedelta, timezone
+from functools import partial
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
 
+from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.data.methods import create_authorized_dataset
+from cognee.modules.data.models import Data
+from cognee.modules.pipelines.models.DataItemStatus import DataItemStatus
 from cognee.modules.users.api_key import hash_api_key as hashing
 from cognee.modules.users.methods import get_user
 from cognee.modules.users.permissions.methods import (
@@ -436,9 +441,11 @@ def test_the_overview_says_with_whom_a_dataset_is_shared_to_whom_may_share_it(cl
     assert (dataset["is_yours"], dataset["permissions"]) == (True, list(ALL))
     assert dataset["shared"] == {"team_permissions": [], "others": 3}
     assert dataset["document_count"] == 0
+    created = dataset["updated_at"]
 
     assert _change(client, shared, world.owner, (world.team_id, ["read"])).status_code == 200
     _, dataset = _overview(_as(client, shared.sharer), shared.id)
+    assert dataset["updated_at"] == created
     assert dataset["is_yours"] is False
     assert dataset["shared"] == {"team_permissions": ["read"], "others": 3}
     _, dataset = _overview(_as(client, shared.reader), shared.id)
@@ -452,6 +459,38 @@ def test_the_overview_says_with_whom_a_dataset_is_shared_to_whom_may_share_it(cl
     assert dataset["shared"] is None
     _, dataset = _overview(_with_key(client, _agent_key_of(client, world.owner)), shared.id)
     assert dataset is None or dataset["shared"] is None
+
+
+def test_the_overview_says_when_the_newest_document_came_in(client, shared):
+    came_in = datetime(2030, 1, 2, tzinfo=timezone.utc)
+
+    async def _add():
+        async with get_relational_engine().get_async_session() as session:
+            for day in (came_in - timedelta(days=1), came_in):
+                session.add(Data(id=uuid4(), dataset_id=shared.id, name="x", created_at=day))
+            await session.commit()
+
+    client.portal.call(_add)
+    _, dataset = _overview(_as(client, shared.reader), shared.id)
+    assert dataset["document_count"] == 2
+    assert dataset["updated_at"].startswith("2030-01-02T00:00:00")
+
+
+def test_the_overview_says_whether_a_graph_has_anything_in_it(client, shared):
+    async def _add(**values):
+        async with get_relational_engine().get_async_session() as session:
+            session.add(Data(id=uuid4(), dataset_id=shared.id, name="x", **values))
+            await session.commit()
+
+    def has_graph():
+        return _overview(_as(client, shared.reader), shared.id)[1]["has_graph"]
+
+    assert has_graph() is False
+    client.portal.call(_add)
+    assert has_graph() is False
+    done = {str(shared.id): DataItemStatus.DATA_ITEM_PROCESSING_COMPLETED.value}
+    client.portal.call(partial(_add, pipeline_status={"cognify_pipeline": done}))
+    assert has_graph() is True
 
 
 def test_the_overview_says_who_may_not_create_a_dataset(client, shared):

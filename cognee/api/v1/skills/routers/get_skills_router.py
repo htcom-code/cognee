@@ -52,6 +52,7 @@ class SkillDetail(SkillListItem):
     """A single skill including its full procedure body."""
 
     procedure: str = Field(default="", description="The full skill instruction body.")
+    text: str = Field(default="", description="The whole SKILL.md, with the lines at its top.")
 
 
 class SkillIngestRequest(BaseModel):

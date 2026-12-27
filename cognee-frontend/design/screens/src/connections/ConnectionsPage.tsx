@@ -3,12 +3,21 @@ import { Plus } from "lucide-react";
 import { useState, type ComponentType } from "react";
 import { useTranslations } from "use-intl";
 import { useApp, useAnswer } from "../shell/context";
+import { useTeamNames } from "../shell/team-names";
+import { OwnToolsNotice } from "../team-settings/limits";
 import { ConnectionTable } from "./ConnectionTable";
 import { AccessCards, AddDialog, DaysSelect, EndDialog, Field, KeyOnce, ManageDialog, OwnRequests, Problem, useChange, useName, useWanted, useWhen, type ListProps } from "./parts";
 import type { ConnectionRequest, Connections, ConnectionsServer, ConnectionTerms, Method } from "./types";
 
 export const CONNECTION_TABS = ["mine", "tools", "everybody", "methods"] as const;
 export type ConnectionTab = (typeof CONNECTION_TABS)[number];
+type Rows = Pick<Connections, "connections" | "requests">;
+/** The teams of each line. */
+const teamsIn = (rows: Rows | null) => rows ? [...rows.connections, ...rows.requests].flatMap(({ team }) => team ?? []) : [];
+/** The same lines, with teams that can be told apart. */
+function withNames<Value extends Rows>(rows: Value, named: ReturnType<typeof useTeamNames>): Value {
+  return { ...rows, connections: rows.connections.map((one) => one.team ? { ...one, team: { ...one.team, name: named(one.team) } } : one), requests: rows.requests.map((one) => ({ ...one, team: { ...one.team, name: named(one.team) } })) };
+}
 type Open = { id: string; what: "manage" | "end" } | null;
 
 /** What works as the person, and for an administrator what works on the whole server. */
@@ -21,7 +30,7 @@ export function ConnectionsPage({ server, tab, List = OwnTable }: { server: Conn
   const [key, setKey] = useState<string | null>(null);
   const [ended, setEnded] = useState<string | null>(null);
   const change = useChange(), nameOf = useName();
-  const data = answer?.ok ? answer.value : null;
+  const named = useTeamNames(answer?.ok ? [...answer.value.teams, ...teamsIn(answer.value)] : []), data = answer?.ok ? withNames(answer.value, named) : null;
   const row = data?.connections.find(({ id }) => id === open?.id);
   const changed = (value: Connections) => show({ ok: true, value });
   const choose = (what: "manage" | "end") => (id: string) => { setEnded(null); setOpen({ id, what }); };
@@ -42,6 +51,7 @@ export function ConnectionsPage({ server, tab, List = OwnTable }: { server: Conn
       {data && tab === "mine" && (
         <div className="grid gap-6">
           {ended && <Notice tone="success">{t("ended", { name: ended })}</Notice>}
+          {data.teams.map((team) => <OwnToolsNotice key={team.id} team={team} />)}
           <OwnRequests requests={data.requests} server={server} onChanged={changed} onKey={setKey} />
           {data.connections.length > 0 ? <List data={data} onManage={choose("manage")} onEnd={choose("end")} /> : (
             <div className="grid justify-items-start gap-3 rounded-card border border-line bg-surface p-6"><h2 className="text-heading">{t("emptyTitle")}</h2><p className="max-w-prose text-body text-muted">{t("emptyNote")}</p><Button onClick={() => setAdding(true)}>{t("add")}</Button></div>
@@ -108,9 +118,10 @@ function Everybody({ server }: { server: ConnectionsServer }) {
   const [word, setWord] = useState("");
   const [told, setTold] = useState<string | null>(null);
   const change = useChange(), nameOf = useName();
+  const named = useTeamNames(answer?.ok ? teamsIn(answer.value) : []);
   if (!answer) return <Loading>{t("loading")}</Loading>;
   if (!answer.ok) return <Notice tone="danger" action={<Button onClick={retry}>{t("retry")}</Button>}>{t(`loadProblems.${answer.problem}`)}</Notice>;
-  const { connections, requests } = answer.value;
+  const { connections, requests } = withNames(answer.value, named);
   const row = connections.find(({ id }) => id === open?.id), wanted = word.trim().toLowerCase();
   const found = connections.filter((one) => `${nameOf(one)} ${one.ownerEmail} ${one.tool ?? ""}`.toLowerCase().includes(wanted));
   return (

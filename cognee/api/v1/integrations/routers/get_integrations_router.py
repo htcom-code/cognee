@@ -53,6 +53,7 @@ from pydantic import Field
 from sqlalchemy.exc import IntegrityError
 
 from cognee.api.DTO import InDTO, OutDTO
+from cognee.api.v1.integrations.routers.get_sources_router import get_sources_router
 from cognee.api.v1.integrations.routers.get_sync_progress_router import get_sync_progress_router
 from cognee.modules.agents.create_agent import create_agent
 from cognee.modules.agents.list_agents import list_agents
@@ -197,6 +198,10 @@ class ConnectionDisconnectResultDTO(DisconnectResultDTO):
     # revoke the token: the local connection is gone, the token is still live at
     # the provider until it expires or the user removes the app there.
     remote_revoke_skipped: bool = False
+    # True when the service was not told, for that reason, because the request failed, or
+    # because its adapter has no way to tell it (GitHub, where the app is installed for a
+    # whole organization). It then lists cognee until the person removes it there.
+    still_at_provider: bool = False
 
 
 class ConnectionSummaryDTO(OutDTO):
@@ -215,11 +220,17 @@ class IntegrationResourceDTO(OutDTO):
     description: str | None = None
     attributes: dict = Field(default_factory=dict)
     selected: bool = False
+    # It has others inside, which the same route lists with ``parent``.
+    opens: bool = False
 
 
 class IntegrationResourceListDTO(OutDTO):
     resources: list[IntegrationResourceDTO]
     selected: list[str] | None = None
+    # Whether ``selected`` may be null, which means everything.
+    allows_all: bool = True
+    # The sync options this provider takes, and those that are set.
+    supported_options: list[str] = Field(default_factory=list)
     options: dict | None = None
 
 
@@ -246,7 +257,7 @@ class SyncPolicyDTO(OutDTO):
     """
 
     level: Literal["default", "connection"]
-    interval_minutes: int
+    interval_minutes: int | None
     weekdays: list[int]
     timezone: str
     paused: bool
@@ -620,7 +631,11 @@ def _retire_install_nonce(
     return response
 
 
-def _frontend_redirect(integration: OAuthIntegration, outcome: str) -> RedirectResponse:
+def _frontend_redirect(
+    integration: OAuthIntegration, outcome: str, credential_id: UUID | None = None
+) -> RedirectResponse:
+    """Back to the data sources: to the account when it was connected, else to the list, whose
+    address says for which service it was refused by the person or failed."""
     try:
         base = integration.frontend_base_url().rstrip("/")
     except RuntimeError:
@@ -637,12 +652,22 @@ def _frontend_redirect(integration: OAuthIntegration, outcome: str) -> RedirectR
             status_code=503,
             detail=f"{integration.provider} integration is not configured on this server.",
         )
-    return RedirectResponse(url=f"{base}/integrations?{integration.provider}={quote(outcome)}")
+    if outcome != "connected":
+        provider = quote(integration.provider)
+        said = (
+            f"refused={provider}"
+            if outcome == "cancelled"
+            else f"failed={provider}&reason={quote(outcome)}"
+        )
+        return RedirectResponse(url=f"{base}/sources?{said}")
+    account = f"/{integration.provider}/{credential_id}" if integration.fills_dataset else ""
+    return RedirectResponse(url=f"{base}/sources{account}")
 
 
 def get_integrations_router():
     integrations_router = APIRouter(lifespan=linear_resume_lifespan)
     integrations_router.include_router(get_sync_progress_router())
+    integrations_router.include_router(get_sources_router())
     # A router holds one lifespan, and an included router's lifespan runs with its parent's.
     integrations_router.include_router(APIRouter(lifespan=sync_scheduler_lifespan))
 
@@ -1152,7 +1177,10 @@ def get_integrations_router():
             )
             span.set_attribute("cognee.integrations.outcome", "connected")
             return _retire_install_nonce(
-                _frontend_redirect(integration, "connected"), request, provider, nonce
+                _frontend_redirect(integration, "connected", credential.id),
+                request,
+                provider,
+                nonce,
             )
 
     @integrations_router.post("/{provider}/events", include_in_schema=False)
@@ -1355,7 +1383,10 @@ def get_integrations_router():
             else None
         )
         selected_set = set(selected or []) if selected is not None else None
+        options_model = integration.sync_options_model
         return IntegrationResourceListDTO(
+            allows_all=integration.resource_selection_allows_all,
+            supported_options=list(options_model.model_fields) if options_model else [],
             options=metadata.get(SYNC_OPTIONS_KEY),
             resources=[
                 IntegrationResourceDTO(
@@ -1364,6 +1395,7 @@ def get_integrations_router():
                     description=resource.get("description"),
                     attributes=resource.get("attributes") or {},
                     selected=selected_set is None or str(resource["id"]) in selected_set,
+                    opens=bool(resource.get("opens")),
                 )
                 for resource in resources
             ],
@@ -1731,6 +1763,7 @@ def get_integrations_router():
             )
 
             remote_revoke_skipped = False
+            told = type(integration).revoke_remote is not OAuthIntegration.revoke_remote
             try:
                 require_outbound_http(provider)
             except OutboundHttpDisabledError:
@@ -1747,6 +1780,7 @@ def get_integrations_router():
                 try:
                     await integration.revoke_remote(credential)
                 except Exception:  # a remote-revoke failure must never block disconnect
+                    told = False
                     logger.exception(
                         "%s revoke_remote raised for account %s",
                         provider,
@@ -1781,7 +1815,9 @@ def get_integrations_router():
                         detail=f"{provider} disconnected, but its data could not be deleted",
                     )
             return ConnectionDisconnectResultDTO(
-                disconnected=True, remote_revoke_skipped=remote_revoke_skipped
+                disconnected=True,
+                remote_revoke_skipped=remote_revoke_skipped,
+                still_at_provider=remote_revoke_skipped or not told,
             )
 
     return integrations_router

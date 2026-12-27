@@ -57,6 +57,10 @@ class SessionRecord(Base):
     # session_id; null for sessions no agent claimed.
     agent_id = Column(String, nullable=True, index=True)
 
+    # The first question, cut short (``metrics.make_title``). Empty while nothing was
+    # asked, null for a row from before the column existed.
+    title = Column(Text, nullable=True)
+
     # Stored status. "abandoned" is the only value inferred at read
     # time instead of being stored — everything else (running,
     # completed, failed) is explicitly set.

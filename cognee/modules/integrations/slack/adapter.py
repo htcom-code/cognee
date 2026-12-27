@@ -69,6 +69,7 @@ class SlackReconnectError(RuntimeError):
 
 class SlackIntegration(OAuthIntegration):
     provider = "slack"
+    display_name = "Slack"
     settings_cls = SlackSettings
     resource_selection_key = SELECTION_KEY
     sync_options_model = SlackSyncOptions

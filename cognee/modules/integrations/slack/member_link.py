@@ -41,6 +41,7 @@ _TEAM_ID_CLAIM = "https://slack.com/team_id"
 
 class SlackMemberIntegration(OAuthIntegration):
     provider = MEMBER_LINK_PROVIDER
+    fills_dataset = False
     settings_cls = SlackSettings
 
     def authorize_url(self, state: str) -> str:

@@ -190,3 +190,8 @@ def test_autumn_fold_runs_the_repeated_hour_twice():
 def test_naive_clock_is_refused():
     with pytest.raises(ValueError, match="timezone-aware"):
         next_due(SyncPolicy(interval_minutes=60), _utc(2026, 11, 5, 12, 0).replace(tzinfo=None))
+
+
+def test_without_an_interval_there_is_no_slot():
+    policy = SyncPolicy(interval_minutes=None, timezone="UTC")
+    assert next_due(policy, datetime(2026, 12, 27, tzinfo=timezone.utc)) is None

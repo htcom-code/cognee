@@ -85,7 +85,7 @@ async def test_export_ontology_route_awaits_the_store():
 
     mock_export.assert_awaited_once_with(ontology_key="k", user=user, export_format="turtle")
     assert result.media_type == "text/turtle"
-    assert result.headers["content-disposition"] == 'attachment; filename="k.ttl"'
+    assert result.headers["content-disposition"] == "attachment; filename*=UTF-8''k.ttl"
 
 
 @pytest.mark.asyncio

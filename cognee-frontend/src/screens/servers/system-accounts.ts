@@ -1,5 +1,6 @@
 import type { SystemAccount, SystemAccounts, SystemAccountsServer, SystemAnswer, SystemProblem } from "@cognee-ui/screens";
 import { ask, problemOf } from "./ask";
+import { toNamedTeam, type NamedTeamBody } from "./named-team";
 
 interface AccountsBody {
   accounts: {
@@ -19,12 +20,12 @@ function failed(status: number | null, names: Record<number, SystemProblem> = {}
 }
 
 async function list(): Promise<SystemAnswer> {
-  const [accounts, teams] = await Promise.all([ask<AccountsBody>("GET", BASE), ask<SystemAccounts["teams"]>("GET", `${BASE}/teams`)]);
+  const [accounts, teams] = await Promise.all([ask<AccountsBody>("GET", BASE), ask<NamedTeamBody[]>("GET", `${BASE}/teams`)]);
   if (!accounts.ok) return failed(accounts.status);
   if (!teams.ok) return failed(teams.status);
   return { ok: true, value: {
     mcpReady: accounts.body.mcp_ready,
-    teams: teams.body,
+    teams: teams.body.map(toNamedTeam),
     accounts: accounts.body.accounts.map((one) => ({
       id: one.id, name: one.name, isBlocked: one.status === "blocked",
       team: one.team_id === null ? null : { id: one.team_id, name: one.team ?? "" },

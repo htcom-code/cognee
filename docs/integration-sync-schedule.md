@@ -9,7 +9,8 @@ before.
 
 - **Intervals:** 15, 30, 60, 120, 240, 360, 480 minutes, 1 day (1440) or 1 week
   (10080), or whole hours from 1 to 23. Every response lists them as
-  `intervalPresets` and `customHours`.
+  `intervalPresets` and `customHours`. `null` is a policy without slots: the connection
+  syncs only when asked, which on a connection overrides a default that has an interval.
 - **Slots:** under a day, from local midnight every N minutes on each listed day;
   a day or a week runs once at 10:00 local, and a week takes one weekday. Missed
   slots are one run, and the slot after it is the next one on that grid: a daily
@@ -51,6 +52,16 @@ One connection (`account_id` as for `POST /{provider}/sync`):
 GET|PUT|DELETE /api/v1/integrations/{provider}/sync/policy?account_id=...
 POST /api/v1/integrations/{provider}/sync/policy/pause?account_id=...
 POST /api/v1/integrations/{provider}/sync/policy/resume?account_id=...
+```
+
+Every account the caller has connected, of all providers, and the schedule of one of them
+by the id from that answer. The schedule route saves a policy of the connection's own and
+pauses or resumes it in one call; weekdays and timezone stay those it followed before:
+
+```http
+GET /api/v1/integrations/sources
+PUT /api/v1/integrations/sources/{id}/schedule
+{"everyMinutes": 60, "paused": false, "timezone": "Europe/Belgrade"}
 ```
 
 `GET` on a connection returns the policy it syncs by, with `level` set to

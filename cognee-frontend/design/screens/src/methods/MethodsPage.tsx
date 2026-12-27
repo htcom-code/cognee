@@ -46,7 +46,7 @@ function Group<Line extends MethodLine>({ title, note, none, lines, add, name, a
         <ul aria-label={title} className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
           {lines.map((line) => (
             <li key={line.id} className="flex items-start gap-1 py-3 pl-4 pr-1">
-              <div className="min-w-0 flex-1 text-control"><p className="break-words text-body">{name(line)}</p><div className="break-words text-muted">{about(line)}</div><p className="mt-1 break-words text-caption text-muted">{line.datasets.length ? t("usedIn", { names: line.datasets.join(", ") }) : t("notUsed")} · {ago(line.changedAt)}</p></div>
+              <div className="min-w-0 flex-1 text-control"><p className="break-words text-body">{name(line)}</p><div className="break-words text-muted">{about(line)}</div><p className="mt-1 break-words text-caption text-muted">{line.datasets.length ? t("usedIn", { names: line.datasets.join(", ") }) : t("notUsed")}{line.changedAt && ` · ${ago(line.changedAt)}`}</p></div>
               <Button variant="ghost" size="icon" aria-label={t("deleteNamed", { name: line.name })} onClick={() => onRemove(line)}><Trash2 aria-hidden className="size-4" /></Button>
             </li>
           ))}

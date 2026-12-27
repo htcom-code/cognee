@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
+import type { NamedTeam } from "./team-names";
 
 export type Theme = "light" | "dark" | "system";
 export const LANGUAGES = { en: "English", ko: "한국어" } as const;
@@ -22,14 +23,15 @@ export interface AppContext {
   Link: ComponentType<LinkProps>;
   /** Where the person is now, for example "/datasets/1". */
   path: string;
-  go(path: string): void;
+  /** With "replace" the address takes the place of the one before, so that the way back does not lead there. */
+  go(path: string, how?: "replace"): void;
   theme: Theme;
   setTheme(theme: Theme): void;
   language: Language;
   setLanguage(language: Language): void;
   account: { email: string };
   /** The teams of the person, and the one they work in now. */
-  teams: { id: string; name: string }[];
+  teams: NamedTeam[];
   teamId: string | null;
   selectTeam(teamId: string): void;
   signOut(): void;

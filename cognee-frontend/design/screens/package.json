@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "exports": { ".": "./src/index.ts", "./messages/*.json": "./src/messages/*.json" },
-  "dependencies": { "@cognee-ui/core": "workspace:*", "lucide-react": "1.95.0", "use-intl": "4.16.2" },
+  "dependencies": { "@cognee-ui/core": "workspace:*", "lucide-react": "1.95.0", "react-markdown": "10.1.0", "remark-gfm": "4.0.1", "use-intl": "4.16.2" },
   "peerDependencies": { "react": "19.3.1", "react-dom": "19.3.1" },
   "devDependencies": { "react": "19.3.1", "react-dom": "19.3.1" }
 }

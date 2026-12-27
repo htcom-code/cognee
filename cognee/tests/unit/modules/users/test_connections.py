@@ -273,6 +273,25 @@ def test_the_list_says_what_each_is(client, world):
     assert _list(client, world.owner)["connections"] == []
 
 
+def test_the_teams_say_what_they_let_ai_tools_do(client, world):
+    def told():
+        listed = _list(client, world.person)["teams"]
+        assert all(one["owner"].endswith("@example.com") for one in listed)
+        teams = {one["id"]: one["mcp"] for one in listed}
+        return teams[str(world.team)]
+
+    def limit(what, body):
+        path = f"/api/v1/permissions/tenants/{world.team}/{what}"
+        method = "PUT" if what == "mcp" else "PATCH"
+        assert _web(client, world.owner)(method, path, json=body).status_code == 200
+
+    assert told() == {"enabled": True, "scope": "write"}
+    limit(f"users/{world.person.id}/access", {"mcp_scope": "read"})
+    assert told() == {"enabled": True, "scope": "read"}
+    limit("mcp", {"enabled": False, "default_scope": "write"})
+    assert told() == {"enabled": False, "scope": "off"}
+
+
 def test_ending_it_stops_it_at_once(client, world):
     id_, send, token = _tool(client, world.person, world.team)
     key = _with_key(client, _key(client, world.person, world.team))
@@ -471,7 +490,16 @@ def test_an_administrator_sees_and_ends_what_others_have(client, world):
     theirs = next(
         one for one in everybody["connections"] if one["owner_email"] == world.person.email
     )
+    # Two teams may have the same name. Only here are teams of others listed.
+    assert theirs["team"]["owner"] == world.owner.email
+    (own,) = _list(client, world.person)["connections"]
+    assert "owner" not in own["team"]
     assert _web(client, world.owner)("GET", f"{CONNECTIONS}/everybody").status_code == 403
+
+    _needs_approval(client, world)
+    _key(client, world.person, world.team, purpose="x")
+    (request,) = web("GET", f"{CONNECTIONS}/everybody").json()["requests"]
+    assert request["team"]["owner"] == world.owner.email
 
     path = f"{CONNECTIONS}/everybody/{theirs['id']}"
     assert _web(client, world.owner)("DELETE", path).status_code == 403

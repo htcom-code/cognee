@@ -5,7 +5,7 @@
 import type { CogneeInstance } from "@/modules/instances/types";
 import { toCleanSchema } from "@/modules/graphModels/types";
 import { toGraphModelSchema } from "@/modules/graphModels/toGraphModelSchema";
-import { loadGraphModelsConfig, findModelForDataset, findPromptForDataset, findOntologyForDataset } from "./userConfiguration";
+import { fetchGraphModelsConfig, findModelForDataset, findPromptForDataset, findOntologyForDataset } from "./userConfiguration";
 
 export interface CognifyOptions {
   graphModel?: object;
@@ -24,7 +24,7 @@ export async function buildCognifyOptionsForDataset(
   instance: CogneeInstance,
   datasetId: string,
 ): Promise<CognifyOptions> {
-  const cfg = await loadGraphModelsConfig(instance);
+  const cfg = await fetchGraphModelsConfig(instance);
   const opts: CognifyOptions = {};
 
   const model = findModelForDataset(cfg.models, datasetId);

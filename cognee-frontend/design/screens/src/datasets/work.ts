@@ -2,7 +2,8 @@ import type { DatasetsProblem } from "./types";
 
 /** What is in one dataset and what is done with it: documents, the graph made of them, and how it is made. */
 
-export type BuildState = "empty" | "building" | "ready" | "failed" | "outdated";
+/** `behind`: documents came that nobody has built a graph from yet, for example from an AI tool. Nothing failed. */
+export type BuildState = "empty" | "building" | "ready" | "failed" | "outdated" | "behind";
 export interface Build {
   state: BuildState;
   /** Documents that are in the graph, of all there are. */
@@ -40,11 +41,18 @@ export interface OpenDocument {
   thingCount: number;
 }
 
-export type WorkProblem = DatasetsProblem | "gone" | "tooBig" | "wrongKind";
-export type WorkAnswer<Value> = { ok: true; value: Value } | { ok: false; problem: WorkProblem };
+/** `changed`: there is a document with this name already, and what is in it is not the same. */
+export type WorkProblem = DatasetsProblem | "gone" | "tooBig" | "wrongKind" | "changed";
+export type WorkAnswer<Value> = { ok: true; value: Value } | {
+  ok: false;
+  problem: WorkProblem;
+  /** The names of the files that were refused, as far as the server says it. */
+  files?: string[];
+  /** Some of the others may have been added before. Left out, nothing was added. */
+  partly?: true;
+};
 export interface DocumentPage { documents: StoredDocument[]; hasMore: boolean }
 
-/** @pending `find`: the server lists documents page by page, and looks for none by name. */
 export interface Contents extends DocumentPage {
   build: Build;
   /** The entities with the most connections, most first, and which of them are connected. */
@@ -62,7 +70,6 @@ export interface DatasetWorkServer {
   /** `sent` is told how much of all of it has arrived, from 0 to 1. Then the graph is built. */
   addFiles(datasetId: string, files: File[], sent: (part: number) => void): Promise<WorkAnswer<Contents>>;
   addText(datasetId: string, name: string, text: string): Promise<WorkAnswer<Contents>>;
-  /** @pending The server gives the text, and has no way yet to the file as it was added. */
   read(datasetId: string, documentId: string): Promise<WorkAnswer<OpenDocument>>;
   removeDocument(datasetId: string, documentId: string): Promise<WorkAnswer<Contents>>;
   rebuild(datasetId: string): Promise<WorkAnswer<Contents>>;

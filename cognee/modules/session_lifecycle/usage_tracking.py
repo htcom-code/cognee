@@ -124,15 +124,20 @@ _PRICING_PER_M_TOKENS = {
 _PRICING_SORTED = sorted(_PRICING_PER_M_TOKENS.items(), key=lambda kv: -len(kv[0]))
 
 
-def _estimate_cost_usd(model: str | None, tokens_in: int, tokens_out: int) -> float:
-    if not model:
-        return 0.0
+def _find_price(model: str | None) -> tuple[float, float] | None:
     # Normalize: strip provider prefix ("openai/gpt-4o" → "gpt-4o"), drop date suffix.
-    key = model.split("/")[-1].lower()
-    for base, (pin, pout) in _PRICING_SORTED:
-        if key.startswith(base):
-            return (tokens_in / 1_000_000) * pin + (tokens_out / 1_000_000) * pout
-    return 0.0
+    key = (model or "").split("/")[-1].lower()
+    return next((price for base, price in _PRICING_SORTED if key.startswith(base)), None)
+
+
+def has_price(model: str | None) -> bool:
+    """Whether a cost of $0 for this model means free, and not unknown."""
+    return _find_price(model) is not None
+
+
+def _estimate_cost_usd(model: str | None, tokens_in: int, tokens_out: int) -> float:
+    price_in, price_out = _find_price(model) or (0.0, 0.0)
+    return (tokens_in / 1_000_000) * price_in + (tokens_out / 1_000_000) * price_out
 
 
 def estimate_cost_usd(model: str | None, tokens_in: int, tokens_out: int) -> float:

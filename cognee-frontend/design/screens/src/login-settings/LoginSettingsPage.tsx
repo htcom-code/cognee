@@ -64,7 +64,7 @@ function ListAndGuide(props: LoginListProps) {
       {settings.providers.map((one) => row(one.id, one.name, <StateBadge on={one.on} ready={isReady(one)} />, isReady(one) ? t("clientIs", { id: one.clientId.value }) : t("notSetUpNote", { provider: one.name }),
         isReady(one) ? toggle(one.id, one.name) : <Button variant="primary" aria-label={t("setUpNamed", { provider: one.name })} onClick={() => setGuide(one.id)}>{t("setUp")}</Button>,
         <div className="grid gap-4"><Sources provider={one} /><Switches provider={one} {...props} /><Button className="justify-self-start" onClick={() => setGuide(one.id)}>{t("setUpAgain")}</Button><ChangedLine changed={one.changed} /></div>))}
-      {row("email", t("emailTitle"), <Badge tone={signUp.value ? "success" : "plain"}>{t(signUp.value ? "on" : "off")}</Badge>, t("passwordAccounts", { count: settings.email.passwordAccounts }), toggle("email", t("emailTitle")), <EmailSection {...props} />)}
+      {row("email", t("emailTitle"), <Badge tone={signUp.value ? "success" : "plain"}>{t(signUp.value ? "signUpOn" : "signUpOff")}</Badge>, t("passwordAccounts", { count: settings.email.passwordAccounts }), toggle("email", t("emailTitle")), <EmailSection {...props} />)}
       {row("who", t("whoTitle"), null, allowed.length > 0 ? allowed.join(", ") : t("everybodyShort"), toggle("who", t("whoTitle")), <AllowedSection {...props} />)}
     </ul>
   );

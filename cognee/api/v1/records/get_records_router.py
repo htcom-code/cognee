@@ -14,6 +14,12 @@ from cognee.modules.users.methods import get_authenticated_user
 from cognee.modules.users.models import User
 
 
+class ChangeDTO(OutDTO):
+    name: str
+    before: str | None
+    after: str | None
+
+
 class AuditRowDTO(OutDTO):
     id: int
     at: datetime
@@ -24,6 +30,8 @@ class AuditRowDTO(OutDTO):
     subject: str | None
     team: str | None
     details: dict[str, str]
+    # Of a changed setting: what is different in it.
+    changes: list[ChangeDTO] | None
 
 
 class AuditDTO(OutDTO):

@@ -1,9 +1,11 @@
-import { Avatar, Button, cn, Dialog, Select } from "@cognee-ui/core";
+import { Button, cn, Dialog, Select } from "@cognee-ui/core";
 import { CloudDownload, Database, History, House, LogOut, Menu, MessagesSquare, Moon, Plug, ScrollText, Search, Settings, Sun, Users, Waypoints } from "lucide-react";
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
+import { AccountMenu } from "./AccountMenu";
 import { useApp } from "./context";
 import { HelpMenu } from "./HelpMenu";
+import { ownersToTell } from "./team-names";
 import { LANGUAGES, type Help, type Language } from "./types";
 
 const PLACES = [
@@ -20,11 +22,14 @@ const PLACES = [
   { path: "/settings", key: "settings", Icon: Settings },
 ] as const;
 
+/** Stands in the choice of the team for the way to others. */
+const MORE = "-";
+
 /** The frame of every page after signing in: menu, team, theme, language, account. */
-export function AppShell({ children, HelpButton = HelpMenu }: { children: ReactNode; HelpButton?: ComponentType<{ help: Help }> }) {
+export function AppShell({ children, HelpButton = HelpMenu, moreTeams = false }: { children: ReactNode; HelpButton?: ComponentType<{ help: Help }>; /** The choice of the team ends with the way to /settings/teams. */ moreTeams?: boolean }) {
   const t = useTranslations("shell");
   const app = useApp();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false), owners = ownersToTell(app.teams);
   const dark = app.theme === "dark" || (app.theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   useEffect(() => setMenuOpen(false), [app.path]);
 
@@ -39,9 +44,10 @@ export function AppShell({ children, HelpButton = HelpMenu }: { children: ReactN
         <header className="sticky top-0 z-30 flex h-16 items-center gap-1 border-b border-line bg-background px-3 sm:px-6">
           <Button variant="ghost" size="icon" aria-label={t("openMenu")} className="lg:hidden" onClick={() => setMenuOpen(true)}><Menu aria-hidden className="size-5" /></Button>
           {app.teamId && (
-            <Select quiet aria-label={t("chooseTeam")} value={app.teamId} onChange={app.selectTeam} className="min-w-0 shrink font-semibold lg:-ml-3"
-              options={app.teams.map(({ id, name }) => ({ value: id, label: name }))} />
+            <Select quiet aria-label={t("chooseTeam")} value={app.teamId} onChange={(id) => (id === MORE ? app.go("/settings/teams") : app.selectTeam(id))} className="min-w-0 shrink font-semibold lg:-ml-3"
+              options={[...app.teams.map(({ id, name }) => ({ value: id, label: name, note: owners.has(id) ? t("ownerOf", { owner: owners.get(id)! }) : undefined })), ...(moreTeams ? [{ value: MORE, label: t("moreTeams"), note: t("moreTeamsNote") }] : [])]} />
           )}
+          {!app.teamId && moreTeams && <app.Link href="/settings/teams" className="flex min-h-11 items-center px-3 text-control font-semibold underline underline-offset-4 lg:-ml-3">{t("firstTeam")}</app.Link>}
           <span className="flex-1" />
           <Select quiet aria-label={t("language")} value={app.language} onChange={app.setLanguage}
             options={(Object.keys(LANGUAGES) as Language[]).map((value) => ({ value, label: LANGUAGES[value] }))} className="max-sm:hidden" />
@@ -49,9 +55,7 @@ export function AppShell({ children, HelpButton = HelpMenu }: { children: ReactN
             {dark ? <Sun aria-hidden className="size-5" /> : <Moon aria-hidden className="size-5" />}
           </Button>
           {app.help && <HelpButton help={app.help} />}
-          <app.Link href="/settings" aria-label={t("yourAccount", { email: app.account.email })} className="grid size-11 place-items-center rounded-full">
-            <Avatar kind="person" name={app.account.email} />
-          </app.Link>
+          <AccountMenu />
         </header>
         <main id="content" tabIndex={-1} className="flex-1 px-4 py-6 outline-none sm:px-6 lg:px-8">{children}</main>
       </div>

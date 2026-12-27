@@ -43,6 +43,7 @@ _READ_ROUTES = _ALWAYS | {
     ("POST", "/users/get-user-id"),
     # The person's own account, not the team's data.
     ("DELETE", "/search/history"),
+    ("DELETE", "/conversations/{conversation_id}"),
     ("POST", "/auth/api-keys"),
     ("DELETE", "/auth/api-keys/{api_key_id}"),
     ("POST", "/auth/logout"),

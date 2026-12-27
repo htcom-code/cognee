@@ -918,7 +918,7 @@ def build_operation_layer(
 # ── Story-view enrichment ────────────────────────────────────────────────────
 
 
-def _stage_for_node(node_info):
+def stage_for_node(node_info):
     node_type = node_info.get("type")
     if node_type in _STAGE_BY_TYPE:
         return _STAGE_BY_TYPE[node_type]
@@ -1374,7 +1374,7 @@ def preprocess(graph_data, schema_data: dict[str, Any] | None = None) -> Preproc
         node_info.pop("updated_at", None)
         node_info.pop("created_at", None)
 
-        stage = _stage_for_node(node_info)
+        stage = stage_for_node(node_info)
         node_info["stage"] = stage
         node_info["visual_rank"] = _visual_rank(node_info, stage)
         node_info["degree"] = 0  # filled in pass 2
@@ -1535,7 +1535,7 @@ def compact_node(node_id, node_info) -> dict[str, Any]:
             if node_info.get("type") == "Entity" and node_info.get(SEMANTIC_TYPE_KEY)
             else node_info.get("type") or "Node"
         ),
-        "stage": _stage_for_node(node_info),
+        "stage": stage_for_node(node_info),
         "is_unnamed": is_unnamed,
     }
     for key in ("belongs_to_set", "source_node_set"):

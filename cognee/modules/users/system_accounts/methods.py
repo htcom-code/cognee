@@ -60,13 +60,6 @@ async def _get_team(session: AsyncSession, team_id: UUID) -> Tenant:
     return team
 
 
-async def list_all_teams(requester: User) -> list[dict[str, str]]:
-    await require_administrator(requester)
-    async with get_relational_engine().get_async_session() as session:
-        teams = (await session.scalars(select(Tenant).order_by(Tenant.name))).all()
-    return [{"id": str(team.id), "name": team.name} for team in teams]
-
-
 async def list_system_accounts(requester: User) -> list[dict[str, Any]]:
     await require_administrator(requester)
     async with get_relational_engine().get_async_session() as session:

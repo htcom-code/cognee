@@ -8,6 +8,7 @@ right parser rather than trial-and-error.
 """
 
 import asyncio
+import json
 import re
 import uuid
 from pathlib import Path
@@ -190,17 +191,16 @@ def test_extension_outside_the_table_needs_a_content_type(client, user):
 
 
 def test_frontend_picker_matches_backend_extension_table():
-    """The upload modal's ``accept`` list is a copy of EXTENSION_FORMATS; keep them equal."""
-    modal = (
-        Path(__file__).resolve().parents[4]
-        / "cognee-frontend/src/app/(app)/datasets/[id]/partials/UploadOntologyModal.tsx"
+    """The upload dialog's list of endings is a copy of EXTENSION_FORMATS; keep them equal."""
+    types = (
+        Path(__file__).resolve().parents[4] / "cognee-frontend/design/screens/src/methods/types.ts"
     )
-    if not modal.is_file():
+    if not types.is_file():
         pytest.skip("frontend sources not present")
 
-    match = re.search(r'ACCEPTED_ONTOLOGY_EXTENSIONS = "([^"]+)"', modal.read_text())
-    assert match, "UploadOntologyModal.tsx no longer defines ACCEPTED_ONTOLOGY_EXTENSIONS"
-    assert match.group(1).split(",") == list(EXTENSION_FORMATS) == supported_rdf_extensions()
+    match = re.search(r"ONTOLOGY_KINDS = (\[[^]]+\])", types.read_text())
+    assert match, "types.ts no longer defines ONTOLOGY_KINDS"
+    assert json.loads(match.group(1)) == list(EXTENSION_FORMATS) == supported_rdf_extensions()
 
 
 def test_stored_format_is_tried_before_filename_and_content_type(client, user):
