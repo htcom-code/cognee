@@ -164,6 +164,9 @@ POST /api/v1/notifications/test
 POST /api/v1/notifications/tools
 PUT /api/v1/notifications/ways
 DELETE /api/v1/notifications/ways/{way_id}
+GET /api/v1/backups
+POST /api/v1/backups
+PUT /api/v1/backups/settings
 GET /api/v1/records/audit
 GET /api/v1/records/log
 GET /api/v1/records/keeping

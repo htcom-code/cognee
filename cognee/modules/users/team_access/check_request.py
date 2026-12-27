@@ -92,6 +92,8 @@ _READ_ROUTES = _ALWAYS | {
     ("POST", "/login-settings/providers/{provider}/check"),
     ("PUT", "/records/keeping"),
     ("POST", "/records/keeping/check"),
+    ("POST", "/backups"),
+    ("PUT", "/backups/settings"),
     # The server's as well, or those of a team, for who manages that one.
     ("PUT", "/notifications/events/{event}"),
     ("POST", "/notifications/tools"),

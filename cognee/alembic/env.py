@@ -7,6 +7,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+import cognee.modules.backup.models
 import cognee.modules.call_log.models
 import cognee.modules.memory_revisions.models
 import cognee.modules.migrations.models
