@@ -5,7 +5,7 @@ import { useApp } from "./context";
 export function SettingsPage({ administers, builds = true, teams = false }: { administers: boolean; builds?: boolean; /** The way to the teams of the person. */ teams?: boolean }) {
   const t = useTranslations("settings");
   const { Link } = useApp();
-  const pages = [{ id: "profile" as const, href: "/settings/profile" }, ...(teams ? [{ id: "teams" as const, href: "/settings/teams" }] : []), ...(builds ? [{ id: "methods" as const, href: "/settings/methods" }] : []), { id: "extraction" as const, href: "/settings/extraction" }, ...(administers ? [{ id: "accounts" as const, href: "/settings/accounts" }, { id: "login" as const, href: "/settings/login" }, { id: "mail" as const, href: "/settings/mail" }, { id: "notify" as const, href: "/settings/notifications" }, { id: "records" as const, href: "/settings/records" }] : [])];
+  const pages = [{ id: "profile" as const, href: "/settings/profile" }, ...(teams ? [{ id: "teams" as const, href: "/settings/teams" }] : []), ...(builds ? [{ id: "methods" as const, href: "/settings/methods" }] : []), { id: "extraction" as const, href: "/settings/extraction" }, ...(administers ? [{ id: "accounts" as const, href: "/settings/accounts" }, { id: "login" as const, href: "/settings/login" }, { id: "mail" as const, href: "/settings/mail" }, { id: "notify" as const, href: "/settings/notifications" }, { id: "contact" as const, href: "/settings/contact" }, { id: "records" as const, href: "/settings/records" }, { id: "backup" as const, href: "/settings/backup" }] : [])];
   return (
     <div className="mx-auto grid max-w-2xl gap-5">
       <h1 className="text-title">{t("title")}</h1>

@@ -9,12 +9,16 @@ import heapq
 from collections.abc import Iterable
 from datetime import datetime, timezone
 from operator import itemgetter
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from sqlalchemy import select, update
 
 from cognee.exceptions import CogneeValidationError
-from cognee.infrastructure.databases.cache.models import SessionAgentTraceEntry, SessionQAEntry
+from cognee.infrastructure.databases.cache.models import (
+    FoundPassages,
+    SessionAgentTraceEntry,
+    SessionQAEntry,
+)
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.infrastructure.session.get_session_manager import get_session_manager
 from cognee.infrastructure.session.session_manager import SessionManager
@@ -23,6 +27,7 @@ from cognee.modules.agents.registry import (
     list_persisted_agent_connections,
     list_registered_agent_connections,
 )
+from cognee.modules.data.methods.read_documents import name_documents
 from cognee.modules.data.models import Dataset
 from cognee.modules.pipelines.models import OperationOutcome, PipelineRun
 from cognee.modules.pipelines.operations.run_sessions import rows_of_session
@@ -34,6 +39,9 @@ from .delete_session import delete_session
 from .metrics import SessionStatus, get_effective_status_sql, make_title
 from .models import SessionModelUsage, SessionRecord
 from .usage_tracking import has_price
+
+# How the ids of conversations begin that were begun on the search page.
+_SEARCH_PREFIX = "search_"
 
 _LIST_PAGE = 30
 _ENTRIES_PAGE = 100
@@ -79,6 +87,21 @@ class ConversationNotOwnedError(CogneeValidationError):
             "ConversationNotOwnedError",
             403,
             log=False,
+        )
+
+
+class OtherDatasetError(CogneeValidationError):
+    """A conversation of the search page is about one dataset."""
+
+    error_code = "other_dataset"
+
+    def __init__(self):
+        super().__init__(
+            "This conversation is about another dataset.",
+            "OtherDatasetError",
+            409,
+            log=False,
+            remediation="Begin a new conversation for another dataset.",
         )
 
 
@@ -189,13 +212,19 @@ async def list_conversations(
     tool: str | None = None,
     find: str = "",
     after: str | None = None,
+    begun_in_search: bool = False,
 ) -> dict:
     """A page of conversations, the last used first, and all tools of that time.
 
+    ``begun_in_search`` leaves only those that were begun on the search page.
     ``find`` is looked for in the first question. ``after`` is the last one of the page before.
     """
     manager = _open_sessions()
     conditions = [] if since is None else [SessionRecord.last_activity_at >= since]
+    if begun_in_search:
+        conditions.append(SessionRecord.session_id.startswith(_SEARCH_PREFIX, autoescape=True))
+        # On this page people go on with them, which they can with their own ones only.
+        conditions.append(SessionRecord.user_id == user.id)
     rows, readable = await _list_visible(user, *conditions)
     await _find_titles(manager, (record for record, _ in rows))
     tools = await _find_tools(user, (record for record, _ in rows))
@@ -243,6 +272,7 @@ def _turn(entry: SessionQAEntry, started_at: datetime) -> dict:
         "answer": entry.answer,
         "score": entry.feedback_score,
         "feedback": entry.feedback_text,
+        "found": entry.found,
     }
 
 
@@ -270,6 +300,84 @@ async def _list_entries(manager: SessionManager, record: SessionRecord) -> list[
             key=itemgetter("at"),
         )
     )
+
+
+async def describe_found(
+    found: Iterable[FoundPassages | None], dataset_id: UUID | None
+) -> list[dict | None]:
+    """What was found with the names of its documents.
+
+    ``dataset_id`` is None when the reader may not read the dataset, and then not its text.
+    """
+    found = list(found)
+    ids = {passage.data_id for one in found if one for passage in one.passages if passage.data_id}
+    documents = {} if dataset_id is None else await name_documents(dataset_id, ids)
+    return [
+        one
+        and {
+            "way": one.way,
+            "answer": one.answer,
+            "passages": None
+            if dataset_id is None
+            else [
+                {"document": documents.get(passage.data_id), "text": passage.text}
+                for passage in one.passages
+            ],
+            "partly": one.partly,
+        }
+        for one in found
+    ]
+
+
+async def open_search_conversation(
+    user: User, conversation_id: str | None, dataset_id: UUID
+) -> str | None:
+    """The session that a question of the search page belongs to, a new one without an id.
+
+    None when the server keeps no conversations.
+
+    Raises:
+        ConversationNotFoundError: It is not one that the user began on the search page.
+        OtherDatasetError: It is about another dataset.
+    """
+    if not get_session_manager().is_available:
+        return None
+    if conversation_id is None:
+        return f"{_SEARCH_PREFIX}{uuid4()}"
+    owner_id, session_id = _read_id(conversation_id)
+    if owner_id != user.id or not session_id.startswith(_SEARCH_PREFIX):
+        raise ConversationNotFoundError()
+    [[(record, _)], _] = await _get_visible(user, conversation_id)
+    if record.dataset_id != dataset_id:
+        raise OtherDatasetError()
+    return session_id
+
+
+async def keep_found(
+    user: User, session_id: str, dataset_id: UUID, question: str, found: FoundPassages
+) -> SessionQAEntry:
+    """Keep what was found with its question, which an answering search has stored already."""
+    manager = get_session_manager(dataset_id=dataset_id)
+    whose = {"user_id": str(user.id), "session_id": session_id}
+    qa_id = None
+    if found.way == "answer":
+        turns = await manager.get_session(**whose)
+        # Without ``found`` it is the one just stored, not the same question asked before.
+        qa_id = next(
+            (one.qa_id for one in reversed(turns) if one.question == question and not one.found),
+            None,
+        )
+    if qa_id is None:
+        qa_id = await manager.add_qa(
+            **whose, question=question, context="", answer=found.answer or ""
+        )
+    await manager.update_qa(**whose, qa_id=qa_id, found=found.model_dump())
+    [turn] = await manager.get_session_entries_by_ids(**whose, qa_ids=[qa_id])
+    return turn
+
+
+def make_conversation_id(user: User, session_id: str) -> str:
+    return f"{user.id}:{session_id}"
 
 
 async def _get_cost(record: SessionRecord) -> float | None:
@@ -319,11 +427,18 @@ async def get_conversation(user: User, conversation_id: str, before: str | None 
         if end is None:
             raise ConversationNotFoundError()
     start = max(0, end - _ENTRIES_PAGE)
+    page = entries[start:end]
+    turns = [one for one in page if one["kind"] != "step"]
+    readable_id = record.dataset_id if record.dataset_id in readable else None
+    for turn, found in zip(
+        turns, await describe_found((turn["found"] for turn in turns), readable_id)
+    ):
+        turn["found"] = found
     [described] = await _describe(rows, readable, await _find_tools(user, [record]))
     return {
         **described,
         "started_at": _as_utc(record.started_at),
-        "entries": entries[start:end],
+        "entries": page,
         "has_earlier": start > 0,
         "model": record.last_model,
         "tokens": record.tokens_in + record.tokens_out,

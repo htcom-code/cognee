@@ -60,7 +60,13 @@ export const teamServer: TeamServer = {
   async setToolLimit(teamId, memberId, limit) {
     return toAnswer(await ask("PATCH", `/v1/permissions/tenants/${teamId}/users/${memberId}/access`, { mcpScope: limit }), () => null);
   },
-  async remove(teamId, memberId) {
-    return toAnswer(await ask("DELETE", `/v1/permissions/tenants/${teamId}/users/${memberId}`), () => null);
+  async owned(teamId, memberId) {
+    return toAnswer(await ask<{ id: string; name: string }[]>("GET", `/v1/permissions/tenants/${teamId}/users/${memberId}/datasets`), (body) => body);
+  },
+  async remove(teamId, memberId, successorId) {
+    const query = successorId === null ? "" : `?${new URLSearchParams({ successor_id: successorId })}`;
+    const answer = await ask("DELETE", `/v1/permissions/tenants/${teamId}/users/${memberId}${query}`);
+    if (!answer.ok && answer.code === "successor_needed") return { ok: false, problem: "ownsDatasets" };
+    return toAnswer(answer, () => null);
   },
 };

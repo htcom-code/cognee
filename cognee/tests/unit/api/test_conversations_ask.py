@@ -1,0 +1,260 @@
+"""Asking on the search page.
+
+The contract: an answer comes with the text it was made from and the documents that is in; finding
+only asks no model; every turn can be read again; and a conversation is one person's, about one
+dataset.
+"""
+
+import sys
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+from uuid import UUID, uuid4
+
+import litellm
+import pytest
+
+from cognee.infrastructure.databases.relational import get_relational_engine
+from cognee.infrastructure.llm.exceptions import LLMInputTooLongError
+from cognee.infrastructure.llm.LLMGateway import LLMGateway
+from cognee.infrastructure.session import session_manager
+from cognee.infrastructure.session.get_session_manager import get_session_manager
+from cognee.modules.data.models import Data
+from cognee.modules.retrieval.exceptions.exceptions import NoDataError
+from cognee.modules.retrieval.hybrid_retriever import HybridRetriever
+from cognee.modules.session_lifecycle import conversations
+from cognee.tests.unit.api.test_conversations import (
+    URL,
+    _no_vectors,
+    _settings,
+    client,
+    dataset,
+    owner,
+    say,
+    world,
+)
+from cognee.tests.unit.modules.users.test_account_approval import _as, _use_database
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _isolated_db():
+    _use_database("test_conversations_ask")
+
+
+@pytest.fixture
+def document(client, dataset, world):  # noqa: F811
+    async def add():
+        async with get_relational_engine().get_async_session() as session:
+            data = Data(id=uuid4(), name="ships", dataset_id=dataset, owner_id=world.owner.id)
+            session.add(data)
+            await session.commit()
+            return data.id
+
+    return client.portal.call(add)
+
+
+def _found(document):
+    return {
+        "chunks": [
+            SimpleNamespace(payload={"text": "The Ida is of 1904.", "document_id": str(document)}),
+            SimpleNamespace(payload={"text": "Gone.", "document_id": str(uuid4())}),
+        ],
+        "chunk_summaries": {},
+        "entities": [{"id": "1", "name": "Ida", "type": "Ship", "edges": [{"text": "is old"}]}],
+        "facts": [{"id": "2", "text": "Ida was built in 1904"}],
+    }
+
+
+@pytest.fixture
+def search(monkeypatch, document):
+    """The search itself, which keeps an answered turn as the real one does."""
+    state = SimpleNamespace(calls=[], objects=_found(document), answer="In 1904.", error=None)
+
+    async def search(question, *, user, dataset_ids, session_id, only_context, **wish):
+        state.calls.append({"session_id": session_id, "only_context": only_context, **wish})
+        if state.error:
+            raise state.error
+        if not only_context and session_id:
+            manager = get_session_manager(dataset_id=dataset_ids[0])
+            await manager.add_qa(
+                user_id=str(user.id),
+                session_id=session_id,
+                question=question,
+                context="",
+                answer=state.answer,
+            )
+        partly = {"context_used": {"used": 4, "found": 9}} if not only_context else {}
+        return [{"objects_result": state.objects, "text_result": [state.answer], **partly}]
+
+    monkeypatch.setattr(sys.modules["cognee.api.v1.search.search"], "search", search)
+    return state
+
+
+def _ask(person, dataset, question="When?", way="answer", conversation=None):  # noqa: F811
+    return person(
+        "POST",
+        f"{URL}/ask",
+        json={
+            "datasetId": str(dataset),
+            "question": question,
+            "way": way,
+            "conversationId": conversation,
+        },
+    )
+
+
+def test_an_answer_with_what_it_is_from(owner, dataset, document, search):  # noqa: F811
+    asked = _ask(owner, dataset, " When? ")
+    assert asked.status_code == 200, asked.text
+    turn = asked.json()["turn"]
+    assert turn["question"] == "When?"
+    assert turn["found"] == {
+        "way": "answer",
+        "answer": "In 1904.",
+        "passages": [
+            {"document": {"id": str(document), "name": "ships"}, "text": "The Ida is of 1904."},
+            {"document": None, "text": "### Ida (Ship)\n- is old"},
+            {"document": None, "text": "Ida was built in 1904"},
+            {"document": None, "text": "Gone."},
+        ],
+        "partly": True,
+    }
+    read = owner("GET", f"{URL}/{asked.json()['conversationId']}").json()
+    [entry] = read["entries"]
+    assert (entry["id"], entry["found"]) == (turn["id"], turn["found"])
+    assert entry["at"] == turn["at"]
+    assert read["dataset"]["id"] == str(dataset)
+
+
+def test_a_conversation_goes_on(owner, dataset, search, say):  # noqa: F811
+    first = _ask(owner, dataset).json()["conversationId"]
+    again = _ask(owner, dataset, conversation=first).json()
+    only = _ask(owner, dataset, "Show it", "passages", first).json()
+    assert again["conversationId"] == only["conversationId"] == first
+    assert search.calls[0]["session_id"] == search.calls[2]["session_id"]
+    assert [call["only_context"] for call in search.calls] == [False, False, True]
+    entries = owner("GET", f"{URL}/{first}").json()["entries"]
+    assert [one["question"] for one in entries] == ["When?", "When?", "Show it"]
+    assert entries[1]["id"] == again["turn"]["id"] != entries[0]["id"]
+    assert all(one["found"]["passages"] for one in entries)
+    assert entries[2]["found"]["answer"] is None and not entries[2]["found"]["partly"]
+
+    say("elsewhere", "Asked by a program?")
+    listed = owner("GET", URL, params={"begunIn": "search", "range": "all"}).json()
+    ids = [one["id"] for one in listed["conversations"]]
+    assert first in ids and not any("elsewhere" in id_ for id_ in ids)
+    other = next(
+        one for one in owner("GET", URL).json()["conversations"] if one["id"].endswith(":elsewhere")
+    )
+    assert owner("GET", f"{URL}/{other['id']}").json()["entries"][0]["found"] is None
+    assert _ask(owner, dataset, conversation=other["id"]).status_code == 404
+
+
+@pytest.mark.parametrize("way", ["answer", "passages"])
+@pytest.mark.parametrize("how", ["no graph", "nothing in it"])
+def test_nothing_found_is_no_error(owner, dataset, search, way, how):  # noqa: F811
+    if how == "no graph":
+        search.error = NoDataError()
+    else:
+        search.objects = {"chunks": [], "entities": [], "facts": []}
+    asked = _ask(owner, dataset, way=way)
+    assert asked.status_code == 200, asked.text
+    nothing = {"way": way, "answer": None, "passages": [], "partly": False}
+    assert asked.json()["turn"]["found"] == nothing
+    read = owner("GET", f"{URL}/{asked.json()['conversationId']}").json()
+    assert [one["found"] for one in read["entries"]] == [nothing]
+
+
+@pytest.mark.parametrize(
+    "error, status, code",
+    [
+        (LLMInputTooLongError(), 422, "input_too_long"),
+        (
+            litellm.exceptions.APIConnectionError("down", model="m", llm_provider="ollama"),
+            502,
+            "no_answer",
+        ),
+        (None, 502, "no_answer"),
+    ],
+)
+def test_what_goes_wrong_has_a_code(owner, dataset, search, error, status, code):  # noqa: F811
+    search.error, search.answer = error, " "
+    asked = _ask(owner, dataset)
+    assert (asked.status_code, asked.json()["code"]) == (status, code)
+    assert "down" not in asked.json()["detail"]
+
+
+def test_only_ones_own_and_about_one_dataset(client, world, owner, dataset, search):  # noqa: F811
+    begun = _ask(owner, dataset).json()["conversationId"]
+    other = owner("POST", "/api/v1/datasets", json={"name": f"other_{uuid4().hex}"}).json()["id"]
+    refused = _ask(owner, other, conversation=begun)
+    assert (refused.status_code, refused.json()["code"]) == (409, "other_dataset")
+    assert _ask(owner, uuid4()).status_code in (403, 404)
+    stranger = _as(client, world.rejected)
+    assert _ask(stranger, dataset).status_code in (403, 404)
+    assert _ask(owner, dataset, conversation=f"{uuid4()}:search_x").status_code == 404
+    assert _ask(owner, dataset, conversation="nonsense").status_code == 404
+    assert _ask(owner, dataset, question="  ").status_code in (400, 422)
+    assert len(search.calls) == 1
+
+
+def test_a_server_that_keeps_no_conversations(owner, dataset, search, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(
+        conversations, "get_session_manager", lambda **_: session_manager.SessionManager(None)
+    )
+    asked = _ask(owner, dataset)
+    assert asked.status_code == 200, asked.text
+    assert asked.json()["conversationId"] is None
+    assert asked.json()["turn"]["found"]["answer"] == "In 1904."
+    assert UUID(asked.json()["turn"]["id"])
+    assert search.calls[0]["session_id"] is None
+
+
+def test_through_the_real_search(owner, dataset, document, monkeypatch):  # noqa: F811
+    """Only the stores and the model are stood in for, and the model takes less than is found."""
+    texts = [f"Ship {at} " + "is old " * 200 for at in range(12)]
+    prompts = []
+
+    async def retrieve(self, **_):
+        return {
+            "chunks": [
+                SimpleNamespace(
+                    id=str(uuid4()), payload={"text": one, "document_id": str(document)}
+                )
+                for one in texts
+            ],
+            "chunk_summaries": {},
+            "entities": [],
+            "facts": [],
+        }
+
+    async def answer(text_input, system_prompt, response_model, **_):
+        if response_model is not str:
+            raise RuntimeError("the analysis of the turn is not what this is about")
+        prompts.append(text_input)
+        return "All are old."
+
+    monkeypatch.setattr(HybridRetriever, "get_retrieved_objects", retrieve)
+    monkeypatch.setattr(LLMGateway, "acreate_structured_output", staticmethod(answer))
+    monkeypatch.setattr(
+        "cognee.modules.retrieval.utils.fit_context.get_llm_input_room", lambda: 3000
+    )
+    monkeypatch.setattr(
+        "cognee.modules.retrieval.session_aware_completion.update_node_access_timestamps",
+        AsyncMock(),
+    )
+    asked = _ask(owner, dataset, "How old are they?")
+    assert asked.status_code == 200, asked.text
+    found = asked.json()["turn"]["found"]
+    assert found["answer"] == "All are old." and found["partly"]
+    used = [one["text"].strip() for one in found["passages"]]
+    assert 0 < len(used) < 12
+    assert used == [one.strip() for one in texts[: len(used)]]
+    [prompt] = prompts
+    assert all(one in prompt for one in used) and f"Ship {len(used)} " not in prompt
+
+    begun = asked.json()["conversationId"]
+    shown = _ask(owner, dataset, "Show them", "passages", begun).json()["turn"]["found"]
+    assert len(shown["passages"]) == 12 and len(prompts) == 1
+    read = owner("GET", f"{URL}/{begun}").json()
+    assert [one["found"] for one in read["entries"]] == [found, shown]
+    assert read["title"] == "How old are they?" and read["dataset"]["id"] == str(dataset)

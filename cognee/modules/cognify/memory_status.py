@@ -263,7 +263,7 @@ def derive_memory_status(
     )
 
 
-async def _datasets_with_indexed_items(dataset_ids: list[UUID]) -> set[UUID]:
+async def datasets_with_indexed_items(dataset_ids: list[UUID]) -> set[UUID]:
     """The datasets among ``dataset_ids`` with an item the indexing pipeline completed."""
     if not dataset_ids:
         return set()
@@ -342,7 +342,7 @@ async def get_memory_status(dataset_ids: list[UUID]) -> dict[str, MemoryStatus]:
         if INDEXING_PIPELINE_NAME in runs
         and INDEXING_PIPELINE_NAME not in completed_by_dataset.get(dataset_id, set())
     ]
-    for dataset_id in await _datasets_with_indexed_items(partly_indexed):
+    for dataset_id in await datasets_with_indexed_items(partly_indexed):
         completed_by_dataset.setdefault(dataset_id, set()).add(INDEXING_PIPELINE_NAME)
 
     return {

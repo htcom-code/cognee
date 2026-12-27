@@ -193,7 +193,8 @@
     "needs": "manage",
     "does": {"en": "Removes a person from the team.", "ko": "팀에서 사람을 뺍니다."},
     "inputs": [
-      {"name": "email", "required": true, "about": {"en": "The person's e-mail address", "ko": "그 사람의 이메일"}}
+      {"name": "email", "required": true, "about": {"en": "The person's e-mail address", "ko": "그 사람의 이메일"}},
+      {"name": "successor_email", "required": false, "about": {"en": "The member who takes care of that person's datasets. Needed when there are any", "ko": "그 사람의 데이터셋을 이어서 맡을 멤버의 이메일. 데이터셋이 있으면 필요합니다"}}
     ]
   },
   {

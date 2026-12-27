@@ -71,6 +71,8 @@ SAMPLE_ARGUMENTS = {
     "refusal": "wrong",
     # UnreadableUploadsError: the names of the refused uploads.
     "files": ["sample.exe"],
+    # BackupConflictError: why no backup can start now.
+    "error_code": "sample_code",
     # UnknownRecallScopeError names the scopes it rejected.
     "unknown": ["sample_scope"],
     # SyncPausedError names the row that holds the connection paused.

@@ -6,7 +6,7 @@ import {
   findModelForDataset, findOntologyForDataset, findPromptForDataset,
 } from "@/modules/configuration/userConfiguration";
 import batchFiles, { totalBytes } from "@/modules/ingestion/batchFiles";
-import { localInstance } from "@/modules/tenant/TenantContext";
+import { localInstance } from "@/modules/instances/localInstance";
 import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
 import { ask, asked, problemOf, type Asked } from "./ask";
 import { teamLevelOf } from "./levels";
@@ -92,9 +92,14 @@ async function open(datasetId: string): Promise<WorkAnswer<Contents>> {
 }
 
 /** Build the graph with the methods of the dataset. The answer comes when it has begun. */
-async function build(datasetId: string): Promise<WorkAnswer<Contents>> {
+/** With `anew` what is there goes first: the graph, and what everybody asked about it. The documents stay. */
+async function build(datasetId: string, anew = false): Promise<WorkAnswer<Contents>> {
   const methods = await asked(() => Promise.all([buildCognifyOptionsForDataset(localInstance, datasetId), fetchPipelineSettings(localInstance)]));
   if (!methods.ok) return failed(methods);
+  if (anew) {
+    const forgotten = await ask("POST", "/v1/forget", { datasetId, memoryOnly: true });
+    if (!forgotten.ok) return failed(forgotten);
+  }
   const [options, settings] = methods.body;
   const { chunkSize, chunksPerBatch } = settings ?? DEFAULT_PIPELINE_SETTINGS;
   const begun = await ask("POST", "/v1/cognify", { datasetIds: [datasetId], runInBackground: true, chunkSize, chunksPerBatch, ...options });
@@ -150,8 +155,9 @@ export const datasetWorkServer: DatasetWorkServer = {
     } };
   },
   removeDocument: (datasetId, documentId) => change("DELETE", pathOf(datasetId, `/data/${documentId}`), datasetId),
-  async rebuild(datasetId) {
-    const begun = await build(datasetId);
+  rebuild: (datasetId) => build(datasetId),
+  async buildAnew(datasetId) {
+    const begun = await build(datasetId, true);
     if (!begun.ok) return begun;
     const cleared = await asked(() => clearDatasetOutdated(localInstance, datasetId));
     return cleared.ok ? begun : failed(cleared);

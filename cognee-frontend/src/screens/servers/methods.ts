@@ -8,7 +8,7 @@ import {
 import mapInferredSchema from "@/modules/graphModels/mapInferredSchema";
 import { toGraphModelSchema } from "@/modules/graphModels/toGraphModelSchema";
 import { toCleanSchema, type EntitySchema, type FieldSchema, type GraphModel as StoredModel, type GraphSchema, type PrimitiveType } from "@/modules/graphModels/types";
-import { localInstance } from "@/modules/tenant/TenantContext";
+import { localInstance } from "@/modules/instances/localInstance";
 import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
 import { ask, asked, problemOf, type Asked } from "./ask";
 import { documentsOf, listDatasets, toPage } from "./datasets";

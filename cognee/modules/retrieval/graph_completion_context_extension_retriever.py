@@ -106,7 +106,19 @@ class GraphCompletionContextExtensionRetriever(GraphCompletionRetriever):
     async def _run_extension_round(self, states: dict):
         """Run one extension round: generate completions, fetch new triplets, check convergence."""
         active_queries = [q for q, s in states.items() if not s.done]
-        active_contexts = [states[q].context_text for q in active_queries]
+        # The whole context may be longer than the model takes, the answer's is fitted later.
+        fitted = await asyncio.gather(
+            *[
+                self._fit_edges(
+                    q,
+                    states[q].triplets,
+                    self.resolve_edges_to_text,
+                    context=states[q].context_text,
+                )
+                for q in active_queries
+            ]
+        )
+        active_contexts = [context for _, context in fitted]
         prev_sizes = [len(states[q].triplets) for q in active_queries]
 
         # Use current completions as new search queries

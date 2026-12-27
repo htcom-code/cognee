@@ -16,6 +16,7 @@ from cognee.infrastructure.llm.exceptions import (
     ResponsesRequestRefusedError,
     SpeechRecognitionNotConfiguredError,
     raise_if_budget_exhausted,
+    raise_if_input_too_long,
 )
 from cognee.infrastructure.llm.retry_config import raise_if_quota_error
 from cognee.infrastructure.llm.types import TranscriptionReturnType
@@ -178,8 +179,8 @@ async def _capture_llm_call_after(
     return result
 
 
-async def _fail_fast_on_quota(coro: Coroutine) -> T:
-    """Convert provider quota/billing exhaustion into an actionable error.
+async def _fail_fast(coro: Coroutine) -> T:
+    """Convert quota/billing exhaustion and a too long request into actionable errors.
 
     Runs at the single choke point every structured-output call flows through,
     so it is provider- and framework-agnostic.
@@ -197,6 +198,7 @@ async def _fail_fast_on_quota(coro: Coroutine) -> T:
         note_call(problem="tookTooLong" if isinstance(error, TimeoutError) else "modelFailed")
         raise_if_budget_exhausted(error)
         raise_if_quota_error(error)
+        raise_if_input_too_long(error)
         raise
 
 
@@ -254,6 +256,8 @@ class LLMGateway:
           included, with its model, duration, tokens and pipeline stage, run and
           chunk. ``LLM_CALL_CAPTURE_INCLUDE_CONTENT`` includes prompts and outputs,
           which are scrubbed unless ``LLM_CALL_CAPTURE_SCRUB_CONTENT=false``.
+
+        - A request longer than the model takes raises ``LLMInputTooLongError`` at once.
 
         Usage accounting and capture never change the result or the error.
 
@@ -319,7 +323,7 @@ class LLMGateway:
         # Wrap so usage is recorded against any active session tracker.
         # No-op when no tracker is installed.
         return _capture_llm_call_after(
-            _fail_fast_on_quota(_record_session_usage_after(inner, text_input=text_input)),
+            _fail_fast(_record_session_usage_after(inner, text_input=text_input)),
             text_input=text_input,
             system_prompt=system_prompt,
             response_model=response_model,

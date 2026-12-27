@@ -28,7 +28,7 @@ cross-process mechanism (e.g. DB-backed lock) later.
 """
 
 import threading
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from uuid import UUID
@@ -48,6 +48,9 @@ class DatasetLock(LoopAgnosticLock):
 # waiting on a dataset lock), so registry access is safe from any loop/thread.
 _dataset_locks: dict[UUID, DatasetLock] = {}
 _dataset_locks_guard = threading.Lock()
+# The locks ``try_hold_every_dataset`` holds, None while nobody does. A lock that is made
+# meanwhile is held from the start and is one of them.
+_held_by_one: list[DatasetLock] | None = None
 
 
 def _check_lock_slot_order(dataset_id: UUID) -> None:
@@ -104,7 +107,43 @@ async def get_dataset_lock(dataset_id: UUID) -> DatasetLock:
         if lock is None:
             lock = DatasetLock()
             _dataset_locks[dataset_id] = lock
+            if _held_by_one is not None:
+                lock.try_acquire()
+                _held_by_one.append(lock)
         return lock
+
+
+def try_hold_every_dataset() -> Callable[[], None] | None:
+    """Take the locks of all datasets at once, those nobody has used yet included.
+
+    For an operation that needs every dataset to stand still (a backup). It never waits: a
+    caller that held some locks while it waited for others could block an operation that
+    needs two of them.
+
+    Returns:
+        The function that gives all of them back, or None when any dataset is in use.
+    """
+    global _held_by_one
+    with _dataset_locks_guard:
+        if _held_by_one is not None:
+            return None
+        taken: list[DatasetLock] = []
+        for lock in _dataset_locks.values():
+            if not lock.try_acquire():
+                for one in taken:
+                    one.release()
+                return None
+            taken.append(lock)
+        _held_by_one = taken
+
+    def release() -> None:
+        global _held_by_one
+        with _dataset_locks_guard:
+            held, _held_by_one = _held_by_one or [], None
+            for one in held:
+                one.release()
+
+    return release
 
 
 @asynccontextmanager

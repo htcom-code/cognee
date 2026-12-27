@@ -31,6 +31,7 @@ _READ_ROUTES = _ALWAYS | {
     # Searches and questions.
     ("POST", "/search"),
     ("POST", "/recall"),
+    ("POST", "/conversations/ask"),
     ("POST", "/responses"),
     ("POST", "/visualize/multi"),
     ("POST", "/datasets/{dataset_id}/sparql"),
@@ -85,6 +86,7 @@ _READ_ROUTES = _ALWAYS | {
     ("POST", "/settings"),
     ("PUT", "/mail"),
     ("POST", "/mail/test"),
+    ("PUT", "/contact"),
     ("PUT", "/login-settings/sign-up"),
     ("PUT", "/login-settings/allowed"),
     ("PUT", "/login-settings/providers/{provider}"),
@@ -92,6 +94,8 @@ _READ_ROUTES = _ALWAYS | {
     ("POST", "/login-settings/providers/{provider}/check"),
     ("PUT", "/records/keeping"),
     ("POST", "/records/keeping/check"),
+    ("POST", "/backups"),
+    ("PUT", "/backups/settings"),
     # The server's as well, or those of a team, for who manages that one.
     ("PUT", "/notifications/events/{event}"),
     ("POST", "/notifications/tools"),

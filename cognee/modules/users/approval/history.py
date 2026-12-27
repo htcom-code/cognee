@@ -60,22 +60,28 @@ Action = Literal[
     "password_reset",
     "login_changed",
     "mail_changed",
+    "contact_changed",
     "notifications_changed",
     "keeping_changed",
     "connection_method_changed",
     "settings_changed",
     "team_settings_changed",
+    "backup_started",
+    "backup_settings_changed",
 ]
 Kind = Literal["account", "team", "share", "key", "connection", "signIn", "setting"]
 _SETTINGS = frozenset(
     {
         "login_changed",
         "mail_changed",
+        "contact_changed",
         "notifications_changed",
         "keeping_changed",
         "connection_method_changed",
         "settings_changed",
         "team_settings_changed",
+        "backup_started",
+        "backup_settings_changed",
     }
 )
 _KIND_OF_PREFIX: dict[str, Kind] = {
@@ -173,7 +179,10 @@ def _flatten(value: Any, names: dict[str, str], name: str = "") -> dict[str, str
     if isinstance(value, dict):
         flat = {}
         for key, part in value.items():
-            if key not in _LEFT_OUT:
+            if key in _SECRETS:
+                # A whole one, though what is stored of it has parts (secret_box.lock).
+                flat[f"{name}.{key}" if name else str(key)] = None if part is None else str(part)
+            elif key not in _LEFT_OUT:
                 flat |= _flatten(part, names, f"{name}.{key}" if name else str(key))
         return flat
     if isinstance(value, list):

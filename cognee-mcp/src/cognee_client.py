@@ -979,11 +979,14 @@ class CogneeClient:
             json_body={"email": email},
         )
 
-    async def remove_team_member(self, team_id: str, user_id: str) -> None:
+    async def remove_team_member(
+        self, team_id: str, user_id: str, successor_id: str | None = None
+    ) -> None:
         await self._team_request(
             "DELETE",
             f"/api/v1/permissions/tenants/{team_id}/users/{user_id}",
             "Removing the member",
+            params=[("successor_id", successor_id)] if successor_id else None,
         )
 
     # System accounts and their keys. A key is in the answer to the call that issues it, and is

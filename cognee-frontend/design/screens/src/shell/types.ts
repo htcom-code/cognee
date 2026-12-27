@@ -15,7 +15,7 @@ export interface LinkProps {
 }
 
 /** In the order in which they are shown. The addresses are up to whoever runs the server. */
-export interface HelpLink { kind: "docs" | "contact" | "report" | "community" | "releases"; href: string }
+export interface HelpLink { kind: "docs" | "contact" | "report" | "releases"; href: string }
 export interface Help { links: HelpLink[]; /** Of the server. Null when it does not say. */ version: string | null }
 
 /** What the app around the screens gives them, whatever it is built with. */

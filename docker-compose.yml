@@ -204,7 +204,6 @@ services:
       - COGNEE_BACKEND_URL=${COGNEE_BACKEND_URL:-}
     volumes:
       - ./cognee-frontend/src:/app/src
-      - ./cognee-frontend/public:/app/public
     ports:
       - 3000:3000
       # - 9229:9229 # Debugging

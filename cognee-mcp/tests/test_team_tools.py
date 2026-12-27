@@ -362,6 +362,16 @@ async def test_members(api):
     ]
 
 
+async def test_somebody_takes_care_of_the_datasets_of_a_removed_member(api):
+    unknown = {"email": "member@example.com", "successor_email": "who@example.com"}
+    assert "who@example.com is not a member" in await call("remove_team_member", **unknown)
+    assert api.changes() == []
+    named = {"email": "member@example.com", "successor_email": "admin@example.com"}
+    await call("remove_team_member", **named)
+    [(method, _, params, _)] = api.changes()
+    assert method == "DELETE" and list(params) == ["successor_id"]
+
+
 @pytest.mark.parametrize(
     "tool,arguments",
     [

@@ -228,6 +228,68 @@ def raise_if_budget_exhausted_record(error_class: str | None, error_message: str
     raise LLMPaymentRequiredError()
 
 
+# How providers say that a request is longer than the model takes, in lower case. litellm
+# has a class of its own for some of them; Ollama's comes as a plain 400.
+_INPUT_TOO_LONG_WORDINGS = (
+    "longer than the context length",  # Ollama
+    "exceeds the context length",  # Ollama, older
+    "exceeds the available context size",  # llama.cpp
+    "maximum context length",  # OpenAI and vLLM
+    "context_length_exceeded",
+    "prompt is too long",  # Anthropic
+)
+
+
+class LLMInputTooLongError(CogneeValidationError):
+    """The question with its instructions and conversation is longer than the model takes.
+
+    Never retried: the same request is refused again.
+    """
+
+    error_code = "input_too_long"
+
+    def __init__(self, detail: str | None = None) -> None:
+        message = "The request is longer than the context of the language model."
+        if detail:
+            message = f"{message} {detail}"
+        super().__init__(
+            message=message,
+            name="LLMInputTooLongError",
+            log=False,
+            remediation=(
+                "Ask a shorter question or begin a new conversation. For a local model a "
+                "larger num_ctx in LLM_ARGS gives it more room."
+            ),
+        )
+
+
+def is_input_too_long_error(error: BaseException) -> bool:
+    """Whether ``error``, or a cause of it, says that the request does not fit the model."""
+    import litellm
+
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        if isinstance(
+            current, (LLMInputTooLongError, litellm.exceptions.ContextWindowExceededError)
+        ):
+            return True
+        text = str(current).lower()
+        if any(wording in text for wording in _INPUT_TOO_LONG_WORDINGS):
+            return True
+        current = current.__cause__
+    return False
+
+
+def raise_if_input_too_long(error: BaseException) -> None:
+    """Re-raise a refusal for length as ``LLMInputTooLongError``; return for any other error."""
+    if isinstance(error, LLMInputTooLongError):
+        raise error
+    if is_input_too_long_error(error):
+        raise LLMInputTooLongError() from error
+
+
 class LLMAPIKeyNotSetError(CogneeValidationError):
     """
     Raised when the LLM API key is not set in the configuration.

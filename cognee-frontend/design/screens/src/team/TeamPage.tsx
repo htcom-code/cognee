@@ -2,6 +2,7 @@ import { Avatar, Badge, Button, cn, Loading, Notice, Select } from "@cognee-ui/c
 import { UserPlus } from "lucide-react";
 import { useState, type ComponentType, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
+import { RemoveMember } from "./RemoveMember";
 import type { MemberLevel } from "../members/types";
 import { useAnswer, useApp } from "../shell/context";
 import { useFresh } from "../shell/time";
@@ -65,7 +66,7 @@ export function TeamPage({ server, teamId, tab, renderAdd, renderShare, renderRe
 function Failed({ problem, retry }: { problem: TeamProblem; retry: () => void }) {
   const t = useTranslations("team");
   const tLoad = useTranslations("loadProblems");
-  return <Notice tone="danger" action={<Button onClick={retry}>{t("retry")}</Button>}>{tLoad(problem)}</Notice>;
+  return <Notice tone="danger" action={<Button onClick={retry}>{t("retry")}</Button>}>{tLoad(problem === "ownsDatasets" ? "unknown" : problem)}</Notice>;
 }
 
 function Members({ server, data, refresh, MemberTools = MemberToolsButton }: { server: TeamServer; data: TeamMembers; refresh: () => void } & Pick<TeamPageProps, "MemberTools">) {
@@ -113,11 +114,7 @@ function Members({ server, data, refresh, MemberTools = MemberToolsButton }: { s
                 </span>
               ) : <span className="text-control text-muted">{member.isOwner ? t("owner") : t(`levels.${member.level}`)}</span>}
               {removing === id && (
-                <div role="group" aria-label={t("removeNamed", { name: name ?? email })} className="flex basis-full flex-wrap items-center gap-2 rounded-card bg-sunken p-3 text-control">
-                  <span className="min-w-0 flex-1 basis-56">{t("removeQuestion", { name: name ?? email })}</span>
-                  <Button onClick={() => setRemoving(null)}>{t("keep")}</Button>
-                  <Button variant="danger" busy={busy} onClick={() => void change(() => server.remove(data.team.id, id))}>{t("remove")}</Button>
-                </div>
+                <RemoveMember server={server} teamId={data.team.id} member={member} members={data.members} onClose={() => setRemoving(null)} onDone={(problem) => { setRemoving(null); setTold(problem ?? "saved"); refresh(); }} />
               )}
             </li>
           );

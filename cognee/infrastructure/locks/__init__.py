@@ -1,4 +1,10 @@
-from .dataset_lock import DatasetLock, dataset_lock, get_dataset_lock, held_datasets
+from .dataset_lock import (
+    DatasetLock,
+    dataset_lock,
+    get_dataset_lock,
+    held_datasets,
+    try_hold_every_dataset,
+)
 from .dataset_schema_lock import dataset_schema_lock, get_dataset_schema_lock
 from .repo_clone_lock import repo_clone_lock
 from .session_lock import (
@@ -20,4 +26,5 @@ __all__ = [
     "repo_clone_lock",
     "session_lock",
     "session_turn_lock",
+    "try_hold_every_dataset",
 ]

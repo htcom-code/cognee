@@ -68,20 +68,32 @@ export function Trouble({ told, files = [], partly, mayDelete }: { told: Told; f
 
 /** What the graph is doing, and what a search can answer meanwhile. Says nothing when all is well. */
 export function BuildLine({ dataset, server, contents, onChanged }: WorkProps) {
-  const t = useTranslations("work"), { busy, problem, run } = useWork();
+  const t = useTranslations("work"), { busy, problem, run } = useWork(), [asks, setAsks] = useState(false);
   const { state, done, total, answers, reason }: Build = contents.build;
   if (state === "empty" || state === "ready") return null;
-  const again = mayEdit(dataset) && state !== "building" && <Button busy={busy} onClick={() => void run(() => server.rebuild(dataset.id), onChanged)}>{t(state === "failed" ? "buildAgain" : state === "behind" ? "buildNow" : "rebuild")}</Button>;
+  const anew = state === "outdated", mayAnew = dataset.level === "editAndDelete";
+  const again = anew ? mayAnew && <Button onClick={() => setAsks(true)}>{t("rebuild")}…</Button> : mayEdit(dataset) && state !== "building" && <Button busy={busy} onClick={() => void run(() => server.rebuild(dataset.id), onChanged)}>{t(state === "failed" ? "buildAgain" : "buildNow")}</Button>;
   return (
     <div className="grid gap-3">
       <Notice tone={state === "failed" ? "danger" : state === "outdated" || state === "behind" ? "warning" : "info"} action={again}>
         <span className="block font-semibold">{t(`build.${state}`, { done, total, missing: total - done })}</span>
         {reason && <span className="block break-words">{reason}</span>}
-        <span className="block">{state === "outdated" ? t("build.outdatedNote") : state === "behind" && answers !== "nothing" ? t("build.behindNote") : t(`answers.${answers}`)}</span>
+        <span className="block">{state === "outdated" ? <>{t("build.outdatedNote")}{!mayAnew && <> {t("build.anewWho", { email: dataset.owner.email })}</>}</> : state === "behind" && answers !== "nothing" ? t("build.behindNote") : t(`answers.${answers}`)}</span>
         {state === "building" && <Bar label={t("progress")} part={total ? done / total : 0} />}
       </Notice>
       <Trouble told={problem} />
+      {asks && <AnewDialog dataset={dataset} server={server} onDone={(value) => { setAsks(false); onChanged(value); }} onClose={() => setAsks(false)} />}
     </div>
+  );
+}
+
+/** Says all that is lost before the graph is built from nothing. */
+function AnewDialog({ dataset, server, onDone, onClose }: { dataset: Dataset; server: DatasetWorkServer; onDone: (contents: Contents) => void; onClose: () => void }) {
+  const t = useTranslations("work"), { busy, problem, run } = useWork();
+  return (
+    <Dialog title={t("anew.question", { name: dataset.name })} closeLabel={t("close")} onClose={onClose} footer={<><Button onClick={onClose}>{t("cancel")}</Button><Button variant="danger" busy={busy} onClick={() => void run(() => server.buildAnew(dataset.id), onDone)}>{t("anew.do")}</Button></>}>
+      <div className="grid gap-4"><Trouble told={problem} /><ul className="grid list-disc gap-1.5 pl-5 text-body"><li>{t("anew.documents", { count: dataset.documentCount })}</li><li>{t("anew.graph")}</li><li>{t("anew.empty")}</li><li>{t("anew.talks")}</li><li>{t("anew.back")}</li></ul></div>
+    </Dialog>
   );
 }
 

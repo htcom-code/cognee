@@ -352,7 +352,9 @@ def test_leaving_the_team_ends_what_was_made_for_it(client, world):
     key = _with_key(client, _key(client, world.person, world.team))
     stays = _with_key(client, _key(client, world.person, world.other))
 
-    client.portal.call(remove_user_from_tenant, world.person.id, world.team, world.owner.id)
+    client.portal.call(
+        remove_user_from_tenant, world.person.id, world.team, world.owner.id, world.owner.id
+    )
     assert tool("GET", "/api/v1/datasets").status_code == 401
     assert key("GET", "/api/v1/datasets").status_code == 401
     assert _dataset_names(stays) == ["in other"]

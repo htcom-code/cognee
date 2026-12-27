@@ -122,3 +122,11 @@ def test_a_secret_is_not_in_a_changed_setting():
     }
     record_setting(Session(), SettingEvent("mail_changed", actor), {"host": "one"}, {"host": "one"})
     assert len(added) == 1
+    # Nor is what is stored of an encrypted one, which has parts.
+    record_setting(
+        Session(),
+        SettingEvent("mail_changed", actor),
+        {"password": None},
+        {"password": {"ciphertext": "encrypted", "nonce": "n"}},
+    )
+    assert added[1].details == {"secret": "changed"}

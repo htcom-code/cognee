@@ -2294,22 +2294,33 @@ async def add_team_member(email: str) -> list:
     tags={"teams"},
     annotations=types.ToolAnnotations(readOnlyHint=False, destructiveHint=True),
 )
-async def remove_team_member(email: str) -> list:
+async def remove_team_member(email: str, successor_email: str | None = None) -> list:
     """Remove a person from the team I work in, only when the user asks for that person.
 
     The person loses access to the datasets shared with the team. Pass the
     full e-mail address, see list_team_members; ask if several people match.
+    If the person has datasets in the team, removing is refused until
+    successor_email names the member who gets every permission on them. Ask
+    the user who that is.
     Only the team's owner and admins may remove members.
     """
 
     async def work() -> str:
         team = await cognee_client.current_team()
-        address = email.strip()
         members = await cognee_client.list_team_members(team["id"])
-        member = next((m for m in members if m["email"].lower() == address.lower()), None)
-        if member is None:
-            raise ValueError(f"{address} is not a member of team '{team['name']}'.")
-        await cognee_client.remove_team_member(team["id"], member["id"])
+
+        def find(email: str) -> dict:
+            address = email.strip()
+            member = next((m for m in members if m["email"].lower() == address.lower()), None)
+            if member is None:
+                raise ValueError(f"{address} is not a member of team '{team['name']}'.")
+            return member
+
+        member = find(email)
+        successor = find(successor_email) if successor_email else None
+        await cognee_client.remove_team_member(
+            team["id"], member["id"], successor["id"] if successor else None
+        )
         return f"{member['email']} was removed from team '{team['name']}'."
 
     return await _team_reply("Remove team member failed", work())

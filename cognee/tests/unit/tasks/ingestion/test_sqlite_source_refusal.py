@@ -31,6 +31,7 @@ def storage(monkeypatch, tmp_path: Path) -> SimpleNamespace:
         db_dir=tmp_path / "custom_db_path",
         cache_db=tmp_path / "elsewhere" / "cache.db",
         outside=tmp_path / "outside",
+        backups=tmp_path / "backups",
     )
     for directory in (roots.system, roots.db_dir, roots.cache_db.parent, roots.outside):
         directory.mkdir(parents=True)
@@ -41,6 +42,7 @@ def storage(monkeypatch, tmp_path: Path) -> SimpleNamespace:
         cache_root_directory=str(tmp_path / "cache"),
         logs_root_directory=str(tmp_path / "logs"),
         repos_root_directory=str(tmp_path / "repos"),
+        backup_root_directory=str(tmp_path / "backups"),
     )
     monkeypatch.setattr(local_path_safety, "get_base_config", lambda: base)
     monkeypatch.setattr(
@@ -85,8 +87,9 @@ def test_ordinary_sqlite_file_is_allowed_and_made_absolute(storage, monkeypatch)
         lambda s: s.system / "databases" / "cognee_db",
         lambda s: s.db_dir / "cognee_db",  # DB_PATH outside the system root
         lambda s: s.cache_db,  # CACHE_DB_URL pointing elsewhere
+        lambda s: s.backups / "sample.db",  # BACKUP_ROOT_DIRECTORY outside the system root
     ],
-    ids=["system-root", "custom-db-path", "cache-db-url"],
+    ids=["system-root", "custom-db-path", "cache-db-url", "backups"],
 )
 def test_cognee_storage_is_refused(storage, location):
     target = location(storage)

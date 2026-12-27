@@ -74,15 +74,29 @@ def pipeline_run_ownership(owner: RunOwnership | None = None):
         release_run_ownership(owner)
 
 
-@contextmanager
-def claim_run_ownership(run):
-    """Nonblocking recovery claim; no marker or a live writer means no claim."""
+def _marker_of(run) -> Path | None:
+    """The directory of the run's marker, None when it has none on this filesystem."""
     token = (run.run_info or {}).get("recovery_lock")
     try:
         path = _lock_path(token) if isinstance(token, str) else None
     except ValueError:
-        path = None
-    if path is None or not path.is_dir():
+        return None
+    return path if path is not None and path.is_dir() else None
+
+
+def has_live_writer(run) -> bool:
+    """Whether a process holds the run now: this one, or another that shares the directory."""
+    if _marker_of(run) is None:
+        return False
+    with claim_run_ownership(run) as owner:
+        return owner is None
+
+
+@contextmanager
+def claim_run_ownership(run):
+    """Nonblocking recovery claim; no marker or a live writer means no claim."""
+    path = _marker_of(run)
+    if path is None:
         yield None
         return
     lock = FileLock(path / "owner.lock", thread_local=False)
@@ -91,7 +105,7 @@ def claim_run_ownership(run):
     except Timeout:
         yield None
         return
-    owner = RunOwnership(token)
+    owner = RunOwnership(path.name)
     try:
         yield owner
     finally:

@@ -6,6 +6,8 @@ class QueryState:
 
     def __init__(self, triplets: list[Edge] | None = None, context_text: str = ""):
         self.triplets = triplets or []
+        # The leading ones that context_text is made of: all, unless the model takes less.
+        self.context_triplets = self.triplets
         self.context_text = context_text
         self.completion = None
         self.done = False

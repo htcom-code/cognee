@@ -125,6 +125,22 @@ it("offers the stored methods, and saves only the one that changed", async () =>
   expect(JSON.parse(String(bodyOf(STORE))).config).toMatchObject({ promptAssignments: { d1: "ships" }, outdatedDatasets: ["d1"] });
 });
 
+it("builds anew: forgets what there is, but only once it knows how to build", async () => {
+  const [FORGET, BUILD] = ["POST /v1/forget", "POST /v1/cognify"];
+  answer({ [CONFIG]: stored({ outdatedDatasets: ["d1"] }), [FORGET]: {}, [BUILD]: {}, [CONTENTS]: ready, [STORE]: {} });
+  expect(await datasetWorkServer.buildAnew("d1")).toMatchObject({ ok: true, value: { build: { state: "building" } } });
+  expect(JSON.parse(String(bodyOf(FORGET)))).toEqual({ datasetId: "d1", memoryOnly: true });
+  expect(calls().indexOf(FORGET)).toBeLessThan(calls().indexOf(BUILD));
+  expect(JSON.parse(String(bodyOf(STORE))).config.outdatedDatasets).toEqual([]);
+
+  answer({ [CONFIG]: 500 });
+  expect(await datasetWorkServer.buildAnew("d1")).toMatchObject({ ok: false });
+  expect(calls()).not.toContain(FORGET);
+  answer({ [CONFIG]: stored({}), [FORGET]: 403 });
+  expect(await datasetWorkServer.buildAnew("d1")).toEqual({ ok: false, problem: "notAllowed" });
+  expect(calls()).not.toContain(BUILD);
+});
+
 it("does not call a dataset without documents outdated", async () => {
   answer({ [CONFIG]: stored({ customPrompts: { ships: "x" }, outdatedDatasets: ["d1"] }), [CONTENTS]: empty, [STORE]: {} });
   await datasetWorkServer.setMethods("d1", { model: null, prompt: "ships", ontology: null });

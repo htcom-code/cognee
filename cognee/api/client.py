@@ -39,10 +39,12 @@ from cognee.api.v1.activity.routers import get_activity_router
 from cognee.api.v1.add.routers import get_add_router
 from cognee.api.v1.agents.routers import get_agents_router
 from cognee.api.v1.api_keys.routers import get_api_key_management_router
+from cognee.api.v1.backups import get_backups_router
 from cognee.api.v1.cloud.routers import get_checks_router
 from cognee.api.v1.cognify.routers import get_cognify_router
 from cognee.api.v1.conflicts.routers import get_conflicts_router
 from cognee.api.v1.connections.routers import get_connections_router
+from cognee.api.v1.contact.routers import get_contact_router
 from cognee.api.v1.datasets.routers import get_dataset_contents_router, get_datasets_router
 from cognee.api.v1.delete.routers import get_delete_router
 from cognee.api.v1.enola.routers import get_enola_router
@@ -162,6 +164,7 @@ async def lifespan(app: FastAPI):
         await get_default_user()
         await set_default_user_password_if_unset()
     report_default_user_login_posture()
+    from cognee.modules.backup.run import close_interrupted_backups
     from cognee.modules.call_log.keeping import keeping_service
     from cognee.modules.cognify.recovery import pipeline_recovery_service
     from cognee.modules.notifications.worker import notification_service
@@ -199,6 +202,7 @@ async def lifespan(app: FastAPI):
 
         await ensure_login_team(provider_login_config)
     await report_datasets_without_team()
+    await close_interrupted_backups()
     # Fail the boot, not every later request: a bad IMPROVE_* value (an
     # IMPROVE_STAGES_DISABLED typo, an out-of-range alpha) raises here with the
     # full message instead of surfacing as a generic 409 per improve call.
@@ -526,7 +530,10 @@ app.include_router(
 )
 app.include_router(get_records_router(), prefix="/api/v1/records", tags=["records"])
 
+app.include_router(get_backups_router(), prefix="/api/v1/backups", tags=["backups"])
+
 app.include_router(get_mail_router(), prefix="/api/v1/mail", tags=["notifications"])
+app.include_router(get_contact_router(), prefix="/api/v1/contact", tags=["contact"])
 
 app.include_router(get_add_router(), prefix="/api/v1/add", tags=["add"])
 

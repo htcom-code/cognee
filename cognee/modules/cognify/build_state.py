@@ -5,7 +5,13 @@ from uuid import UUID
 
 from cognee.modules.data.methods.read_documents import count_documents_in_graph
 
-from .memory_status import SEARCH_LEVEL_CHUNKS, SEARCH_LEVEL_NONE, get_memory_status
+from .memory_status import (
+    SEARCH_LEVEL_CHUNKS,
+    SEARCH_LEVEL_GRAPH,
+    SEARCH_LEVEL_NONE,
+    datasets_with_indexed_items,
+    get_memory_status,
+)
 
 
 @dataclass(frozen=True)
@@ -33,9 +39,13 @@ async def get_build_state(dataset_id: UUID) -> BuildState:
         state = "behind"
     else:
         state = "ready"
-    answers = {SEARCH_LEVEL_NONE: "nothing", SEARCH_LEVEL_CHUNKS: "text"}.get(
-        memory.search_level, "all"
-    )
+    level = memory.search_level
+    if level == SEARCH_LEVEL_GRAPH and done == 0:
+        # The graph was built once and has been emptied since, to be built anew. The runs of
+        # that time still stand; the documents say what there is now.
+        indexed = await datasets_with_indexed_items([dataset_id])
+        level = SEARCH_LEVEL_CHUNKS if indexed else SEARCH_LEVEL_NONE
+    answers = {SEARCH_LEVEL_NONE: "nothing", SEARCH_LEVEL_CHUNKS: "text"}.get(level, "all")
     return BuildState(
         state=state,
         done=done,

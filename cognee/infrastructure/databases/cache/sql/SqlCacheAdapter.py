@@ -433,6 +433,7 @@ class SqlCacheAdapter(CacheDBInterface):
         used_graph_element_ids: dict | None = None,
         memify_metadata: dict | None = None,
         used_session_context_ids: list | None = None,
+        found: dict | None = None,
     ) -> dict:
         """Merge partial QA updates into an existing payload; None preserves values."""
         merged = {**entry}
@@ -450,6 +451,8 @@ class SqlCacheAdapter(CacheDBInterface):
             merged["used_graph_element_ids"] = used_graph_element_ids
         if used_session_context_ids is not None:
             merged["used_session_context_ids"] = used_session_context_ids
+        if found is not None:
+            merged["found"] = found
         if memify_metadata is not None:
             existing_metadata = merged.get("memify_metadata")
             if isinstance(existing_metadata, dict):
@@ -823,6 +826,7 @@ class SqlCacheAdapter(CacheDBInterface):
         used_graph_element_ids: dict | None = None,
         memify_metadata: dict | None = None,
         used_session_context_ids: list | None = None,
+        found: dict | None = None,
     ) -> bool:
         """
         Update a QA entry by qa_id. Same QA fields as create_qa_entry.
@@ -845,6 +849,7 @@ class SqlCacheAdapter(CacheDBInterface):
                     used_graph_element_ids=used_graph_element_ids,
                     memify_metadata=memify_metadata,
                     used_session_context_ids=used_session_context_ids,
+                    found=found,
                 ),
             )
         except SessionQAEntryValidationError:

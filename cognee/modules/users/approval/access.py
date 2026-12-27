@@ -91,7 +91,7 @@ _WITHOUT_TEAM = {
 # A server administrator also decides about accounts and connections, sets up the server,
 # reads its records, and creates the first team.
 _ADMINISTRATOR_WITHOUT_TEAM = re.compile(
-    "/api/v1/(((system-)?accounts|connections|notifications|mail|login-settings|records)(/.*)?|permissions/tenants/?)"
+    "/api/v1/(((system-)?accounts|connections|notifications|mail|login-settings|records|backups)(/.*)?|permissions/tenants/?)"
 )
 
 

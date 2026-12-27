@@ -37,7 +37,7 @@ export interface TeamDatasetRow {
   mayShare: boolean;
 }
 
-export type TeamProblem = "notAllowed" | "gone" | "offline" | "unknown";
+export type TeamProblem = "notAllowed" | "gone" | "ownsDatasets" | "offline" | "unknown";
 export type TeamAnswer<Value> = { ok: true; value: Value } | { ok: false; problem: TeamProblem };
 
 export interface TeamServer {
@@ -47,5 +47,8 @@ export interface TeamServer {
   setLevel(teamId: string, memberId: string, level: MemberLevel): Promise<TeamAnswer<null>>;
   /** Refuses the owner and admins to everybody but the owner. */
   setToolLimit?(teamId: string, memberId: string, limit: ToolLimit | null): Promise<TeamAnswer<null>>;
-  remove(teamId: string, memberId: string): Promise<TeamAnswer<null>>;
+  /** The datasets the member owns in this team. Somebody else has to take care of them before the member can go. */
+  owned(teamId: string, memberId: string): Promise<TeamAnswer<{ id: string; name: string }[]>>;
+  /** `successorId`: a person of the team who may then do everything with all of them. The name of the owner stays as it is. Null when there are none. Answers "ownsDatasets" when there are some all the same. */
+  remove(teamId: string, memberId: string, successorId: string | null): Promise<TeamAnswer<null>>;
 }

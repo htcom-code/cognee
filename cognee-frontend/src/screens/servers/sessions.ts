@@ -4,7 +4,7 @@ import { ask, problemOf, type Asked } from "./ask";
 const failed = ({ status }: Extract<Asked<never>, { ok: false }>): { ok: false; problem: ConversationProblem } =>
   ({ ok: false, problem: problemOf(status, { 403: "notAllowed", 404: "gone", 409: "off" }) });
 
-const routeOf = (id: string) => `/v1/conversations/${encodeURIComponent(id)}`;
+export const routeOf = (id: string) => `/v1/conversations/${encodeURIComponent(id)}`;
 
 export const conversationServer: ConversationServer = {
   async list({ period, tool, find, after }) {

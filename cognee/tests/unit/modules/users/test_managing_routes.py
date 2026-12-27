@@ -54,6 +54,7 @@ MANAGING = {
         "user_id": t.outsider,
         "params": {"tenant_id": str(t.id)},
     },
+    f"GET {P}/tenants/{{tenant_id}}/users/{{user_id}}/datasets": lambda t, who: {},
     f"DELETE {P}/tenants/{{tenant_id}}/users/{{user_id}}": lambda t, who: {},
     f"PATCH {P}/tenants/{{tenant_id}}/users/{{user_id}}/access": lambda t, who: {
         "json": {"access": "read"}
@@ -156,6 +157,8 @@ POST /api/v1/auth/sign-up/confirm
 GET /api/v1/mail
 PUT /api/v1/mail
 POST /api/v1/mail/test
+GET /api/v1/contact
+PUT /api/v1/contact
 GET /api/v1/notifications
 PUT /api/v1/notifications/events/{event}
 POST /api/v1/notifications/failures/{failure_id}/retry
@@ -164,6 +167,9 @@ POST /api/v1/notifications/test
 POST /api/v1/notifications/tools
 PUT /api/v1/notifications/ways
 DELETE /api/v1/notifications/ways/{way_id}
+GET /api/v1/backups
+POST /api/v1/backups
+PUT /api/v1/backups/settings
 GET /api/v1/records/audit
 GET /api/v1/records/log
 GET /api/v1/records/keeping
@@ -340,6 +346,7 @@ GET /api/v1/search
 POST /api/v1/search
 DELETE /api/v1/search/history
 GET /api/v1/conversations
+POST /api/v1/conversations/ask
 DELETE /api/v1/conversations/{conversation_id}
 GET /api/v1/conversations/{conversation_id}
 GET /api/v1/sessions

@@ -129,6 +129,8 @@ def _build_item(
     metadata = _provenance_metadata(raw)
     if payload.evidence:
         metadata["evidence"] = [reference.model_dump(mode="json") for reference in payload.evidence]
+    if payload.context_used:
+        metadata["context_used"] = payload.context_used._asdict()
 
     return SearchResultItem(
         kind=kind,

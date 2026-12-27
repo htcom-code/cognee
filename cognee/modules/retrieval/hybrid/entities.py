@@ -628,7 +628,7 @@ def _connection_in_scope(
 def format_entities(entities: list[dict]) -> str:
     blocks = []
     for entity in entities or []:
-        block = _format_entity(entity)
+        block = format_entity(entity)
         if block:
             blocks.append(block)
     if not blocks:
@@ -652,7 +652,7 @@ def _entity_from_result(result: Any) -> dict:
     }
 
 
-def _format_entity(entity: dict) -> str:
+def format_entity(entity: dict) -> str:
     name = display_value(entity.get("name"))
     if not name:
         return ""

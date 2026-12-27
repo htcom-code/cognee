@@ -86,3 +86,15 @@ it("creates a team and stays in the one the person works in", async () => {
   answer({ ...LIST, "POST /v1/permissions/tenants?tenant_name=New+one&select=false": { tenant_id: "t9" } });
   expect(await teamsServer.create("New one")).toEqual({ ok: true, value: { teamId: "t9", all } });
 });
+
+it("removes a member, and asks who takes care of their datasets", async () => {
+  const member = `${TEAM}/users/u2`, datasets = [{ id: "d1", name: "harbor" }];
+  answer({ [`GET ${member}/datasets`]: datasets, [`DELETE ${member}`]: {}, [`DELETE ${member}?successor_id=u1`]: {} });
+  expect(await teamServer.owned("t1", "u2")).toEqual({ ok: true, value: datasets });
+  expect(await teamServer.remove("t1", "u2", null)).toEqual({ ok: true, value: null });
+  expect(await teamServer.remove("t1", "u2", "u1")).toEqual({ ok: true, value: null });
+
+  // One was made since the screen asked.
+  fetchMock.mockImplementation(async () => { throw new HttpError(409, "", "", { code: "successor_needed" }); });
+  expect(await teamServer.remove("t1", "u2", null)).toEqual({ ok: false, problem: "ownsDatasets" });
+});

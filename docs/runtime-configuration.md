@@ -205,7 +205,8 @@ LLM_MODEL_CHOICES='[{"id": "local", "label": "Local", "provider": "ollama", "mod
 one; `endpoint`, `api_version` and `args` are optional. `args` are sent with every call to that
 model, as `LLM_ARGS` are to the server's, e.g. `{"num_ctx": 16384, "think": false}` for a local
 reasoning model on Ollama; `LLM_ARGS` itself is not sent to an entry. With `num_ctx` the documents
-that model analyses are also cut to fit it, in place of `OLLAMA_NUM_CTX`. They mean what the `LLM_*` settings of the same
+that model analyses are also cut to fit it, in place of `OLLAMA_NUM_CTX`, and a search gives it
+only as much of what was found [as fits](retrieval-internals.md#fitting-the-context). They mean what the `LLM_*` settings of the same
 name mean: for provider `ollama` that is the address without `/v1`, unless
 `STRUCTURED_OUTPUT_FRAMEWORK=instructor`. The server does not start with an entry it cannot use.
 Empty means not set. The server's own models are always offered and need no entry. A team stores the `id` of an
@@ -358,6 +359,27 @@ Both examples use the `postgres` extra and share one Postgres database between `
 
 With `SYSTEM_ROOT_DIRECTORY` on an S3 bucket or an Azure container, use Postgres for relational data and LanceDB or pgvector for vectors. LanceDB keeps its tables in object storage. Server-backed graph providers, including Neo4j and `ladybug-remote` (also named `kuzu-remote`), connect to their configured server URL. SQLite and embedded `ladybug` and `kuzu` require local database paths, as does the graph backend for `turso`. To keep using the embedded defaults, set `SYSTEM_ROOT_DIRECTORY` to a local directory and keep `DATA_ROOT_DIRECTORY` on the bucket. Existing setups that kept SQLite or Ladybug files in the bucket can download those files into the new local system root, or move to Postgres and Neo4j.
 
+### Backups of the server
+
+A server administrator starts a backup in the web UI (`/api/v1/backups`). It is kept below `BACKUP_ROOT_DIRECTORY` (default: `backups` below `SYSTEM_ROOT_DIRECTORY`) in two parts:
+
+- `databases/<id>.zip`: the relational database with all its schemas, the SQLite session cache, LanceDB directories and the anchors of the provenance ledger. It holds password hashes and encrypted tokens, only the user of the server can read it, and it is never pushed.
+- `repository`: a git repository with one commit for each backup. It has the documents as files, the text read from them, uploaded ontologies, and the graph of each dataset as sorted JSON Lines. The files are not encrypted there, also with `FILE_ENCRYPTION_ENABLED`.
+
+No backup starts while a dataset is built or changed, and what would change one waits until the backup has ended. That holds for the API server; do not let another process write to the same databases meanwhile. Nothing deletes old backups.
+
+An administrator can set the https address of a git remote and an access token, which is encrypted with `INTEGRATION_CREDENTIALS_KEYS`. Each backup is then pushed to its branch `main`, never by force. The database file is not: copy it elsewhere yourself.
+
+A backup needs `DB_PROVIDER` `sqlite` or `postgres`, access control on, both root directories on a local disk, and vectors in LanceDB directories or in the relational database (`VECTOR_DATASET_DATABASE_HANDLER=pgvector_shared`). Not in it: a session cache in Redis or in another database, sign-ins of the MCP server, logs, and the environment. Keep `INTEGRATION_CREDENTIALS_KEYS`, `FILE_ENCRYPTION_*` and the other secrets of `.env` yourself.
+
+To restore, take an empty installation with the same root directories and environment, and the same version of cognee or a newer one. Before its server starts for the first time, run:
+
+```bash
+python -m cognee.modules.backup.restore <id>.zip <repository>
+```
+
+`<repository>` is the directory of that name, or a clone of the remote. In Docker, run it in place of the entrypoint of the image, which would create the database first. An installation that is not empty is refused. Times at which a graph database wrote a node, and the pipeline run that wrote it, are not restored.
+
 ## Security Considerations
 
 Several security environment variables in `.env`:
@@ -397,6 +419,7 @@ Several security environment variables in `.env`:
 - Connections - What works as a person: AI tools let in through the browser, and API keys made on the Connections page. Each works in one team, reads or writes, ends on a date (or, for a key, never) or when it is ended, and has its own calls in the call log. None of them can make a key, an agent or another password, or decide about connections. A server administrator sees and ends those of everybody, and can switch each way (browser, key) off or have every new one approved first; this is kept in the database, not in the environment. Keys from before, and those made with `POST /api/v1/auth/api-keys`, have no limits and work in the team their holder works in. The code is in `cognee/modules/users/connections/`
 - Notifications - The server tells people by mail what happened: a new account or a request to those who decide about it, the answer to the person who asked, and a new team, dataset or connection to its person. A server administrator sets the mail server under Settings, and can also register MCP servers there (a chat service, an issue tracker) that get the same messages through one of their tools; the owner and admins of a team do so for the business of that team. All of it is kept in the database, not in the environment, and it needs `ACCOUNT_APPROVAL`. The code is in `cognee/modules/notifications/`
   - `INTEGRATION_CREDENTIALS_KEYS` (or `INTEGRATION_CREDENTIALS_KEY`, one base64 key of 32 bytes) encrypts the password of the mail server and the credentials of the MCP servers. Without it nothing with a password or credential can be saved.
+- Contact - A server administrator can set one e-mail address or `https` link that people ask for help. It is read at `GET /api/v1/contact` by everybody who is signed in and shown in the help menu of the web UI, which shows nothing of the kind while it is empty. The code is in `cognee/modules/users/contact.py`
   - A request can be decided by an answer in its ticket, when the tool that reads the answers is registered too. The whole answer has to be `approve` or `refuse` (`승인`, `거절`), with a reason after a colon; `approve: <name>` for a dataset, which then is given for reading. It counts when its address belongs to an active account that may decide this request in the web UI, so register only a system that does not let people write under the address of another.
   - The server connects to the address of an MCP server that a team registers only when it is a public one. A server administrator can also register one inside the network.
   - A message that does not go out is tried again after 1, 5 and 30 minutes, 2 and 12 hours, and is then listed under Notifications, where it can be sent again. What it is about is done all the same.

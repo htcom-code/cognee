@@ -76,6 +76,7 @@ def _storage_root_directories() -> list[str]:
         base_config.cache_root_directory,
         base_config.logs_root_directory,
         base_config.repos_root_directory,
+        *([base_config.backup_root_directory] if base_config.backup_root_directory else []),
     ]
 
 
