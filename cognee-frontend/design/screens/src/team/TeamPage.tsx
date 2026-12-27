@@ -1,6 +1,6 @@
 import { Avatar, Badge, Button, cn, Loading, Notice, Select } from "@cognee-ui/core";
 import { UserPlus } from "lucide-react";
-import { useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { RemoveMember } from "./RemoveMember";
 import { TeamAgents } from "./TeamAgents";
@@ -34,11 +34,15 @@ interface TeamPageProps {
 
 export function TeamPage({ server, teamId, tab, renderAdd, renderShare, renderRequests, renderNotifications, renderRecord, renderSettings, MemberTools }: TeamPageProps) {
   const t = useTranslations("team");
-  const { Link } = useApp();
+  const { Link, go } = useApp();
   const { answer, retry, refresh, look } = useAnswer(() => server.members(teamId), teamId);
   useFresh(look);
   const [adding, setAdding] = useState(false);
   const manages = !!answer?.ok && answer.value.mayManage, waiting = answer?.ok ? answer.value.waitingRequests ?? 0 : 0;
+  const tabs = TEAM_TABS.filter((one) => one === "members" || one === "datasets" || (manages && (one === "requests" || !!{ record: renderRecord, notifications: renderNotifications, settings: renderSettings }[one])));
+  // An address, or the tab of a team worked in before, may name one that is not there for this person.
+  const missing = !!answer?.ok && !tabs.includes(tab);
+  useEffect(() => { if (missing) go("/team/members", "replace"); }, [missing]);
   return (
     <div className="mx-auto max-w-4xl">
       <div className="mb-4 flex min-h-11 flex-wrap items-center gap-3">
@@ -46,7 +50,7 @@ export function TeamPage({ server, teamId, tab, renderAdd, renderShare, renderRe
         {answer?.ok && answer.value.mayManage && <Button variant="primary" onClick={() => setAdding(true)}><UserPlus aria-hidden className="size-4" />{t("add")}</Button>}
       </div>
       <nav aria-label={t("title")} className="mb-5 flex flex-wrap gap-1 border-b border-line">
-        {TEAM_TABS.filter((one) => one === "members" || one === "datasets" || (manages && (one === "requests" || !!{ record: renderRecord, notifications: renderNotifications, settings: renderSettings }[one]))).map((one) => (
+        {tabs.map((one) => (
           <Link key={one} href={`/team/${one}`} aria-current={one === tab ? "page" : undefined}
             className={cn("-mb-px flex min-h-11 items-center whitespace-nowrap border-b-2 px-3 text-control", one === tab ? "border-primary font-semibold" : "border-transparent text-muted")}>{t(`tabs.${one}`)}{one === "requests" && waiting > 0 && <span className="ml-2"><Badge tone="selected"><span aria-hidden>{waiting}</span><span className="sr-only">{t("waitingRequests", { count: waiting })}</span></Badge></span>}</Link>
         ))}

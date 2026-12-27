@@ -1,5 +1,5 @@
 {
-  "commit": "c9eec59047aee48a5e19f18c32851e6229871448",
+  "commit": "c9d7cb4ca26f1063f8e8e5fac435bb750cf0e7e9",
   "files": {
     "screens/package.json": "f057c04ba143e4da374bb6240f19d8494775ff99a8f6983e372b4a475f4b2d05",
     "screens/src/accounts/AccountsPage.tsx": "749904231a895abe7d9c518c57eb20c37a33f94d25ddba84812d3ca256f2ccdc",
@@ -75,7 +75,7 @@
     "screens/src/share/useSharing.ts": "fa11fd52ba39e2bf802a26fa57ae540fe99044fd859545619116525ae782b10d",
     "screens/src/shell/AccountMenu.tsx": "b04d39c1e37fea8e23290b0a26d63f6c0eb32d0439df667bbd575fc08d37882f",
     "screens/src/shell/AccountsFrame.tsx": "b7e2c874b3704d3f3edec40a43ee84a32d324dd0252b74c97783ff398e03a032",
-    "screens/src/shell/AppShell.tsx": "aa97a863ae08de772432122f0cbf39181aad9aad6d33adf9e6c352a8a2da7f44",
+    "screens/src/shell/AppShell.tsx": "da1d98f2ac5cc991ac95bca08258155a69263f4c527b19ce651c50389efc7065",
     "screens/src/shell/HelpMenu.tsx": "ef3bfd9e5df240c35a4a7336804a5f28f052a6c7586759559ee8f4d58483e82e",
     "screens/src/shell/Markdown.tsx": "51e5f008b468f6c54a526fda3bd163357d36b8d3f5aed65bb29b1a20a355964c",
     "screens/src/shell/Outside.tsx": "e3c774702b817d39c908cd1f52a073ae3872a11934237019f7c7e9a38100d663",
@@ -117,7 +117,7 @@
     "screens/src/team-settings/types.ts": "5f977bb996f582c2f0699caba9d27471f25d617b360a71bb94ac6c3f9621870d",
     "screens/src/team/RemoveMember.tsx": "923362d140d6e092e119e67878c661fd6834630827af74656548fa11b25506cd",
     "screens/src/team/TeamAgents.tsx": "a26851e5ed0e3109c87cc468b225c66b49fef86f48b4054582540b584398de73",
-    "screens/src/team/TeamPage.tsx": "b8e176a1f52da7fa9deebb072156f30d796b05826dddf322f688fe17a7ecf865",
+    "screens/src/team/TeamPage.tsx": "e385919552934348e0cfee8ae8c4dcb2e2d14be7809ced14c6552e1aa203169b",
     "screens/src/team/types.ts": "a92a27be4bc6894cdef1615f5f849730965f3f5e8066ffc73e74eb278337b9aa",
     "screens/src/teams/TeamsPage.tsx": "3df9e940a7ad4c3a91e33ec6a36b9bac824d56e58768cbcfd5136b48e425804c",
     "screens/src/teams/types.ts": "b0e46a2519d462fbae9c31a19e64d561253b32488f34bd107b21f82433013276",
@@ -126,7 +126,7 @@
     "ui-core/src/components/button.tsx": "ec7a2cc595a37baa78e397e068e38a6ef0455cbf109aeaf9b3db0a8005ce199d",
     "ui-core/src/components/dialog.tsx": "30137bf91a1b49efabd9c72f05e109ab56119cba0f361e10bf39e601326698e1",
     "ui-core/src/components/display.tsx": "51af30405af47160e0fb01f45146cb66bf2fa8f5d6a264c27c481a54aaeb616d",
-    "ui-core/src/components/fields.tsx": "ebbc21cd81bba3b26778d6b037c05426bf094a6a2a92fb915aa5a8489bb90a6e",
+    "ui-core/src/components/fields.tsx": "33f7840c0c53abff8971126785edd780fefe0da51b40df97e4f06cb3c1b00fc3",
     "ui-core/src/components/popover.tsx": "f0365ae7a973a23f76bacc6884169008223082ab5dd919ad8a9181b34374b96d",
     "ui-core/src/components/provider-logo.tsx": "52165530975a9fdd01faaa29f885234ced58974e6cd7ba3fcdf94a1c2dbcce24",
     "ui-core/src/fonts.css": "9c2a0f936ce2e0748d3c1e6566f008c86577bb1ce6c97755214ebbba6b4739c5",

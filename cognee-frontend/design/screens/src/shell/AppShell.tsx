@@ -44,7 +44,7 @@ export function AppShell({ children, HelpButton = HelpMenu, moreTeams = false }:
         <header className="sticky top-0 z-30 flex h-16 items-center gap-1 border-b border-line bg-background px-3 sm:px-6">
           <Button variant="ghost" size="icon" aria-label={t("openMenu")} className="lg:hidden" onClick={() => setMenuOpen(true)}><Menu aria-hidden className="size-5" /></Button>
           {app.teamId && (
-            <Select quiet aria-label={t("chooseTeam")} value={app.teamId} onChange={(id) => (id === MORE ? app.go("/settings/teams") : app.selectTeam(id))} className="min-w-0 shrink font-semibold lg:-ml-3"
+            <Select quiet align="start" aria-label={t("chooseTeam")} value={app.teamId} onChange={(id) => (id === MORE ? app.go("/settings/teams") : app.selectTeam(id))} className="min-w-0 shrink font-semibold lg:-ml-3"
               options={[...app.teams.map(({ id, name }) => ({ value: id, label: name, note: owners.has(id) ? t("ownerOf", { owner: owners.get(id)! }) : undefined })), ...(moreTeams ? [{ value: MORE, label: t("moreTeams"), note: t("moreTeamsNote") }] : [])]} />
           )}
           {!app.teamId && moreTeams && <app.Link href="/settings/teams" className="flex min-h-11 items-center px-3 text-control font-semibold underline underline-offset-4 lg:-ml-3">{t("firstTeam")}</app.Link>}

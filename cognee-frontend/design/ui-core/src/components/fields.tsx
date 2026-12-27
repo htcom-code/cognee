@@ -45,10 +45,12 @@ interface SelectProps<Value extends string> {
   /** What a value outside of the options is called. */
   otherwise?: string;
   quiet?: boolean;
+  /** Which edge of the button the list keeps to. "start" is for one that stands at the left. */
+  align?: "start" | "end";
   className?: string;
 }
 
-export function Select<Value extends string>({ value, options, onChange, disabled, otherwise, quiet, className, ...rest }: SelectProps<Value>) {
+export function Select<Value extends string>({ value, options, onChange, disabled, otherwise, quiet, align = "end", className, ...rest }: SelectProps<Value>) {
   return (
     <RadixSelect.Root value={value} onValueChange={(next) => onChange(next as Value)} disabled={disabled}>
       <RadixSelect.Trigger
@@ -60,7 +62,7 @@ export function Select<Value extends string>({ value, options, onChange, disable
         <ChevronDown aria-hidden className="size-4 shrink-0" />
       </RadixSelect.Trigger>
       <RadixSelect.Portal>
-        <RadixSelect.Content position="popper" sideOffset={4} align="end" className="z-50 max-h-(--radix-select-content-available-height) max-w-80 overflow-auto rounded-card border border-line bg-surface p-1 text-foreground shadow-dialog">
+        <RadixSelect.Content position="popper" sideOffset={4} align={align} className="z-50 max-h-(--radix-select-content-available-height) max-w-80 overflow-auto rounded-card border border-line bg-surface p-1 text-foreground shadow-dialog">
           <RadixSelect.Viewport>
             {options.map((option) => (
               <RadixSelect.Item key={option.value} value={option.value}
