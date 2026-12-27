@@ -69,6 +69,8 @@ SAMPLE_ARGUMENTS = {
     "problem": "no_answer",
     # PasswordAccountError: why it did not work.
     "refusal": "wrong",
+    # UnreadableUploadsError: the names of the refused uploads.
+    "files": ["sample.exe"],
     # UnknownRecallScopeError names the scopes it rejected.
     "unknown": ["sample_scope"],
     # SyncPausedError names the row that holds the connection paused.

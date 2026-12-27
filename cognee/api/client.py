@@ -472,6 +472,9 @@ async def exception_handler(request: Request, exc: CogneeApiError) -> JSONRespon
         value = getattr(exc, attribute, None)
         if isinstance(value, str) and value:
             content[key] = value
+    # The uploads a refusal is about, by name.
+    if files := getattr(exc, "error_files", None):
+        content["files"] = files
     # A hint the caller can act on: the exception's own remediation first, else the
     # shared first-run table. Only present when a fix is known, so existing clients
     # that read only `detail` are unaffected.

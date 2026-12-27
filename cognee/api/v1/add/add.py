@@ -42,6 +42,7 @@ from cognee.tasks.ingestion.dlt_config import resolve_dlt_options, with_csv_load
 from cognee.tasks.ingestion.refuse_changed_existing_documents import (
     refuse_changed_existing_documents,
 )
+from cognee.tasks.ingestion.refuse_unreadable_uploads import refuse_unreadable_uploads
 from cognee.tasks.ingestion.resolve_dlt_sources import resolve_dlt_sources
 from cognee.tasks.ingestion.screen_server_paths import screen_server_paths
 from cognee.tasks.ingestion.utils import materialize_stream_for_background
@@ -548,6 +549,9 @@ async def add(
         dataset_id=authorized_dataset.id,
         **dlt_options,
     )
+
+    # A file that no loader reads refuses the whole request as well.
+    refuse_unreadable_uploads(data, preferred_loaders)
 
     # A file the dataset already holds with other content is an update in
     # disguise: refuse the whole request now, before the pipeline writes the

@@ -211,6 +211,9 @@ def get_add_router() -> APIRouter:
           different content. This endpoint never updates a document; send the new
           version to `PATCH /api/v1/update?data_id=...&dataset_id=...` so the document
           keeps its id. Re-adding identical content is a no-op, not an error.
+          "files" names the refused ones.
+        - **415 Unsupported Media Type**: No loader reads an uploaded file. "files" names
+          the refused ones, and nothing of the request was added.
         - **403 Forbidden**: User doesn't have permission to add to dataset
           or a server-side path in raw_data while ACCEPT_LOCAL_FILE_PATH is unset or false
           (IngestionError naming the setting)
@@ -314,7 +317,8 @@ def get_add_router() -> APIRouter:
                 content=ErrorResponse(
                     error="Document already exists; use the update endpoint",
                     detail=error.api_message,
-                ).model_dump(),
+                ).model_dump()
+                | {"files": [conflict["name"] for conflict in error.conflicts]},
             )
         except CogneeApiError:
             raise

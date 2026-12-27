@@ -227,6 +227,25 @@ def test_things(owner, dataset, built):
     assert ([thing["id"] for thing in opened["things"]], opened["thingCount"]) == (["bergen"], 1)
 
 
+def test_a_file_nobody_reads_refuses_all_of_them(owner, dataset):
+    parts = [
+        ("data", (name, content, "application/octet-stream"))
+        for name, content in (("a note.md", "# Ships"), ("run.exe", b"MZ\x00\x01"))
+    ]
+    answer = owner("POST", "/api/v1/add", data={"datasetId": dataset}, files=parts)
+
+    assert answer.status_code == 415, answer.text
+    assert answer.json()["files"] == ["run.exe"]
+    assert "/data/" not in answer.text
+    assert owner("GET", f"{DATASETS}/{dataset}/data").json() == []
+
+    parts = [("data", ("a note.txt", "Ships", "text/plain"))]
+    assert owner("POST", "/api/v1/add", data={"datasetId": dataset}, files=parts).status_code == 200
+    parts = [("data", ("a note.txt", "Other ships", "text/plain"))]
+    answer = owner("POST", "/api/v1/add", data={"datasetId": dataset}, files=parts)
+    assert (answer.status_code, answer.json()["files"]) == (409, ["a note.txt"])
+
+
 def test_reading_on_in_connections():
     graph = build_thing_graph(*_graph("document"))
     first = describe_connections(graph, "bergen", None, 1)

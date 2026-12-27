@@ -1,4 +1,5 @@
-from typing import Any
+from pathlib import Path
+from typing import Any, BinaryIO
 
 import filetype
 
@@ -92,10 +93,27 @@ class LoaderEngine:
         Returns:
             LoaderInterface that can handle the file, or None if not found
         """
-        from pathlib import Path
+        return self._loader_for(
+            file_path,
+            guess_file_type(file_path),  # ty:ignore[invalid-argument-type]
+            preferred_loaders,
+        )
 
-        file_info = guess_file_type(file_path)  # ty:ignore[invalid-argument-type]
+    def get_loader_for_stream(
+        self,
+        stream: BinaryIO,
+        name: str,
+        preferred_loaders: dict[str, dict[str, Any]] | None,
+    ) -> LoaderInterface | None:
+        """The loader ``get_loader`` picks once ``stream`` is stored under ``name``."""
+        return self._loader_for(name, guess_file_type(stream, name), preferred_loaders)
 
+    def _loader_for(
+        self,
+        file_path: str,
+        file_info: filetype.Type,
+        preferred_loaders: dict[str, dict[str, Any]] | None,
+    ) -> LoaderInterface | None:
         path_extension = Path(file_path).suffix.lstrip(".")
 
         # Try preferred loaders first
@@ -149,7 +167,7 @@ class LoaderEngine:
         """
         loader = self.get_loader(file_path, preferred_loaders)
         if not loader:
-            raise ValueError(self._no_loader_message(file_path))
+            raise ValueError(self.no_loader_message(file_path))
 
         logger.debug(f"Loading {file_path} with {loader.loader_name}")
 
@@ -184,19 +202,18 @@ class LoaderEngine:
         "epub": "docling",
     }
 
-    def _no_loader_message(self, file_path: str) -> str:
+    def no_loader_message(self, file_path: str) -> str:
         """Build an actionable error for a file no registered loader can handle.
 
         Names the extension, lists the currently supported extensions, and — for
         office/document formats that only ship via an optional loader — tells the
         user which extra to install (e.g. ``.pptx`` needs ``cognee[docling]``).
         """
-        from pathlib import Path
-
         ext = Path(file_path).suffix.lstrip(".").lower()
         supported = ", ".join(sorted(self._extension_map.keys())) or "none"
 
-        message = f"No loader found for file '{file_path}'"
+        # The name only: the folder is the server's own and reaches API callers.
+        message = f"No loader found for file '{Path(file_path).name}'"
         if ext:
             message += f" (extension '.{ext}')"
         message += "."
