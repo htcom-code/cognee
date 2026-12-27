@@ -14,9 +14,10 @@ from cognee.api.DTO import OutDTO
 from cognee.api.v1.exceptions import DataNotFoundError, DatasetNotFoundError
 from cognee.infrastructure.files.utils.open_data_file import open_data_file
 from cognee.infrastructure.utils.run_async import run_async
-from cognee.modules.cognify.build_state import get_build_state
+from cognee.modules.cognify.build_state import get_build_state, state_of_several
 from cognee.modules.data.methods.get_authorized_dataset import get_authorized_dataset
 from cognee.modules.data.methods.read_documents import (
+    count_documents_in_graph,
     describe_document,
     find_documents,
     get_document,
@@ -25,8 +26,11 @@ from cognee.modules.data.methods.read_documents import (
 )
 from cognee.modules.data.models import Data, Dataset
 from cognee.modules.graph.methods.read_things import (
+    Thing,
+    ThingGraph,
     describe_connections,
     describe_view,
+    find_paths,
     find_things,
     read_thing_graph,
     things_of_document,
@@ -38,6 +42,8 @@ DOCUMENTS_ON_A_PAGE = 50
 CONNECTIONS_ON_A_PAGE = 50
 # The topics of a dataset, and what was found in one document: the most connected ones.
 MOST_TOPICS = 30
+# Ways between two things, the shortest ones.
+MOST_PATHS = 3
 CHUNK_BYTES = 1024 * 1024
 
 
@@ -68,6 +74,7 @@ class ThingDTO(OutDTO):
     name: str
     type: str
     links: int
+    dataset_count: int
 
 
 class ContentsDTO(DocumentPageDTO):
@@ -99,6 +106,7 @@ class GraphViewDTO(OutDTO):
     links: list[tuple[str, str]]
     thing_count: int
     link_count: int
+    shared_count: int
     types: list[ThingTypeDTO]
 
 
@@ -108,9 +116,21 @@ class ConnectionDTO(OutDTO):
     outward: bool
 
 
+class PathStepDTO(OutDTO):
+    thing: ThingDTO
+    label: str | None
+    outward: bool
+
+
+class DatasetNameDTO(OutDTO):
+    id: UUID
+    name: str
+
+
 class DocumentNameDTO(OutDTO):
     id: UUID
     name: str
+    dataset: DatasetNameDTO
 
 
 class ThingDetailsDTO(OutDTO):
@@ -119,6 +139,7 @@ class ThingDetailsDTO(OutDTO):
     connections: list[ConnectionDTO]
     has_more: bool
     documents: list[DocumentNameDTO]
+    datasets: list[DatasetNameDTO]
 
 
 async def _readable_dataset(
@@ -131,6 +152,38 @@ async def _readable_dataset(
 
 
 ReadableDataset = Annotated[Dataset, Depends(_readable_dataset)]
+
+
+async def _graph_datasets(
+    dataset: ReadableDataset,
+    others: list[UUID] = Query(
+        [], alias="with", description="More datasets, shown with this one as one graph."
+    ),
+    user: User = Depends(get_authenticated_user),
+) -> list[Dataset]:
+    """All of them, or nothing: a graph without one of them would not say that it is missing."""
+    more = [await _readable_dataset(one, user) for one in dict.fromkeys(others)]
+    return [dataset, *(one for one in more if one.id != dataset.id)]
+
+
+GraphDatasets = Annotated[list[Dataset], Depends(_graph_datasets)]
+
+
+async def _built_graph(datasets: GraphDatasets) -> ThingGraph:
+    # Without a finished document there is no graph, and reading would create its database.
+    return await read_thing_graph(
+        [one for one in datasets if (await count_documents_in_graph(one.id))[0]]
+    )
+
+
+BuiltGraph = Annotated[ThingGraph, Depends(_built_graph)]
+
+
+def _known_thing(graph: ThingGraph, thing_id: str) -> Thing:
+    thing = graph.things.get(thing_id)
+    if thing is None:
+        raise DataNotFoundError(message=f"Thing ({thing_id}) not found.")
+    return thing
 
 
 async def _document(dataset: ReadableDataset, data_id: UUID) -> Data:
@@ -176,7 +229,7 @@ def get_dataset_contents_router() -> APIRouter:
         page = await page_of_documents(dataset, "", None, DOCUMENTS_ON_A_PAGE)
         # Without a finished document there is no graph, and reading would create its database.
         view = (
-            describe_view(await read_thing_graph(dataset), MOST_TOPICS, None)
+            describe_view(await read_thing_graph([dataset]), MOST_TOPICS)
             if build.done
             else {"things": [], "links": []}
         )
@@ -212,7 +265,7 @@ def get_dataset_contents_router() -> APIRouter:
         document = describe_document(data, dataset.id)
         read = await read_text(data)
         found = (
-            things_of_document(await read_thing_graph(dataset), data.id)
+            things_of_document(await read_thing_graph([dataset]), data.id)
             if document["ready"]
             else []
         )
@@ -265,48 +318,77 @@ def get_dataset_contents_router() -> APIRouter:
 
     @router.get("/{dataset_id}/things", response_model=GraphViewDTO)
     async def get_things(
-        dataset: ReadableDataset,
+        datasets: GraphDatasets,
+        graph: BuiltGraph,
         most: int = Query(120, ge=1, le=1000, description="At most this many things."),
         type_name: str | None = Query(None, alias="type", description="Only things of this type."),
+        shared: bool = Query(False, description="Only things that are in several datasets."),
     ):
-        """The most connected things of a dataset, and how many of each type there are in all."""
-        build = await get_build_state(dataset.id)
-        view = (
-            describe_view(await read_thing_graph(dataset), most, type_name)
-            if build.done
-            else {"things": [], "links": [], "thing_count": 0, "link_count": 0, "types": []}
-        )
-        return {"state": build.state, "document_count": build.total, **view}
+        """
+        The most connected things of a dataset, and how many of each type there are in all.
+
+        With other datasets (`with`) their graphs are one, where things of the same id are one
+        thing. An entity gets its id from its name, so different things of one name are one too.
+        """
+        builds = [await get_build_state(one.id) for one in datasets]
+        return {
+            "state": state_of_several([build.state for build in builds]),
+            "document_count": sum(build.total for build in builds),
+            **describe_view(graph, most, type_name, shared),
+        }
 
     @router.get("/{dataset_id}/things/find", response_model=list[ThingDTO])
-    async def find_things_by_name(dataset: ReadableDataset, word: str = Query(min_length=1)):
+    async def find_things_by_name(graph: BuiltGraph, word: str = Query(min_length=1)):
         """The things with a word in their name, the most connected first."""
-        return find_things(await read_thing_graph(dataset), word)
+        return find_things(graph, word)
 
     @router.get("/{dataset_id}/things/{thing_id}", response_model=ThingDetailsDTO)
     async def get_thing(
-        dataset: ReadableDataset,
+        datasets: GraphDatasets,
+        graph: BuiltGraph,
         thing_id: str,
         after: str | None = Query(
             None, description="The thing of the last connection on the page before."
         ),
     ):
         """One thing: what it is, what it is connected with, and which documents tell of it."""
-        graph = await read_thing_graph(dataset)
-        thing = graph.things.get(thing_id)
-        if thing is None:
-            raise DataNotFoundError(message=f"Thing ({thing_id}) not found.")
-        known = await asyncio.gather(
-            *(get_document(dataset.id, UUID(one)) for one in sorted(graph.documents[thing_id]))
-        )
+        thing = _known_thing(graph, thing_id)
+        named = {one.id: {"id": one.id, "name": one.name} for one in datasets}
+        places = [
+            (dataset_id, UUID(document))
+            for document in sorted(graph.documents[thing_id])
+            for dataset_id in graph.datasets[document]
+        ]
+        known = await asyncio.gather(*(get_document(*place) for place in places))
         return {
             "thing": thing.to_dict(),
             "note": graph.notes.get(thing_id),
+            "datasets": [named[one] for one in graph.datasets[thing_id]],
             "documents": [
-                {key: described[key] for key in ("id", "name")}
-                for described in (describe_document(data, dataset.id) for data in known if data)
+                {
+                    "id": data.id,
+                    "name": describe_document(data, dataset_id)["name"],
+                    "dataset": named[dataset_id],
+                }
+                for (dataset_id, _), data in zip(places, known)
+                if data
             ],
             **describe_connections(graph, thing_id, after, CONNECTIONS_ON_A_PAGE),
         }
+
+    @router.get("/{dataset_id}/things/{thing_id}/paths", response_model=list[list[PathStepDTO]])
+    async def get_paths(
+        graph: BuiltGraph,
+        thing_id: str,
+        to: str = Query(description="The thing at the other end."),
+    ):
+        """
+        The shortest ways from one thing to another, at most three, the shortest first.
+
+        A connection counts in both directions; `outward` says whether it goes from the step
+        before to this one. The list is empty when the two are not connected.
+        """
+        start, end = _known_thing(graph, thing_id), _known_thing(graph, to)
+        return await asyncio.to_thread(find_paths, graph, start.id, end.id, MOST_PATHS)
 
     return router

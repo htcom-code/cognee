@@ -1,11 +1,13 @@
+from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import aliased, selectinload
 
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.models import PrincipalCapability, Role, User, UserTenant
+from cognee.modules.users.models.UserApiKey import UserApiKey
 from cognee.modules.users.permissions.methods.get_tenant import get_tenant
 from cognee.modules.users.permissions.methods.has_user_management_permission import (
     has_user_management_permission,
@@ -81,23 +83,42 @@ async def list_members(tenant_id: UUID) -> list[dict[str, Any]]:
     return user_data
 
 
-async def get_agents_in_tenant(tenant_id: UUID, user: User) -> list[dict[str, str]]:
+async def get_agents_in_tenant(tenant_id: UUID, user: User) -> list[dict[str, Any]]:
     """The agent accounts that work in the tenant and who created each, for its managers."""
     await has_user_management_permission(user.id, tenant_id)
     return await list_agents(tenant_id)
 
 
-async def list_agents(tenant_id: UUID) -> list[dict[str, str]]:
-    """What ``get_agents_in_tenant`` tells. The caller checks who may know it."""
+async def list_agents(tenant_id: UUID) -> list[dict[str, Any]]:
+    """What ``get_agents_in_tenant`` tells. The caller checks who may know it.
+
+    ``has_key`` is whether the agent has a key that works now, and ``last_used_at`` when one of
+    the keys it has was used last.
+    """
     creator = aliased(User)
+    works = or_(UserApiKey.expires_at.is_(None), UserApiKey.expires_at > datetime.now(timezone.utc))
     async with get_relational_engine().get_async_session() as session:
         rows = await session.execute(
-            select(User.id, User.email, creator.email)
+            select(
+                User.id,
+                User.email,
+                creator.email,
+                func.count(case((works, UserApiKey.id))),
+                func.max(UserApiKey.last_used_at),
+            )
             .join(creator, creator.id == User.parent_user_id)
+            .outerjoin(UserApiKey, UserApiKey.user_id == User.id)
             .where(User.tenant_id == tenant_id)
+            .group_by(User.id, User.email, creator.email)
             .order_by(creator.email, User.email)
         )
         return [
-            {"id": str(id_), "name": agent_label(email), "created_by": created_by}
-            for id_, email, created_by in rows
+            {
+                "id": str(id_),
+                "name": agent_label(email),
+                "created_by": created_by,
+                "has_key": keys > 0,
+                "last_used_at": used and used.isoformat(),
+            }
+            for id_, email, created_by, keys, used in rows
         ]

@@ -6,9 +6,12 @@ of these functions see none of that, only which documents a thing comes from.
 
 import asyncio
 from collections import Counter, defaultdict
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
+from itertools import islice, pairwise
 from typing import Any
 from uuid import UUID
+
+import networkx as nx
 
 from cognee.context_global_variables import set_database_global_context_variables
 from cognee.infrastructure.databases.graph import get_graph_engine
@@ -21,19 +24,24 @@ class Thing:
     name: str
     type: str
     links: int
+    dataset_count: int = 1
 
     def to_dict(self) -> dict[str, Any]:
-        return {"id": self.id, "name": self.name, "type": self.type, "links": self.links}
+        return asdict(self)
 
 
 @dataclass(frozen=True)
 class ThingGraph:
-    """``things`` has the most connected ones first; ``links`` are (from, to, label)."""
+    """``things`` has the most connected ones first; ``links`` are (from, to, label).
+
+    ``datasets`` says of each thing and document in which of the datasets it is.
+    """
 
     things: dict[str, Thing] = field(default_factory=dict)
     links: list[tuple[str, str, str]] = field(default_factory=list)
     notes: dict[str, str] = field(default_factory=dict)
     documents: dict[str, set[str]] = field(default_factory=dict)
+    datasets: dict[str, list[UUID]] = field(default_factory=dict)
 
     def links_between(self, ids: set[str]) -> list[tuple[str, str]]:
         """Which of these things are connected, each pair once."""
@@ -55,17 +63,34 @@ def _one_spelling(types: dict[str, str]) -> dict[str, str]:
     return {node_id: by_word[name.casefold()] for node_id, name in types.items()}
 
 
-def build_thing_graph(nodes: list, edges: list) -> ThingGraph:
-    """Pick the things out of what ``get_graph_data`` returned."""
+def build_thing_graph(parts: dict[UUID, tuple[list, list]]) -> ThingGraph:
+    """Pick the things out of what ``get_graph_data`` returned for each dataset.
+
+    What has the same id is one thing. The id of an entity is made of its name, so two things
+    of one name in different datasets become one, whether they are the same or not.
+    """
     from cognee.modules.visualization.preprocessor import (
         derive_node_name,
         resolve_semantic_types,
         stage_for_node,
     )
 
-    infos = {str(node_id): {**info, "id": str(node_id)} for node_id, info in nodes}
+    infos: dict[str, dict[str, Any]] = {}
+    datasets = defaultdict(list)
+    for dataset_id, (nodes, _) in parts.items():
+        for node_id, info in ((str(node_id), info) for node_id, info in nodes):
+            # The first dataset that says something about it is heard.
+            known = {key: value for key, value in infos.get(node_id, {}).items() if value}
+            infos[node_id] = {**info, **known, "id": node_id}
+            datasets[node_id].append(dataset_id)
     stages = {node_id: stage_for_node(info) for node_id, info in infos.items()}
-    triples = [(str(edge[0]), str(edge[1]), str(edge[2])) for edge in edges]
+    triples = list(
+        dict.fromkeys(
+            (str(edge[0]), str(edge[1]), str(edge[2]))
+            for _, edges in parts.values()
+            for edge in edges
+        )
+    )
     types = resolve_semantic_types(
         list(infos.values()),
         [{"source": a, "target": b, "relationship_type": label} for a, b, label in triples],
@@ -89,7 +114,13 @@ def build_thing_graph(nodes: list, edges: list) -> ThingGraph:
 
     things = sorted(
         (
-            Thing(node_id, derive_node_name(info, node_id), types[node_id], counts[node_id])
+            Thing(
+                node_id,
+                derive_node_name(info, node_id),
+                types[node_id],
+                counts[node_id],
+                len(datasets[node_id]),
+            )
             for node_id, info in infos.items()
             if stages[node_id] == "entity"
         ),
@@ -108,26 +139,38 @@ def build_thing_graph(nodes: list, edges: list) -> ThingGraph:
             thing.id: {document for piece in found_in[thing.id] for document in piece_of[piece]}
             for thing in things
         },
+        datasets=dict(datasets),
     )
 
 
-async def read_thing_graph(dataset: Dataset) -> ThingGraph:
-    """Read it anew. The caller has checked that the user may read the dataset."""
-    async with set_database_global_context_variables(dataset.id, dataset.owner_id):
-        nodes, edges = await (await get_graph_engine()).get_graph_data()
-    return await asyncio.to_thread(build_thing_graph, nodes, edges)
+async def read_thing_graph(datasets: list[Dataset]) -> ThingGraph:
+    """Read it anew, of several datasets as one. The caller has checked that the user may read them."""
+    parts = {}
+    for dataset in datasets:
+        async with set_database_global_context_variables(dataset.id, dataset.owner_id):
+            parts[dataset.id] = await (await get_graph_engine()).get_graph_data()
+    return await asyncio.to_thread(build_thing_graph, parts)
 
 
-def describe_view(graph: ThingGraph, most: int, type_name: str | None) -> dict[str, Any]:
-    """The ``most`` connected things, of one type if it is named, and the counts of all."""
+def describe_view(
+    graph: ThingGraph, most: int, type_name: str | None = None, shared: bool = False
+) -> dict[str, Any]:
+    """The ``most`` connected things, and the counts of all.
+
+    With ``type_name`` only those of one type, with ``shared`` those in more than one dataset.
+    """
     shown = [
-        thing for thing in graph.things.values() if type_name is None or thing.type == type_name
+        thing
+        for thing in graph.things.values()
+        if (type_name is None or thing.type == type_name)
+        and (not shared or thing.dataset_count > 1)
     ][:most]
     return {
         "things": [thing.to_dict() for thing in shown],
         "links": graph.links_between({thing.id for thing in shown}),
         "thing_count": len(graph.things),
         "link_count": len(graph.links),
+        "shared_count": sum(thing.dataset_count > 1 for thing in graph.things.values()),
         "types": [
             {"name": name, "count": count}
             for name, count in Counter(thing.type for thing in graph.things.values()).most_common()
@@ -168,6 +211,31 @@ def describe_connections(
         ],
         "has_more": end < len(connections),
     }
+
+
+def find_paths(graph: ThingGraph, start: str, end: str, most: int) -> list[list[dict[str, Any]]]:
+    """The shortest ways between two things, whichever way the connections go, shortest first.
+
+    Each step names a thing and how it is connected with the one before it. Without a
+    connection between the two there is no way.
+    """
+    labels: dict[tuple[str, str], str] = {}
+    for a, b, label in graph.links:
+        labels.setdefault((a, b), label)
+    net = nx.Graph(list(labels))
+    net.add_nodes_from((start, end))
+
+    def step(before: str, thing_id: str) -> dict[str, Any]:
+        outward = (before, thing_id) in labels
+        label = labels[(before, thing_id) if outward else (thing_id, before)]
+        return {"thing": graph.things[thing_id].to_dict(), "label": label, "outward": outward}
+
+    first = {"thing": graph.things[start].to_dict(), "label": None, "outward": True}
+    try:
+        ways = list(islice(nx.shortest_simple_paths(net, start, end), most))
+    except nx.NetworkXNoPath:
+        return []
+    return [[first, *(step(a, b) for a, b in pairwise(way))] for way in ways]
 
 
 def things_of_document(graph: ThingGraph, document_id: UUID) -> list[Thing]:

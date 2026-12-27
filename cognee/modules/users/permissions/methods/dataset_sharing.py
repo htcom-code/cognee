@@ -65,7 +65,11 @@ async def _list_accounts(tenant_id: UUID) -> dict[str, dict[str, Any]]:
     for agent in await list_agents(tenant_id):
         maker = people.get(agent["created_by"])
         if maker is not None:
-            accounts[agent["id"]] = {**agent, "kind": "agent", "reads_only": maker["reads_only"]}
+            accounts[agent["id"]] = {
+                **{key: agent[key] for key in ("id", "name", "created_by")},
+                "kind": "agent",
+                "reads_only": maker["reads_only"],
+            }
     return accounts
 
 

@@ -8,10 +8,11 @@ anything; and no key is written anywhere but in the one answer that issues it.
 import json
 import logging
 import re
+from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.call_log.models import CallLog
@@ -341,10 +342,23 @@ def test_the_team_sees_it_changes_its_level_and_removes_it(client, world):
 
 
 def test_the_team_sees_agents_and_who_created_them(client, world):
+    async def change_keys(change):
+        async with get_relational_engine().get_async_session() as session:
+            await session.execute(change.where(UserApiKey.user_id == UUID(agent["id"])))
+            await session.commit()
+
     _as(client, world.member)("POST", "/api/v1/agents/create?name=Jira helper")
     path = f"{TEAMS}/{world.team_id}/agents"
     [agent] = _as(client, world.owner)("GET", path).json()
     assert (agent["name"], agent["created_by"]) == ("jira-helper", world.member.email)
+    assert (agent["has_key"], agent["last_used_at"]) == (True, None)
+    past = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    client.portal.call(change_keys, update(UserApiKey).values(expires_at=past, last_used_at=past))
+    [agent] = _as(client, world.owner)("GET", path).json()
+    assert agent["has_key"] is False and agent["last_used_at"].startswith("2026-01-02")
+    client.portal.call(change_keys, delete(UserApiKey))
+    [agent] = _as(client, world.owner)("GET", path).json()
+    assert (agent["has_key"], agent["last_used_at"]) == (False, None)
     assert _as(client, world.member)("GET", path).status_code == 403
 
 

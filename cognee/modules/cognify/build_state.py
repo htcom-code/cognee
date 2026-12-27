@@ -38,6 +38,14 @@ def state_of(done: int, total: int, memory: MemoryStatus) -> str:
     return "behind" if done < total else "ready"
 
 
+def state_of_several(states: list[str]) -> str:
+    """One word for several graphs shown as one: what needs attention first."""
+    for state in ("building", "failed", "behind"):
+        if state in states:
+            return state
+    return "ready" if "ready" in states else "empty"
+
+
 async def get_build_state(dataset_id: UUID) -> BuildState:
     done, total = await count_documents_in_graph(dataset_id)
     memory = (await get_memory_status([dataset_id]))[str(dataset_id)]
