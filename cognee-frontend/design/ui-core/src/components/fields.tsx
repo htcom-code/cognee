@@ -3,7 +3,7 @@ import { Checkbox as RadixCheckbox, RadioGroup as RadixRadio, Select as RadixSel
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "../cn";
 
-const field = "h-11 w-full rounded-control border border-line-strong bg-surface px-3 text-body text-foreground placeholder:text-muted xl:h-9 xl:text-control";
+const field = "h-11 w-full rounded-control border border-line-strong bg-surface px-3 text-body text-foreground placeholder:text-muted xl:h-9 xl:text-control aria-invalid:border-danger";
 
 export function Input({ className, ...rest }: ComponentProps<"input">) {
   return <input className={cn(field, className)} {...rest} />;

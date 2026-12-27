@@ -11,12 +11,13 @@ import loadPage from "@/utils/loadPage";
 import { withBasePath } from "@/utils/withBasePath";
 import { Administers, AskTeamsAgain } from "./administers";
 import { ask, problemOf } from "./servers/ask";
+import { toNamedTeam, type NamedTeamBody } from "./servers/named-team";
 import { afterSignIn } from "./servers/sign-in";
 import type { AccountBody } from "./servers/start";
 import { readTheme, saveTheme } from "./theme";
 
 type Messages = ComponentProps<typeof IntlProvider>["messages"];
-interface Start { account: AccountBody; teams: { id: string; name: string }[] }
+interface Start { account: AccountBody; teams: AppContext["teams"] }
 
 const Link = (props: LinkProps) => <NextLink {...props} />;
 
@@ -111,14 +112,14 @@ function SignedIn({ locale, children }: { locale: Locale; children: ReactNode })
     const account = await ask<AccountBody>("GET", "/v1/account");
     if (!account.ok) return setProblem(problemOf(account.status, {}));
     const approved = account.body.status === "approved";
-    const teams = approved ? await ask<Start["teams"]>("GET", "/v1/permissions/tenants/me") : { ok: true as const, body: [] };
+    const teams = approved ? await ask<NamedTeamBody[]>("GET", "/v1/permissions/tenants/me") : { ok: true as const, body: [] };
     if (!teams.ok) return setProblem(problemOf(teams.status, {}));
     // Who left the team they worked in and is in one other works there, without choosing it.
     if (approved && isOutside(account.body) && teams.body.length === 1) {
       const chosen = await ask("POST", "/v1/permissions/tenants/select", { tenantId: teams.body[0].id });
       return chosen.ok ? load() : setProblem(problemOf(chosen.status, {}));
     }
-    setStart({ account: account.body, teams: teams.body.map(({ id, name }) => ({ id, name })) });
+    setStart({ account: account.body, teams: teams.body.map(toNamedTeam) });
     if (!mayStay(account.body, place)) router.replace(START);
   }, [router, place]);
   // Asked again on the way in from the start page, where the account has changed meanwhile.

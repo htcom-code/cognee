@@ -11,7 +11,7 @@ import { toCleanSchema, type EntitySchema, type FieldSchema, type GraphModel as 
 import { localInstance } from "@/modules/tenant/TenantContext";
 import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
 import { ask, asked, problemOf, type Asked } from "./ask";
-import { listDatasets, toPage, type PageBody } from "./datasets";
+import { documentsOf, listDatasets, toPage } from "./datasets";
 
 type OntologyBody = Record<string, { filename: string; size_bytes: number; uploaded_at: string; description: string | null }>;
 type Failed = Extract<Asked<never>, { ok: false }>;
@@ -161,9 +161,9 @@ export const methodsServer: MethodsServer = {
     if (!answer.ok) return { ok: false, problem: answer.problem };
     return { ok: true, value: answer.value.datasets.filter(({ documentCount }) => documentCount > 0).map(({ id, name }) => ({ id, name })) };
   },
-  async documents(datasetId) {
-    const answer = await ask<PageBody>("GET", `/v1/datasets/${datasetId}/documents`);
-    return answer.ok ? { ok: true, value: toPage(answer.body) } : failed(answer);
+  async documents(datasetId, which) {
+    const page = await documentsOf(datasetId, which);
+    return page.ok ? { ok: true, value: toPage(page.body) } : failed(page);
   },
   async proposeTypes(datasetId, documentIds) {
     const read = await Promise.all(documentIds.map((id) => ask<Pick<OpenDocument, "text">>("GET", `/v1/datasets/${datasetId}/documents/${id}`)));

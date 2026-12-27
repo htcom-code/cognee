@@ -1,3 +1,5 @@
+import type { NamedTeam } from "../shell/team-names";
+
 /** Accounts for tools, not for people. Nobody signs in as one: a tool connects with a key. For administrators of the server. */
 
 export interface SystemKey {
@@ -27,7 +29,7 @@ export interface SystemAccounts {
   /** By name. */
   accounts: SystemAccount[];
   /** All teams of the server, by name. */
-  teams: { id: string; name: string }[];
+  teams: NamedTeam[];
   /** Without the shared secret, keys of accounts without `apiAccess` are refused. */
   mcpReady: boolean;
 }

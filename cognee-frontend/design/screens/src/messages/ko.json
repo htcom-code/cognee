@@ -58,7 +58,9 @@
     "firstTeam": "팀에 들어가기",
     "account": "내 계정",
     "signedInAs": "로그인한 계정",
-    "profile": "내 프로필"
+    "profile": "내 프로필",
+    "teamOf": "{name}(소유자: {owner})",
+    "ownerOf": "소유자: {owner}"
   },
   "status": {
     "notFound": "없는 페이지입니다",
@@ -243,7 +245,8 @@
       "gone": "이미 팀에 없는 멤버입니다.",
       "offline": "서버에 연결할 수 없습니다. 바뀐 것은 없습니다.",
       "unknown": "서버에서 문제가 생겼습니다. 바뀐 것은 없습니다."
-    }
+    },
+    "waitingRequests": "기다리는 요청 {count}개"
   },
   "members": {
     "title": "{team} 팀에 멤버 추가",
@@ -1854,8 +1857,8 @@
     "properties": "알아낼 것",
     "nameAlways": "이름은 언제나 알아냅니다. 여기에 넣지 않아도 됩니다.",
     "propertyName": "예: callSign",
-    "kindOf": "{name}의 형식",
-    "valuesOf": "{name}의 값",
+    "kindOf": "형식: {name}",
+    "valuesOf": "값: {name}",
     "values": "값을 쉼표로 나눠 적으세요",
     "addProperty": "알아낼 것 추가",
     "kinds": {
@@ -1867,8 +1870,8 @@
     },
     "relations": "관계",
     "relationName": "예: operated_by",
-    "countOf": "{name}의 수",
-    "targetOf": "{name}이 가리키는 종류",
+    "countOf": "수: {name}",
+    "targetOf": "가리키는 종류: {name}",
     "toOne": "하나",
     "toMany": "여럿",
     "addRelation": "관계 추가",
@@ -1886,7 +1889,6 @@
     "replaces": "지금 있는 종류를 모두 대신합니다. 저장하기 전에는 원래 모델이 그대로 있습니다.",
     "dataset": "데이터셋",
     "documents": "읽을 문서",
-    "newestOnly": "가장 최근 문서만 보입니다.",
     "noDatasets": "문서가 있는 데이터셋이 아직 없습니다. 먼저 데이터셋에 문서를 넣으세요.",
     "noDocuments": "이 데이터셋에는 문서가 없습니다.",
     "problems": {
@@ -1899,7 +1901,15 @@
       "modelFails": "언어 모델이 답하지 못했습니다. 바뀐 것은 없습니다. 잠시 뒤 다시 시도하세요.",
       "offline": "서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.",
       "unknown": "서버에서 문제가 생겼습니다. 바뀐 것은 없습니다."
-    }
+    },
+    "unnamedProperty": "이름 없는 항목",
+    "unnamedRelation": "이름 없는 관계",
+    "findDocument": "문서 이름으로 찾기",
+    "chosenDocuments": "고른 문서",
+    "noneFound": "「{word}」이(가) 들어간 이름의 문서가 없습니다.",
+    "more": "더 보기",
+    "propertyLabel": "알아낼 것의 이름",
+    "relationLabel": "관계의 이름"
   },
   "extraction": {
     "title": "추출과 검색",
@@ -2065,7 +2075,6 @@
     "noneReady": "아직 연결할 수 있는 서비스가 없습니다",
     "noneReadyNote": "서버를 관리하는 사람이 서비스를 등록하면 여기에 보입니다.",
     "noneReadyAdmin": "서비스마다 앱을 등록하고 그 값을 서버의 환경 변수에 넣으면 여기에 보입니다.",
-    "missing": "서버에 앱이 등록되지 않아 연결할 수 없는 서비스: {names}. 관리자에게만 보입니다.",
     "returned": {
       "refused": "{name} 연결을 취소했습니다. 바뀐 것은 없습니다.",
       "taken": "이 {name} 계정은 다른 사람이 이미 연결했습니다. 바뀐 것은 없습니다.",
@@ -2166,7 +2175,9 @@
       "unknown": "서버에서 문제가 생겼습니다."
     },
     "partsThere": "무엇을 가져올지는 {name}에서 정합니다.",
-    "filled": "데이터셋:"
+    "filled": "데이터셋:",
+    "missingTitle": "서버에 등록되지 않은 서비스",
+    "missingNote": "서비스에 앱을 등록하고 받은 값을 서버의 환경 변수에 넣으면 연결할 수 있습니다. 관리자에게만 보입니다."
   },
   "sessions": {
     "title": "대화 기록",

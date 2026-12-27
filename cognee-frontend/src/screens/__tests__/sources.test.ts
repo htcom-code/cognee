@@ -37,6 +37,15 @@ it("lists the accounts without what only the routes need", async () => {
   expect(JSON.stringify(answer)).not.toContain("account of");
 });
 
+it("names what is still to be set only when the server does", async () => {
+  const slack = { id: "slack", name: "Slack", ready: false };
+  for (const [needs, shown] of [[["SLACK_CLIENT_ID"], { ...slack, needs: ["SLACK_CLIENT_ID"] }], [null, slack]] as const) {
+    server({ [LIST]: { ...all, providers: [{ ...slack, needs }] } });
+    const answer = await sourcesServer.list();
+    expect(answer.ok && answer.value.providers).toEqual([shown]);
+  }
+});
+
 it("asks for the parts of the right account, and knows a service without any", async () => {
   server({ "GET /v1/integrations/slack/resources": { ...parts, selected: ["c1", "c9"], supportedOptions: ["history_since"], options: { history_since: "2026-10-01" } } });
   expect(await sourcesServer.parts("s1", null)).toEqual({ ok: true, value: {

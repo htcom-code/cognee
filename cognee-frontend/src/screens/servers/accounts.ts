@@ -1,11 +1,11 @@
 import type { AccountEvent, AccountRow, Accounts, AccountsAnswer, AccountsProblem, AccountsServer } from "@cognee-ui/screens";
 import { ask, problemOf, type Asked } from "./ask";
+import { toNamedTeam, type NamedTeamBody } from "./named-team";
 
 type Status = "waiting" | "approved" | "rejected" | "inactive";
-interface TeamBody { id: string; name: string }
 interface AccountsBody {
-  accounts: { id: string; email: string; status: Status; is_administrator: boolean; since: string | null; message: string | null; reason: string | null; teams: TeamBody[]; requested_teams: TeamBody[] }[];
-  teams: (TeamBody & { may_make_admins: boolean })[];
+  accounts: { id: string; email: string; status: Status; is_administrator: boolean; since: string | null; message: string | null; reason: string | null; teams: NamedTeamBody[]; requested_teams: NamedTeamBody[] }[];
+  teams: (NamedTeamBody & { may_make_admins: boolean })[];
   datasets_without_team: number;
 }
 interface HistoryBody {
@@ -30,13 +30,13 @@ let seen = new Map<string, Status>();
 
 function toAccounts({ accounts, teams, datasets_without_team }: AccountsBody): Accounts {
   const rows = accounts.map(({ status, requested_teams, since, is_administrator, ...one }): AccountRow => ({
-    id: one.id, email: one.email, message: one.message, reason: one.reason, teams: one.teams, isAdministrator: is_administrator,
+    id: one.id, email: one.email, message: one.message, reason: one.reason, teams: one.teams.map(toNamedTeam), isAdministrator: is_administrator,
     state: status === "inactive" ? "blocked" : status, since: since ?? "", wantedTeamIds: requested_teams.map(({ id }) => id),
   }));
   const waiting = rows.filter(({ state }) => state === "waiting").sort((a, b) => Date.parse(a.since) - Date.parse(b.since));
   return {
     accounts: [...waiting, ...rows.filter(({ state }) => state !== "waiting")],
-    teams: teams.map(({ id, name, may_make_admins }) => ({ id, name, mayMakeAdmins: may_make_admins })),
+    teams: teams.map((one) => ({ ...toNamedTeam(one), mayMakeAdmins: one.may_make_admins })),
     datasetsWithoutTeam: datasets_without_team,
   };
 }

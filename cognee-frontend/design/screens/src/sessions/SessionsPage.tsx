@@ -7,7 +7,7 @@ import { ConversationView } from "./ConversationView";
 import { PERIODS, type Conversation, type ConversationPage, type ConversationProblem, type ConversationServer, type Period } from "./types";
 
 /** Where the list and the open conversation have their place. `open` is null while none is open. */
-export interface SessionsLayoutProps { list: ReactNode; open: ReactNode | null; /** Whether there is one to choose. */ any: boolean }
+export interface SessionsLayoutProps { list: ReactNode; open: ReactNode | null; /** Whether there is one to choose. */ any: boolean; /** There is none at all in the period, so that nothing will stand beside the list. */ none: boolean }
 export interface SessionsPageProps { server: ConversationServer; /** From the address, `/sessions/<id>`. */ openId: string | null; Layout?: ComponentType<SessionsLayoutProps> }
 
 export function SessionsPage({ server, openId, Layout = SessionsBeside }: SessionsPageProps) {
@@ -47,7 +47,7 @@ export function SessionsPage({ server, openId, Layout = SessionsBeside }: Sessio
   return (
     <div className="mx-auto grid max-w-6xl gap-5">
       <header className={cn(openId && "max-lg:sr-only")}><h1 className="text-title">{t("title")}</h1><p className="mt-1 max-w-prose text-control text-muted">{t("note")} {t("whoSees")}</p></header>
-      <Layout list={list} open={open || null} any={all.length > 0} />
+      <Layout list={list} open={open || null} any={all.length > 0} none={first !== null && all.length === 0 && !narrowed} />
     </div>
   );
 }
@@ -68,10 +68,10 @@ export function StateBadge({ state }: { state: Conversation["state"] }) {
 }
 
 /** The list stays, and what is open stands beside it. In a narrow window one of them has all the room. */
-export function SessionsBeside({ list, open, any }: SessionsLayoutProps) {
+export function SessionsBeside({ list, open, any, none }: SessionsLayoutProps) {
   const t = useTranslations("sessions");
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[20rem_minmax(0,1fr)]">
+    <div className={cn("grid items-start gap-6", (open || !none) && "lg:grid-cols-[20rem_minmax(0,1fr)]")}>
       <div className={cn(open && "max-lg:hidden")}>{list}</div>
       {open ?? (any && <p className="rounded-card border border-dashed border-line-strong px-6 py-14 text-center text-control text-muted max-lg:hidden">{t("choose")}</p>)}
     </div>

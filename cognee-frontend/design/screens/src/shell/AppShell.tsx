@@ -5,6 +5,7 @@ import { useTranslations } from "use-intl";
 import { AccountMenu } from "./AccountMenu";
 import { useApp } from "./context";
 import { HelpMenu } from "./HelpMenu";
+import { ownersToTell } from "./team-names";
 import { LANGUAGES, type Help, type Language } from "./types";
 
 const PLACES = [
@@ -28,7 +29,7 @@ const MORE = "-";
 export function AppShell({ children, HelpButton = HelpMenu, moreTeams = false }: { children: ReactNode; HelpButton?: ComponentType<{ help: Help }>; /** The choice of the team ends with the way to /settings/teams. */ moreTeams?: boolean }) {
   const t = useTranslations("shell");
   const app = useApp();
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false), owners = ownersToTell(app.teams);
   const dark = app.theme === "dark" || (app.theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
   useEffect(() => setMenuOpen(false), [app.path]);
 
@@ -44,7 +45,7 @@ export function AppShell({ children, HelpButton = HelpMenu, moreTeams = false }:
           <Button variant="ghost" size="icon" aria-label={t("openMenu")} className="lg:hidden" onClick={() => setMenuOpen(true)}><Menu aria-hidden className="size-5" /></Button>
           {app.teamId && (
             <Select quiet aria-label={t("chooseTeam")} value={app.teamId} onChange={(id) => (id === MORE ? app.go("/settings/teams") : app.selectTeam(id))} className="min-w-0 shrink font-semibold lg:-ml-3"
-              options={[...app.teams.map(({ id, name }) => ({ value: id, label: name })), ...(moreTeams ? [{ value: MORE, label: t("moreTeams"), note: t("moreTeamsNote") }] : [])]} />
+              options={[...app.teams.map(({ id, name }) => ({ value: id, label: name, note: owners.has(id) ? t("ownerOf", { owner: owners.get(id)! }) : undefined })), ...(moreTeams ? [{ value: MORE, label: t("moreTeams"), note: t("moreTeamsNote") }] : [])]} />
           )}
           {!app.teamId && moreTeams && <app.Link href="/settings/teams" className="flex min-h-11 items-center px-3 text-control font-semibold underline underline-offset-4 lg:-ml-3">{t("firstTeam")}</app.Link>}
           <span className="flex-1" />

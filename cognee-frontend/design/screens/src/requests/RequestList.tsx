@@ -11,7 +11,7 @@ import type { Given, RequestAnswer, RequestProblem, RequestsServer, TeamRequest,
 const LEVELS: DatasetLevel[] = ["view", "edit"];
 
 /** What people ask the team for, all in one list. */
-export function RequestList({ server, teamId }: { server: RequestsServer; teamId: string }) {
+export function RequestList({ server, teamId, onDecided }: { server: RequestsServer; teamId: string; /** One less waits. */ onDecided?: () => void }) {
   const t = useTranslations("requests");
   const { answer, retry } = useAnswer(() => server.open(teamId), teamId);
   const [latest, setLatest] = useState<{ teamId: string; value: TeamRequests } | null>(null);
@@ -29,7 +29,7 @@ export function RequestList({ server, teamId }: { server: RequestsServer; teamId
     const result = await ask();
     setBusy(false);
     setTold(result.ok ? what : result.problem);
-    if (result.ok) { setLatest({ teamId, value: result.value }); setOpen(null); }
+    if (result.ok) { setLatest({ teamId, value: result.value }); setOpen(null); onDecided?.(); }
   }
   return (
     <div className="grid gap-3">

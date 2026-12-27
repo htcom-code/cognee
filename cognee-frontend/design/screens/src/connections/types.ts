@@ -1,3 +1,4 @@
+import type { NamedTeam } from "../shell/team-names";
 import type { Language } from "../shell/types";
 import type { ToolLimit } from "../team-settings/types";
 
@@ -10,7 +11,7 @@ export type ConnectionAnswer<Value> = { ok: true; value: Value } | { ok: false; 
 type Named = { id: string; name: string };
 
 /** `tools`: whether the team lets AI tools in, and what those of this person may do there at most. */
-export interface ToolTeam extends Named { mayWrite: boolean; tools?: { enabled: boolean; may: ToolLimit } }
+export interface ToolTeam extends NamedTeam { mayWrite: boolean; tools?: { enabled: boolean; may: ToolLimit } }
 
 export interface Connection {
   id: string;

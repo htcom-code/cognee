@@ -16,7 +16,7 @@ export interface Standing {
   teams: { id: string; name: string }[];
   /** Of the server. The first one on a new server is in no team, and has to make one. */
   isAdministrator: boolean;
-  /** Those that take requests to join, with what became of a request. Also while the account waits. */
+  /** Those that take requests to join, with what became of a request. Also while the account waits. The owner is not told to somebody who is not in the team. */
   openTeams: { id: string; name: string; asked: "waiting" | "rejected" | null }[];
 }
 

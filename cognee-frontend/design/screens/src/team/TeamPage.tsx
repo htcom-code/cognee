@@ -4,6 +4,7 @@ import { useState, type ComponentType, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import type { MemberLevel } from "../members/types";
 import { useAnswer, useApp } from "../shell/context";
+import { useFresh } from "../shell/time";
 import { MemberToolsButton, type MemberToolsProps } from "../team-settings/limits";
 import type { Member, TeamAnswer, TeamDatasetRow, TeamMembers, TeamProblem, TeamServer } from "./types";
 
@@ -18,7 +19,7 @@ interface TeamPageProps {
   renderAdd: (onClose: () => void) => ReactNode;
   renderShare: (dataset: { id: string; name: string }, onClose: () => void) => ReactNode;
   /** What people ask this team for. The tab is there for those who decide it. */
-  renderRequests: () => ReactNode;
+  renderRequests: (onDecided: () => void) => ReactNode;
   /** How the team is told of things, for those who manage it. Without it there is no such tab. */
   renderNotifications?: () => ReactNode;
   /** What was done in the team, for those who manage it. Without it there is no such tab. */
@@ -32,9 +33,10 @@ interface TeamPageProps {
 export function TeamPage({ server, teamId, tab, renderAdd, renderShare, renderRequests, renderNotifications, renderRecord, renderSettings, MemberTools }: TeamPageProps) {
   const t = useTranslations("team");
   const { Link } = useApp();
-  const { answer, retry, refresh } = useAnswer(() => server.members(teamId), teamId);
+  const { answer, retry, refresh, look } = useAnswer(() => server.members(teamId), teamId);
+  useFresh(look);
   const [adding, setAdding] = useState(false);
-  const manages = !!answer?.ok && answer.value.mayManage;
+  const manages = !!answer?.ok && answer.value.mayManage, waiting = answer?.ok ? answer.value.waitingRequests ?? 0 : 0;
   return (
     <div className="mx-auto max-w-4xl">
       <div className="mb-4 flex min-h-11 flex-wrap items-center gap-3">
@@ -44,14 +46,14 @@ export function TeamPage({ server, teamId, tab, renderAdd, renderShare, renderRe
       <nav aria-label={t("title")} className="mb-5 flex gap-1 border-b border-line">
         {TEAM_TABS.filter((one) => one === "members" || one === "datasets" || (manages && (one === "requests" || !!{ record: renderRecord, notifications: renderNotifications, settings: renderSettings }[one]))).map((one) => (
           <Link key={one} href={`/team/${one}`} aria-current={one === tab ? "page" : undefined}
-            className={cn("-mb-px flex min-h-11 items-center border-b-2 px-3 text-control", one === tab ? "border-primary font-semibold" : "border-transparent text-muted")}>{t(`tabs.${one}`)}</Link>
+            className={cn("-mb-px flex min-h-11 items-center border-b-2 px-3 text-control", one === tab ? "border-primary font-semibold" : "border-transparent text-muted")}>{t(`tabs.${one}`)}{one === "requests" && waiting > 0 && <span className="ml-2"><Badge tone="selected"><span aria-hidden>{waiting}</span><span className="sr-only">{t("waitingRequests", { count: waiting })}</span></Badge></span>}</Link>
         ))}
       </nav>
       {!answer && <Loading>{t("loading")}</Loading>}
       {answer && !answer.ok && <Failed problem={answer.problem} retry={retry} />}
       {answer?.ok && tab === "members" && <Members server={server} data={answer.value} refresh={refresh} MemberTools={MemberTools} />}
       {tab === "datasets" && <Datasets server={server} teamId={teamId} renderShare={renderShare} />}
-      {answer?.ok && answer.value.mayManage && tab === "requests" && renderRequests()}
+      {answer?.ok && answer.value.mayManage && tab === "requests" && renderRequests(look)}
       {answer?.ok && answer.value.mayManage && tab === "notifications" && renderNotifications?.()}
       {answer?.ok && answer.value.mayManage && tab === "record" && renderRecord?.()}
       {manages && tab === "settings" && renderSettings?.()}

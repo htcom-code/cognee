@@ -40,7 +40,7 @@ function strongest(permissions: readonly string[]): DatasetLevel {
 const toDataset = (one: OverviewBody["datasets"][number]): Dataset => ({
   id: one.id, name: one.name, owner: { email: one.owner, isYou: one.is_yours }, level: strongest(one.permissions), mayShare: one.shared !== null,
   shared: one.shared && { team: teamLevelOf(one.shared.team_permissions), others: one.shared.others },
-  documentCount: one.document_count, updatedAt: one.updated_at,
+  documentCount: one.document_count, hasGraph: one.has_graph, updatedAt: one.updated_at,
 });
 
 type Listed = { ok: true; value: { datasets: Dataset[]; mayCreate: boolean } } | { ok: false; problem: "notAllowed" | "offline" | "unknown" };
@@ -69,6 +69,10 @@ const toDocument = (one: PageBody["documents"][number]): StoredDocument => ({ ..
 export const toPage = ({ documents, hasMore }: PageBody): DocumentPage => ({ documents: documents.map(toDocument), hasMore });
 
 const pathOf = (datasetId: string, rest = "") => `/v1/datasets/${datasetId}${rest}`;
+
+export function documentsOf(datasetId: string, { find, after }: { find: string; after: string | null }): Promise<Asked<PageBody>> {
+  return ask("GET", pathOf(datasetId, `/documents?${new URLSearchParams({ find, ...(after && { after }) })}`));
+}
 
 /** A graph is outdated when the way it is made was changed after it was built. Only the stored methods know that. */
 export async function stateOf(datasetId: string, state: Exclude<Build["state"], "outdated">): Promise<Asked<Build["state"]>> {
@@ -115,9 +119,8 @@ async function change(method: string, path: string, datasetId: string): Promise<
 
 export const datasetWorkServer: DatasetWorkServer = {
   open,
-  async documents(datasetId, { find, after }) {
-    const which = new URLSearchParams({ find, ...(after && { after }) });
-    const answer = await ask<PageBody>("GET", pathOf(datasetId, `/documents?${which}`));
+  async documents(datasetId, which) {
+    const answer = await documentsOf(datasetId, which);
     return answer.ok ? { ok: true, value: toPage(answer.body) } : failed(answer);
   },
   async addFiles(datasetId, files, sent) {

@@ -12,6 +12,8 @@ export interface MembersBody {
   may_make_admins: boolean;
   /** Null for who does not manage the team, as the scope of a member is left out. */
   mcp: TeamMcpBody | null;
+  /** Null too for who does not decide them. */
+  waiting_requests: number | null;
   members: { id: string; name: string; kind: "person" | "system"; is_owner: boolean; is_you: boolean; access: MemberLevel; mcp_scope?: ToolLimit | null }[];
 }
 export interface OverviewBody {
@@ -19,7 +21,7 @@ export interface OverviewBody {
   datasets: {
     id: string; name: string; owner: string; is_yours: boolean; permissions: string[];
     shared: { team_permissions: string[]; others: number } | null;
-    document_count: number; updated_at: string;
+    document_count: number; has_graph: boolean; updated_at: string;
   }[];
 }
 
@@ -36,6 +38,7 @@ export const teamServer: TeamServer = {
       mayManage: body.may_manage,
       mayMakeAdmins: body.may_make_admins,
       ...(body.mcp && { tools: toTools(body.mcp) }),
+      ...(body.waiting_requests !== null && { waitingRequests: body.waiting_requests }),
       members: body.members.map((one) => ({
         id: one.id, email: one.name, name: null, isSystem: one.kind === "system", isOwner: one.is_owner, isYou: one.is_you, level: one.access, toolLimit: one.mcp_scope,
       })),

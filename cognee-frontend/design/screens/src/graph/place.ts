@@ -23,19 +23,29 @@ export function placeAll(ids: string[], links: { from: string; to: string }[]): 
   return new Map(ids.map((id, index) => [id, ids.length === 1 ? { x: 0.5, y: 0.5 } : { x: (spots[index].x - left) / wide, y: (spots[index].y - top) / high }]));
 }
 
+export interface Dot { id: string; x: number; y: number; size: number }
 export interface Label { id: string; x: number; y: number; name: string }
+interface Box { left: number; right: number; top: number; bottom: number }
 
-/** The names that fit without covering another one. What comes first goes first. */
-export function namesThatFit(wanted: (Label & { size: number })[], wide: number, high: number): Label[] {
-  const taken: { left: number; right: number; top: number; bottom: number }[] = [], shown: Label[] = [];
-  for (const { id, x, y, name, size } of wanted) {
+const covers = (box: Box, { x, y, size }: Dot) => Math.hypot(x - Math.min(box.right, Math.max(box.left, x)), y - Math.min(box.bottom, Math.max(box.top, y))) < size + 1;
+const meet = (one: Box, box: Box) => one.left < box.right && one.right > box.left && one.top < box.bottom && one.bottom > box.top;
+
+/**
+ * The names that cover neither another one nor the dot of something else. What comes first goes first.
+ * Each may stand below its dot, above it or beside it. `must` is what somebody points at or has open: that one is shown anyway.
+ */
+export function namesThatFit(wanted: (Dot & { name: string; must?: boolean })[], dots: Dot[], wide: number, high: number): Label[] {
+  const taken: Box[] = [], shown: Label[] = [];
+  for (const { id, x, y, name, size, must } of wanted) {
     // Letters of other scripts are about twice as wide.
-    const half = [...name].reduce((sum, letter) => sum + (letter > "\u2e80" ? 13 : 7), 0) / 2 + 3, line = y + size + 14;
-    const box = { left: x - half, right: x + half, top: line - 13, bottom: line + 5 };
-    if (box.left < 0 || box.right > wide || box.top < 0 || box.bottom > high) continue;
-    if (taken.some((one) => one.left < box.right && one.right > box.left && one.top < box.bottom && one.bottom > box.top)) continue;
-    taken.push(box);
-    shown.push({ id, x, y: line, name });
+    const half = [...name].reduce((sum, letter) => sum + (letter > "\u2e80" ? 13 : 7), 0) / 2 + 3, beside = size + half + 2;
+    const places = [{ x, y: y + size + 14 }, { x, y: y - size - 6 }, { x: x + beside, y: y + 4 }, { x: x - beside, y: y + 4 }].map((at) => ({ ...at, box: { left: at.x - half, right: at.x + half, top: at.y - 13, bottom: at.y + 5 } }));
+    const inside = places.filter(({ box }) => box.left >= 0 && box.right <= wide && box.top >= 0 && box.bottom <= high);
+    const free = inside.filter(({ box }) => !taken.some((one) => meet(one, box)));
+    const place = free.find(({ box }) => !dots.some((dot) => dot.id !== id && covers(box, dot))) ?? (must ? free[0] ?? inside[0] ?? places[0] : null);
+    if (!place) continue;
+    taken.push(place.box);
+    shown.push({ id, x: place.x, y: place.y, name });
   }
   return shown;
 }

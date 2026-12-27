@@ -275,7 +275,9 @@ def test_the_list_says_what_each_is(client, world):
 
 def test_the_teams_say_what_they_let_ai_tools_do(client, world):
     def told():
-        teams = {one["id"]: one["mcp"] for one in _list(client, world.person)["teams"]}
+        listed = _list(client, world.person)["teams"]
+        assert all(one["owner"].endswith("@example.com") for one in listed)
+        teams = {one["id"]: one["mcp"] for one in listed}
         return teams[str(world.team)]
 
     def limit(what, body):

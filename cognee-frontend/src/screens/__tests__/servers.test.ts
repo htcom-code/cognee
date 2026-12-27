@@ -167,7 +167,7 @@ it("puts the first page together, the newest dataset first", async () => {
 });
 
 it("approves the account in the state that was on the screen, with its teams", async () => {
-  const row = { message: null, reason: null, is_administrator: false, teams: [], requested_teams: [{ id: "t1", name: "Harbor" }] };
+  const row = { message: null, reason: null, is_administrator: false, teams: [], requested_teams: [{ id: "t1", name: "Harbor", owner: null }] };
   answer({
     "GET /v1/accounts": { accounts: [
       { ...row, id: "a1", email: "a@example.com", status: "inactive", since: null },

@@ -1,14 +1,22 @@
 import { Button, cn } from "@cognee-ui/core";
 import { Minus, Plus } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type SVGProps } from "react";
 import { useTranslations } from "use-intl";
 import { namesThatFit, placeAll } from "./place";
 import type { GraphView } from "./types";
 
-const FILLS = ["fill-person", "fill-agent", "fill-system"], DOTS = ["bg-person", "bg-agent", "bg-system"];
-/** Three types have a colour. The others share a quiet one, and their names say the rest. */
-const colourOf = (types: GraphView["types"], type: string) => { const at = types.findIndex(({ name }) => name === type); return at >= 0 && at < FILLS.length ? at : null; };
-export const TypeDot = ({ types, type }: { types: GraphView["types"]; type: string }) => { const at = colourOf(types, type); return <span aria-hidden className={cn("size-2.5 shrink-0 rounded-full", at === null ? "bg-line-strong" : DOTS[at])} />; };
+const FILLS = ["fill-person", "fill-agent", "fill-system"], SHAPES = 3;
+/** The nine types with the most things look different: three colours, each as a circle, a square and a diamond. The others are small quiet circles. */
+const lookOf = (types: GraphView["types"], type: string) => { const at = types.findIndex(({ name }) => name === type); return at >= 0 && at < FILLS.length * SHAPES ? { fill: FILLS[at % FILLS.length], shape: Math.floor(at / FILLS.length) } : { fill: "fill-line-strong", shape: 0 }; };
+
+/** As large to the eye in each shape. */
+function Mark({ types, type, x, y, size, className, ...rest }: { types: GraphView["types"]; type: string; x: number; y: number; size: number } & Omit<SVGProps<SVGPathElement>, "x" | "y" | "type">) {
+  const { fill, shape } = lookOf(types, type), half = size * 0.89, far = size * 1.25;
+  const path = shape === 0 ? `M${x - size} ${y}a${size} ${size} 0 1 0 ${2 * size} 0a${size} ${size} 0 1 0 ${-2 * size} 0z` : shape === 1 ? `M${x - half} ${y - half}h${2 * half}v${2 * half}h${-2 * half}z` : `M${x} ${y - far}L${x + far} ${y}L${x} ${y + far}L${x - far} ${y}z`;
+  return <path d={path} className={cn(fill, className)} {...rest} />;
+}
+
+export const TypeDot = ({ types, type }: { types: GraphView["types"]; type: string }) => <svg aria-hidden viewBox="0 0 14 14" className="size-3.5 shrink-0"><Mark types={types} type={type} x={7} y={7} size={5} /></svg>;
 
 interface GraphPictureProps { view: GraphView; types: GraphView["types"]; open: string | null; onOpen: (id: string | null) => void; className?: string }
 
@@ -33,7 +41,7 @@ export function GraphPicture({ view, types, open, onOpen, className }: GraphPict
   const most = Math.max(1, ...view.things.map(({ links }) => links));
   const dots = view.things.map((thing) => ({ ...thing, ...spot(thing.id), size: (4 + 9 * Math.sqrt(thing.links / most)) * (wide < 500 ? 0.8 : 1) }));
   const rank = ({ id }: { id: string }) => id === over ? 0 : id === shown ? 1 : near.has(id) ? 2 : 3;
-  const names = namesThatFit([...dots].sort((a, b) => rank(a) - rank(b)).filter((one) => !shown || near.has(one.id) || one.id === over), wide, high);
+  const names = namesThatFit([...dots].sort((a, b) => rank(a) - rank(b)).filter((one) => !shown || near.has(one.id) || one.id === over).map((one) => ({ ...one, must: rank(one) < 2 })), dots.filter(({ id }) => !shown || near.has(id)), wide, high);
   const to = (next: number) => { const now = Math.min(6, Math.max(1, next)); setZoom(now); setShift(now === 1 ? { x: 0, y: 0 } : { x: shift.x * (now / zoom), y: shift.y * (now / zoom) }); };
   const move = (event: PointerEvent) => {
     const hold = held.current;
@@ -57,7 +65,7 @@ export function GraphPicture({ view, types, open, onOpen, className }: GraphPict
         <svg role="img" aria-label={t("picture", { count: view.things.length })} width={wide} height={high} className={cn("block select-none", zoom > 1 && "cursor-grab touch-none")}
           onPointerDown={(event) => { held.current = { x: event.clientX, y: event.clientY, from: shift, moved: false }; }} onPointerMove={move} onPointerUp={press} onPointerLeave={() => { held.current = null; setOver(null); }}>
           {view.links.map(({ from, to: end }) => { const a = spot(from), b = spot(end), lit = shown !== null && (from === shown || end === shown); return <line key={`${from} ${end}`} x1={a.x} y1={a.y} x2={b.x} y2={b.y} strokeWidth={lit ? 2 : 1} className={lit ? "stroke-primary" : "stroke-line-strong"} opacity={lit ? 1 : shown ? 0.2 : 0.55} />; })}
-          {dots.map(({ id, type, x, y, size }) => { const at = colourOf(types, type); return <circle key={id} cx={x} cy={y} r={size} opacity={!shown || near.has(id) ? 1 : 0.25} strokeWidth={id === shown ? 3 : 1} className={cn("cursor-pointer", at === null ? "fill-line-strong" : FILLS[at], id === shown ? "stroke-foreground" : "stroke-surface")} onPointerEnter={() => setOver(id)} onPointerLeave={() => setOver(null)} />; })}
+          {dots.map(({ id, type, x, y, size }) => { return <Mark key={id} types={types} type={type} x={x} y={y} size={size} opacity={!shown || near.has(id) ? 1 : 0.25} strokeWidth={id === shown ? 3 : 1} className={cn("cursor-pointer", id === shown ? "stroke-foreground" : "stroke-surface")} onPointerEnter={() => setOver(id)} onPointerLeave={() => setOver(null)} />; })}
           {names.map(({ id, x, y, name }) => <text key={id} x={x} y={y} textAnchor="middle" strokeWidth="4" paintOrder="stroke" className={cn("pointer-events-none fill-foreground stroke-surface text-caption", (id === shown || id === over) && "font-semibold")}>{name}</text>)}
         </svg>
       </div>

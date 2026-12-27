@@ -11,7 +11,7 @@ import { WholeGraph } from "./WholeGraph";
 export interface GraphPageProps {
   server: GraphServer;
   datasets: Pick<DatasetsServer, "list">;
-  /** Both from the address. Without a dataset the first one with documents is shown. */
+  /** Both from the address. Without a dataset the first one with a graph is shown. */
   datasetId: string | null;
   thingId: string | null;
   Layout?: ComponentType<GraphLayoutProps>;
@@ -19,7 +19,7 @@ export interface GraphPageProps {
 
 export function GraphPage({ server, datasets, datasetId, thingId, Layout = WholeGraph }: GraphPageProps) {
   const t = useTranslations("graph"), { go, Link } = useApp(), { answer, retry } = useAnswer(() => datasets.list(), "graph datasets");
-  const all = answer?.ok ? answer.value.datasets : [], shown = datasetId ? all.find(({ id }) => id === datasetId) : all.find(({ documentCount }) => documentCount > 0) ?? all[0];
+  const all = answer?.ok ? answer.value.datasets : [], shown = datasetId ? all.find(({ id }) => id === datasetId) : all.find(({ hasGraph }) => hasGraph) ?? all.find(({ documentCount }) => documentCount > 0) ?? all[0];
   return (
     <div className="mx-auto grid max-w-7xl gap-5">
       <div className="flex flex-wrap items-center gap-3"><h1 className="flex-1 text-title">{t("title")}</h1>{all.length > 0 && <Select aria-label={t("dataset")} className="min-w-0 max-w-full" value={shown?.id ?? "-"} otherwise={t("choose")} onChange={(id) => go(`/graph/${id}`)} options={all.map(({ id, name }) => ({ value: id, label: name }))} />}</div>

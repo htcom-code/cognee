@@ -114,6 +114,11 @@ it("proposes types from the text of the documents, and says when there is none",
   expect(await methodsServer.proposeTypes("d1", ["f1"])).toEqual({ ok: false, problem: "modelFails" });
 });
 
+it("finds the documents to propose from by name, page after page", async () => {
+  server({}, { "GET /v1/datasets/d1/documents?find=harbor+plan&after=7": { documents: [], hasMore: false } });
+  expect(await methodsServer.documents("d1", { find: "harbor plan", after: "7" })).toEqual({ ok: true, value: { documents: [], hasMore: false } });
+});
+
 it("offers only datasets with documents", async () => {
   server({});
   expect(await methodsServer.datasets()).toEqual({ ok: true, value: [{ id: "d1", name: "harbor" }] });

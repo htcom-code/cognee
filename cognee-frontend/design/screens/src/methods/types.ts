@@ -32,7 +32,8 @@ export interface MethodsServer {
   /** Datasets that were built with it go on by themselves, without one. */
   remove(kind: keyof OwnMethods, id: string): Promise<MethodsAnswer<OwnMethods>>;
   datasets(): Promise<MethodsAnswer<{ id: string; name: string }[]>>;
-  documents(datasetId: string): Promise<MethodsAnswer<DocumentPage>>;
+  /** The newest first. */
+  documents(datasetId: string, which: { find: string; after: string | null }): Promise<MethodsAnswer<DocumentPage>>;
   /** Asks the language model which types are in these documents. Saves nothing. */
   proposeTypes(datasetId: string, documentIds: string[]): Promise<MethodsAnswer<EntityType[]>>;
   /** Asks the language model for a prompt that fits the model. Saves nothing. */

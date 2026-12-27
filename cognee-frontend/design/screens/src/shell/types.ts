@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
+import type { NamedTeam } from "./team-names";
 
 export type Theme = "light" | "dark" | "system";
 export const LANGUAGES = { en: "English", ko: "한국어" } as const;
@@ -29,7 +30,7 @@ export interface AppContext {
   setLanguage(language: Language): void;
   account: { email: string };
   /** The teams of the person, and the one they work in now. */
-  teams: { id: string; name: string }[];
+  teams: NamedTeam[];
   teamId: string | null;
   selectTeam(teamId: string): void;
   signOut(): void;

@@ -1,9 +1,9 @@
-import type { DataSource, SourceAnswer, SourcePart, SourceProblem, Sources, SourcesServer } from "@cognee-ui/screens";
+import type { DataSource, SourceAnswer, SourcePart, SourceProblem, SourceProvider, Sources, SourcesServer } from "@cognee-ui/screens";
 import { ask, problemOf, type Asked } from "./ask";
 
 /** What the other routes need to find an account, which the screen has no use for. */
 interface Account { provider: { id: string }; accountId: string; hasParts: boolean }
-type SourcesBody = Omit<Sources, "sources"> & { sources: (DataSource & Account)[] };
+type SourcesBody = Omit<Sources, "sources" | "providers"> & { sources: (DataSource & Account)[]; providers: (Omit<SourceProvider, "needs"> & { needs: string[] | null })[] };
 interface PartsBody {
   resources: { id: string; name: string; description: string | null; attributes: { path?: string | null }; opens: boolean }[];
   selected: string[] | null;
@@ -18,9 +18,9 @@ const failed = ({ status }: Extract<Asked<never>, { ok: false }>, others: Record
 
 const accounts = new Map<string, Account>();
 
-function toSources({ sources, ...rest }: SourcesBody): Sources {
+function toSources({ sources, providers, ...rest }: SourcesBody): Sources {
   accounts.clear();
-  return { ...rest, sources: sources.map(({ accountId, hasParts, ...source }) => {
+  return { ...rest, providers: providers.map(({ needs, ...one }) => ({ ...one, ...(needs && { needs }) })), sources: sources.map(({ accountId, hasParts, ...source }) => {
     accounts.set(source.id, { provider: source.provider, accountId, hasParts });
     return source;
   }) };

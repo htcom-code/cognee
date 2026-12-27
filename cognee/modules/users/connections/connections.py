@@ -31,12 +31,16 @@ from .requests import (
 
 async def get_teams(user: User) -> list[dict[str, Any]]:
     """The teams a connection can be made for, whether the person may write there, and what the
-    team lets AI tools do for them: ``mcp.scope`` holds with every limit counted in."""
+    team lets AI tools do for them: ``mcp.scope`` holds with every limit counted in.
+
+    ``owner`` is the address of who owns the team, as two teams may have the same name.
+    """
     async with get_relational_engine().get_async_session() as session:
         teams = (
             await session.execute(
-                select(Tenant.id, Tenant.name)
+                select(Tenant.id, Tenant.name, User.email)
                 .join(UserTenant, UserTenant.tenant_id == Tenant.id)
+                .outerjoin(User, User.id == Tenant.owner_id)
                 .where(UserTenant.user_id == user.id)
                 .order_by(Tenant.name, Tenant.id)
             )
@@ -45,13 +49,14 @@ async def get_teams(user: User) -> list[dict[str, Any]]:
         {
             "id": str(id_),
             "name": name,
+            "owner": owner,
             "may_write": await get_own_level(user, id_) != "read",
             "mcp": {
                 "enabled": (await get_team_mcp_settings(id_)).enabled,
                 "scope": await get_mcp_level(user, id_),
             },
         }
-        for id_, name in teams
+        for id_, name, owner in teams
     ]
 
 

@@ -1,4 +1,5 @@
 import type { MemberLevel } from "../members/types";
+import type { NamedTeam } from "../shell/team-names";
 
 /** What an administrator of the server needs to let accounts in. */
 
@@ -25,7 +26,7 @@ export interface Accounts {
   /** Those that wait first, the oldest at the top, then the others by address. */
   accounts: AccountRow[];
   /** All teams of the server, by name. Only the owner of a team may make somebody its administrator. */
-  teams: { id: string; name: string; mayMakeAdmins: boolean }[];
+  teams: (NamedTeam & { mayMakeAdmins: boolean })[];
   /** Nobody reaches these while accounts need an approval. */
   datasetsWithoutTeam: number;
 }

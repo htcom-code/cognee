@@ -1,5 +1,6 @@
 import type { Access, Connection, ConnectionAnswer, ConnectionProblem, ConnectionRequest, Connections, ConnectionsServer, ConnectionTerms, Consent, ConsentServer, Methods, ToolInfo, ToolLimit, ToolTeam } from "@cognee-ui/screens";
 import { ask, problemOf, type Asked } from "./ask";
+import { toNamedTeam, type NamedTeamBody } from "./named-team";
 import tools from "./mcp-tools.json";
 
 interface ConnectionBody {
@@ -10,7 +11,7 @@ interface RequestBody {
   id: string; name: string; method: Connection["method"]; purpose: string; team: ConnectionRequest["team"]; access: Access; days: number | null;
   by_email: string; asked_at: string; state: ConnectionRequest["state"]; reason: string | null; given: ConnectionTerms | null;
 }
-interface TeamBody { id: string; name: string; may_write: boolean; mcp: { enabled: boolean; scope: ToolLimit } }
+interface TeamBody extends NamedTeamBody { may_write: boolean; mcp: { enabled: boolean; scope: ToolLimit } }
 interface ListBody {
   connections: ConnectionBody[]; requests: RequestBody[]; methods: Record<keyof Methods, { on: boolean; needs_approval: boolean }>;
   teams: TeamBody[]; address: string | null; administers: boolean;
@@ -28,8 +29,8 @@ function failed({ status, code }: { status: number | null; code?: string }, name
   return { ok: false, problem: problemOf<Record<number, ConnectionProblem>>(status, { ...PROBLEMS, ...names }) };
 }
 
-const toTeams = (teams: TeamBody[]): ToolTeam[] => teams.map(({ id, name, may_write, mcp }) => (
-  { id, name, mayWrite: may_write, tools: { enabled: mcp.enabled, may: mcp.scope } }
+const toTeams = (teams: TeamBody[]): ToolTeam[] => teams.map((one) => (
+  { ...toNamedTeam(one), mayWrite: one.may_write, tools: { enabled: one.mcp.enabled, may: one.mcp.scope } }
 ));
 const toConnection = (one: ConnectionBody): Connection => ({
   id: one.id, name: one.name, tool: one.tool, method: one.method, team: one.team, access: one.access, keyStart: one.key_start, followsTeam: one.follows_team, state: one.state,

@@ -46,7 +46,13 @@ export function SourcesPage({ server, sourceId, returned, List = SourcesInRows }
         <>
           {ready.length === 0 && answer.value.sources.length === 0 ? <div className="rounded-card border border-line bg-surface px-6 py-14 text-center"><h2 className="text-heading">{t("noneReady")}</h2><p className="mx-auto mt-1 max-w-md text-body text-muted">{t(answer.value.administers ? "noneReadyAdmin" : "noneReadyNote")}</p></div>
             : <List providers={ready} sources={answer.value.sources} busy={busy} onConnect={(id) => void connect(id)} />}
-          {missing.length > 0 && answer.value.administers && <p className="max-w-prose text-control text-muted">{t("missing", { names: missing.map(({ name }) => name).join(", ") })}</p>}
+          {missing.length > 0 && answer.value.administers && (
+            <section aria-label={t("missingTitle")} className="grid gap-2">
+              <h2 className="text-control font-semibold">{t("missingTitle")}</h2>
+              <p className="max-w-prose text-control text-muted">{t("missingNote")}</p>
+              <ul className="grid gap-1.5 text-control">{missing.map(({ id, name, needs = [] }) => <li key={id} className="break-words"><span className="font-semibold">{name}</span>{needs.length > 0 && <> {needs.map((one) => <code key={one} className="mr-1.5 inline-block rounded-badge bg-sunken px-1.5 font-code">{one}</code>)}</>}</li>)}</ul>
+            </section>
+          )}
         </>
       )}
     </div>

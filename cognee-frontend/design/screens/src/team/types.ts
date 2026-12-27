@@ -25,6 +25,8 @@ export interface TeamMembers {
   mayMakeAdmins: boolean;
   /** Only for those who manage the team. Without it nothing is said of AI tools. */
   tools?: TeamTools;
+  /** How many requests wait for an answer. Only for those who manage the team. */
+  waitingRequests?: number;
 }
 
 export interface TeamDatasetRow {
