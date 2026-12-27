@@ -1,7 +1,9 @@
 from cognee.base_config import get_base_config
+from cognee.infrastructure.llm.prompts import read_query_prompt
 from cognee.modules.graph.utils import resolve_edges_to_text
 from cognee.modules.retrieval.graph_completion_retriever import GraphCompletionRetriever
 from cognee.modules.retrieval.utils.completion import summarize_text
+from cognee.modules.retrieval.utils.fit_context import ContextUsed, fit_context
 
 
 class GraphSummaryCompletionRetriever(GraphCompletionRetriever):
@@ -68,5 +70,13 @@ class GraphSummaryCompletionRetriever(GraphCompletionRetriever):
 
             - str: A summary string representing the content of the retrieved edges.
         """
-        direct_text = await resolve_edges_to_text(retrieved_edges)
+        system_prompt = self.system_prompt or read_query_prompt(self.summarize_prompt_path)
+        kept, direct_text = await fit_context(
+            self,
+            retrieved_edges,
+            render=resolve_edges_to_text,
+            prompts=lambda context: (context, system_prompt),
+        )
+        if len(kept) < len(retrieved_edges):
+            self.context_used = ContextUsed(len(kept), len(retrieved_edges))
         return await summarize_text(direct_text, self.summarize_prompt_path, self.system_prompt)

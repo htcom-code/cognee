@@ -883,6 +883,8 @@ def _backwards_compatible_search_results(search_results, verbose: bool):
                 # Only on entries that carry one: the dict stays byte-identical for
                 # every dataset that was searched normally.
                 search_result_dict["error"] = search_result.error
+            if search_result.context_used is not None:
+                search_result_dict["context_used"] = search_result.context_used._asdict()
 
             return_value.append(search_result_dict)
         return return_value
@@ -901,6 +903,8 @@ def _backwards_compatible_search_results(search_results, verbose: bool):
                         reference.model_dump(mode="json") for reference in search_result.evidence
                     ],
                 }
+                if search_result.context_used is not None:
+                    search_result_dict["context_used"] = search_result.context_used._asdict()
                 return_value.append(search_result_dict)
             return return_value
         else:

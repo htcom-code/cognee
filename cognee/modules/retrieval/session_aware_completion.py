@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+from collections.abc import Awaitable, Callable
 from functools import cache
 from inspect import Parameter, signature
 from typing import Any
@@ -35,7 +36,18 @@ from cognee.modules.observability import (
     COGNEE_SEARCH_TYPE,
     new_span,
 )
+from cognee.modules.retrieval.only_context_prompt import (
+    load_read_only_session_prompt,
+    retriever_sends_one_prompt,
+)
 from cognee.modules.retrieval.utils.access_tracking import update_node_access_timestamps
+from cognee.modules.retrieval.utils.completion import SessionPrompt
+from cognee.modules.retrieval.utils.fit_context import (
+    ContextUsed,
+    fit_context,
+    get_answer_room,
+    make_answer_prompts,
+)
 from cognee.modules.retrieval.utils.resolved_context import user_resolution_scope
 from cognee.modules.search.types import SearchType
 from cognee.modules.user_preferences import warm_preference_cache
@@ -229,6 +241,38 @@ async def _retrieve_merged_objects(
     return retrieved_objects
 
 
+async def _fit_into_model(
+    retriever,
+    retrieved_objects: Any,
+    context: Any,
+    *,
+    query: str,
+    retrieval_query: str,
+    load_session: Callable[[], Awaitable[SessionPrompt]],
+) -> tuple[Any, Any]:
+    """What was found, cut to what the model can take beside question and conversation."""
+    if not context or not retriever_sends_one_prompt(retriever) or get_answer_room() is None:
+        return retrieved_objects, context
+    kept, fitted = await fit_context(
+        retriever,
+        retrieved_objects,
+        context=context,
+        render=lambda objects: retriever.get_context_from_objects(
+            query=retrieval_query, retrieved_objects=objects
+        ),
+        prompts=make_answer_prompts(retriever, query, await load_session()),
+    )
+    if kept is not retrieved_objects:
+        # A retriever that asks the model on the way may have left out some there already.
+        found = (
+            retriever.context_used.found
+            if retriever.context_used
+            else retriever.count_context_pieces(retrieved_objects)
+        )
+        retriever.context_used = ContextUsed(retriever.count_context_pieces(kept), found)
+    return kept, fitted
+
+
 async def _retrieve_and_answer(
     retriever,
     *,
@@ -271,6 +315,18 @@ async def _retrieve_and_answer(
         # caller no answer was generated, so no QA turn gets recorded.
         logger.warning("Empty context: skipping LLM completion, returning no results")
         return retrieved_objects, context, None
+
+    async def load_session() -> SessionPrompt:
+        return SessionPrompt(snapshot.completion_history, snapshot.active_context)
+
+    retrieved_objects, context = await _fit_into_model(
+        retriever,
+        retrieved_objects,
+        context,
+        query=raw_query,
+        retrieval_query=raw_query,
+        load_session=load_session,
+    )
 
     with new_span("cognee.retrieval.get_completion") as span:
         span.set_attribute("cognee.retrieval.retriever", retriever_class)
@@ -403,7 +459,20 @@ async def run_sequential_session_turn(
             span.set_attribute("cognee.retrieval.context_items", len(context))
 
     if only_context:
+        # Not cut: the caller gives it to a model of its own.
         return retrieved_objects, context, None
+
+    # The answer reads the same session layer again, from where this cannot reach it.
+    retrieved_objects, context = await _fit_into_model(
+        retriever,
+        retrieved_objects,
+        context,
+        query=effective_query,
+        retrieval_query=effective_query,
+        load_session=lambda: load_read_only_session_prompt(
+            effective_query, session_id=getattr(retriever, "session_id", None)
+        ),
+    )
 
     with new_span("cognee.retrieval.get_completion") as span:
         span.set_attribute("cognee.retrieval.retriever", retriever_class)

@@ -271,10 +271,25 @@ def _chunk_id(obj: Any, payload: dict) -> str | None:
     return None
 
 
+def _terms(text: str) -> set[str]:
+    """Lowercased alphanumeric terms, and each two characters of words in other scripts.
+
+    Korean, Chinese and Japanese put particles and endings at a word, or no space around it,
+    so that whole words seldom stand alike in two texts.
+    """
+    terms = set(re.findall(r"[a-z0-9]+", text.lower()))
+    for word in re.findall(r"[^\W\d_a-zA-Z]{2,}", text):
+        terms.update(word[at : at + 2] for at in range(len(word) - 1))
+    return terms
+
+
 def _significant_terms(text: str) -> set[str]:
-    """Lowercased alphanumeric terms of an answer, minus stopwords and stubs."""
-    tokens = re.findall(r"[a-z0-9]+", text.lower())
-    return {token for token in tokens if len(token) >= 3 and token not in _STOPWORDS}
+    """The terms of an answer, minus stopwords and stubs."""
+    return {
+        term
+        for term in _terms(text)
+        if not term.isascii() or (len(term) >= 3 and term not in _STOPWORDS)
+    }
 
 
 def format_chunk_references(
@@ -384,8 +399,7 @@ def select_citations(
 
         score = 0
         if answer_terms is not None:
-            chunk_terms = set(re.findall(r"[a-z0-9]+", text.lower()))
-            score = len(answer_terms & chunk_terms)
+            score = len(answer_terms & _terms(text))
             if score == 0:
                 # No term from the answer appears in this chunk: it is almost
                 # certainly not a source of the answer.

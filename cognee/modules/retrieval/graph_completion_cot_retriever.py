@@ -16,6 +16,7 @@ from cognee.modules.retrieval.utils.completion import (
     batch_llm_completion,
     generate_completion_batch,
 )
+from cognee.modules.retrieval.utils.fit_context import ContextUsed
 from cognee.modules.retrieval.utils.query_state import QueryState
 from cognee.modules.retrieval.utils.resolved_context import user_resolution_scope
 from cognee.modules.retrieval.utils.validate_queries import validate_retriever_input
@@ -98,6 +99,7 @@ class GraphCompletionCotRetriever(GraphCompletionRetriever):
         self.followup_system_prompt_path = followup_system_prompt_path
         self.followup_user_prompt_path = followup_user_prompt_path
         self._cot_final_context = None
+        self._cot_final_edges = None
         self.max_iter = max_iter
 
     @user_resolution_scope()
@@ -145,6 +147,7 @@ class GraphCompletionCotRetriever(GraphCompletionRetriever):
         )
 
         self._cot_final_context = context_text
+        self._cot_final_edges = triplets
 
         if query:
             return triplets[0]
@@ -200,12 +203,12 @@ class GraphCompletionCotRetriever(GraphCompletionRetriever):
             - triplets: The list of triplets used
         """
         states = {q: QueryState() for q in query_batch}
-        await self._fetch_initial_triplets_and_context(states)
+        await self._fetch_initial_triplets_and_context(states, session)
         await self._generate_completions(states, session)
 
         for reasoning_iteration in range(self.max_iter):
             followup_queries = await self._run_cot_round(states)
-            await self._merge_followup_triplets(states, followup_queries)
+            await self._merge_followup_triplets(states, followup_queries, session)
             if not (skip_final_completion and reasoning_iteration == self.max_iter - 1):
                 await self._generate_completions(states, session)
 
@@ -213,16 +216,28 @@ class GraphCompletionCotRetriever(GraphCompletionRetriever):
 
     # -- Helper methods called by the orchestrator --
 
-    async def _fetch_initial_triplets_and_context(self, states: dict):
+    async def _fetch_initial_triplets_and_context(
+        self, states: dict, session: SessionPrompt | None = None
+    ):
         """Fetch triplets and resolve context text for all queries."""
         queries = list(states.keys())
         triplets_batch = await self.get_triplets_batch(queries)
-        context_batch = await asyncio.gather(
-            *[self.resolve_edges_to_text(t) for t in triplets_batch]
-        )
-        for q, triplets, context in zip(queries, triplets_batch, context_batch):
+        for q, triplets in zip(queries, triplets_batch):
             states[q].triplets = triplets
-            states[q].context_text = await with_grounding_block(q, context)
+        await self._resolve_contexts(states, session)
+
+    async def _resolve_contexts(self, states: dict, session: SessionPrompt | None):
+        """Render the triplets of each query, as many as the model can take."""
+
+        async def resolve(query: str, state: QueryState):
+            async def render(triplets: list[Edge]) -> str:
+                return await with_grounding_block(query, await self.resolve_edges_to_text(triplets))
+
+            state.context_triplets, state.context_text = await self._fit_edges(
+                query, state.triplets, render, session
+            )
+
+        await asyncio.gather(*[resolve(q, state) for q, state in states.items()])
 
     async def _generate_completions(self, states: dict, session: SessionPrompt | None):
         """Generate completions for all queries in parallel."""
@@ -284,7 +299,9 @@ class GraphCompletionCotRetriever(GraphCompletionRetriever):
         )
         return user_prompts, system_prompt
 
-    async def _merge_followup_triplets(self, states: dict, followup_questions: list[str]):
+    async def _merge_followup_triplets(
+        self, states: dict, followup_questions: list[str], session: SessionPrompt | None = None
+    ):
         """Fetch triplets for follow-up questions and merge with existing state."""
         queries = list(states.keys())
         new_triplets_batch = await self.get_triplets_batch(followup_questions)
@@ -292,11 +309,7 @@ class GraphCompletionCotRetriever(GraphCompletionRetriever):
         for q, new_triplets in zip(queries, new_triplets_batch):
             states[q].merge_triplets(new_triplets)
 
-        context_batch = await asyncio.gather(
-            *[self.resolve_edges_to_text(states[q].triplets) for q in queries]
-        )
-        for q, context in zip(queries, context_batch):
-            states[q].context_text = await with_grounding_block(q, context)
+        await self._resolve_contexts(states, session)
 
     def _collect_results(
         self,
@@ -307,7 +320,10 @@ class GraphCompletionCotRetriever(GraphCompletionRetriever):
         """Extract final completions, context texts, and triplets from states."""
         completions = [] if skip_final_completion else [states[q].completion for q in query_batch]
         contexts = [states[q].context_text for q in query_batch]
-        triplets = [states[q].triplets for q in query_batch]
+        triplets = [states[q].context_triplets for q in query_batch]
+        used, found = sum(map(len, triplets)), sum(len(states[q].triplets) for q in query_batch)
+        if used < found:
+            self.context_used = ContextUsed(used, found)
         return completions, contexts, triplets
 
     async def get_context_from_objects(
@@ -316,9 +332,14 @@ class GraphCompletionCotRetriever(GraphCompletionRetriever):
         query_batch: list[str] | None = None,
         retrieved_objects=None,
     ) -> str | list[str]:
-        """Return stored CoT final context when set; otherwise delegate to parent."""
+        """Return stored CoT final context when set; otherwise delegate to parent, which
+        also renders a part of the final edges."""
         cot_context = getattr(self, "_cot_final_context", None)
-        if cot_context is not None:
+        edges = getattr(self, "_cot_final_edges", None)
+        fewer = bool(
+            edges and query and retrieved_objects and len(retrieved_objects) < len(edges[0])
+        )
+        if cot_context is not None and not fewer:
             if query_batch:
                 return cot_context
             return cot_context[0] if cot_context else ""

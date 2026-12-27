@@ -13,6 +13,7 @@ from cognee.modules.retrieval.utils.references import (
     EVIDENCE_HEADER,
     build_answer_grounded_chunk_references,
     format_chunk_references,
+    select_citations,
 )
 
 # ---------------------------------------------------------------------------
@@ -259,3 +260,14 @@ async def test_answer_grounded_references_empty_for_blank_answer_or_engine():
     assert await build_answer_grounded_chunk_references("", AsyncMock()) == ""
     assert await build_answer_grounded_chunk_references("   ", AsyncMock()) == ""
     assert await build_answer_grounded_chunk_references("Revenue grew.", None) == ""
+
+
+def test_a_korean_answer_cites_the_text_it_is_from():
+    """Particles differ between question, answer and text, so whole words would not match."""
+    chunks = [
+        {"id": "1", "text": "휴가는 연 15일이다.", "document_name": "a.md", "chunk_index": 0},
+        {"id": "2", "text": "마감일을 3월로 정했다.", "document_name": "b.md", "chunk_index": 0},
+    ]
+    cited = select_citations(chunks, answer="마감일은 3월입니다.")
+    assert [name for _, name, *_ in cited] == ["b.md"]
+    assert select_citations(chunks, answer="네.") == []

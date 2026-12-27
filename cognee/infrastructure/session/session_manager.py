@@ -785,6 +785,7 @@ class SessionManager:
         used_graph_element_ids: dict | None = None,
         memify_metadata: dict | None = None,
         used_session_context_ids: list | None = None,
+        found: dict | None = None,
         session_id: str | None = None,
     ) -> bool:
         """
@@ -798,6 +799,7 @@ class SessionManager:
             copying another writer's keys from a snapshot can overwrite a fresher value.
         used_graph_element_ids: Optional dict with "node_ids" and "edge_ids" lists for frequency weights.
         used_session_context_ids: Optional list of session-context entry ids served to this answer.
+        found: Optional dump of ``FoundPassages``, what the search page showed for the question.
         """
         from cognee.infrastructure.locks import session_lock
 
@@ -821,6 +823,7 @@ class SessionManager:
                 used_graph_element_ids=used_graph_element_ids,
                 memify_metadata=memify_metadata,
                 used_session_context_ids=used_session_context_ids,
+                found=found,
             )
             if not updated:
                 return False

@@ -37,6 +37,7 @@ from cognee.modules.retrieval.hybrid.external_metadata import project_external_m
 from cognee.modules.retrieval.hybrid.facts import FactCandidates, fact_candidates
 from cognee.modules.retrieval.hybrid.merge import merge_hybrid_results
 from cognee.modules.retrieval.hybrid.references import cite_hybrid_completions
+from cognee.modules.retrieval.hybrid.results import count_pieces, keep_pieces
 from cognee.modules.retrieval.hybrid.truth import build_truth_context
 from cognee.modules.retrieval.utils.completion import (
     SessionPrompt,
@@ -417,6 +418,12 @@ class HybridRetriever(BaseRetriever):
         return chunk_context_evidence(
             self._cited_chunks, dataset_id=dataset_id, role="supports_assertion"
         )
+
+    def count_context_pieces(self, retrieved_objects: Any) -> int:
+        return count_pieces(retrieved_objects)
+
+    def keep_context_pieces(self, retrieved_objects: Any, count: int) -> Any:
+        return keep_pieces(retrieved_objects, count)
 
     def merge_retrieved_objects(self, primary: Any, secondary: Any) -> Any:
         return merge_hybrid_results(

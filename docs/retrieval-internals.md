@@ -63,6 +63,22 @@ Every completion is assembled by one function, `build_completion_prompts` in `co
 
 The placement was measured across every combination, not chosen by taste. Soft preferences ("the user prefers German") are ignored from the system prompt by the default model and followed from the user turn; history is only used when it sits next to the context the template points at (the user template says "do not use information outside the context", so history delivered as system text or as chat turns is refused); guidance placed last wins over older turns that asked for something else; and an instruction planted in a past answer is obeyed only from the system prompt. Keep those four properties when touching the templates.
 
+## Fitting the context
+
+A search that answers gives the model as many of the pieces it found as the model can take, the most relevant first (`cognee/modules/retrieval/utils/fit_context.py`). It happens in one place that every answering type passes, `_fit_into_model` in `session_aware_completion.py`, after retrieval and before the answer; whole pieces are left out from the end (chunks or triplets by rank; for hybrid the chunks, entities and facts in turn) and the context is rendered again from the rest, so references, evidence and the session record name only what the model was given. The types that ask a model on the way to the answer (chain of thought, context extension, decomposition, graph summary) fit those rounds with the same function. `AGENTIC_COMPLETION` has its own limit for tool outputs and is not fitted.
+
+- **How much the model takes** is `get_llm_context_size`: `num_ctx` in `LLM_ARGS` (or in the `args` of a team's model), else `OLLAMA_NUM_CTX` with `STRUCTURED_OUTPUT_FRAMEWORK=instructor` or `LLAMA_CPP_N_CTX` in process, else litellm's table of hosted models. When none of them says it (Ollama without `num_ctx`, an unknown model, BAML) nothing is left out.
+- **What stays free**: a quarter of it for the answer, or less when `LLM_ARGS` limit the answer to less, and the prompts with the question and the conversation.
+- **Counting is approximate** (`estimate_tokens`): the tokenizer of a local model is not at hand, so four letters, a digit or any other character count as one token each. That is more than Qwen and Gemma make of ordinary text, so a context may be cut a little early. The template a server puts around the messages, and the JSON schema of a structured answer, are not counted; the free part covers them.
+- **What the caller is told**: `context_used: {"used": 9, "found": 30}`, in the `metadata` of a `recall()` item and beside the result of `search()`. It is absent when everything was used.
+- **When not even one piece fits**, or the provider refuses the request for its length, the search fails at once with `LLMInputTooLongError` (HTTP 422, `code: "input_too_long"`). It is never retried.
+- `only_context=True` is not cut: the caller gives it to a model of their own.
+- A sequential turn reads the session layer a second time to measure it, which costs one more embedding call when the size is known.
+
+## Asking in a conversation
+
+`POST /api/v1/conversations/ask` is what the search page uses: one dataset, `way: "answer"` or `"passages"` (`only_context`, no model), and the text the answer is from with its documents, in the order above. The turn is kept with what was found (`SessionQAEntry.found`), so that `GET /api/v1/conversations/{id}` shows it again; `GET /api/v1/conversations?begunIn=search` lists the conversations begun there.
+
 ## only_context
 
 `only_context=True` returns what the LLM would have received instead of its answer. For completion search types that is the two messages a completion sends, kept apart: the **user prompt** (conversation history, then the question and the retrieval context rendered through the retriever's user template, then the session guidance block) and the **system prompt** (the retriever's task template). `search()` returns the user prompt as the result and, with `verbose=True`, carries both as `user_prompt_result` / `system_prompt_result`; a `recall()` item has the user prompt in `text` and the system prompt in `system_prompt`. Both are built by the same code the real completion uses (`build_session_prompt` in read-only mode plus `build_completion_prompts`, see `cognee/modules/retrieval/only_context_prompt.py`), so they cannot drift from what `generate_completion` sends.

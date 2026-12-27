@@ -5,8 +5,11 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import field_validator
 
-from cognee.api.DTO import OutDTO
+from cognee.api.DTO import InDTO, OutDTO
+from cognee.modules.data.exceptions import DatasetNotFoundError
+from cognee.modules.data.methods.get_authorized_dataset import get_authorized_dataset
 from cognee.modules.session_lifecycle.conversations import (
     delete_conversation,
     get_conversation,
@@ -15,6 +18,7 @@ from cognee.modules.session_lifecycle.conversations import (
 from cognee.modules.users.methods import get_authenticated_user
 from cognee.modules.users.models import User
 
+from ..ask import ask
 from .get_sessions_router import RangeLiteral, range_since
 
 
@@ -42,6 +46,28 @@ class ConversationPageDTO(OutDTO):
     tools: list[str]
 
 
+class FoundDocumentDTO(OutDTO):
+    id: UUID
+    name: str
+
+
+class PassageDTO(OutDTO):
+    # None for what comes from the graph, and when the document was deleted.
+    document: FoundDocumentDTO | None
+    text: str
+
+
+class FoundDTO(OutDTO):
+    way: Literal["answer", "passages"]
+    # None when nothing was found, and always for "passages".
+    answer: str | None
+    # The most relevant first; for an answer only what the model was given. None when the
+    # caller may not read the dataset any more.
+    passages: list[PassageDTO] | None
+    # More was found than the model can take.
+    partly: bool
+
+
 class TurnDTO(OutDTO):
     kind: Literal["asked", "saved"]
     id: str
@@ -50,6 +76,35 @@ class TurnDTO(OutDTO):
     answer: str
     score: int | None
     feedback: str | None
+    # None when it was not asked on the search page.
+    found: FoundDTO | None
+
+
+class AskDTO(InDTO):
+    dataset_id: UUID
+    question: str
+    way: Literal["answer", "passages"]
+    conversation_id: str | None = None
+
+    @field_validator("question")
+    @classmethod
+    def _something_asked(cls, question: str) -> str:
+        if not question.strip():
+            raise ValueError("must not be blank")
+        return question.strip()
+
+
+class AskedTurnDTO(OutDTO):
+    id: str
+    question: str
+    at: datetime
+    found: FoundDTO
+
+
+class AskedDTO(OutDTO):
+    # None when the server keeps no conversations.
+    conversation_id: str | None
+    turn: AskedTurnDTO
 
 
 class StepDTO(OutDTO):
@@ -90,6 +145,9 @@ def get_conversations_router() -> APIRouter:
         tool: str | None = Query(None, description="Only those held in this program."),
         find: str = Query("", description="Words of the first question."),
         after: str | None = Query(None, description="The last one of the page before."),
+        begun_in: Literal["search"] | None = Query(
+            None, alias="begunIn", description="Only the caller's own from the search page."
+        ),
         user: User = Depends(get_authenticated_user),
     ):
         """
@@ -102,12 +160,46 @@ def get_conversations_router() -> APIRouter:
         - **tool** (Optional[str]): One of `tools` in the answer.
         - **find** (str): Words of the first question.
         - **after** (Optional[str]): The id of the last conversation of the page before.
+        - **begunIn** (Optional[str]): `search` for those the caller began on the search page.
 
         ## Error Codes
         - **404 Not Found**: `after` is not in the list any more
         - **409 Conflict**: This server keeps no conversations
         """
-        return await list_conversations(user, range_since(range), tool, find.strip(), after)
+        return await list_conversations(
+            user, range_since(range), tool, find.strip(), after, begun_in == "search"
+        )
+
+    @router.post("/ask", response_model=AskedDTO)
+    async def ask_endpoint(question: AskDTO, user: User = Depends(get_authenticated_user)):
+        """
+        Ask one dataset, in a conversation: an answer with the text it was made from, or only
+        the text that was found.
+
+        ## Request Parameters
+        - **datasetId** (UUID): The dataset to ask.
+        - **question** (str): The question.
+        - **way** (str): `answer` lets a model answer; `passages` only finds, without a model.
+        - **conversationId** (Optional[str]): The conversation to go on with. Omit it to begin
+          a new one.
+
+        ## Response
+        The id of the conversation (null when this server keeps none) and the turn. When nothing
+        was found its `answer` is null and `passages` is empty. `partly` says that more was found
+        than the model can take, so that it was given the most relevant part.
+
+        ## Error Codes
+        - **404 Not Found**: No such dataset or conversation
+        - **409 Conflict** (`other_dataset`): The conversation is about another dataset
+        - **422 Unprocessable Content** (`input_too_long`): The question is longer than the
+          model takes
+        - **502 Bad Gateway** (`no_answer`): The model failed or wrote nothing
+        """
+        if await get_authorized_dataset(user, question.dataset_id, "read") is None:
+            raise DatasetNotFoundError()
+        return await ask(
+            user, question.dataset_id, question.question, question.way, question.conversation_id
+        )
 
     @router.get("/{conversation_id:path}", response_model=ConversationDetailsDTO)
     async def get_conversation_endpoint(

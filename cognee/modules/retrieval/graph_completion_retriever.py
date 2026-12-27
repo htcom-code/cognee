@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from cognee.base_config import get_base_config
@@ -27,6 +28,7 @@ from cognee.modules.retrieval.utils.completion import (
 )
 from cognee.modules.retrieval.utils.conflict_context import format_conflicts, get_chunk_conflicts
 from cognee.modules.retrieval.utils.evidence import graph_context_evidence
+from cognee.modules.retrieval.utils.fit_context import fit_context, make_answer_prompts
 from cognee.modules.retrieval.utils.global_context import (
     format_global_context_prelude,
     load_root_text,
@@ -227,6 +229,24 @@ class GraphCompletionRetriever(BaseRetriever):
         rendered = await self.render_edges(retrieved_edges)
         conflicts = await self._conflicts_block(retrieved_edges)
         return "\n\n".join(section for section in (rendered, conflicts) if section)
+
+    async def _fit_edges(
+        self,
+        query: str,
+        edges: list[Edge],
+        render: Callable[[list[Edge]], Awaitable[str]],
+        session: SessionPrompt | None = None,
+        context: str | None = None,
+    ) -> tuple[list[Edge], str]:
+        """The leading edges that fit beside ``query``, and their context, for an LLM round
+        before the answer. The answer's own context is fitted by the search flow."""
+        return await fit_context(
+            self,
+            edges,
+            render=render,
+            prompts=make_answer_prompts(self, query, session),
+            context=context,
+        )
 
     async def render_edges(self, retrieved_edges: list) -> str:
         """The triplet rendering itself: the one step a subclass may replace."""
