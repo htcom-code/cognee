@@ -26,11 +26,15 @@ from cognee.modules.users.authentication.refresh_token import (
     redeem_refresh_token,
 )
 from cognee.modules.users.capabilities.methods import grant_capability
+from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.methods import get_user
 from cognee.modules.users.methods.get_or_create_provider_user import get_or_create_provider_user
 from cognee.modules.users.models import User, UserTenant
 from cognee.modules.users.models.UserApiKey import UserApiKey
 from cognee.modules.users.permissions.methods import authorized_give_permission_on_datasets
+from cognee.modules.users.permissions.methods.require_tenant_membership import (
+    require_tenant_membership,
+)
 from cognee.modules.users.system_accounts.mcp_server import SECRET_HEADER
 from cognee.tests.unit.modules.users.test_account_approval import (
     _ROUTES,
@@ -339,6 +343,14 @@ def test_the_team_sees_it_changes_its_level_and_removes_it(client, world):
     assert admin("PATCH", account["path"], json=back).status_code == 200
     assert admin("PATCH", account["path"], json=back).status_code == 409
     assert send("GET", "/api/v1/datasets").status_code == 200
+
+
+def test_only_a_refused_person_is_an_error_in_the_log(client, world, caplog):
+    client.portal.call(require_tenant_membership, world.member.id, world.team_id)
+    assert "not a member" not in caplog.text
+    with pytest.raises(PermissionDeniedError):
+        client.portal.call(require_tenant_membership, world.teamless.id, world.team_id)
+    assert "not a member" in caplog.text
 
 
 def test_the_team_sees_agents_and_who_created_them(client, world):
