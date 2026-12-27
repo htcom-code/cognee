@@ -389,35 +389,31 @@ async def get_session_row(
     session_id: str,
     user_id: UUIDType,
     user_ids: list[UUIDType] | None = None,
-    permitted_dataset_ids: list[UUIDType] | None = None,
     prefer_other_owner: bool = False,
 ) -> SessionRecord | None:
     """Fetch a session row visible to the caller.
 
     Returns the row if the caller (or their child agents, via
-    ``user_ids``) owns the session OR if the session's dataset is in
-    ``permitted_dataset_ids``. Returns None otherwise.
+    ``user_ids``) owns the session. Returns None otherwise.
 
     The same ``session_id`` can exist under multiple owners (it's only
     unique per user in the composite PK). When the query matches
     multiple rows and ``prefer_other_owner`` is True, returns one
-    whose owner is NOT the caller (useful for cache-reads via dataset
-    grants). Otherwise returns the caller's own row when there is one:
+    whose owner is NOT the caller (useful for cache-reads of an agent's
+    session). Otherwise returns the caller's own row when there is one:
     writes and deletes only ever reach the caller's own session.
     """
     engine = get_relational_engine()
     async with engine.get_async_session() as session:
         if user_ids is not None and len(user_ids) > 0:
-            visibility_terms = [SessionRecord.user_id.in_(user_ids)]
+            visibility = SessionRecord.user_id.in_(user_ids)
         else:
-            visibility_terms = [SessionRecord.user_id == user_id]
-        if permitted_dataset_ids:
-            visibility_terms.append(SessionRecord.dataset_id.in_(permitted_dataset_ids))
+            visibility = SessionRecord.user_id == user_id
         result = await session.execute(
             select(SessionRecord).where(
                 and_(
                     SessionRecord.session_id == session_id,
-                    or_(*visibility_terms) if len(visibility_terms) > 1 else visibility_terms[0],
+                    visibility,
                 )
             )
         )
@@ -461,7 +457,6 @@ async def list_session_rows(
     *,
     user_id: UUIDType | None = None,
     user_ids: list[UUIDType] | None = None,
-    permitted_dataset_ids: list[UUIDType] | None = None,
     since: datetime | None = None,
     status_filter: str | None = None,
     limit: int = 50,
@@ -472,9 +467,7 @@ async def list_session_rows(
     """List sessions with pagination metadata.
 
     Visibility: returns sessions the caller owns (or their child
-    agents own, via ``user_ids``) OR sessions whose ``dataset_id``
-    is in ``permitted_dataset_ids`` (read permission granted at the
-    dataset level).
+    agents own, via ``user_ids``).
 
     status_filter accepts the effective status (including
     ``abandoned``) — the SQL predicate handles the abandoned-by-time
@@ -484,20 +477,12 @@ async def list_session_rows(
     async with engine.get_async_session() as session:
         eff = get_effective_status_sql()
 
-        # Ownership / permission predicate.
-        visibility_terms = []
-        if user_ids is not None and len(user_ids) > 0:
-            visibility_terms.append(SessionRecord.user_id.in_(user_ids))
-        elif user_id is not None:
-            visibility_terms.append(SessionRecord.user_id == user_id)
-        if permitted_dataset_ids:
-            visibility_terms.append(SessionRecord.dataset_id.in_(permitted_dataset_ids))
-
+        # Ownership predicate.
         filters = []
-        if visibility_terms:
-            filters.append(
-                or_(*visibility_terms) if len(visibility_terms) > 1 else visibility_terms[0]
-            )
+        if user_ids is not None and len(user_ids) > 0:
+            filters.append(SessionRecord.user_id.in_(user_ids))
+        elif user_id is not None:
+            filters.append(SessionRecord.user_id == user_id)
         if since is not None:
             filters.append(SessionRecord.last_activity_at >= since)
         if status_filter:

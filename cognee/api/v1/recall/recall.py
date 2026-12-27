@@ -343,17 +343,17 @@ async def _resolve_session_cache_user_id(session_id: str, caller_user_id: str | 
     """Resolve the user_id to use when querying the session cache.
 
     Session-cache entries are keyed by the session's OWNER, not by the
-    authenticated caller. A caller may legitimately query someone
-    else's session via a dataset read grant — in that case we need to
-    return the owner's id so ``SessionManager.get_session`` finds the
-    entries.
+    authenticated caller. A caller may query the session of one of their
+    agents — in that case we need to return the owner's id so
+    ``SessionManager.get_session`` finds the entries. Somebody else's
+    session is never read, whatever dataset it is about.
 
     Two complications the resolver handles:
 
     * The same ``session_id`` can exist under multiple owners (the PK
       is ``(session_id, user_id)``, not ``session_id`` alone). The
-      caller might own an empty row AND simultaneously have read
-      permission on a non-owned row that has all the cache content.
+      caller might own an empty row AND simultaneously have an agent
+      whose row has all the cache content.
       We pick the candidate most likely to have real entries — the
       one with ``dataset_id`` populated wins over an empty row.
 
@@ -370,28 +370,21 @@ async def _resolve_session_cache_user_id(session_id: str, caller_user_id: str | 
 
         from cognee.infrastructure.databases.relational import get_relational_engine
         from cognee.modules.session_lifecycle.models import SessionRecord
-        from cognee.modules.users.permissions.methods import get_permitted_dataset_ids
+        from cognee.modules.users.methods import get_visible_user_ids
 
         caller_uuid = UUID(caller_user_id) if caller_user_id else None
         if caller_uuid is None:
             return caller_user_id
 
-        permitted_ids = await get_permitted_dataset_ids(caller_uuid)
-
-        # Fetch ALL candidate rows the caller can see for this
-        # session_id. Owner match OR permitted-dataset match.
+        # Fetch ALL candidate rows the caller can see for this session_id:
+        # their own and those of their agents.
         engine = get_relational_engine()
         async with engine.get_async_session() as session:
-            stmt = select(SessionRecord).where(SessionRecord.session_id == session_id)
-            rows = list((await session.execute(stmt)).scalars().all())
-
-        if not rows:
-            return caller_user_id
-
-        visible: list[SessionRecord] = []
-        for r in rows:
-            if r.user_id == caller_uuid or permitted_ids and r.dataset_id in permitted_ids:
-                visible.append(r)
+            stmt = select(SessionRecord).where(
+                SessionRecord.session_id == session_id,
+                SessionRecord.user_id.in_(await get_visible_user_ids(caller_uuid)),
+            )
+            visible = list((await session.execute(stmt)).scalars().all())
 
         if not visible:
             return caller_user_id
@@ -429,7 +422,7 @@ async def _search_session(
     caller_user_id = await _resolve_user_id(user)
     if not caller_user_id:
         return []
-    # Cache is keyed by session owner — resolve cross-user grants.
+    # Cache is keyed by session owner, who may be an agent of the caller.
     cache_user_id = await _resolve_session_cache_user_id(session_id, caller_user_id)
     if not cache_user_id:
         return []
@@ -552,8 +545,8 @@ async def _fetch_session_context(
     """Render active session-context lessons for one profile as a one-item list.
 
     Read-only by default. ``record_context_usage`` opts into stamping returned guidance,
-    and only in the caller's own session: a read grant on someone else's session never
-    writes to it. Published structured summaries are included without raw transcript
+    and only in the caller's own session: the session of an agent of theirs is never
+    written to. Published structured summaries are included without raw transcript
     fallback.
     """
     from cognee.infrastructure.session.get_session_manager import get_session_manager

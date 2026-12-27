@@ -2243,7 +2243,7 @@
       "offline": "The server cannot be reached. Check your connection to the internet.",
       "unknown": "Something went wrong on the server."
     },
-    "whoSees": "What was asked about a dataset can also be seen by everybody who can see that dataset."
+    "whoSees": "Only you can see the conversations. What was learned in them goes into the knowledge graph, for everybody who can see that dataset."
   },
   "teamSettings": {
     "loading": "Loading…",

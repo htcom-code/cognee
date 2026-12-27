@@ -48,7 +48,7 @@ export function inGroups(entries: Entry[]): Entry[][] {
 
 function Head({ one, onDelete }: { one: ConversationDetails; onDelete: () => void }) {
   const t = useTranslations("sessions"), { Link } = useApp(), format = useFormatter(), ago = useAgo();
-  const facts = [one.tool ?? t("unknownTool"), !one.owner.isYou && one.owner.email, t("began", { at: format.dateTime(new Date(one.startedAt), { dateStyle: "medium", timeStyle: "short" }) }), t("last", { ago: ago(one.lastAt) }), one.model, one.tokens > 0 && t("tokens", { count: one.tokens }), one.cost !== null && one.cost > 0 && format.number(one.cost, { style: "currency", currency: "USD", maximumFractionDigits: one.cost < 0.1 ? 4 : 2 })];
+  const facts = [one.tool ?? t("unknownTool"), t("began", { at: format.dateTime(new Date(one.startedAt), { dateStyle: "medium", timeStyle: "short" }) }), t("last", { ago: ago(one.lastAt) }), one.model, one.tokens > 0 && t("tokens", { count: one.tokens }), one.cost !== null && one.cost > 0 && format.number(one.cost, { style: "currency", currency: "USD", maximumFractionDigits: one.cost < 0.1 ? 4 : 2 })];
   return (
     <header className="flex items-start gap-3">
       <div className="min-w-0 flex-1"><h2 className="break-words text-heading">{one.title ?? t("untitled")}</h2><p className="mt-1 flex flex-wrap items-center gap-2 break-words text-caption text-muted">{facts.filter(Boolean).join(" · ")}<StateBadge state={one.state} /></p>

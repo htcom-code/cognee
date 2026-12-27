@@ -23,12 +23,6 @@ class ConversationDatasetDTO(OutDTO):
     name: str
 
 
-class ConversationOwnerDTO(OutDTO):
-    # The name of a system account, which has no address.
-    email: str
-    is_you: bool
-
-
 class ConversationDTO(OutDTO):
     id: str
     # The first question, cut short. None when nothing was asked.
@@ -37,7 +31,6 @@ class ConversationDTO(OutDTO):
     tool: str | None
     # None when the caller may not read the dataset, too.
     dataset: ConversationDatasetDTO | None
-    owner: ConversationOwnerDTO
     last_at: datetime
     state: Literal["running", "done", "failed"]
 
@@ -102,7 +95,7 @@ def get_conversations_router() -> APIRouter:
         """
         The conversations the caller may see, the last used first, thirty at a time.
 
-        These are the caller's own, those of their agents, and those in datasets they may read.
+        These are the caller's own and those of their agents.
 
         ## Query Parameters
         - **range** (str): 24h, 7d, 30d or all. Defaults to 30d.
@@ -152,7 +145,7 @@ def get_conversations_router() -> APIRouter:
         - **conversation_id** (str): The id from the list.
 
         ## Error Codes
-        - **403 Forbidden**: It is somebody else's
+        - **403 Forbidden**: It is one of an agent of the caller
         - **404 Not Found**: No such conversation
         - **409 Conflict**: This server keeps no conversations
         """

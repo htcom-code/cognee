@@ -1,4 +1,4 @@
-/** What agents and people asked, saved and did with cognee, kept as conversations. */
+/** What a person and their AI tools asked, saved and did with cognee, kept as conversations. Nobody else gets to see them, also not the owner of the dataset or an administrator: for them such an id is "gone". */
 export interface Conversation {
   id: string;
   /** The first question, cut short. Null when nothing was asked in it. */
@@ -6,8 +6,6 @@ export interface Conversation {
   /** The program it was held in, by its own name. Null for one the server does not know. */
   tool: string | null;
   dataset: { id: string; name: string } | null;
-  /** Of somebody else it is seen through a shared dataset, or as the work of an agent of this person. */
-  owner: { email: string; isYou: boolean };
   lastAt: string;
   /** "done" is also for one that just stopped: agents seldom say that they are through. */
   state: "running" | "done" | "failed";

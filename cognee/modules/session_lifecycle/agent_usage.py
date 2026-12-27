@@ -34,7 +34,6 @@ from cognee.modules.session_lifecycle.models import SessionRecord
 from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.methods import get_default_user, get_visible_user_ids
 from cognee.modules.users.models import User
-from cognee.modules.users.permissions.methods import get_permitted_dataset_ids
 from cognee.modules.users.system_accounts.kind import shown_name
 from cognee.modules.users.tenants.methods.get_users_in_tenant import get_users_in_tenant
 from cognee.shared.logging_utils import get_logger
@@ -69,7 +68,6 @@ def _latest_wins_agent_map(
 async def build_sessions_with_agent_info_page(
     *,
     user: User,
-    permitted_dataset_ids: list[UUIDType],
     visible_user_ids: list[UUIDType],
     since: datetime | None,
     status_filter: str | None,
@@ -90,7 +88,6 @@ async def build_sessions_with_agent_info_page(
     """
     page = await list_session_rows(
         user_ids=visible_user_ids,
-        permitted_dataset_ids=permitted_dataset_ids,
         since=since,
         status_filter=status_filter,
         limit=limit,
@@ -185,16 +182,15 @@ async def compute_cost_by_user_agent(
     *,
     user: User,
     visible_user_ids: list[UUIDType],
-    permitted_dataset_ids: list[UUIDType],
     since: datetime | None,
 ) -> list[dict]:
     """Token/cost totals grouped by (user, agent type) for a spend chart.
 
-    Visibility mirrors every other ``/sessions`` endpoint — the caller,
-    their child agents (``visible_user_ids``), and sessions whose
-    dataset is shared with them (``permitted_dataset_ids``) — unioned,
-    when the caller is a tenant owner/admin, with the tenant members'
-    sessions on the tenant's own datasets (see ``_resolve_scope_emails``).
+    Visibility mirrors every other ``/sessions`` endpoint — the caller and
+    their child agents (``visible_user_ids``) — unioned, when the caller is
+    a tenant owner/admin, with the tenant members' sessions on the tenant's
+    own datasets (see ``_resolve_scope_emails``): totals only, nothing of
+    what was asked.
     A member's session with no dataset, or on a dataset of another tenant,
     stays out: ``session_records`` carries no tenant, so the dataset is
     the only thing that places a session in a tenant. Returns rows sorted
@@ -206,7 +202,7 @@ async def compute_cost_by_user_agent(
     )
     base_user_ids = list(visible_user_ids)
     scoped_user_ids = [*base_user_ids, *tenant_member_ids]
-    if not scoped_user_ids and not permitted_dataset_ids:
+    if not scoped_user_ids:
         return []
 
     engine = get_relational_engine()
@@ -214,8 +210,6 @@ async def compute_cost_by_user_agent(
         visibility_terms = []
         if base_user_ids:
             visibility_terms.append(SessionRecord.user_id.in_(base_user_ids))
-        if permitted_dataset_ids:
-            visibility_terms.append(SessionRecord.dataset_id.in_(permitted_dataset_ids))
         if tenant_member_ids:
             tenant_dataset_ids = select(Dataset.id).where(Dataset.tenant_id == user.tenant_id)
             visibility_terms.append(
@@ -285,8 +279,8 @@ async def get_sessions_with_agent_info(
 ) -> dict:
     """SDK-usable entry point backing ``GET /sessions/with-agent-info``.
 
-    Resolves the caller's own visibility (child agents + dataset read
-    grants) and delegates to ``build_sessions_with_agent_info_page``.
+    Resolves the caller's own visibility (child agents included)
+    and delegates to ``build_sessions_with_agent_info_page``.
     Kept out of the router so a plain Python/SDK caller can await this
     directly, without going through FastAPI, and so any
     ``CogneeApiError`` raised while resolving visibility or aggregating
@@ -298,11 +292,9 @@ async def get_sessions_with_agent_info(
     """
     if user is None:
         user = await get_default_user()
-    permitted = await get_permitted_dataset_ids(user.id)
     visible_ids = await get_visible_user_ids(user.id)
     return await build_sessions_with_agent_info_page(
         user=user,
-        permitted_dataset_ids=permitted,
         visible_user_ids=visible_ids,
         since=since,
         status_filter=status_filter,
@@ -325,11 +317,9 @@ async def get_cost_by_user_agent(*, user: User | None = None, since: datetime | 
     """
     if user is None:
         user = await get_default_user()
-    permitted = await get_permitted_dataset_ids(user.id)
     visible_ids = await get_visible_user_ids(user.id)
     return await compute_cost_by_user_agent(
         user=user,
         visible_user_ids=visible_ids,
-        permitted_dataset_ids=permitted,
         since=since,
     )

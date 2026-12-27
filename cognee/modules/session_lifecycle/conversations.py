@@ -1,8 +1,8 @@
 """Sessions as conversations: what was asked, saved and done in each, to look through.
 
 The rows of ``session_records`` name them, and the session cache has their contents, which it
-may have dropped by now (``SESSION_TTL_SECONDS``). Visible are the caller's own sessions,
-those of their agents, and those in datasets the caller may read.
+may have dropped by now (``SESSION_TTL_SECONDS``). Visible are the caller's own sessions
+and those of their agents. Whoever shares a dataset with others does not see what they asked.
 """
 
 import heapq
@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from operator import itemgetter
 from uuid import UUID
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import select, update
 
 from cognee.exceptions import CogneeValidationError
 from cognee.infrastructure.databases.cache.models import SessionAgentTraceEntry, SessionQAEntry
@@ -29,7 +29,6 @@ from cognee.modules.pipelines.operations.run_sessions import rows_of_session
 from cognee.modules.users.methods import get_visible_user_ids
 from cognee.modules.users.models import User
 from cognee.modules.users.permissions.methods import get_permitted_dataset_ids
-from cognee.modules.users.system_accounts.kind import shown_name
 
 from .delete_session import delete_session
 from .metrics import SessionStatus, get_effective_status_sql, make_title
@@ -72,7 +71,7 @@ class ConversationNotFoundError(CogneeValidationError):
 
 
 class ConversationNotOwnedError(CogneeValidationError):
-    """The caller may read the conversation, but it is somebody else's."""
+    """The caller may read the conversation, but it is one of an agent of theirs."""
 
     def __init__(self):
         super().__init__(
@@ -111,10 +110,7 @@ async def _list_visible(user: User, *conditions) -> tuple[list[tuple[SessionReco
         rows = await session.execute(
             select(SessionRecord, status)
             .where(
-                or_(
-                    SessionRecord.user_id.in_(await get_visible_user_ids(user.id)),
-                    SessionRecord.dataset_id.in_(datasets),
-                ),
+                SessionRecord.user_id.in_(await get_visible_user_ids(user.id)),
                 *conditions,
             )
             .order_by(
@@ -169,12 +165,8 @@ def _as_utc(moment: datetime) -> datetime:
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
-async def _describe(user: User, rows, readable: set[UUID], tools: dict) -> list[dict]:
+async def _describe(rows, readable: set[UUID], tools: dict) -> list[dict]:
     async with get_relational_engine().get_async_session() as session:
-        owners = await session.scalars(
-            select(User).where(User.id.in_({record.user_id for record, _ in rows}))
-        )
-        names = {owner.id: shown_name(owner) for owner in owners.unique()}
         used = {record.dataset_id for record, _ in rows} & readable
         found = await session.execute(select(Dataset.id, Dataset.name).where(Dataset.id.in_(used)))
         datasets = {id_: {"id": id_, "name": name} for id_, name in found}
@@ -184,10 +176,6 @@ async def _describe(user: User, rows, readable: set[UUID], tools: dict) -> list[
             "title": record.title or None,
             "tool": tools[_make_id(record)],
             "dataset": datasets.get(record.dataset_id),
-            "owner": {
-                "email": names.get(record.user_id, ""),
-                "is_you": record.user_id == user.id,
-            },
             "last_at": _as_utc(record.last_activity_at),
             "state": _STATES.get(state, "done"),
         }
@@ -225,7 +213,7 @@ async def list_conversations(
         start = ids.index(after) + 1
     page = wanted[start : start + _LIST_PAGE]
     return {
-        "conversations": await _describe(user, page, readable, tools),
+        "conversations": await _describe(page, readable, tools),
         "has_more": start + len(page) < len(wanted),
         "tools": sorted({name for name in tools.values() if name}, key=str.casefold),
     }
@@ -331,7 +319,7 @@ async def get_conversation(user: User, conversation_id: str, before: str | None 
         if end is None:
             raise ConversationNotFoundError()
     start = max(0, end - _ENTRIES_PAGE)
-    [described] = await _describe(user, rows, readable, await _find_tools(user, [record]))
+    [described] = await _describe(rows, readable, await _find_tools(user, [record]))
     return {
         **described,
         "started_at": _as_utc(record.started_at),

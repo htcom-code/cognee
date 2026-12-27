@@ -51,7 +51,6 @@ def _session_manager():
 
 def _get(user_id, row, manager, query=""):
     with (
-        patch.object(router_module, "get_permitted_dataset_ids", new=AsyncMock(return_value=[])),
         patch.object(router_module, "get_visible_user_ids", new=AsyncMock(return_value=[user_id])),
         patch.object(router_module, "get_session_row", new=AsyncMock(return_value=row)),
         patch.object(manager_module, "get_session_manager", return_value=manager),

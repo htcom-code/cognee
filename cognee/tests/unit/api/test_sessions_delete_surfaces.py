@@ -129,7 +129,6 @@ def test_http_get_reads_the_trimmed_session_id():
         seen.update(kwargs)
 
     with (
-        patch.object(router_module, "get_permitted_dataset_ids", new=AsyncMock(return_value=[])),
         patch.object(router_module, "get_visible_user_ids", new=AsyncMock(return_value=[])),
         patch.object(router_module, "get_session_row", new=no_row),
     ):

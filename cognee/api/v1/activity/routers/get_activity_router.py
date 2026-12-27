@@ -291,8 +291,7 @@ def get_activity_router() -> APIRouter:
             permitted_dataset_id_set = {ds.id for ds in permitted_datasets}
             visibility = PipelineRun.dataset_id.in_(permitted_dataset_id_set)
         else:
-            # Same "mine, or shared with me" predicate the sessions router
-            # applies to session_records. get_permitted_dataset_ids already
+            # Mine, or on a dataset shared with me. get_permitted_dataset_ids already
             # translates "no readable datasets" into an empty list, so there is
             # no PermissionDeniedError to catch here.
             visible_user_ids = await get_visible_user_ids(user.id)

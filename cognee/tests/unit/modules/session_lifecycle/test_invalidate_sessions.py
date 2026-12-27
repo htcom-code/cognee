@@ -292,6 +292,10 @@ async def test_invalidate_sessions_for_deleted_data_spans_sessions(session_manag
             "cognee.modules.session_lifecycle.invalidate_sessions.list_sessions_for_dataset",
             new=AsyncMock(return_value=[(USER_ID, SESSION_ID), (USER_ID, other_session)]),
         ),
+        patch(
+            "cognee.modules.session_lifecycle.invalidate_sessions.list_unattributed_sessions",
+            new=AsyncMock(return_value=[]),
+        ),
     ):
         result = await invalidate_sessions_for_deleted_data(dataset_id, {"node_deleted"}, set())
 
