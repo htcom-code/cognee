@@ -1,9 +1,9 @@
-import type { DataSource, SourceAnswer, SourcePart, SourceProblem, SourceProvider, Sources, SourcesServer } from "@cognee-ui/screens";
+import type { AppProblem, DataSource, SourceAnswer, SourceApp, SourcePart, SourceProblem, Sources, SourcesServer } from "@cognee-ui/screens";
 import { ask, problemOf, type Asked } from "./ask";
 
 /** What the other routes need to find an account, which the screen has no use for. */
 interface Account { provider: { id: string }; accountId: string; hasParts: boolean }
-type SourcesBody = Omit<Sources, "sources" | "providers"> & { sources: (DataSource & Account)[]; providers: (Omit<SourceProvider, "needs"> & { needs: string[] | null })[] };
+type SourcesBody = Omit<Sources, "sources"> & { sources: (DataSource & Account)[] };
 interface PartsBody {
   resources: { id: string; name: string; description: string | null; attributes: { path?: string | null }; opens: boolean }[];
   selected: string[] | null;
@@ -16,11 +16,26 @@ const PROBLEMS = { 403: "notAllowed", 404: "gone", 409: "paused", 429: "rateLimi
 const failed = ({ status }: Extract<Asked<never>, { ok: false }>, others: Record<number, SourceProblem> = {}) =>
   ({ ok: false, problem: problemOf(status, { ...PROBLEMS, ...others }) as SourceProblem }) as const;
 
+/** Why the values of an app were not saved, by the name of the server. */
+const APP_PROBLEMS: Record<string, AppProblem> = {
+  wrong_client: "wrongClient", wrong_secret: "wrongSecret", wrong_values: "wrongValues", wrong_key: "wrongKey", wrong_address: "wrongAddress",
+  no_answer: "noAnswer", no_address: "noAddress", cannot_keep: "cannotKeep",
+};
+const serviceRoute = (serviceId: string, route: "app" | "requests") => `/v1/integrations/sources/services/${encodeURIComponent(serviceId)}/${route}`;
+
+const requestRoute = (requestId: string) => `/v1/integrations/sources/requests/${encodeURIComponent(requestId)}`;
+
+/** A change that the server answers with everything as it is now. */
+async function changed(method: string, path: string, body?: unknown): Promise<SourceAnswer<Sources>> {
+  const answer = await ask<SourcesBody>(method, path, body);
+  return answer.ok ? { ok: true, value: toSources(answer.body) } : failed(answer);
+}
+
 const accounts = new Map<string, Account>();
 
-function toSources({ sources, providers, ...rest }: SourcesBody): Sources {
+function toSources({ sources, ...rest }: SourcesBody): Sources {
   accounts.clear();
-  return { ...rest, providers: providers.map(({ needs, ...one }) => ({ ...one, ...(needs && { needs }) })), sources: sources.map(({ accountId, hasParts, ...source }) => {
+  return { ...rest, sources: sources.map(({ accountId, hasParts, ...source }) => {
     accounts.set(source.id, { provider: source.provider, accountId, hasParts });
     return source;
   }) };
@@ -98,8 +113,7 @@ export const sourcesServer: SourcesServer = {
   },
   async schedule(sourceId, wish) {
     const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
-    const answer = await ask<SourcesBody>("PUT", `/v1/integrations/sources/${encodeURIComponent(sourceId)}/schedule`, { ...wish, timezone: timeZone });
-    return answer.ok ? { ok: true, value: toSources(answer.body) } : failed(answer);
+    return changed("PUT", `/v1/integrations/sources/${encodeURIComponent(sourceId)}/schedule`, { ...wish, timezone: timeZone });
   },
   async end(sourceId, deleteData) {
     const account = await accountOf(sourceId);
@@ -110,4 +124,21 @@ export const sourcesServer: SourcesServer = {
     const sources = await list();
     return sources.ok ? { ok: true, value: { sources: sources.value, stillThere: answer.body.stillAtProvider } } : sources;
   },
+  async app(serviceId) {
+    const answer = await ask<SourceApp>("GET", serviceRoute(serviceId, "app"));
+    return answer.ok ? { ok: true, value: answer.body } : failed(answer);
+  },
+  async saveApp(serviceId, values) {
+    const answer = await ask<SourcesBody>("PUT", serviceRoute(serviceId, "app"), values);
+    if (answer.ok) return { ok: true, value: toSources(answer.body) };
+    return { ok: false, problem: APP_PROBLEMS[answer.code ?? ""] ?? failed(answer, { 409: "unknown" }).problem };
+  },
+  stopApp: (serviceId) => changed("DELETE", serviceRoute(serviceId, "app")),
+  reject: (_, requestId, reason) => changed("POST", `${requestRoute(requestId)}/reject`, { reason }),
+  async ask(serviceId, message) {
+    const answer = await changed("POST", serviceRoute(serviceId, "requests"), { message });
+    // It is on by now, or was asked for in another window: the list says which.
+    return !answer.ok && answer.problem === "paused" ? list() : answer;
+  },
+  forget: (_, requestId) => changed("DELETE", requestRoute(requestId)),
 };

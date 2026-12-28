@@ -27,7 +27,11 @@ from cognee.modules.integrations.credentials import (
     update_refreshed_credential,
 )
 from cognee.modules.integrations.dropbox import client
-from cognee.modules.integrations.dropbox.dropbox_settings import DropboxSettings, require
+from cognee.modules.integrations.dropbox.dropbox_settings import (
+    DropboxSettings,
+    dropbox_settings,
+    require,
+)
 from cognee.modules.integrations.dropbox.sync import (
     SELECTION_KEY,
     check_selection_shape,
@@ -52,6 +56,7 @@ class DropboxIntegration(OAuthIntegration):
     provider = "dropbox"
     display_name = "Dropbox"
     settings_cls = DropboxSettings
+    settings = dropbox_settings
     resource_selection_key = SELECTION_KEY
     # Nothing syncs until the user picks folders: a whole Dropbox costs LLM tokens.
     resource_selection_allows_all = False

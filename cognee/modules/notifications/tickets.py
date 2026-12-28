@@ -19,6 +19,7 @@ from cognee.modules.users.methods import get_user
 from cognee.modules.users.models import (
     AccessRequest,
     ConnectionRequest,
+    SourceRequest,
     TeamJoinRequest,
     User,
 )
@@ -33,6 +34,7 @@ _REQUESTS: dict[str, Any] = {
     "levelRequest": AccessRequest,
     "datasetRequest": AccessRequest,
     "connectionRequest": ConnectionRequest,
+    "sourceRequest": SourceRequest,
 }
 _TAG = re.compile(r"<[^>]*>")
 # The whole answer has to be the decision: "approve later" is none.
@@ -155,7 +157,7 @@ async def _may_decide(notice: Notice, person: User) -> bool:
     from cognee.modules.users.approval.administrators import is_administrator
     from cognee.modules.users.permissions.methods import may_manage_users
 
-    if notice.event in ("signUp", "connectionRequest"):
+    if notice.event in ("signUp", "connectionRequest", "sourceRequest"):
         return is_administrator(person)
     return await may_manage_users(person.id, notice.tenant_id)
 
@@ -170,6 +172,7 @@ async def _apply(notice: Notice, person: User, decision: Decision) -> bool:
         "levelRequest": _decide_access,
         "datasetRequest": _decide_access,
         "connectionRequest": _decide_connection,
+        "sourceRequest": _decide_source,
     }[notice.event]
     return await act(notice.request_id, notice, person, decision)
 
@@ -244,4 +247,14 @@ async def _decide_connection(request_id: UUID, _: Notice, person: User, decision
     given = (request.access, request.days) if decision.approves else None
     reason = None if decision.approves else decision.rest
     await decide_request(request_id, person, given=given, reason=reason)
+    return True
+
+
+async def _decide_source(request_id: UUID, _: Notice, person: User, decision: Decision) -> bool:
+    from cognee.modules.integrations.source_requests import reject_request
+
+    # To switch a service on takes the values of its app, which do not go into a ticket.
+    if decision.approves:
+        return False
+    await reject_request(request_id, decision.rest, person)
     return True

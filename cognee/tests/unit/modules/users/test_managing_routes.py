@@ -289,6 +289,12 @@ GET /api/v1/integrations/plugins/{plugin_key}/keys
 DELETE /api/v1/integrations/plugins/{plugin_key}/keys/{key_id}
 POST /api/v1/integrations/plugins/{plugin_key}/provision
 GET /api/v1/integrations/sources
+GET /api/v1/integrations/sources/services/{service}/app
+PUT /api/v1/integrations/sources/services/{service}/app
+DELETE /api/v1/integrations/sources/services/{service}/app
+POST /api/v1/integrations/sources/services/{service}/requests
+DELETE /api/v1/integrations/sources/requests/{request_id}
+POST /api/v1/integrations/sources/requests/{request_id}/reject
 PUT /api/v1/integrations/sources/{source_id}/schedule
 GET /api/v1/integrations/status
 DELETE /api/v1/integrations/sync/policy

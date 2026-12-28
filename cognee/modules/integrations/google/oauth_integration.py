@@ -56,13 +56,14 @@ class GoogleOAuthIntegration(OAuthIntegration):
     # change values on the one object the rest of the code reads.
     settings: ClassVar[GoogleSettings]
     dataset_prefix: ClassVar[str]
+    shared_app = "google"
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         super().__init_subclass__(**kwargs)
         # A missing attribute would otherwise surface as an AttributeError in the
         # middle of a consent flow, not when the provider is defined.
         for name in ("display_name", "scope", "settings", "dataset_prefix"):
-            if not hasattr(cls, name):
+            if getattr(cls, name, None) is None:
                 raise TypeError(f"{cls.__name__} must set {name}")
 
     def _require(self, field_name: str) -> str:

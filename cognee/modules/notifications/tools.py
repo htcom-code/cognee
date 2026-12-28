@@ -93,8 +93,8 @@ async def write_words(
     """``asks`` adds how to decide with an answer, where answers are read."""
     how_to = ""
     if asks and notice.event in DECIDED:
-        of_dataset = notice.event == "datasetRequest"
-        how_to = say(language, "ticket.howToDataset" if of_dataset else "ticket.howTo")
+        own = {"datasetRequest": "howToDataset", "sourceRequest": "howToSource"}
+        how_to = say(language, f"ticket.{own.get(notice.event, 'howTo')}")
     return await _write_words(
         call,
         write_message(notice, language),

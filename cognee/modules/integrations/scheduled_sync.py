@@ -22,6 +22,7 @@ from cognee.modules.integrations.credentials import (
 )
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.integrations.registry import get_integration
+from cognee.modules.integrations.source_apps import load_source_apps
 from cognee.modules.integrations.sync_policy import run_due_syncs
 from cognee.modules.operations import ORIGIN_BACKGROUND, operation_origin_scope
 from cognee.shared.logging_utils import get_logger
@@ -78,6 +79,7 @@ async def _tick_until(stop: asyncio.Event) -> None:
         except asyncio.TimeoutError:
             pass
         try:
+            await load_source_apps()
             # Recorded as background work; the syncs it starts inherit the scope.
             with operation_origin_scope(ORIGIN_BACKGROUND):
                 await run_due_syncs(

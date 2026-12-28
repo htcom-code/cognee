@@ -27,7 +27,11 @@ from cognee.modules.integrations.credentials import (
 )
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.integrations.notion import client
-from cognee.modules.integrations.notion.notion_settings import NotionSettings, require
+from cognee.modules.integrations.notion.notion_settings import (
+    NotionSettings,
+    notion_settings,
+    require,
+)
 from cognee.modules.integrations.notion.sync import (
     SELECTION_KEY,
     dataset_name_for_credential,
@@ -53,6 +57,7 @@ class NotionIntegration(OAuthIntegration):
     provider = "notion"
     display_name = "Notion"
     settings_cls = NotionSettings
+    settings = notion_settings
     resource_selection_key = SELECTION_KEY
     # Nothing syncs until the user picks roots: ingesting a whole workspace costs LLM tokens.
     resource_selection_allows_all = False

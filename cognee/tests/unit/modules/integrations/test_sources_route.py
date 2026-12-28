@@ -133,31 +133,37 @@ async def http(database, person, monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_services_that_can_be_connected(http):
-    answer = (await http.get(SOURCES)).json()
-    assert answer == {
-        "providers": [
-            {"id": "fake_files", "name": "Fake Files", "ready": True, "needs": None},
-            {"id": "other", "name": "OtherHub", "ready": False, "needs": None},
+async def test_all_services_are_there_whether_they_are_on_or_not(http, person, add, monkeypatch):
+    def service(key, name, on, accounts=None):
+        return {
+            "id": key,
+            "name": name,
+            "on": on,
+            "mine": None,
+            "askers": [],
+            "accounts": accounts,
+        }
+
+    assert (await http.get(SOURCES)).json() == {
+        "services": [
+            service("fake_files", "Fake Files", True),
+            service("other", "OtherHub", False),
         ],
         "sources": [],
         "administers": False,
     }
-
-
-@pytest.mark.asyncio
-async def test_an_administrator_sees_what_is_still_to_be_set(http, person, monkeypatch):
-    async def needs():
-        providers = (await http.get(SOURCES)).json()["providers"]
-        return {one["id"]: (one["ready"], one["needs"]) for one in providers}
-
     person.is_superuser = True
-    missing = ["OTHER_CLIENT_SECRET", "OTHER_FRONTEND_BASE_URL"]
-    assert await needs() == {"fake_files": (True, []), "other": (False, missing)}
-    # Without it no token can be stored, whatever the service.
+    stranger = _person()
+    await add(stranger, _account(stranger), _account(stranger, status="revoked"))
+    # Without a key no token can be stored, whatever the service.
     monkeypatch.delenv("INTEGRATION_CREDENTIALS_KEYS")
     monkeypatch.delenv("INTEGRATION_CREDENTIALS_KEY", raising=False)
-    assert (await needs())["fake_files"] == (False, ["INTEGRATION_CREDENTIALS_KEYS"])
+    answer = (await http.get(SOURCES)).json()
+    assert answer["administers"]
+    assert answer["services"] == [
+        service("fake_files", "Fake Files", False, 1),
+        service("other", "OtherHub", False, 0),
+    ]
 
 
 def test_every_service_names_settings_it_has():

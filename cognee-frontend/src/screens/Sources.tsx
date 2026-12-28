@@ -9,6 +9,6 @@ import { sourcesServer } from "./servers/sources";
 /** `children` is the page below, which is the answer for an address that names nothing. */
 export default function Sources({ children }: { children: ReactNode }) {
   const { rest = [] } = useParams<{ rest?: string[] }>(), said = useSearchParams();
-  const sourceId = sourcePlace(rest.map(decodeURIComponent));
-  return sourceId === undefined ? children : <SourcesPage server={sourcesServer} sourceId={sourceId} returned={returnedFrom(said)} />;
+  const place = sourcePlace(rest.map(decodeURIComponent));
+  return place ? <SourcesPage server={sourcesServer} {...place} returned={returnedFrom(said)} /> : children;
 }

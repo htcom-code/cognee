@@ -165,7 +165,7 @@ async def test_the_syncs_of_different_connections_run_side_by_side(monkeypatch):
     assert max(overlapped) == 2
 
 
-def test_the_integrations_router_starts_the_worker_only_when_linear_is_configured(monkeypatch):
+def test_the_integrations_router_starts_the_worker_unless_it_is_switched_off(monkeypatch):
     from cognee.api.v1.integrations.routers.get_integrations_router import (
         get_integrations_router,
     )
@@ -176,11 +176,12 @@ def test_the_integrations_router_starts_the_worker_only_when_linear_is_configure
         started.append(True)
 
     monkeypatch.setattr(resume_module, "_worker", fake_worker)
-    monkeypatch.setattr(resume_module.linear_settings, "resume_sync_enabled", True)
+    # Also without an app: an administrator can set it while the server runs.
+    monkeypatch.setattr(resume_module.linear_settings, "client_id", "")
 
-    for client_id, expected in (("", 0), ("client", 1)):
+    for enabled, expected in ((False, 0), (True, 1)):
         started.clear()
-        monkeypatch.setattr(resume_module.linear_settings, "client_id", client_id)
+        monkeypatch.setattr(resume_module.linear_settings, "resume_sync_enabled", enabled)
         app = FastAPI()
         app.include_router(get_integrations_router(), prefix="/integrations")
         with TestClient(app):

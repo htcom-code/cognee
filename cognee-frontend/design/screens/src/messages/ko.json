@@ -981,6 +981,11 @@
         "text": "요청한 권한: {level}. 일할 팀: {team}. 쓰는 이유: {message}",
         "button": "요청 보기"
       },
+      "sourceRequest": {
+        "title": "{person} 님이 {tool} 사용을 요청했습니다",
+        "text": "남긴 말: {message}",
+        "button": "요청 보기"
+      },
       "accountApproved": {
         "title": "계정이 승인됐습니다",
         "text": "이제 cognee 를 쓸 수 있습니다. {team} 팀에 {level} 권한으로 들어갔습니다.",
@@ -1020,7 +1025,9 @@
       "dataset": "「{dataset}」 데이터셋을 공유받았습니다. 권한: {level}. 남긴 말: {reason}",
       "datasetRefused": "데이터셋 요청이 거절됐습니다. 찾던 것: {about}. 이유: {reason}",
       "connection": "{tool} 연결이 승인됐습니다. 권한: {level}. 도구에서 연결을 다시 시작하거나, 키로 연결한다면 「연결」 화면에서 키를 받으세요. 남긴 말: {reason}",
-      "connectionRefused": "{tool} 연결 요청이 거절됐습니다. 이유: {reason}"
+      "connectionRefused": "{tool} 연결 요청이 거절됐습니다. 이유: {reason}",
+      "source": "이제 {tool} 계정을 연결할 수 있습니다. 데이터 소스 화면에서 내 계정으로 로그인하세요.",
+      "sourceRefused": "{tool} 사용 요청이 거절됐습니다. 이유: {reason}"
     },
     "test": {
       "title": "cognee 시험 알림",
@@ -1298,6 +1305,7 @@
       "levelRequest": "권한 요청",
       "datasetRequest": "데이터셋 요청",
       "connectionRequest": "AI 도구나 키의 연결 요청",
+      "sourceRequest": "데이터 소스 사용 요청",
       "accountApproved": "계정이 승인됨",
       "accountRefused": "계정이 거절됨 (이유 포함)",
       "requestAnswered": "요청의 결과",
@@ -1391,6 +1399,7 @@
   "ticket": {
     "howTo": "「승인」이라고 답하면 승인하고, 「거절: 이유」라고 답하면 거절합니다. 결정할 수 있는 사람이 cognee 와 같은 이메일로 답해야 합니다.",
     "howToDataset": "「승인: 데이터셋 이름」이라고 답하면 읽기로 공유하고, 「거절: 이유」라고 답하면 거절합니다. 결정할 수 있는 사람이 cognee 와 같은 이메일로 답해야 합니다.",
+    "howToSource": "승인하려면 앱의 값이 필요하므로 cognee 의 「데이터 소스」 화면에서 그 서비스를 연결하세요. 거절하려면 여기에 「거절: 이유」라고 답하세요. 결정할 수 있는 사람이 cognee 와 같은 이메일로 답해야 합니다.",
     "notCounted": "{email} 님의 답은 결정으로 세지 않았습니다. 이 요청을 결정할 수 있는 cognee 계정이 아닙니다.",
     "notUnderstood": "답을 알아듣지 못해서 결정하지 않았습니다.",
     "approved": "{email} 님이 승인했습니다.",
@@ -1419,7 +1428,7 @@
       "team": "팀",
       "share": "공유",
       "key": "API 키",
-      "connection": "AI 도구 연결",
+      "connection": "연결",
       "signIn": "로그인",
       "setting": "설정"
     },
@@ -1462,7 +1471,13 @@
       "settings_changed": "서버의 모델 설정을 바꿈",
       "team_settings_changed": "팀의 모델 또는 MCP 설정을 바꿈",
       "backup_started": "백업을 시작함",
-      "backup_settings_changed": "백업을 보낼 곳을 바꿈"
+      "backup_settings_changed": "백업을 보낼 곳을 바꿈",
+      "source_requested": "데이터 소스 사용을 요청함",
+      "source_accepted": "데이터 소스 사용 요청을 받아들임",
+      "source_rejected": "데이터 소스 사용 요청을 거절함",
+      "source_withdrawn": "데이터 소스 사용 요청을 취소함",
+      "source_app_changed": "데이터 소스의 앱을 바꿈",
+      "source_app_stopped": "데이터 소스를 그만 씀"
     },
     "details": {
       "level": "권한: {value}",
@@ -1724,7 +1739,10 @@
       "model": "모델",
       "url": "주소",
       "analysis": "분석 모델",
-      "answers": "답변 모델"
+      "answers": "답변 모델",
+      "client_id": "클라이언트 ID",
+      "app_number": "앱 번호",
+      "app_name": "앱 이름"
     }
   },
   "work": {
@@ -2169,9 +2187,6 @@
     "connectMore": "{name} 계정 추가",
     "again": "다시 연결",
     "noAccount": "이름 없는 계정",
-    "noneReady": "아직 연결할 수 있는 서비스가 없습니다",
-    "noneReadyNote": "서버를 관리하는 사람이 서비스를 등록하면 여기에 보입니다.",
-    "noneReadyAdmin": "서비스마다 앱을 등록하고 그 값을 서버의 환경 변수에 넣으면 여기에 보입니다.",
     "returned": {
       "refused": "{name} 연결을 취소했습니다. 바뀐 것은 없습니다.",
       "taken": "이 {name} 계정은 다른 사람이 이미 연결했습니다. 바뀐 것은 없습니다.",
@@ -2233,6 +2248,7 @@
     "ended": {
       "person": "연결을 끊었습니다.",
       "service": "{name}에서 연결이 끊겼습니다. 그쪽에서 앱을 지웠거나 로그인이 끝났습니다.",
+      "server": "서버를 관리하는 사람이 {name} 연결을 그만 쓰게 해서 끊겼습니다.",
       "unknown": "연결이 끊겼습니다."
     },
     "dataStays": "가져온 것은 데이터셋에 남아 있습니다.",
@@ -2262,7 +2278,7 @@
     "problems": {
       "notAllowed": "이 작업을 할 권한이 없습니다. 바뀐 것은 없습니다.",
       "gone": "이 연결은 이제 없습니다.",
-      "notReady": "이 서비스는 서버에 등록되어 있지 않습니다. 서버를 관리하는 사람에게 알리세요.",
+      "notReady": "이 서버에서 지금 쓰지 않는 서비스입니다.",
       "syncing": "지금 가져오는 중이라 지울 수 없습니다. 끝난 다음 다시 시도하세요.",
       "paused": "멈춰 있어서 가져올 수 없습니다. 먼저 다시 시작하세요.",
       "rateLimited": "서비스가 요청을 잠시 제한했습니다. 조금 뒤에 다시 시도하세요.",
@@ -2273,8 +2289,85 @@
     },
     "partsThere": "무엇을 가져올지는 {name}에서 정합니다.",
     "filled": "데이터셋:",
-    "missingTitle": "서버에 등록되지 않은 서비스",
-    "missingNote": "서비스에 앱을 등록하고 받은 값을 서버의 환경 변수에 넣으면 연결할 수 있습니다. 관리자에게만 보입니다."
+    "use": {
+      "ask": "사용 요청",
+      "askNamed": "{name} 사용 요청",
+      "note": "이 서버에서 아직 쓰지 않는 서비스입니다. 요청은 서버를 관리하는 사람에게 갑니다.",
+      "mine": "내 사용 요청",
+      "wants": "{email} 님이 쓰고 싶어 합니다",
+      "rejectNamed": "{email} 님의 {name} 사용 요청 거절"
+    },
+    "app": {
+      "firstNote": "이 서버에서 {name} 연결은 처음입니다. 그쪽에 cognee가 쓸 앱을 한 번만 만들면, 그다음부터는 누구나 로그인만으로 연결합니다.",
+      "sharedFirst": "{names} 연결은 {name} 앱 하나를 같이 씁니다. 저장하면 모두 쓸 수 있습니다.",
+      "steps": {
+        "make": "앱 만들기",
+        "values": "값 넣기",
+        "signIn": "로그인"
+      },
+      "make": "{count, plural, =1 {{name}에서 앱을 만들고, 거기에 이 주소를 넣으세요.} other {{name}에서 앱을 만들고, 거기에 이 주소 #개를 모두 넣으세요.}}",
+      "open": "{name} 열기",
+      "address": "돌아올 주소",
+      "addressOf": "돌아올 주소, {name}",
+      "addressUses": {
+        "slack": "대화를 가져오는 연결",
+        "slack_member": "각자 자기 Slack 계정을 cognee 계정과 잇는 로그인"
+      },
+      "addressNote": "{count, plural, =1 {{name}에 이 주소를 그대로 넣으세요.} other {{name}에 모두 그대로 넣으세요. 주소마다 쓰임이 다릅니다.}}",
+      "hints": {
+        "google": "웹 애플리케이션용 클라이언트를 만들고 Google Drive API, Gmail API, Google Calendar API를 켜세요. API를 켜지 않은 서비스에서는 아무것도 가져오지 못합니다.",
+        "slack": "내 워크스페이스가 아닌 곳도 연결하려면 앱의 공개 배포(public distribution)를 켜세요.",
+        "notion": "다른 워크스페이스에서도 쓸 수 있게 공개(public) 통합으로 만드세요.",
+        "github": "GitHub App을 만들고 저장소의 Contents와 Metadata, 조직의 Members를 읽게 하세요. ‘Request user authorization (OAuth) during installation’도 켜세요.",
+        "dropbox": "앱이 계정, 파일, 파일 정보를 읽을 수 있게 하세요. 그쪽에서는 ID를 App key, 비밀값을 App secret이라고 합니다.",
+        "linear": "OAuth 애플리케이션으로 만드세요."
+      },
+      "values": "{name}에 나온 값을 여기에 옮기세요. 비밀값은 암호화해서 저장하고 다시 보여 주지 않습니다.",
+      "fields": {
+        "clientId": "클라이언트 ID",
+        "secret": "클라이언트 비밀값",
+        "appNumber": "앱 번호",
+        "appName": "주소에 있는 앱 이름",
+        "privateKey": "개인 키"
+      },
+      "fieldNotes": {
+        "appNumber": "앱 화면에 App ID로 나오는 숫자입니다.",
+        "appName": "github.com/apps/ 뒤에 오는 부분입니다.",
+        "privateKey": ".pem 파일의 내용을 모두 넣으세요."
+      },
+      "kept": "저장돼 있음. 비우면 그대로 둡니다",
+      "saveOnly": "저장만 하기",
+      "saveAndGo": "저장하고 로그인",
+      "savedOnly": "저장했습니다. 이제 누구나 {name} 계정을 연결할 수 있습니다.",
+      "leaving": "값이 맞아서 저장했습니다. {name} 로그인으로 갑니다…",
+      "notLeft": "값은 저장했지만 로그인을 열지 못했습니다.",
+      "cancelled": "{name} 로그인을 마치지 않았습니다. 값은 저장돼 있어서, 이제 「연결」을 누르면 바로 로그인으로 갑니다.",
+      "problems": {
+        "wrongClient": "{name}에 없는 클라이언트 ID입니다. 저장하지 않았습니다.",
+        "wrongSecret": "{name}에서 비밀값을 받지 않았습니다. 저장하지 않았습니다.",
+        "wrongValues": "{name}에서 ID와 비밀값을 받지 않았습니다. 저장하지 않았습니다.",
+        "wrongKey": "앱 번호, 앱 이름, 개인 키가 같은 앱의 것이 아닙니다. 저장하지 않았습니다.",
+        "wrongAddress": "{name}에 있는 앱에 돌아올 주소가 빠져 있습니다. 저장하지 않았습니다. 여기에 보이는 돌아올 주소를 그쪽에 그대로 넣고 다시 저장하세요.",
+        "noAnswer": "{name}에서 답이 없어 값을 확인하지 못했습니다. 저장하지 않았습니다. 나중에 다시 하세요.",
+        "noAddress": "이 서버의 공개 주소가 정해져 있지 않아서 {name}에서 돌아올 수 없습니다. 그 전에는 앱을 저장할 수 없습니다. 서버를 설치한 사람에게 알리세요.",
+        "cannotKeep": "이 서버는 비밀값을 안전하게 저장할 준비가 되어 있지 않습니다. 저장하지 않았습니다. 서버를 설치한 사람에게 알리세요."
+      },
+      "manage": "앱 관리",
+      "manageNamed": "{name} 앱 관리",
+      "title": "{name} 앱",
+      "note": "이 서버의 모든 사람이 이 앱으로 {name} 계정을 연결합니다.",
+      "sharedNote": "여기서 값을 바꾸거나 그만 쓰면 {count}개 서비스 모두에 적용됩니다.",
+      "otherApp": "다른 앱의 값으로 바꾸면 이미 연결한 계정은 다시 연결해야 합니다.",
+      "accounts": "{count, plural, =0 {이 서버에 연결된 계정 없음} other {이 서버에 연결된 계정 #개}}",
+      "saved": "저장했습니다.",
+      "stop": "그만 쓰기",
+      "stopNamed": "{name} 그만 쓰기",
+      "stopNote": "{count, plural, =0 {그만 쓰면 아무도 {name} 계정을 연결할 수 없습니다.} other {그만 쓰면 연결된 {name} 계정 #개가 모두 끊기고, 아무도 새로 연결할 수 없습니다.}}",
+      "stopStays": "이미 가져온 것은 데이터셋에 남습니다.",
+      "stopValues": "앱의 값은 지워집니다. {name} 연결을 다시 쓰려면 값을 새로 넣어야 합니다.",
+      "keepOn": "계속 쓰기",
+      "stopped": "이제 이 서버에서 {name} 연결을 쓰지 않습니다."
+    }
   },
   "sessions": {
     "title": "대화 기록",

@@ -29,6 +29,7 @@ _PATHS = {
     "levelRequest": "/team/requests",
     "datasetRequest": "/team/requests",
     "connectionRequest": "/connections/everybody",
+    "sourceRequest": "/sources",
     "addedToTeam": "/team",
     "datasetShared": "/datasets",
     "newConnection": "/connections",
@@ -85,6 +86,8 @@ def write_message(notice: Notice, language: str) -> Message:
         values["answer"] = say(language, f"mails.answers.{answer}", **values)
         if answer.startswith("connection"):
             path = "/connections"
+        elif answer.startswith("source"):
+            path = "/sources"
     text = say(language, f"{key}.text", **values)
     if event == "accountApproved":
         # One sentence for each team they came into.

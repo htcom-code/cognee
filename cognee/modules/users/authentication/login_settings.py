@@ -325,7 +325,7 @@ def _refusal_of_google(location: str) -> str:
         return ""
 
 
-async def _ask_provider(config: ProviderLoginConfig, client: LoginClient) -> CheckResult:
+async def ask_provider(config: ProviderLoginConfig, client: LoginClient) -> CheckResult:
     """Offer a code that does not exist: how it is refused tells what else is wrong."""
     transaction = new_transaction(client)
     async with aiohttp.ClientSession(
@@ -386,6 +386,6 @@ async def check_provider(key: ProviderKey, change: ProviderChange, requester: Us
     if config is None or key not in config.clients:
         raise LoginSettingsError("incomplete", "A client ID and a secret are needed.")
     try:
-        return await _ask_provider(config, config.clients[key])
+        return await ask_provider(config, config.clients[key])
     except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
         return "no_answer"

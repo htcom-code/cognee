@@ -59,7 +59,11 @@ from cognee.modules.integrations.credentials import (
 from cognee.modules.integrations.ingestion import sync_is_paused
 from cognee.modules.integrations.linear.client import LinearUnauthorizedError, graphql
 from cognee.modules.integrations.linear.handle_linear_event import handle_linear_event
-from cognee.modules.integrations.linear.linear_settings import LinearSettings, require
+from cognee.modules.integrations.linear.linear_settings import (
+    LinearSettings,
+    linear_settings,
+    require,
+)
 from cognee.modules.integrations.linear.sync import (
     LEGACY_CLEANED_KEY,
     RESUME_KEY,
@@ -551,6 +555,7 @@ class LinearIntegration(OAuthIntegration):
     provider = "linear"
     display_name = "Linear"
     settings_cls = LinearSettings
+    settings = linear_settings
     resource_selection_key = SELECTION_KEY
 
     def authorize_url(self, state: str) -> str:
