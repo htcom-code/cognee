@@ -52,6 +52,8 @@ export interface TeamRequests {
   requests: TeamRequest[];
   /** Those the signed-in person may share, by name. */
   datasets: { id: string; name: string }[];
+  /** Whether people outside the team see its name and can ask to join. Off until somebody turns it on. */
+  openToJoin: boolean;
 }
 
 /** `decided`: somebody else was faster, or the request was withdrawn. `hasMore`: the person can do more than that already. */
@@ -71,4 +73,6 @@ export interface RequestsServer {
   /** Somebody who asks to join gets a level. The access never opens a dataset by itself. */
   accept(teamId: string, requestId: string, given: Given, reason: string | null): Promise<RequestAnswer<TeamRequests>>;
   reject(teamId: string, requestId: string, reason: string | null): Promise<RequestAnswer<TeamRequests>>;
+  /** Answers with what holds after it. Requests that wait stay when it is turned off. */
+  setOpenToJoin(teamId: string, openToJoin: boolean): Promise<RequestAnswer<boolean>>;
 }

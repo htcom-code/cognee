@@ -103,11 +103,12 @@ const asking = { id: "7", email: "leo@example.com", current_access: "read", kind
 
 it("shows requests to join and requests of members in one list, and decides each where it belongs", async () => {
   answer({
-    [`GET ${TEAM}/requests`]: { requests: [joining] }, [`GET ${TEAM}/access-requests`]: { requests: [asking], datasets: [{ id: "d1", name: "a" }] },
+    [`GET ${TEAM}/requests`]: { accepts: false, requests: [joining] }, [`GET ${TEAM}/access-requests`]: { requests: [asking], datasets: [{ id: "d1", name: "a" }] },
     [`POST ${TEAM}/requests/7/accept`]: {}, [`POST ${TEAM}/access-requests/7/accept`]: {}, [`POST ${TEAM}/access-requests/7/reject`]: {},
   });
   const open = await requestsServer.open("t1");
   if (!open.ok) throw new Error(open.problem);
+  expect(open.value.openToJoin).toBe(false);
   const [first, second] = open.value.requests;
   expect(first).toMatchObject({ person: { email: "leo@example.com" }, wanted: { kind: "dataset", about: "last year", level: "view" }, level: "read" });
   expect(second).toMatchObject({ person: { email: "ada@example.com" }, wanted: { kind: "join" }, level: null });
@@ -122,6 +123,14 @@ it("shows requests to join and requests of members in one list, and decides each
   await requestsServer.accept("t1", second.id, { kind: "level", level: "read" }, null);
   expect(fetchMock.mock.calls[0][0]).toBe(`${TEAM}/requests/7/accept`);
   expect(sent()).toEqual({ access: "read", reason: null });
+});
+
+it("lets people ask to join a team, or not", async () => {
+  answer({ [`PUT ${TEAM}/requests`]: { accepts: true } });
+  expect(await requestsServer.setOpenToJoin("t1", true)).toEqual({ ok: true, value: true });
+  expect(sent()).toEqual({ accepts: true });
+  answer({ [`PUT ${TEAM}/requests`]: 403 });
+  expect(await requestsServer.setOpenToJoin("t1", true)).toEqual({ ok: false, problem: "notAllowed" });
 });
 
 it("asks for a level, and tells a second request from one that was decided", async () => {

@@ -403,7 +403,20 @@
       "hasMore": "This person can do more than that already."
     },
     "edits": "I also need to add or change documents",
-    "getsLevel": "{name} gets: {level}"
+    "getsLevel": "{name} gets: {level}",
+    "joining": {
+      "label": "Let people outside the team ask to join",
+      "offNote": "Turned on, everybody who signs in to this server sees the name of the team and can ask to join. You decide each request here. Members can always ask for more, also when this is off.",
+      "onNote": "Everybody who signs in to this server sees the name of the team and can ask to join. You decide each request here. Requests that already wait stay when you turn it off.",
+      "saving": "Saving…",
+      "on": "People can now ask to join.",
+      "off": "People cannot ask to join any more.",
+      "problems": {
+        "notAllowed": "You are not allowed to change this. It is as it was.",
+        "offline": "The server cannot be reached. This was not saved.",
+        "unknown": "Something went wrong on the server. This was not saved."
+      }
+    }
   },
   "start": {
     "loading": "Loading…",
@@ -1982,7 +1995,7 @@
     "chunksPerBatchNote": "More is faster. Take fewer when the language model says that a limit was reached.",
     "searching": "When searching",
     "results": "Number of results",
-    "resultsNote": "The most that one search brings back",
+    "resultsNote": "The most that one search brings back of each kind: passages of documents, things in the knowledge graph and connections between them. With 5, that is up to 15 in all.",
     "references": "Show the sources",
     "referencesNote": "Answers say which documents they come from.",
     "usualMark": "{count, number}{usual, select, true { (usual)} other {}}"
