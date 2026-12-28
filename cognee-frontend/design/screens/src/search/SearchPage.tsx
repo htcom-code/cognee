@@ -1,11 +1,11 @@
 import { Button, cn, Loading, Notice, Select } from "@cognee-ui/core";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import type { Dataset, DatasetsServer } from "../datasets/types";
 import { useAnswer, useApp } from "../shell/context";
 import { linkButton } from "../shell/link-button";
 import { STAYS } from "../shell/stays";
-import { useAgo } from "../shell/time";
+import { useAgo, useFresh } from "../shell/time";
 import { AskForm } from "./AskForm";
 import { Answered, Asked, Waiting } from "./parts";
 import type { EarlierSearches, SearchProblem, SearchServer, SearchTalk, SearchTurn, SearchWay } from "./types";
@@ -21,13 +21,15 @@ export function SearchPage({ server, datasets, talkId }: SearchPageProps) {
     if (made !== null && before.current === made && talkId !== made) { setMade(null); setRound((count) => count + 1); }
     before.current = talkId;
   }, [talkId, made]);
-  const id = talkId === made ? null : talkId, list = useAnswer(() => server.talks(null), "talks"), all = useAnswer(() => datasets.list(), "datasets");
+  const id = talkId === made ? null : talkId, list = useAnswer(() => server.talks(null), "talks"), all = useAnswer(() => datasets.list(), "datasets"), none = all.answer?.ok === true && all.answer.value.datasets.length === 0, { look } = all;
+  // One may be shared while the person waits here.
+  useFresh(useCallback(() => { if (none) look(); }, [none, look]));
   return (
     <div className="mx-auto grid max-w-6xl gap-5">
       <h1 className="text-title">{t("title")}</h1>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         {!all.answer ? <Loading>{t("loading")}</Loading> : !all.answer.ok ? <Notice tone="danger" action={<Button onClick={all.retry}>{t("retry")}</Button>}>{t(`problems.${all.answer.problem === "nameTaken" ? "unknown" : all.answer.problem}`)}</Notice>
-          : all.answer.value.datasets.length === 0 && id === null ? <Nothing />
+          : all.answer.value.datasets.length === 0 && id === null ? <Nothing reads={!all.answer.value.mayCreate} />
           : <Talk key={`${id} ${round}`} server={server} datasets={all.answer.value.datasets} id={id} onAnswer={list.look} onMade={setMade} keeps={!list.answer || list.answer.ok || list.answer.problem !== "off"} onNew={() => { if (talkId === null) setRound((count) => count + 1); }} />}
         <Earlier server={server} asked={list} here={talkId} />
       </div>
@@ -35,9 +37,9 @@ export function SearchPage({ server, datasets, talkId }: SearchPageProps) {
   );
 }
 
-function Nothing() {
+function Nothing({ reads }: { reads: boolean }) {
   const t = useTranslations("search"), { Link } = useApp();
-  return <div className="rounded-card border border-line bg-surface px-6 py-14 text-center"><h2 className="text-heading">{t("noDatasets")}</h2><p className="mx-auto mb-4 mt-1 max-w-md text-body text-muted">{t("noDatasetsNote")}</p><Link href="/datasets" className={linkButton(true)}>{t("toDatasets")}</Link></div>;
+  return <div className="rounded-card border border-line bg-surface px-6 py-14 text-center"><h2 className="text-heading">{t("noDatasets")}</h2><p className="mx-auto mb-4 mt-1 max-w-md text-body text-muted">{t(reads ? "noDatasetsReader" : "noDatasetsNote")}</p><Link href="/datasets" className={linkButton(true)}>{t("toDatasets")}</Link></div>;
 }
 
 /** The first one in which there is something to find. */
@@ -100,7 +102,7 @@ function Questions({ server, datasets, saved, keeps, onAnswer, onMade, onNew }: 
         </li>}
       </ol>}
       {begun && !dataset ? <Notice tone="warning">{t("goneNote")}</Notice> : (
-        <AskForm field={field} begun={begun} text={text} onText={setText} way={way} onWay={setWay} busy={waiting} empty={dataset?.documentCount === 0 ? dataset.id : null} onAsk={() => void ask(text.trim(), way)}
+        <AskForm field={field} begun={begun} text={text} onText={setText} way={way} onWay={setWay} busy={waiting} empty={dataset?.documentCount === 0 ? dataset : null} onAsk={() => void ask(text.trim(), way)}
           choice={!begun && <Select aria-label={t("dataset")} className="min-w-0 max-w-full" value={chosen ?? "-"} otherwise={t("choose")} onChange={setChosen} options={datasets.map((one) => ({ value: one.id, label: one.name }))} />} />
       )}
       <p role="status" className="sr-only">{!open && turns.length > (saved?.turns.length ?? 0) ? t("arrived") : ""}</p>

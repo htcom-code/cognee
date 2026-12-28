@@ -1,4 +1,4 @@
-import type { MemberLevel, TeamAnswer, TeamServer, TeamTools, ToolLimit } from "@cognee-ui/screens";
+import type { BuildState, MemberLevel, TeamAnswer, TeamServer, TeamTools, ToolLimit } from "@cognee-ui/screens";
 import { ask, problemOf, type Asked } from "./ask";
 import { teamLevelOf } from "./levels";
 
@@ -17,13 +17,16 @@ export interface MembersBody {
   members: { id: string; name: string; kind: "person" | "system"; is_owner: boolean; is_you: boolean; access: MemberLevel; mcp_scope?: ToolLimit | null }[];
 }
 export interface OverviewBody {
+  team_id: string | null;
   may_create: boolean;
   datasets: {
     id: string; name: string; owner: string; is_yours: boolean; permissions: string[];
     shared: { team_permissions: string[]; others: number } | null;
-    document_count: number; has_graph: boolean; updated_at: string;
+    document_count: number; has_graph: boolean; state: Exclude<BuildState, "outdated">; updated_at: string;
   }[];
 }
+
+interface AgentBody { id: string; name: string; created_by: string; has_key: boolean; last_used_at: string | null }
 
 function toAnswer<Body, Value>(answer: Asked<Body>, toValue: (body: Body) => Value): TeamAnswer<Value> {
   return answer.ok
@@ -33,8 +36,13 @@ function toAnswer<Body, Value>(answer: Asked<Body>, toValue: (body: Body) => Val
 
 export const teamServer: TeamServer = {
   async members(teamId) {
-    return toAnswer(await ask<MembersBody>("GET", `/v1/permissions/tenants/${teamId}/members`), (body) => ({
+    const answer = await ask<MembersBody>("GET", `/v1/permissions/tenants/${teamId}/members`);
+    // Others are refused the accounts of AI tools.
+    const agents = answer.ok && answer.body.may_manage ? await ask<AgentBody[]>("GET", `/v1/permissions/tenants/${teamId}/agents`) : null;
+    if (agents && !agents.ok) return toAnswer<never, never>(agents, (body) => body);
+    return toAnswer(answer, (body) => ({
       team: body.team,
+      ...(agents && { agents: agents.body.map((one) => ({ id: one.id, name: one.name, createdBy: one.created_by, hasKey: one.has_key, lastUsedAt: one.last_used_at })) }),
       mayManage: body.may_manage,
       mayMakeAdmins: body.may_make_admins,
       ...(body.mcp && { tools: toTools(body.mcp) }),

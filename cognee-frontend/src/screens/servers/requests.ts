@@ -16,7 +16,7 @@ interface OpenBody {
   requests: (WantedBody & { id: string; email: string; current_access: MemberLevel; message: string | null; created_at: string })[];
   datasets: { id: string; name: string }[];
 }
-interface JoinBody { requests: { id: string; email: string; message: string | null; created_at: string }[] }
+interface JoinBody { accepts: boolean; requests: { id: string; email: string; message: string | null; created_at: string }[] }
 
 const LEVELS = { read: "view", write: "edit", delete: "editAndDelete" } as const;
 const ACCESS = { view: "read", edit: "write", editAndDelete: "delete" } as const satisfies Record<DatasetLevel, Access>;
@@ -71,7 +71,7 @@ async function open(teamId: string): Promise<RequestAnswer<TeamRequests>> {
       id: `member:${one.id}`, person: { name: null, email: one.email }, level: one.current_access, wanted: toWanted(one), message: one.message, askedAt: one.created_at,
     })),
   ];
-  return { ok: true, value: { requests: requests.sort((a, b) => Date.parse(a.askedAt) - Date.parse(b.askedAt)), datasets: asking.body.datasets } };
+  return { ok: true, value: { requests: requests.sort((a, b) => Date.parse(a.askedAt) - Date.parse(b.askedAt)), datasets: asking.body.datasets, openToJoin: joining.body.accepts } };
 }
 
 /** Make a change, and answer with the state after it. */
@@ -97,4 +97,8 @@ export const requestsServer: RequestsServer = {
     ? { access: given.level, reason }
     : { access: ACCESS[given.level], datasetId: given.dataset.id, reason }, () => open(teamId)),
   reject: (teamId, id, reason) => change("POST", `${pathOf(teamId, id)}/reject`, { reason }, () => open(teamId)),
+  async setOpenToJoin(teamId, openToJoin) {
+    const answer = await ask<Pick<JoinBody, "accepts">>("PUT", `/v1/permissions/tenants/${teamId}/requests`, { accepts: openToJoin });
+    return answer.ok ? { ok: true, value: answer.body.accepts } : { ok: false, problem: problemOf(answer.status, PROBLEMS) };
+  },
 };

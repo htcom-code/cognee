@@ -1,7 +1,7 @@
 import type { BuildState } from "../datasets/work";
 
 /** Something the documents tell about: a ship, a person, a place. `links` counts all its connections. */
-export interface Thing { id: string; name: string; type: string; links: number }
+export interface Thing { id: string; name: string; type: string; links: number; /** In how many of the datasets that were asked for it was found. */ datasetCount: number }
 export interface ThingLink { thing: Thing; label: string; /** From the open thing to this one. */ outward: boolean }
 
 export interface GraphView {
@@ -15,6 +15,8 @@ export interface GraphView {
   linkCount: number;
   /** Most first. `count` is of the whole graph. */
   types: { name: string; count: number }[];
+  /** How many things are in more than one of the datasets. */
+  sharedCount: number;
 }
 
 export interface ThingDetails {
@@ -22,17 +24,29 @@ export interface ThingDetails {
   note: string | null;
   connections: ThingLink[];
   hasMore: boolean;
-  documents: { id: string; name: string }[];
+  documents: { id: string; name: string; dataset: { id: string; name: string } }[];
+  /** Those of the datasets that were asked for in which it was found. */
+  datasets: { id: string; name: string }[];
 }
 
 export type GraphProblem = "notAllowed" | "gone" | "offline" | "unknown";
 export type GraphAnswer<Value> = { ok: true; value: Value } | { ok: false; problem: GraphProblem };
 
-/** Things and their connections only. How the server keeps documents, pieces and summaries is not shown. */
+/** One thing on a way, and how it is connected with the one before it. The first one is not. */
+export interface PathStep { thing: Thing; label: string | null; /** From the one before to this one. */ outward: boolean }
+
+/**
+ * Things and their connections only. How the server keeps documents, pieces and summaries is not shown.
+ * One dataset or several are asked the same way. Things with the same name in several are one thing.
+ * When one of the datasets cannot be read any more the answer is "gone", so that nobody takes the rest for all.
+ */
 export interface GraphServer {
-  view(datasetId: string, which: { most: number; type: string | null }): Promise<GraphAnswer<GraphView>>;
-  find(datasetId: string, word: string): Promise<GraphAnswer<Thing[]>>;
-  thing(datasetId: string, thingId: string, after: string | null): Promise<GraphAnswer<ThingDetails>>;
+  /** `shared`: only what is in more than one of them. The counts stay those of the whole graph. */
+  view(datasetIds: string[], which: { most: number; type: string | null; shared: boolean }): Promise<GraphAnswer<GraphView>>;
+  find(datasetIds: string[], word: string): Promise<GraphAnswer<Thing[]>>;
+  thing(datasetIds: string[], thingId: string, after: string | null): Promise<GraphAnswer<ThingDetails>>;
+  /** The shortest ways between two things, whichever way the connections go, at most three. None when they are not connected. */
+  path(datasetIds: string[], from: string, to: string): Promise<GraphAnswer<PathStep[][]>>;
 }
 
 /** More than these cannot be told apart in a picture. */

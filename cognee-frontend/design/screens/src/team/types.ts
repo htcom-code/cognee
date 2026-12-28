@@ -15,6 +15,18 @@ export interface Member {
   toolLimit?: ToolLimit | null;
 }
 
+/** An account of an AI tool. It is no member: it works in the team as long as the person who made it does. */
+export interface TeamAgent {
+  id: string;
+  name: string;
+  /** The address of that person. */
+  createdBy: string;
+  /** It has a key that has not run out. Without one it cannot do anything now. */
+  hasKey: boolean;
+  /** Null when it was never used. */
+  lastUsedAt: string | null;
+}
+
 export interface TeamMembers {
   team: { id: string; name: string };
   /** The owner first, then by name. Everybody in the team sees them, to know who to ask. */
@@ -25,6 +37,8 @@ export interface TeamMembers {
   mayMakeAdmins: boolean;
   /** Only for those who manage the team. Without it nothing is said of AI tools. */
   tools?: TeamTools;
+  /** Only for those who manage the team, those without a key too. */
+  agents?: TeamAgent[];
   /** How many requests wait for an answer. Only for those who manage the team. */
   waitingRequests?: number;
 }

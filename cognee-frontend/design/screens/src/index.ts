@@ -1,4 +1,3 @@
-export { AccountsHistory } from "./accounts/AccountsHistory";
 export { AccountsPage } from "./accounts/AccountsPage";
 export type * from "./accounts/types";
 export { CONNECTION_TABS, ConnectionsPage, type ConnectionTab } from "./connections/ConnectionsPage";

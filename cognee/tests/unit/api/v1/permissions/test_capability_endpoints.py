@@ -229,7 +229,7 @@ class TestGrantScope:
         person_id = uuid4()
         granted = []
 
-        async def get_user(user_id):
+        async def get_signed_in_user(user_id):
             assert user_id == USER.id
             return SimpleNamespace(id=user_id, tenant_id=USER.tenant_id)
 
@@ -238,7 +238,7 @@ class TestGrantScope:
 
         with (
             _stub("get_principal", _principal("user")),
-            _stub("get_user", get_user),
+            _stub("get_signed_in_user", get_signed_in_user),
             _stub("get_tenant", _tenant_exists),
             _stub("has_grant_permission", _allow_capability),
             _stub("grant_capability", grant),

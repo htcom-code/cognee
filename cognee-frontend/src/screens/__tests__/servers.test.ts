@@ -103,11 +103,12 @@ const asking = { id: "7", email: "leo@example.com", current_access: "read", kind
 
 it("shows requests to join and requests of members in one list, and decides each where it belongs", async () => {
   answer({
-    [`GET ${TEAM}/requests`]: { requests: [joining] }, [`GET ${TEAM}/access-requests`]: { requests: [asking], datasets: [{ id: "d1", name: "a" }] },
+    [`GET ${TEAM}/requests`]: { accepts: false, requests: [joining] }, [`GET ${TEAM}/access-requests`]: { requests: [asking], datasets: [{ id: "d1", name: "a" }] },
     [`POST ${TEAM}/requests/7/accept`]: {}, [`POST ${TEAM}/access-requests/7/accept`]: {}, [`POST ${TEAM}/access-requests/7/reject`]: {},
   });
   const open = await requestsServer.open("t1");
   if (!open.ok) throw new Error(open.problem);
+  expect(open.value.openToJoin).toBe(false);
   const [first, second] = open.value.requests;
   expect(first).toMatchObject({ person: { email: "leo@example.com" }, wanted: { kind: "dataset", about: "last year", level: "view" }, level: "read" });
   expect(second).toMatchObject({ person: { email: "ada@example.com" }, wanted: { kind: "join" }, level: null });
@@ -122,6 +123,14 @@ it("shows requests to join and requests of members in one list, and decides each
   await requestsServer.accept("t1", second.id, { kind: "level", level: "read" }, null);
   expect(fetchMock.mock.calls[0][0]).toBe(`${TEAM}/requests/7/accept`);
   expect(sent()).toEqual({ access: "read", reason: null });
+});
+
+it("lets people ask to join a team, or not", async () => {
+  answer({ [`PUT ${TEAM}/requests`]: { accepts: true } });
+  expect(await requestsServer.setOpenToJoin("t1", true)).toEqual({ ok: true, value: true });
+  expect(sent()).toEqual({ accepts: true });
+  answer({ [`PUT ${TEAM}/requests`]: 403 });
+  expect(await requestsServer.setOpenToJoin("t1", true)).toEqual({ ok: false, problem: "notAllowed" });
 });
 
 it("asks for a level, and tells a second request from one that was decided", async () => {
@@ -144,6 +153,15 @@ it("tells somebody who waits which teams they asked, without asking for teams th
     openTeams: [{ id: "t1", name: "Harbor", asked: "waiting" }, { id: "t2", name: "Valley", asked: null }],
   } });
   expect(await startServer.askToJoin("t1")).toEqual({ ok: false, problem: "alreadyAsked" });
+});
+
+it("asks for the accounts of AI tools only for those who manage the team", async () => {
+  const members = (may_manage: boolean) => ({ team: { id: "t1", name: "Harbor" }, may_manage, may_make_admins: false, mcp: null, waiting_requests: null, members: [] });
+  answer({ [`GET ${TEAM}/members`]: members(true), [`GET ${TEAM}/agents`]: [{ id: "a1", name: "helper", created_by: "mina@example.com", has_key: false, last_used_at: null }] });
+  expect(await teamServer.members("t1")).toMatchObject({ ok: true, value: { agents: [{ id: "a1", name: "helper", createdBy: "mina@example.com", hasKey: false, lastUsedAt: null }] } });
+  answer({ [`GET ${TEAM}/members`]: members(false) });
+  const seen = await teamServer.members("t1");
+  expect(seen.ok && "agents" in seen.value).toBe(false);
 });
 
 it("puts the first page together, the newest dataset first", async () => {
@@ -194,12 +212,6 @@ it("tells the last administrator apart from a decision that came too late", asyn
   expect(await accountsServer.block("a1", null)).toEqual({ ok: false, problem: "lastAdministrator" });
   expect(await accountsServer.setAdministrator("a1", false)).toEqual({ ok: false, problem: "lastAdministrator" });
   expect(await accountsServer.setAdministrator("a2", true)).toEqual({ ok: false, problem: "decided" });
-});
-
-it("reads the history of accounts from where the list ends", async () => {
-  const event = { id: 7, created_at: "2026-12-27T01:00:00Z", action: "account_approved", user_email: "a@example.com", actor_email: null, team: "Harbor", access: "write", reason: null, via: "server" };
-  answer({ "GET /v1/accounts/history?limit=50&offset=50": { total: 52, events: [event, { ...event, id: 6, access: "default" }] } });
-  expect(await accountsServer.history(50)).toMatchObject({ ok: true, value: { total: 52, events: [{ id: "7", level: "write", at: event.created_at, actorEmail: null }, { id: "6", level: "default" }] } });
 });
 
 it("makes the first team of a server, whose name may hold anything", async () => {
@@ -422,6 +434,8 @@ it("reads the login settings, and says why one was not saved", async () => {
   } });
   expect(await loginSettingsServer.saveProvider("github", { on: false })).toEqual({ ok: false, problem: "lastWay" });
   expect(await loginSettingsServer.check("github", { secret: "s" })).toEqual({ ok: true, value: "wrongSecret" });
+  answer({ "PUT /v1/login-settings/providers/github": new HttpError(409, "", "", { code: "organization" }) });
+  expect(await loginSettingsServer.saveProvider("github", { organization: "not one" })).toEqual({ ok: false, problem: "organization" });
 });
 
 const RECORDS = "/v1/records";
@@ -436,6 +450,12 @@ it("reads the audit record of the server or of one team, and goes on after the l
   fetchMock.mockClear();
   await auditServer(null).rows({ kind: null, account: "", after: null });
   expect(asked()).toEqual({});
+});
+
+it("names a team once in the rows about the team itself", async () => {
+  const row = { at: "2026-12-27T01:00:00Z", kind: "team", actor: "mina@example.com", via: "web", team: "Harbor", details: {} };
+  answerAll({ rows: [{ ...row, id: 8, action: "team_requests_opened", subject: "Harbor" }, { ...row, id: 7, action: "member_removed", subject: "leo@example.com" }], hasMore: false });
+  expect(await auditServer(null).rows({ kind: null, account: "", after: null })).toMatchObject({ value: { rows: [{ subject: "Harbor", team: null }, { subject: "leo@example.com", team: "Harbor" }] } });
 });
 
 it("shows calls with the reason they failed, and no dataset without a name", async () => {

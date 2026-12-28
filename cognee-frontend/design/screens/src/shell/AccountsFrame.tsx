@@ -9,6 +9,6 @@ import { Outside } from "./Outside";
 export function AccountsFrame({ children }: { children: ReactNode }) {
   const t = useTranslations("start");
   const { teams, Link } = useApp();
-  if (teams.length > 0) return <AppShell>{children}</AppShell>;
+  if (teams.length > 0) return <AppShell moreTeams>{children}</AppShell>;
   return <Outside failed={null} retry={() => {}} ready><div className="grid gap-6"><Link href="/welcome" className={`${linkButton(false)} justify-self-start`}>{t("backToStart")}</Link>{children}</div></Outside>;
 }

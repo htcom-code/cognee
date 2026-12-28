@@ -32,12 +32,13 @@ async def require_tenant_membership(user_id: UUID, tenant_id: UUID) -> bool:
         PermissionDeniedError: The user is not a member, or the tenant does not
             exist.
     """
-    denied = PermissionDeniedError(message="User is not a member of this tenant")
+    # Made only where it is raised: the error writes itself to the server log.
+    denied = "User is not a member of this tenant"
 
     try:
         tenant = await get_tenant(tenant_id)
     except TenantNotFoundError:
-        raise denied
+        raise PermissionDeniedError(message=denied)
 
     if tenant.owner_id == user_id:
         return True
@@ -52,6 +53,6 @@ async def require_tenant_membership(user_id: UUID, tenant_id: UUID) -> bool:
             )
         )
         if membership.first() is None:
-            raise denied
+            raise PermissionDeniedError(message=denied)
 
     return True

@@ -277,6 +277,7 @@ POST /api/v1/datasets/{dataset_id}/sparql
 GET /api/v1/datasets/{dataset_id}/things
 GET /api/v1/datasets/{dataset_id}/things/find
 GET /api/v1/datasets/{dataset_id}/things/{thing_id}
+GET /api/v1/datasets/{dataset_id}/things/{thing_id}/paths
 DELETE /api/v1/delete
 POST /api/v1/enola/call
 POST /api/v1/enola/refresh

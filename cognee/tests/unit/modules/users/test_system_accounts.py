@@ -8,10 +8,11 @@ anything; and no key is written anywhere but in the one answer that issues it.
 import json
 import logging
 import re
+from datetime import datetime, timezone
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select, update
 
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.call_log.models import CallLog
@@ -25,11 +26,15 @@ from cognee.modules.users.authentication.refresh_token import (
     redeem_refresh_token,
 )
 from cognee.modules.users.capabilities.methods import grant_capability
+from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.methods import get_user
 from cognee.modules.users.methods.get_or_create_provider_user import get_or_create_provider_user
 from cognee.modules.users.models import User, UserTenant
 from cognee.modules.users.models.UserApiKey import UserApiKey
 from cognee.modules.users.permissions.methods import authorized_give_permission_on_datasets
+from cognee.modules.users.permissions.methods.require_tenant_membership import (
+    require_tenant_membership,
+)
 from cognee.modules.users.system_accounts.mcp_server import SECRET_HEADER
 from cognee.tests.unit.modules.users.test_account_approval import (
     _ROUTES,
@@ -340,11 +345,32 @@ def test_the_team_sees_it_changes_its_level_and_removes_it(client, world):
     assert send("GET", "/api/v1/datasets").status_code == 200
 
 
+def test_only_a_refused_person_is_an_error_in_the_log(client, world, caplog):
+    client.portal.call(require_tenant_membership, world.member.id, world.team_id)
+    assert "not a member" not in caplog.text
+    with pytest.raises(PermissionDeniedError):
+        client.portal.call(require_tenant_membership, world.teamless.id, world.team_id)
+    assert "not a member" in caplog.text
+
+
 def test_the_team_sees_agents_and_who_created_them(client, world):
+    async def change_keys(change):
+        async with get_relational_engine().get_async_session() as session:
+            await session.execute(change.where(UserApiKey.user_id == UUID(agent["id"])))
+            await session.commit()
+
     _as(client, world.member)("POST", "/api/v1/agents/create?name=Jira helper")
     path = f"{TEAMS}/{world.team_id}/agents"
     [agent] = _as(client, world.owner)("GET", path).json()
     assert (agent["name"], agent["created_by"]) == ("jira-helper", world.member.email)
+    assert (agent["has_key"], agent["last_used_at"]) == (True, None)
+    past = datetime(2026, 1, 2, tzinfo=timezone.utc)
+    client.portal.call(change_keys, update(UserApiKey).values(expires_at=past, last_used_at=past))
+    [agent] = _as(client, world.owner)("GET", path).json()
+    assert agent["has_key"] is False and agent["last_used_at"].startswith("2026-01-02")
+    client.portal.call(change_keys, delete(UserApiKey))
+    [agent] = _as(client, world.owner)("GET", path).json()
+    assert (agent["has_key"], agent["last_used_at"]) == (False, None)
     assert _as(client, world.member)("GET", path).status_code == 403
 
 
@@ -498,6 +524,24 @@ def test_the_history_has_every_step_and_no_key(client, world):
         "member_access_changed",
         "member_added",
     ]
+
+
+def test_the_audit_record_has_the_keys_of_people_and_of_their_agents(client, world):
+    send = _as(client, world.member)
+    own = send("POST", "/api/v1/auth/api-keys", json={"name": "laptop"}).json()
+    send("DELETE", f"/api/v1/auth/api-keys/{own['id']}")
+    agent = send("POST", "/api/v1/agents/create?name=Jira helper").json()
+    send("DELETE", f"/api/v1/agents/{agent['agentId']}")
+
+    events = client.portal.call(lambda: _events(user_id=world.member.id))
+    keys = [event for event in events if event.action.startswith("key_")]
+    assert [(event.action, event.reason) for event in keys] == [
+        ("key_issued", "laptop"),
+        ("key_revoked", "laptop"),
+        ("key_issued", "jira-helper"),
+        ("key_revoked", "jira-helper"),
+    ]
+    assert {event.actor_email for event in keys} == {world.member.email}
 
 
 def test_a_key_is_written_nowhere(client, world, caplog):

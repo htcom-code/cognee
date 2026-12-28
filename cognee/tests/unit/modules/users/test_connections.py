@@ -15,7 +15,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 
 import cognee
 from cognee.infrastructure.databases.relational import get_relational_engine
@@ -29,6 +29,7 @@ from cognee.modules.users.connections.browser import (
 from cognee.modules.users.connections.requests import add_request, get_approved_tool
 from cognee.modules.users.methods import create_user, get_user
 from cognee.modules.users.models import McpConnection, ServerSetting, User
+from cognee.modules.users.models.AccessEvent import AccessEvent
 from cognee.modules.users.models.UserApiKey import UserApiKey
 from cognee.modules.users.tenants.methods import (
     add_user_to_tenant,
@@ -42,6 +43,18 @@ _SYSTEM_ROOT = str(
 )
 CONNECTIONS = "/api/v1/connections"
 MCP = {"X-Cognee-Client": "mcp"}
+
+
+async def _ended(user_id, tenant_id) -> list[tuple]:
+    async with get_relational_engine().get_async_session() as session:
+        rows = await session.execute(
+            select(AccessEvent.action, AccessEvent.actor_id).where(
+                AccessEvent.user_id == user_id,
+                AccessEvent.tenant_id == tenant_id,
+                AccessEvent.action.in_(("connection_ended", "key_revoked")),
+            )
+        )
+        return [tuple(row) for row in rows]
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -198,6 +211,34 @@ def test_one_that_reads_cannot_write(client, world, kind):
     assert writes("POST", "/api/v1/datasets", json={"name": f"{uuid4()}"}).status_code == 200
 
 
+@pytest.mark.parametrize("kind", ["key", "tool"])
+def test_what_it_does_to_a_dataset_stays_in_its_own_team(client, world, kind):
+    if kind == "key":
+        send = _with_key(client, _key(client, world.person, world.other))
+    else:
+        _, send, _ = _tool(client, world.person, world.other)
+    own, foreign = (
+        f"/api/v1/datasets/{world.datasets[name].id}" for name in ("in other", "in team")
+    )
+
+    assert send("GET", "/api/v1/users/me").json()["tenant_id"] == str(world.other)
+    assert send("GET", f"{foreign}/data").status_code == 403
+    assert send("DELETE", foreign).status_code in (403, 404)
+    assert _dataset_names(_web(client, world.person)) == ["in team"]
+    assert send("GET", f"{own}/data").status_code == 200
+    assert send("DELETE", own).status_code == 200
+    assert _dataset_names(send) == []
+    # Reading them that way moved nobody.
+    assert client.portal.call(get_user, world.person.id).tenant_id == world.team
+
+
+@pytest.mark.parametrize(("access", "scope"), [("read", "read"), ("write", "write")])
+def test_it_says_itself_what_it_may_do(client, world, access, scope):
+    _, send, _ = _tool(client, world.person, world.team, access=access)
+    assert send("GET", "/api/v1/permissions/mcp").json()["scope"] == scope
+    assert _web(client, world.person)("GET", "/api/v1/permissions/mcp").json()["scope"] == "write"
+
+
 def test_it_manages_no_other_team_and_none_when_it_reads(client, world):
     rename = f"/api/v1/permissions/tenants/{world.other}/requests"
     for team, access, status in (
@@ -208,6 +249,15 @@ def test_it_manages_no_other_team_and_none_when_it_reads(client, world):
         send = _with_key(client, _key(client, world.person, team, access=access))
         answer = send("GET", rename)
         assert answer.status_code == status, (team, access, answer.text)
+
+
+@pytest.mark.parametrize(("of", "access"), [("team", "write"), ("other", "read")])
+def test_it_lists_the_teams_of_a_person_who_manages_one_it_may_not(client, world, of, access):
+    _, send, _ = _tool(client, world.person, getattr(world, of), access=access)
+    answer = send("GET", "/api/v1/permissions/tenants/me")
+    assert answer.status_code == 200, answer.text
+    teams = {team["id"]: team["member_count"] for team in answer.json()}
+    assert teams == {str(world.team): None, str(world.other): None}
 
 
 def test_with_a_limit_it_makes_nothing_that_would_outlast_it(client, world):
@@ -358,6 +408,12 @@ def test_leaving_the_team_ends_what_was_made_for_it(client, world):
     assert tool("GET", "/api/v1/datasets").status_code == 401
     assert key("GET", "/api/v1/datasets").status_code == 401
     assert _dataset_names(stays) == ["in other"]
+
+    # The audit record says that they ended, and who ended them.
+    assert sorted(client.portal.call(_ended, world.person.id, world.team)) == [
+        ("connection_ended", world.owner.id),
+        ("key_revoked", world.owner.id),
+    ]
 
 
 def test_its_calls_are_its_own(client, world):

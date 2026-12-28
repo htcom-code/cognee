@@ -12,9 +12,12 @@ export function datasetPlace([datasetId, named = "documents", documentId, ...mor
   return { datasetId: datasetId ?? null, tab, documentId: documentId ?? null };
 }
 
-/** What an address below /graph names: `<dataset>/<thing>`. Null when it names nothing. */
-export function graphPlace([datasetId, thingId, ...more]: string[]): { datasetId: string | null; thingId: string | null } | null {
-  return more.length > 0 ? null : { datasetId: datasetId ?? null, thingId: thingId ?? null };
+export interface GraphPlace { datasetId: string | null; thingId: string | null; toId: string | null }
+
+/** What an address below /graph names: `<dataset>/<thing>`, or `<dataset>/<thing>/to/<thing>` for the ways between two. Null when it names nothing. */
+export function graphPlace([datasetId, thingId, to, toId, ...more]: string[]): GraphPlace | null {
+  if (more.length > 0 || (to !== undefined && (to !== "to" || toId === undefined))) return null;
+  return { datasetId: datasetId ?? null, thingId: thingId ?? null, toId: toId ?? null };
 }
 
 /** What an address below /skills names: `<dataset>/<skill>`. Undefined when it names nothing, and null for the list. */
@@ -39,4 +42,11 @@ export function returnedFrom(said: Pick<URLSearchParams, "get">): Returned | nul
 /** The conversation an address below /sessions or /search names. Undefined when it names nothing, and null for the list. */
 export function sessionPlace([sessionId, ...more]: string[]): string | null | undefined {
   return more.length > 0 ? undefined : sessionId ?? null;
+}
+
+/** Where one goes on after choosing another team at an address. What an address names belongs to its team, but the tabs of a team and the settings are the same in all. */
+export function placeInOtherTeam(path: string): string {
+  const [section, named] = path.split("/").slice(1);
+  if (section === "settings") return path;
+  return section === "team" && named ? `/team/${named}` : `/${section}`;
 }

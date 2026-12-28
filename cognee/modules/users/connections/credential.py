@@ -18,6 +18,8 @@ class Credential:
     """An API key, or the connection of an AI tool."""
 
     id: UUID
+    # Who signed in with it: the person, or an agent or a system account of its own.
+    user_id: UUID
     # The team it works in. None is the one the person works in at the time.
     tenant_id: UUID | None = None
     # "read" or "write". None is whatever the person may do.
@@ -49,9 +51,16 @@ def is_past(moment: datetime | None) -> bool:
 
 
 def work_in_own_team(user) -> None:
-    """Let ``user``, read for this request only, work in the team of the connection."""
+    """Let ``user``, read for this request only, work in the team of the connection.
+
+    Somebody else, whom the request reads as well, stays where they are.
+    """
     credential = current_credential.get()
-    if credential is not None and credential.tenant_id is not None:
+    if (
+        credential is not None
+        and credential.tenant_id is not None
+        and credential.user_id == user.id
+    ):
         # Not an assignment: it must not reach the row if the user is ever saved.
         set_committed_value(user, "tenant_id", credential.tenant_id)
 

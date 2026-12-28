@@ -1,5 +1,7 @@
 import type { ConversationPage, SearchFound, SearchProblem, SearchServer, SearchTurn } from "@cognee-ui/screens";
-import { ask, problemOf, type Asked } from "./ask";
+import { fetchPipelineSettings, type PipelineSettings } from "@/modules/configuration/pipelineSettings";
+import { localInstance } from "@/modules/instances/localInstance";
+import { ask, asked, problemOf, type Asked } from "./ask";
 import { routeOf } from "./sessions";
 
 interface AskedBody { conversationId: string | null; turn: SearchTurn }
@@ -17,10 +19,20 @@ function failed({ status, code }: Extract<Asked<never>, { ok: false }>, conflict
   return { ok: false, problem: named ?? problemOf(status, { 403: "notAllowed", 404: "gone", 409: conflict }) };
 }
 
+const readSettings = () => asked(() => fetchPipelineSettings(localInstance));
+/** Without the sources of an answer, for somebody who switched them off. */
+const shown = (found: SearchFound, settings: PipelineSettings | null): SearchFound => (
+  found.way === "answer" && settings?.includeReferences === false ? { ...found, sourcesOff: true } : found
+);
+
 export const searchServer: SearchServer = {
   async ask({ datasetId, question, way, talkId }, signal) {
-    const answer = await ask<AskedBody>("POST", "/v1/conversations/ask", { datasetId, question, way, conversationId: talkId }, signal);
-    return answer.ok ? { ok: true, value: { talkId: answer.body.conversationId, turn: answer.body.turn } } : failed(answer, "unknown");
+    const settings = await readSettings();
+    if (!settings.ok) return failed(settings, "unknown");
+    const answer = await ask<AskedBody>("POST", "/v1/conversations/ask", { datasetId, question, way, conversationId: talkId, results: settings.body?.topK ?? null }, signal);
+    if (!answer.ok) return failed(answer, "unknown");
+    const { conversationId, turn } = answer.body;
+    return { ok: true, value: { talkId: conversationId, turn: { ...turn, found: shown(turn.found, settings.body) } } };
   },
   async talks(after) {
     const query = new URLSearchParams({ begunIn: "search", range: "all", ...(after !== null && { after }) });
@@ -29,12 +41,13 @@ export const searchServer: SearchServer = {
     return { ok: true, value: { talks: answer.body.conversations.map(({ id, title, lastAt }) => ({ id, title: title ?? "…", lastAt })), hasMore: answer.body.hasMore } };
   },
   async open(talkId) {
-    const answer = await ask<TalkBody>("GET", routeOf(talkId));
+    const [settings, answer] = await Promise.all([readSettings(), ask<TalkBody>("GET", routeOf(talkId))]);
     if (!answer.ok) return failed(answer, "off");
+    if (!settings.ok) return failed(settings, "unknown");
     const { dataset, entries, hasEarlier } = answer.body;
     const turns = entries.filter(({ kind }) => kind === "asked").map(({ id, question, at, answer: text, found }): SearchTurn => (
       // Asked elsewhere, in a conversation that was begun here: what it was answered from is not known.
-      { id, question, at, found: found ?? { way: "answer", answer: text || null, passages: null, partly: false } }
+      { id, question, at, found: shown(found ?? { way: "answer", answer: text || null, passages: null, partly: false }, settings.body) }
     ));
     return { ok: true, value: { id: talkId, dataset, turns, hasEarlier } };
   },

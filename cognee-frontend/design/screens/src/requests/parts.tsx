@@ -2,13 +2,13 @@ import { Avatar, Badge, Button, Checkbox, Input, Notice, Textarea } from "@cogne
 import { useId, useState, type FormEvent } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { useAnswer } from "../shell/context";
-import { useAgo } from "../shell/time";
+import { useAgo, useFresh } from "../shell/time";
 import type { OwnRequest, RequestAnswer, RequestProblem, RequestsServer, TeamAccess, Wanted } from "./types";
 
 /** The own access and requests, and what changes them. The state after each change comes from the server. */
 export function useOwnAccess(server: RequestsServer, teamId: string) {
-  const { answer, retry, refresh } = useAnswer(() => server.mine(teamId), teamId);
-  const [latest, setLatest] = useState<{ teamId: string; access: TeamAccess } | null>(null);
+  const { answer, retry, refresh, look, show } = useAnswer(() => server.mine(teamId), teamId);
+  useFresh(look);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<RequestProblem | null>(null);
   async function run(ask: () => Promise<RequestAnswer<TeamAccess>>) {
@@ -17,16 +17,16 @@ export function useOwnAccess(server: RequestsServer, teamId: string) {
     setProblem(null);
     const result = await ask();
     setBusy(false);
-    if (result.ok) setLatest({ teamId, access: result.value });
+    if (result.ok) show(result);
     else {
       setProblem(result.problem);
       // It was decided in the meantime, so the answer is there now.
-      if (result.problem === "decided") { setLatest(null); refresh(); }
+      if (result.problem === "decided") refresh();
     }
     return result.ok;
   }
   return {
-    access: latest?.teamId === teamId ? latest.access : (answer?.ok ? answer.value : null), failed: answer && !answer.ok ? answer.problem : null, retry, busy, problem, forget: () => setProblem(null),
+    access: answer?.ok ? answer.value : null, failed: answer && !answer.ok ? answer.problem : null, retry, busy, problem, forget: () => setProblem(null),
     ask: (wanted: Wanted, message: string) => run(() => server.ask(teamId, { wanted, message: message.trim() || null })),
     withdraw: (id: string) => run(() => server.withdraw(teamId, id)),
     close: (id: string) => run(() => server.close(teamId, id)),

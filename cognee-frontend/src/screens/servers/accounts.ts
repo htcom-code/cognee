@@ -1,4 +1,4 @@
-import type { AccountEvent, AccountRow, Accounts, AccountsAnswer, AccountsProblem, AccountsServer } from "@cognee-ui/screens";
+import type { AccountRow, Accounts, AccountsAnswer, AccountsProblem, AccountsServer } from "@cognee-ui/screens";
 import { ask, problemOf, type Asked } from "./ask";
 import { toNamedTeam, type NamedTeamBody } from "./named-team";
 
@@ -8,17 +8,8 @@ interface AccountsBody {
   teams: (NamedTeamBody & { may_make_admins: boolean })[];
   datasets_without_team: number;
 }
-interface HistoryBody {
-  total: number;
-  events: {
-    id: number; created_at: string; action: string; user_email: string | null; actor_email: string | null;
-    team: string | null; access: string | null; reason: string | null; via: AccountEvent["via"];
-  }[];
-}
 
 const PROBLEMS = { 403: "notAllowed", 404: "decided", 409: "decided" } as const;
-const PAGE = 50;
-const LEVELS = ["off", "default", "read", "write", "admin"] as const;
 const about = (id: string, what: string) => `/v1/accounts/${id}/${what}`;
 
 function failed({ status, code }: Extract<Asked<unknown>, { ok: false }>): { ok: false; problem: AccountsProblem } {
@@ -59,13 +50,4 @@ export const accountsServer: AccountsServer = {
   reject: (id, reason) => change("POST", about(id, "reject"), { reason }),
   block: (id, reason) => change("POST", about(id, "block"), { reason }),
   setAdministrator: (id, on) => change(on ? "PUT" : "DELETE", about(id, "administrator")),
-  history: async (offset) => {
-    const answer = await ask<HistoryBody>("GET", `/v1/accounts/history?limit=${PAGE}&offset=${offset}`);
-    if (!answer.ok) return failed(answer);
-    const events = answer.body.events.map((one): AccountEvent => ({
-      id: String(one.id), at: one.created_at, action: one.action, userEmail: one.user_email, actorEmail: one.actor_email,
-      team: one.team, level: LEVELS.find((level) => level === one.access) ?? null, reason: one.reason, via: one.via,
-    }));
-    return { ok: true, value: { total: answer.body.total, events } };
-  },
 };

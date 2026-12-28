@@ -80,7 +80,7 @@ export function SystemDetails({ account, data, server, onChanged, onKey, onGone 
             {account.keys.map((key) => (
               <li key={key.id} className="grid gap-3 px-3 py-2.5">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <span className="min-w-0 flex-1 basis-44"><span className="block break-words text-control font-medium">{key.name ?? t("unnamedKey")} <span className="font-mono font-normal text-muted">{key.label}…</span></span><span className="block text-caption text-muted">{t("issued", { time: ago(key.createdAt) })} · {key.lastUsedAt ? t("lastUsed", { time: ago(key.lastUsedAt) }) : t("neverUsed")}</span></span>
+                  <span className="min-w-0 flex-1 basis-44"><span className="block break-words text-control font-medium">{key.name ?? t("unnamedKey")} <span className="font-mono font-normal text-muted">{key.label}</span></span><span className="block text-caption text-muted">{t("issued", { time: ago(key.createdAt) })} · {key.lastUsedAt ? t("lastUsed", { time: ago(key.lastUsedAt) }) : t("neverUsed")}</span></span>
                   {asking !== key && <Button aria-label={t("endNamed", { key: key.name ?? key.label })} onClick={() => setAsking(key)}>{t("end")}</Button>}
                 </div>
                 {asking === key && <Question title={t("endQuestion", { key: key.name ?? key.label })} note={t("endNote")} confirm={t("end")} busy={busy} onKeep={keep} onDo={() => change(() => server.endKey(id, key.id))} />}

@@ -3,7 +3,7 @@ from uuid import UUID
 from sqlalchemy.exc import NoResultFound
 
 from cognee.modules.users.exceptions import CapabilityDeniedError, TenantNotFoundError
-from cognee.modules.users.methods import get_user
+from cognee.modules.users.methods import get_signed_in_user
 from cognee.modules.users.permissions.methods import get_principal, get_tenant
 
 
@@ -56,7 +56,7 @@ async def get_capability_scope(
         tenant_id = principal.tenant_id
     else:
         if tenant_id is None:
-            tenant_id = (await get_user(requester_id)).tenant_id
+            tenant_id = (await get_signed_in_user(requester_id)).tenant_id
         if tenant_id is None:
             raise CapabilityDeniedError(grant_type)
 

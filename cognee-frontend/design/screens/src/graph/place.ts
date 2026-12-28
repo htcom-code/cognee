@@ -34,8 +34,8 @@ const meet = (one: Box, box: Box) => one.left < box.right && one.right > box.lef
  * The names that cover neither another one nor the dot of something else. What comes first goes first.
  * Each may stand below its dot, above it or beside it. `must`: "dots" may cover dots where there is no better place, "any" is what somebody points at or has open and is shown anyway.
  */
-export function namesThatFit(wanted: (Dot & { name: string; must?: "dots" | "any" })[], dots: Dot[], wide: number, high: number): Label[] {
-  const taken: Box[] = [], shown: Label[] = [];
+export function namesThatFit(wanted: (Dot & { name: string; must?: "dots" | "any" })[], dots: Dot[], wide: number, high: number, /** Where something else stands in front of the picture. */ behind: Box[] = []): Label[] {
+  const taken: Box[] = [...behind], shown: Label[] = [];
   for (const { id, x, y, name, size, must } of wanted) {
     // Letters of other scripts are about twice as wide.
     const half = [...name].reduce((sum, letter) => sum + (letter > "\u2e80" ? 13 : 7), 0) / 2 + 3, beside = size + half + 2;

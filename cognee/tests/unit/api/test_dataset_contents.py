@@ -6,6 +6,7 @@ nothing.
 """
 
 import json
+from importlib import import_module
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
@@ -14,6 +15,7 @@ import pytest
 from cognee.modules.data.methods import get_dataset_data
 from cognee.modules.graph.methods import read_things
 from cognee.modules.graph.methods.read_things import build_thing_graph, describe_connections
+from cognee.modules.users.permissions.methods import authorized_give_permission_on_datasets
 from cognee.shared.pipeline_names import COGNIFY_PIPELINE_NAME
 from cognee.tests.unit.modules.users.test_account_approval import _as, _use_database
 from cognee.tests.unit.modules.users.test_notifications import (
@@ -22,6 +24,8 @@ from cognee.tests.unit.modules.users.test_notifications import (
     world,
 )
 
+# The package exports the function of the same name.
+router_module = import_module("cognee.api.v1.datasets.routers.get_dataset_contents_router")
 DATASETS = "/api/v1/datasets"
 CSV = 'ship,port\n"Ida, old",Bergen\n'
 
@@ -227,6 +231,105 @@ def test_things(owner, dataset, built):
     assert ([thing["id"] for thing in opened["things"]], opened["thingCount"]) == (["bergen"], 1)
 
 
+def test_several_datasets_are_one_graph(client, world, owner, dataset, monkeypatch):  # noqa: F811
+    other = owner("POST", DATASETS, json={"name": f"ports_{uuid4().hex}"}).json()["id"]
+    _add(owner, dataset, ("one.txt", "Ida lies in Bergen.", "text/plain"))
+    _add(owner, other, ("two.txt", "Bergen has a crane.", "text/plain"))
+    named = lambda name: {"type": "Entity", "name": name}
+    port = named("Bergen") | {"description": "A port."}
+    [first] = owner("GET", f"{DATASETS}/{dataset}/documents").json()["documents"]
+    [second] = owner("GET", f"{DATASETS}/{other}/documents").json()["documents"]
+
+    def part(document, nodes, link):
+        told = (document["id"], {"type": "TextDocument", "name": "d"})
+        piece = (f"piece-{document['id']}", {"type": "DocumentChunk", "text": "About."})
+        edges = [(piece[0], told[0], "is_part_of", {}), (piece[0], "bergen", "contains", {}), link]
+        return [told, piece, *nodes], edges
+
+    graphs = iter(
+        [
+            part(
+                first,
+                [("ida", named("Ida")), ("bergen", named("Bergen"))],
+                ("ida", "bergen", "lies_in", {}),
+            ),
+            part(
+                second,
+                [("bergen", port), ("crane", named("Crane"))],
+                ("bergen", "crane", "has", {}),
+            ),
+        ]
+        * 6
+    )
+
+    async def engine():
+        async def get_graph_data():
+            return next(graphs)
+
+        return SimpleNamespace(get_graph_data=get_graph_data)
+
+    async def built_one(_dataset_id):
+        return 1, 1
+
+    monkeypatch.setattr(read_things, "get_graph_engine", engine)
+    monkeypatch.setattr(router_module, "count_documents_in_graph", built_one)
+
+    things = f"{DATASETS}/{dataset}/things"
+    both = {"with": [other, dataset]}
+    view = owner("GET", things, params=both).json()
+    assert {one["id"]: one["datasetCount"] for one in view["things"]} == {
+        "bergen": 2,
+        "crane": 1,
+        "ida": 1,
+    }
+    assert (view["sharedCount"], view["linkCount"], view["documentCount"]) == (1, 2, 2)
+    view = owner("GET", things, params=both | {"shared": True}).json()
+    assert ([one["id"] for one in view["things"]], view["thingCount"]) == (["bergen"], 3)
+
+    bergen = owner("GET", f"{things}/bergen", params=both).json()
+    assert bergen["note"] == "A port."
+    assert [one["id"] for one in bergen["datasets"]] == [dataset, other]
+    assert {one["id"]: one["dataset"]["id"] for one in bergen["documents"]} == {
+        first["id"]: dataset,
+        second["id"]: other,
+    }
+
+    # Only together the two are connected.
+    [way] = owner("GET", f"{things}/ida/paths", params=both | {"to": "crane"}).json()
+    assert [(step["thing"]["id"], step["label"]) for step in way] == [
+        ("ida", None),
+        ("bergen", "lies_in"),
+        ("crane", "has"),
+    ]
+    assert owner("GET", f"{things}/ida/paths", params=both | {"to": "eva"}).status_code == 404
+
+    # A dataset that one may not read is no part of it, and is not left out in silence either.
+    async def share_one():
+        await authorized_give_permission_on_datasets(
+            world.member.id, [UUID(dataset)], "read", world.owner.id
+        )
+
+    client.portal.call(share_one)
+    member = _as(client, world.member)
+    assert member("GET", things).status_code == 200
+    assert member("GET", things, params={"with": [other]}).status_code == 403
+
+
+def test_ways_between_two_things():
+    named = lambda name: {"type": "Entity", "name": name}
+    links = ["ab", "cb", "ad", "de", "ec", "af", "fg", "gh", "hc", "ag"]
+    nodes = [(name, named(name)) for name in "abcdefghz"]
+    graph = build_thing_graph({uuid4(): (nodes, [(*link, f"to_{link[1]}", {}) for link in links])})
+    ways = read_things.find_paths(graph, "a", "c", 3)
+    names = ["".join(step["thing"]["id"] for step in way) for way in ways]
+    assert (names[0], sorted(names[1:])) == ("abc", ["adec", "aghc"])
+    assert [(step["label"], step["outward"]) for step in ways[0][1:]] == [
+        ("to_b", True),
+        ("to_b", False),
+    ]
+    assert read_things.find_paths(graph, "a", "z", 3) == []
+
+
 def test_a_file_nobody_reads_refuses_all_of_them(owner, dataset):
     parts = [
         ("data", (name, content, "application/octet-stream"))
@@ -247,7 +350,7 @@ def test_a_file_nobody_reads_refuses_all_of_them(owner, dataset):
 
 
 def test_reading_on_in_connections():
-    graph = build_thing_graph(*_graph("document"))
+    graph = build_thing_graph({uuid4(): _graph("document")})
     first = describe_connections(graph, "bergen", None, 1)
     # Both connections with the same thing, or the next page would leave one out.
     assert [one["label"] for one in first["connections"]] == ["lies_in", "was_built_in"]
@@ -273,7 +376,7 @@ def test_types_that_differ_only_in_capitals_are_one():
         ("model", {"type": "Entity", "name": "2024-04"}),
         ("kind", {"type": "EntityType", "name": "timestamp"}),
     ]
-    graph = build_thing_graph(nodes, [("model", "kind", "is_a", {})])
+    graph = build_thing_graph({uuid4(): (nodes, [("model", "kind", "is_a", {})])})
     view = read_things.describe_view(graph, 10, "Timestamp")
     assert view["types"] == [{"name": "Timestamp", "count": 4}]
     assert len(view["things"]) == 4

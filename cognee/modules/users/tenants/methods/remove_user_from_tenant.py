@@ -146,7 +146,7 @@ async def remove_user_from_tenant(
             raise EntityNotFoundError(message="User not found in this tenant.")
 
         await _hand_over(session, user_id, tenant_id, successor_id)
-        await revoke_tenant_access(session, user_id, tenant_id)
-        await note_member_removed(session, user_id, tenant_id, owner_id)
+        ended = await revoke_tenant_access(session, user_id, tenant_id)
+        await note_member_removed(session, user_id, tenant_id, owner_id, ended)
 
         await session.commit()

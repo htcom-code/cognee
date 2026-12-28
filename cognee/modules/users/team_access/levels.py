@@ -150,8 +150,15 @@ async def get_own_level(user: User, tenant_id: UUID | None) -> AccessLevel:
 
 
 async def get_mcp_level(user: User, tenant_id: UUID | None) -> AccessLevel:
-    """What an AI tool connected through MCP may do for ``user`` in the team at most."""
-    return await _get_level(user, tenant_id, True)
+    """What an AI tool connected through MCP may do for ``user`` in the team at most.
+
+    Asked by a connection, it is what that connection may do.
+    """
+    level = await _get_level(user, tenant_id, True)
+    credential = current_credential.get()
+    if credential is not None and credential.access == "read":
+        return min(level, "read", key=_ORDER.index)
+    return level
 
 
 async def require_write_access(user: User, tenant_id: UUID | None) -> None:

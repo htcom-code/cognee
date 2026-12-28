@@ -10,6 +10,7 @@ import { localInstance } from "@/modules/instances/localInstance";
 import { getLocalApiUrl } from "@/modules/users/getLocalApiUrl";
 import { ask, asked, problemOf, type Asked } from "./ask";
 import { teamLevelOf } from "./levels";
+import type { KeptFile, KeptFiles } from "./kept-files";
 import type { OverviewBody } from "./team";
 
 interface ThingBody { id: string; name: string; type: string }
@@ -40,16 +41,16 @@ function strongest(permissions: readonly string[]): DatasetLevel {
 const toDataset = (one: OverviewBody["datasets"][number]): Dataset => ({
   id: one.id, name: one.name, owner: { email: one.owner, isYou: one.is_yours }, level: strongest(one.permissions), mayShare: one.shared !== null,
   shared: one.shared && { team: teamLevelOf(one.shared.team_permissions), others: one.shared.others },
-  documentCount: one.document_count, hasGraph: one.has_graph, updatedAt: one.updated_at,
+  documentCount: one.document_count, hasGraph: one.has_graph, state: one.state, updatedAt: one.updated_at,
 });
 
-type Listed = { ok: true; value: { datasets: Dataset[]; mayCreate: boolean } } | { ok: false; problem: "notAllowed" | "offline" | "unknown" };
+type Listed = { ok: true; value: { datasets: Dataset[]; mayCreate: boolean; teamId: string | null } } | { ok: false; problem: "notAllowed" | "offline" | "unknown" };
 
 /** The datasets of the team that this person may read. */
 export async function listDatasets(): Promise<Listed> {
   const answer = await ask<OverviewBody>("GET", "/v1/datasets/overview");
   return answer.ok
-    ? { ok: true, value: { datasets: answer.body.datasets.map(toDataset), mayCreate: answer.body.may_create } }
+    ? { ok: true, value: { datasets: answer.body.datasets.map(toDataset), mayCreate: answer.body.may_create, teamId: answer.body.team_id } }
     : { ok: false, problem: problemOf(answer.status, { 403: "notAllowed" }) };
 }
 
@@ -65,6 +66,21 @@ export const datasetsServer: DatasetsServer = {
   },
 };
 
+/** The list of the page for datasets, which tells their state. It is told by the stored methods too, see `stateOf`. */
+export const datasetsPageServer = (teamId: string, kept?: KeptFiles): DatasetsServer => ({
+  ...datasetsServer,
+  async list() {
+    const [listed, stored] = await Promise.all([listDatasets(), asked(() => fetchGraphModelsConfig(localInstance))]);
+    if (!listed.ok) return listed;
+    if (!stored.ok) return { ok: false, problem: problemOf(stored.status, { 403: "notAllowed" }) };
+    const { datasets, mayCreate, teamId: listedTeam } = listed.value;
+    // Another window may have changed the team since. Its datasets say nothing about what was kept for this one.
+    if (kept && listedTeam === teamId) await kept.dropOthers(datasets.map(({ id }) => id)).catch(() => {});
+    const outdated = new Set(stored.body.outdatedDatasets);
+    return { ok: true, value: { mayCreate, datasets: datasets.map((one) => (one.state === "ready" && outdated.has(one.id) ? { ...one, state: "outdated" } : one)) } };
+  },
+});
+
 const toDocument = (one: PageBody["documents"][number]): StoredDocument => ({ ...one, addedAt: one.addedAt ?? "" });
 export const toPage = ({ documents, hasMore }: PageBody): DocumentPage => ({ documents: documents.map(toDocument), hasMore });
 
@@ -75,18 +91,18 @@ export function documentsOf(datasetId: string, { find, after }: { find: string; 
 }
 
 /** A graph is outdated when the way it is made was changed after it was built. Only the stored methods know that. */
-export async function stateOf(datasetId: string, state: Exclude<Build["state"], "outdated">): Promise<Asked<Build["state"]>> {
+export async function stateOf(datasetIds: string[], state: Exclude<Build["state"], "outdated">): Promise<Asked<Build["state"]>> {
   if (state !== "ready") return { ok: true, body: state };
   const stored = await asked(() => fetchGraphModelsConfig(localInstance));
   if (!stored.ok) return stored;
-  return { ok: true, body: stored.body.outdatedDatasets?.includes(datasetId) ? "outdated" : state };
+  return { ok: true, body: stored.body.outdatedDatasets?.some((id) => datasetIds.includes(id)) ? "outdated" : state };
 }
 
 async function open(datasetId: string): Promise<WorkAnswer<Contents>> {
   const answer = await ask<ContentsBody>("GET", pathOf(datasetId, "/contents"));
   if (!answer.ok) return failed(answer);
   const { build, topics, topicLinks } = answer.body;
-  const state = await stateOf(datasetId, build.state as Exclude<Build["state"], "outdated">);
+  const state = await stateOf([datasetId], build.state as Exclude<Build["state"], "outdated">);
   if (!state.ok) return failed(state);
   return { ok: true, value: { ...toPage(answer.body), build: { ...build, state: state.body }, topics: topics.map(({ id, name }) => ({ id, name })), topicLinks } };
 }
@@ -122,23 +138,56 @@ async function change(method: string, path: string, datasetId: string): Promise<
   return answer.ok ? open(datasetId) : failed(answer);
 }
 
-export const datasetWorkServer: DatasetWorkServer = {
+/** What the server refused it would refuse again. Without the names of the files, any of them can be the reason. */
+function refusedOf(batch: KeptFile[], { status, files }: Failed): KeptFile[] {
+  if (![403, 404, 409, 413, 415].includes(status ?? 0)) return [];
+  return files ? batch.filter(({ file }) => files.includes(file.name)) : batch;
+}
+
+/** Sends in batches. `settled` is told what has arrived or was refused, so that the rest can be sent later. */
+async function sendFiles(datasetId: string, all: KeptFile[], sent: (part: number) => void, settled: (files: KeptFile[]) => Promise<void>): Promise<WorkAnswer<null>> {
+  const bytesOfAll = totalBytes(all.map(({ file }) => file));
+  let arrived = 0, from = 0;
+  for (const { files, bytes } of batchFiles(all.map(({ file }) => file))) {
+    const batch = all.slice(from, from += files.length);
+    const answer = await ask("POST", "/v1/add", formOf(datasetId, files.map((file) => ["data", file])));
+    if (!answer.ok) {
+      // There is no dataset to send any of it to.
+      await settled([403, 404].includes(answer.status ?? 0) ? all : refusedOf(batch, answer));
+      return notAdded(answer, arrived > 0);
+    }
+    await settled(batch);
+    arrived += bytes;
+    sent(bytesOfAll ? arrived / bytesOfAll : 1);
+  }
+  return { ok: true, value: null };
+}
+
+const nothingKept = async () => {};
+
+async function addFiles(datasetId: string, files: File[], sent: (part: number) => void, kept?: KeptFiles): Promise<WorkAnswer<Contents>> {
+  const plain = () => sendFiles(datasetId, files.map((file, id) => ({ id, file })), sent, nothingKept);
+  const answer = await (kept ? kept.whileSending(datasetId, "adding", async () => {
+    // Without room for them in the browser they are sent all the same.
+    const rows = await kept.put(datasetId, files).catch(() => null);
+    return rows ? sendFiles(datasetId, rows, sent, (some) => kept.forget(some)) : plain();
+  }) : plain());
+  return answer.ok ? build(datasetId) : answer;
+}
+
+async function sendKept(datasetId: string, sent: (part: number) => void, kept: KeptFiles): Promise<WorkAnswer<Contents>> {
+  const answer = await kept.whileSending(datasetId, "leftOver", async () => sendFiles(datasetId, await kept.of(datasetId), sent, (some) => kept.forget(some)));
+  return answer.ok ? build(datasetId) : answer;
+}
+
+export const datasetWorkServer = (kept?: KeptFiles): DatasetWorkServer => ({
   open,
   async documents(datasetId, which) {
     const answer = await documentsOf(datasetId, which);
     return answer.ok ? { ok: true, value: toPage(answer.body) } : failed(answer);
   },
-  async addFiles(datasetId, files, sent) {
-    const all = totalBytes(files);
-    let arrived = 0;
-    for (const { files: some, bytes } of batchFiles(files)) {
-      const answer = await ask("POST", "/v1/add", formOf(datasetId, some.map((file) => ["data", file])));
-      if (!answer.ok) return notAdded(answer, arrived > 0);
-      arrived += bytes;
-      sent(all ? arrived / all : 1);
-    }
-    return build(datasetId);
-  },
+  addFiles: (datasetId, files, sent) => addFiles(datasetId, files, sent, kept),
+  ...(kept && { kept: { list: kept.list, drop: kept.drop, send: (datasetId, sent) => sendKept(datasetId, sent, kept) } }),
   async addText(datasetId, name, text) {
     const answer = await ask("POST", "/v1/add", formOf(datasetId, [["raw_data", text], ["labels", JSON.stringify([name])]]));
     return answer.ok ? build(datasetId) : notAdded(answer, false);
@@ -194,6 +243,8 @@ export const datasetWorkServer: DatasetWorkServer = {
   },
   async remove(datasetId) {
     const answer = await ask("DELETE", pathOf(datasetId));
-    return answer.ok ? { ok: true, value: null } : failed(answer);
+    if (!answer.ok) return failed(answer);
+    await kept?.drop(datasetId).catch(() => {});
+    return { ok: true, value: null };
   },
-};
+});

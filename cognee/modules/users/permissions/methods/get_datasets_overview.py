@@ -30,10 +30,13 @@ async def get_datasets_overview(user: User) -> dict[str, Any]:
     """The datasets the user reads where they work now, as a list of them shows them, by name.
 
     ``shared`` says with whom, to people who may share the dataset; it is None for others.
-    ``has_graph`` says whether at least one of its documents is in its graph.
+    ``has_graph`` says whether at least one of its documents is in its graph, and ``state`` how
+    far the graph is, in the words of ``get_build_state``.
     ``updated_at`` is when its newest document came in, or when it was created.
-    ``may_create`` says whether the user may create a dataset there.
+    ``may_create`` says whether the user may create a dataset there, and ``team_id`` where it is.
     """
+    from cognee.modules.cognify.build_state import state_of
+    from cognee.modules.cognify.memory_status import get_memory_status
     from cognee.modules.data.methods.get_dataset_data import pending_data_condition
     from cognee.modules.data.models import Data
     from cognee.modules.users.approval.access import works_without_team
@@ -62,16 +65,15 @@ async def get_datasets_overview(user: User) -> dict[str, Any]:
         }
         # The state of a document stands under the id of its dataset, so each one is asked by itself.
         in_graph = {
-            dataset_id
-            for dataset_id in documents
-            if await session.scalar(
-                select(Data.id)
+            dataset_id: await session.scalar(
+                select(func.count())
+                .select_from(Data)
                 .where(
                     Data.dataset_id == dataset_id,
                     ~pending_data_condition(dataset_id, COGNIFY_PIPELINE_NAME),
                 )
-                .limit(1)
             )
+            for dataset_id in documents
         }
         owners = {
             owner.id: shown_name(owner)
@@ -87,11 +89,15 @@ async def get_datasets_overview(user: User) -> dict[str, Any]:
         ):
             given[dataset_id][principal_id].add(permission)
 
+    memory = await get_memory_status(ids)
+
     def describe_documents(dataset) -> dict[str, Any]:
         count, newest = documents.get(dataset.id, (0, None))
+        done = in_graph.get(dataset.id, 0)
         return {
             "document_count": count,
-            "has_graph": dataset.id in in_graph,
+            "has_graph": done > 0,
+            "state": state_of(done, count, memory[str(dataset.id)]),
             "updated_at": (newest or dataset.created_at).isoformat(),
         }
 
@@ -104,6 +110,7 @@ async def get_datasets_overview(user: User) -> dict[str, Any]:
         }
 
     return {
+        "team_id": str(user.tenant_id) if user.tenant_id else None,
         "may_create": not works_without_team(user)
         and await get_content_level(user, user.tenant_id) == "write",
         "datasets": [

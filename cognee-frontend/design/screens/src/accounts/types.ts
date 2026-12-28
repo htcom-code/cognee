@@ -31,19 +31,6 @@ export interface Accounts {
   datasetsWithoutTeam: number;
 }
 
-/** What the server writes down. One that is not in the texts yet is shown by its name. */
-export interface AccountEvent {
-  id: string; at: string; action: string;
-  userEmail: string | null;
-  /** Null is the server itself. */
-  actorEmail: string | null;
-  team: string | null; 
-  /** For a tool also "off", and "default" when it follows the team. */
-  level: MemberLevel | "off" | "default" | null;
-  reason: string | null;
-  via: "mcp" | "api" | "server";
-}
-
 export type AccountsProblem = "notAllowed" | "decided" | "lastAdministrator" | "offline" | "unknown";
 export type AccountsAnswer = { ok: true; value: Accounts } | { ok: false; problem: AccountsProblem };
 
@@ -55,6 +42,4 @@ export interface AccountsServer {
   /** Ends the access at once, also of connected tools. Data and places in teams stay. */
   block(accountId: string, reason: string | null): Promise<AccountsAnswer>;
   setAdministrator(accountId: string, on: boolean): Promise<AccountsAnswer>;
-  /** All requests and decisions, the newest first. */
-  history(offset: number): Promise<{ ok: true; value: { total: number; events: AccountEvent[] } } | { ok: false; problem: AccountsProblem }>;
 }

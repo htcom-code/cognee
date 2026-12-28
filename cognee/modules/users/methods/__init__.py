@@ -1,4 +1,4 @@
-from .get_user import get_user
+from .get_user import get_signed_in_user, get_user
 from .create_user import create_user
 from .delete_user import delete_user
 from .get_default_user import get_default_user

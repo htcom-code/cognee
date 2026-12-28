@@ -37,12 +37,13 @@ function Audit({ server, note, List }: { server: AuditServer; note: string; List
   const wanted = useSettled(account);
   const pages = usePages<AuditRow, Page<AuditRow>>((after) => server.rows({ kind: kind === "all" ? null : kind, account: wanted, after }), `${kind} ${wanted}`);
   const what = (action: string) => { const key = `actions.${action}`; return t.has(key as "actions.signed_in") ? t(key as "actions.signed_in") : tAccounts.has(key as "actions.key_issued") ? tAccounts(key as "actions.key_issued") : action; };
-  const word = (value: string) => (value === "null" ? t("keep.always") : level.has(value as "read") ? level(value as "read") : t.has(`reasons.${value}` as "reasons.wrong_password") ? t(`reasons.${value}` as "reasons.wrong_password") : value);
+  const word = (value: string) => (value === "null" ? t("keep.always") : level.has(value as "read") ? level(value as "read") : tAccounts.has(`toolLevels.${value}` as "toolLevels.off") ? tAccounts(`toolLevels.${value}` as "toolLevels.off") : t.has(`reasons.${value}` as "reasons.wrong_password") ? t(`reasons.${value}` as "reasons.wrong_password") : value);
   const change = useChange();
-  const detail = ([name, raw]: [string, string]) => {
+  const detail = (of: AuditKind) => ([name, raw]: [string, string]) => {
+    if (name === "of" && of === "key") return t("details.keyOf", { value: raw });
     if (name === "way") return raw === "password" ? t("byPassword") : t("details.way", { value: providerName(raw) });
     const value = word(raw); const key = `details.${name}` as "details.reason"; return t.has(key) ? t(key, { value }) : `${name}: ${value}`; };
-  const entries = pages.rows.map(({ id, at, actor, via, action, subject, team, details, changes = [] }): Entry => ({ id, at, who: actor ?? t("server"), what: what(action), whom: subject === "vector database" ? t("vectorDatabase") : subject, team, more: [...changes.map(change), ...Object.entries(details).map(detail), ...(via === "mcp" || via === "api" ? [t(`via.${via}`)] : [])] }));
+  const entries = pages.rows.map(({ id, at, kind: of, actor, via, action, subject, team, details, changes = [] }): Entry => ({ id, at, who: actor ?? t("server"), what: what(action), whom: subject === "vector database" ? t("vectorDatabase") : subject, team, more: [...changes.map(change), ...Object.entries(details).map(detail(of)), ...(via === "mcp" || via === "api" ? [t(`via.${via}`)] : [])] }));
   return (
     <div className="grid gap-4">
       <p className="max-w-prose text-control text-muted">{note}</p>

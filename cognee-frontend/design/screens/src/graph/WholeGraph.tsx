@@ -1,23 +1,35 @@
-import { cn } from "@cognee-ui/core";
+import { Button, cn } from "@cognee-ui/core";
+import { Route } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useTranslations } from "use-intl";
 import { GraphPicture } from "./GraphPicture";
 import { FindThing, ThingPanel, useThing, type GraphLayoutProps } from "./parts";
-import { useTranslations } from "use-intl";
 import { MOST_SHOWN } from "./types";
+import { AskWhereTo, useWays, WayPanel, withWay } from "./way";
 
-/** The picture of the whole, and beside it the list or what is open. */
+/** The picture of the whole, and beside it the list, what is open, or the way from it to another one. */
 export function WholeGraph(props: GraphLayoutProps) {
-  const t = useTranslations("graph"), { view, types, open, onOpen } = props;
+  const t = useTranslations("graph"), { server, datasetIds, view, types, open, onOpen, to } = props;
+  const [asks, setAsks] = useState(false), [which, setWhich] = useState(0), asked = useWays(server, datasetIds, open, to);
+  useEffect(() => { setAsks(false); setWhich(0); }, [open, to]);
+  const way = to && asked.answer?.ok ? asked.answer.value[which] : undefined, asking = open !== null && asks;
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
       <div className="grid gap-2 lg:sticky lg:top-20">
-        <GraphPicture view={view} types={types} open={open} onOpen={onOpen} className={cn(open ? "h-56" : "h-80", "sm:h-[60dvh] lg:h-[68dvh]")} />
+        <GraphPicture view={way ? withWay(view, way) : view} types={types} open={open} onOpen={onOpen} way={way?.map(({ thing }) => thing.id)} className={cn(open ? "h-56" : "h-80", "sm:h-[60dvh] lg:h-[68dvh]")} />
+        {datasetIds.length > 1 && <p className="flex items-center gap-2 text-caption text-muted"><span aria-hidden className="size-3 shrink-0 rounded-full border-2 border-foreground" />{t("several.ring")}</p>}
         {view.things.length >= MOST_SHOWN && <p className="text-caption text-muted">{t("mostOnly", { most: MOST_SHOWN })}</p>}
       </div>
-      {open ? <Open key={open} {...props} open={open} /> : <FindThing {...props} />}
+      {!open ? <FindThing {...props} />
+        : asking ? <AskWhereTo {...props} open={open} onTo={(id) => { setAsks(false); props.onTo(id); }} onBack={() => setAsks(false)} />
+        : to ? <WayPanel types={types} asked={asked} which={which} onWhich={setWhich} onOpen={onOpen} onBack={() => onOpen(open)} onOther={() => setAsks(true)} />
+        : <Open key={open} {...props} open={open} onAsk={() => setAsks(true)} />}
     </div>
   );
 }
 
-function Open({ server, datasetId, open, view, types, onOpen }: GraphLayoutProps & { open: string }) {
-  return <ThingPanel asked={useThing(server, datasetId, open)} datasetId={datasetId} types={types} outside={!view.things.some(({ id }) => id === open)} onOpen={onOpen} />;
+function Open({ server, datasetIds, open, view, types, onOpen, onAsk }: GraphLayoutProps & { open: string; onAsk: () => void }) {
+  const t = useTranslations("graph");
+  return <ThingPanel asked={useThing(server, datasetIds, open)} several={datasetIds.length > 1} types={types} outside={!view.things.some(({ id }) => id === open)} onOpen={onOpen}
+    action={<Button onClick={onAsk}><Route aria-hidden className="size-4" />{t("path.from")}</Button>} />;
 }

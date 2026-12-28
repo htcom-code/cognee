@@ -14,10 +14,11 @@ the cap, and a disconnect never sees a key list that a provision is changing.
 import asyncio
 from uuid import UUID
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import func, select, update
 
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.users.api_key.create_api_key import apiKeySettings, build_api_key_row
+from cognee.modules.users.api_key.record_key import record_key
 from cognee.modules.users.connections.credential import require_unlimited_credential
 from cognee.modules.users.connections.methods import require_method
 from cognee.modules.users.models import User
@@ -82,6 +83,7 @@ async def add_plugin_agent_key(agent_user_id: UUID, plugin_key: str) -> UserApiK
                 raise PluginAgentKeyLimitError(limit)
 
             session.add(user_api_key)
+            await record_key(session, "key_issued", user_api_key)
 
         user_api_key.api_key = raw_key  # return raw key so caller can show it once
         return user_api_key
@@ -93,7 +95,10 @@ async def revoke_plugin_agent_keys(agent_user_id: UUID) -> int:
     async with db_engine.get_async_session() as session:
         async with session.begin():
             await _lock_agent_row(session, agent_user_id)
-            result = await session.execute(
-                delete(UserApiKey).where(UserApiKey.user_id == agent_user_id)
-            )
-        return result.rowcount
+            keys = (
+                await session.scalars(select(UserApiKey).where(UserApiKey.user_id == agent_user_id))
+            ).all()
+            for key in keys:
+                await record_key(session, "key_revoked", key)
+                await session.delete(key)
+        return len(keys)

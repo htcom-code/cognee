@@ -103,6 +103,20 @@ def test_a_title_is_one_short_line():
     assert make_title("") == ""
 
 
+def test_a_session_of_the_mcp_server_tells_its_program(owner, say):
+    for number, program in enumerate(("cursor", "visual_studio_code", "mcp", "unknown")):
+        say(f"{program}_{number:016x}", program)
+    say("cursor_notes", "my own name")
+    say(f"search_{uuid4()}", "the search page")
+    tools = {one["title"]: one["tool"] for one in _list(owner)["conversations"]}
+    assert tools == {
+        "cursor": "Cursor",
+        "visual_studio_code": "Visual Studio Code",
+        "the search page": "Cognee",
+        **dict.fromkeys(("mcp", "unknown", "my own name")),
+    }
+
+
 def test_the_first_question_names_it_and_finds_it(owner, say):
     say("cc_one", answer="The Ida is old.")
     assert _titles(owner) == [None]

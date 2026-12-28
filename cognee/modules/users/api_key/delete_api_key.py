@@ -9,6 +9,7 @@ from cognee.shared.logging_utils import get_logger
 
 from .exceptions import ApiKeyDeletionError, ApiKeyNotFoundError
 from .get_managed_api_keys import is_managed_by
+from .record_key import record_key
 
 logger = get_logger(__name__)
 
@@ -31,6 +32,7 @@ async def delete_api_key(user: User, api_key_id: UUID):
             if not user_api_key:
                 raise ApiKeyNotFoundError(f"No API key found for user {user.id}.")
 
+            await record_key(session, "key_revoked", user_api_key)
             await session.delete(user_api_key)
 
             await session.commit()

@@ -3,6 +3,7 @@ import { HttpError } from "@/services/http/errors";
 import { teamServer } from "../servers/team";
 import { teamSettingsServer } from "../servers/team-settings";
 import { teamsServer } from "../servers/teams";
+import { placeInOtherTeam } from "../places";
 
 jest.mock("@/modules/instances/localFetch");
 const fetchMock = localFetch as jest.MockedFunction<typeof localFetch>;
@@ -28,7 +29,7 @@ const person = { kind: "person", is_owner: false, is_you: false, access: "write"
 
 it("tells the limits of AI tools and how much waits to who manages the team, and leaves them out for others", async () => {
   const body = { team: { id: "t1", name: "Harbor" }, may_manage: true, may_make_admins: true };
-  answer({ [`GET ${TEAM}/members`]: { ...body, waiting_requests: 2, mcp: { enabled: true, default_scope: "read" }, members: [{ ...person, id: "u1", name: "a", mcp_scope: null }, { ...person, id: "u2", name: "b", mcp_scope: "off" }] } });
+  answer({ [`GET ${TEAM}/members`]: { ...body, waiting_requests: 2, mcp: { enabled: true, default_scope: "read" }, members: [{ ...person, id: "u1", name: "a", mcp_scope: null }, { ...person, id: "u2", name: "b", mcp_scope: "off" }] }, [`GET ${TEAM}/agents`]: [] });
   expect(await teamServer.members("t1")).toMatchObject({ ok: true, value: { waitingRequests: 2, tools: { enabled: true, usual: "read" }, members: [{ toolLimit: null }, { toolLimit: "off" }] } });
 
   answer({ [`GET ${TEAM}/members`]: { ...body, may_manage: false, waiting_requests: null, mcp: null, members: [{ ...person, id: "u1", name: "a" }] } });
@@ -98,3 +99,11 @@ it("removes a member, and asks who takes care of their datasets", async () => {
   fetchMock.mockImplementation(async () => { throw new HttpError(409, "", "", { code: "successor_needed" }); });
   expect(await teamServer.remove("t1", "u2", null)).toEqual({ ok: false, problem: "ownsDatasets" });
 });
+
+test.each([
+  ["/team/datasets", "/team/datasets"],
+  ["/team", "/team"],
+  ["/settings/accounts", "/settings/accounts"],
+  ["/datasets/d1/documents/f1", "/datasets"],
+  ["/graph/d1~d2/t1", "/graph"],
+])("after choosing another team %s goes on at %s", (path, expected) => expect(placeInOtherTeam(path)).toBe(expected));

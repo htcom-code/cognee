@@ -2,7 +2,7 @@ from uuid import UUID
 
 from cognee.modules.data.models import Dataset
 from cognee.modules.users.exceptions import PermissionDeniedError, RoleNotFoundError
-from cognee.modules.users.methods import get_user
+from cognee.modules.users.methods import get_signed_in_user
 from cognee.modules.users.permissions.methods.get_principal import get_principal
 from cognee.modules.users.permissions.methods.get_principal_datasets import (
     get_principal_datasets,
@@ -57,7 +57,7 @@ async def authorized_get_principal_datasets(
     """
     from cognee.modules.users.team_access import AccessLimitedError, get_content_level
 
-    requester = await get_user(requester_id)
+    requester = await get_signed_in_user(requester_id)
     if tenant_id is None or tenant_id == requester.tenant_id:
         tenant_id = requester.tenant_id
     else:

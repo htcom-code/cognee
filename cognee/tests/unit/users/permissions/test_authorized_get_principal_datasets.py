@@ -53,7 +53,7 @@ def _patch(
             return True
         raise PermissionDeniedError(message="not authorized")
 
-    monkeypatch.setattr(_mod, "get_user", fake_get_user)
+    monkeypatch.setattr(_mod, "get_signed_in_user", fake_get_user)
     monkeypatch.setattr(_mod, "get_principal", fake_get_principal)
     monkeypatch.setattr(_mod, "get_principal_datasets", fake_get_principal_datasets)
     monkeypatch.setattr(_mod, "get_user_role_names_in_tenant", fake_get_user_role_names_in_tenant)

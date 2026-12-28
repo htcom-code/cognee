@@ -1,4 +1,4 @@
-import { Avatar, Button, Loading, Notice, Select, Textarea } from "@cognee-ui/core";
+import { Avatar, Button, Checkbox, Loading, Notice, Select, Textarea } from "@cognee-ui/core";
 import { useId, useState } from "react";
 import { useTranslations } from "use-intl";
 import { MemberLevelSelect } from "../members/parts";
@@ -33,6 +33,7 @@ export function RequestList({ server, teamId, onDecided }: { server: RequestsSer
   }
   return (
     <div className="grid gap-3">
+      <Joining key={teamId} server={server} teamId={teamId} initial={answer.value.openToJoin} />
       {told && <Notice tone={told === "accepted" || told === "rejected" ? "success" : "danger"}>{told === "accepted" || told === "rejected" ? t(told) : t(`problems.${told}`)}</Notice>}
       {requests.length === 0 ? <p className="rounded-card border border-line bg-surface px-4 py-10 text-center text-control text-muted">{t("none")}</p> : (
         <ul aria-label={t("open")} className="divide-y divide-line rounded-card border border-line bg-surface">
@@ -46,6 +47,33 @@ export function RequestList({ server, teamId, onDecided }: { server: RequestsSer
           ))}
         </ul>
       )}
+    </div>
+  );
+}
+
+/** Whether people outside the team can ask to join it. */
+function Joining({ server, teamId, initial }: { server: RequestsServer; teamId: string; initial: boolean }) {
+  const t = useTranslations("requests.joining");
+  const noteId = useId();
+  const [isOpen, setIsOpen] = useState(initial), [wanted, setWanted] = useState<boolean | null>(null);
+  const [told, setTold] = useState<"on" | "off" | "notAllowed" | "offline" | "unknown" | null>(null);
+  async function change(next: boolean) {
+    if (wanted !== null) return;
+    setWanted(next); setTold(null);
+    const result = await server.setOpenToJoin(teamId, next);
+    setWanted(null);
+    if (result.ok) { setIsOpen(result.value); setTold(result.value ? "on" : "off"); }
+    else setTold(result.problem === "notAllowed" || result.problem === "offline" ? result.problem : "unknown");
+  }
+  const failed = told !== null && told !== "on" && told !== "off";
+  return (
+    <div className="grid gap-3 rounded-card border border-line bg-surface p-4">
+      <label className="flex min-h-11 cursor-pointer items-start gap-3">
+        <Checkbox className="mt-0.5" checked={wanted ?? isOpen} aria-label={t("label")} aria-describedby={noteId} aria-busy={wanted !== null} onCheckedChange={(is) => void change(is === true)} />
+        <span><span className="block text-control font-medium">{t("label")}</span><span id={noteId} className="block max-w-prose text-caption text-muted">{t(isOpen ? "onNote" : "offNote")}</span></span>
+      </label>
+      <p role="status" className="text-caption text-muted empty:hidden">{wanted !== null ? t("saving") : told && !failed ? t(told) : null}</p>
+      {failed && <Notice tone="danger">{t(`problems.${told}`)}</Notice>}
     </div>
   );
 }

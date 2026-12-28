@@ -748,7 +748,9 @@ def get_permissions_router() -> APIRouter:
         An agent is no member of its own: it works in the tenant while its creator does.
 
         ## Response
-        A list of `{"id", "name", "created_by"}`, where `created_by` is a person's address.
+        A list of `{"id", "name", "created_by", "has_key", "last_used_at"}`, where `created_by`
+        is a person's address. `has_key` is false when the agent has no key, or only expired
+        ones. `last_used_at` is null when none of its keys was used.
 
         ## Error Codes
         - **403 Forbidden**: Caller cannot manage users in the tenant

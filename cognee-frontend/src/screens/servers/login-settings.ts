@@ -14,7 +14,7 @@ interface SettingsBody {
 }
 
 const PATH = "/v1/login-settings";
-const CODES: Record<string, LoginProblem> = { last_way: "lastWay", no_mail: "noMail" };
+const CODES: Record<string, LoginProblem> = { last_way: "lastWay", no_mail: "noMail", organization: "organization" };
 const RESULTS = { works: "works", wrong_client: "wrongClient", wrong_secret: "wrongSecret", wrong_address: "wrongAddress", no_answer: "noAnswer" } as const satisfies Record<string, CheckResult>;
 
 function read<Body, Value>(answer: Asked<Body>, toValue: (body: Body) => Value): LoginAnswer<Value> {
