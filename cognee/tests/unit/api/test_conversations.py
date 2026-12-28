@@ -104,14 +104,16 @@ def test_a_title_is_one_short_line():
 
 
 def test_a_session_of_the_mcp_server_tells_its_program(owner, say):
-    for number, program in enumerate(("cursor", "visual_studio_code", "mcp", "search", "unknown")):
+    for number, program in enumerate(("cursor", "visual_studio_code", "mcp", "unknown")):
         say(f"{program}_{number:016x}", program)
     say("cursor_notes", "my own name")
+    say(f"search_{uuid4()}", "the search page")
     tools = {one["title"]: one["tool"] for one in _list(owner)["conversations"]}
     assert tools == {
         "cursor": "Cursor",
         "visual_studio_code": "Visual Studio Code",
-        **dict.fromkeys(("mcp", "search", "unknown", "my own name")),
+        "the search page": "Cognee",
+        **dict.fromkeys(("mcp", "unknown", "my own name")),
     }
 
 

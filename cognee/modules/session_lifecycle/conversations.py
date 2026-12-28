@@ -43,6 +43,7 @@ from .usage_tracking import has_price
 
 # How the ids of conversations begin that were begun on the search page.
 _SEARCH_PREFIX = "search_"
+_SEARCH_TOOL = "Cognee"
 
 _LIST_PAGE = 30
 _ENTRIES_PAGE = 100
@@ -56,7 +57,7 @@ _TOOLS = {
     **dict.fromkeys(("api", "mcp", "sdk", "unknown", "workflow")),
 }
 # How the MCP server names a session: after the program that began it.
-_NAMED_SESSION = re.compile(r"(?!mcp_|search_|unknown_)([a-z0-9][a-z0-9_-]*)_[0-9a-f]{16}")
+_NAMED_SESSION = re.compile(r"(?!mcp_|unknown_)([a-z0-9][a-z0-9_-]*)_[0-9a-f]{16}")
 # Agents seldom say that they are through, so one that just stopped is no failure.
 _STATES = {SessionStatus.RUNNING.value: "running", SessionStatus.FAILED.value: "failed"}
 
@@ -184,7 +185,9 @@ async def _find_tools(user: User, records: Iterable[SessionRecord]) -> dict[str,
             session_id=record.session_id
         )
         tool = _TOOLS.get(type_, type_)
-        if tool is None and (named := _NAMED_SESSION.fullmatch(record.session_id)):
+        if tool is None and record.session_id.startswith(_SEARCH_PREFIX):
+            tool = _SEARCH_TOOL
+        elif tool is None and (named := _NAMED_SESSION.fullmatch(record.session_id)):
             tool = re.sub("[-_]+", " ", named[1]).title()
         tools[_make_id(record)] = tool
     return tools
