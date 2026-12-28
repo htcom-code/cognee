@@ -981,6 +981,11 @@
         "text": "Access: {level}. Team it works in: {team}. What it is for: {message}",
         "button": "See the request"
       },
+      "sourceRequest": {
+        "title": "{person} asks to use {tool}",
+        "text": "They wrote: {message}",
+        "button": "See the request"
+      },
       "accountApproved": {
         "title": "Your account was approved",
         "text": "You can use cognee now. You are in the team {team} with this access: {level}.",
@@ -1020,7 +1025,9 @@
       "dataset": "The dataset {dataset} was shared with you. Access: {level}. They wrote: {reason}",
       "datasetRefused": "Your request for a dataset was rejected. You were looking for: {about}. Reason: {reason}",
       "connection": "The connection of {tool} was approved. Access: {level}. Start connecting again in the tool, or get the key on the page “Connections” if you connect with a key. They wrote: {reason}",
-      "connectionRefused": "Your request to connect {tool} was rejected. Reason: {reason}"
+      "connectionRefused": "Your request to connect {tool} was rejected. Reason: {reason}",
+      "source": "You can connect {tool} now. Open the data sources and sign in with your account.",
+      "sourceRefused": "Your request to use {tool} was rejected. Reason: {reason}"
     },
     "test": {
       "title": "Test from cognee",
@@ -1298,6 +1305,7 @@
       "levelRequest": "A request for more access",
       "datasetRequest": "A request for a dataset",
       "connectionRequest": "A request to connect an AI tool or a key",
+      "sourceRequest": "A request to use a data source",
       "accountApproved": "An account was approved",
       "accountRefused": "An account was refused, with the reason",
       "requestAnswered": "The answer to a request",
@@ -1391,6 +1399,7 @@
   "ticket": {
     "howTo": "Answer “approve” to approve, or “refuse: reason” to refuse. It has to come from somebody who may decide this, with the same e-mail address as in cognee.",
     "howToDataset": "Answer “approve: name of the dataset” to share it for reading, or “refuse: reason” to refuse. It has to come from somebody who may decide this, with the same e-mail address as in cognee.",
+    "howToSource": "To approve, connect the service on the page “Data sources” of cognee, as it needs the values of an app. To refuse, answer “refuse: reason” here. It has to come from somebody who may decide this, with the same e-mail address as in cognee.",
     "notCounted": "The answer of {email} was not counted. It is not a cognee account that may decide this request.",
     "notUnderstood": "The answer was not understood, so nothing was decided.",
     "approved": "{email} approved this.",
@@ -1419,7 +1428,7 @@
       "team": "Teams",
       "share": "Shares",
       "key": "API keys",
-      "connection": "AI tools",
+      "connection": "Connections",
       "signIn": "Sign-ins",
       "setting": "Settings"
     },
@@ -1462,7 +1471,13 @@
       "settings_changed": "Changed the model settings of the server",
       "team_settings_changed": "Changed the model or MCP settings of a team",
       "backup_started": "Began a backup",
-      "backup_settings_changed": "Changed where backups are sent"
+      "backup_settings_changed": "Changed where backups are sent",
+      "source_requested": "Asked to use a data source",
+      "source_accepted": "Accepted a request for a data source",
+      "source_rejected": "Rejected a request for a data source",
+      "source_withdrawn": "Took back a request for a data source",
+      "source_app_changed": "Changed the app of a data source",
+      "source_app_stopped": "Stopped using a data source"
     },
     "details": {
       "level": "access: {value}",
@@ -1724,7 +1739,10 @@
       "model": "Model",
       "url": "Address",
       "analysis": "Model for analysis",
-      "answers": "Model for answers"
+      "answers": "Model for answers",
+      "client_id": "Client ID",
+      "app_number": "App ID",
+      "app_name": "App name"
     }
   },
   "work": {
@@ -2169,9 +2187,6 @@
     "connectMore": "Add an account of {name}",
     "again": "Connect again",
     "noAccount": "Account without a name",
-    "noneReady": "No service can be connected yet",
-    "noneReadyNote": "Services appear here once whoever runs the server registers them.",
-    "noneReadyAdmin": "Register an app at each service and put its values into the environment of the server. Then they appear here.",
     "returned": {
       "refused": "{name} was not connected, as you cancelled. Nothing was changed.",
       "taken": "Somebody else has already connected this {name} account. Nothing was changed.",
@@ -2233,6 +2248,7 @@
     "ended": {
       "person": "This was disconnected here.",
       "service": "{name} ended the connection. The app was removed there, or the sign-in ran out.",
+      "server": "Whoever runs this server stopped using {name}.",
       "unknown": "This is disconnected."
     },
     "dataStays": "What came is still in the dataset.",
@@ -2262,7 +2278,7 @@
     "problems": {
       "notAllowed": "You are not allowed to do this. Nothing was changed.",
       "gone": "This connection does not exist any more.",
-      "notReady": "This service is not registered on the server. Tell whoever runs it.",
+      "notReady": "This server does not use this service now.",
       "syncing": "Things are coming in right now, so they cannot be deleted. Try again when that is over.",
       "paused": "It is paused, so nothing can come. Go on with it first.",
       "rateLimited": "The service is limiting requests for now. Try again in a while.",
@@ -2273,8 +2289,81 @@
     },
     "partsThere": "What comes is chosen at {name}.",
     "filled": "Dataset:",
-    "missingTitle": "Services that are not registered on the server",
-    "missingNote": "Register an app with the service and put the values it gives you into the environment variables of the server. Then people can connect it. Only administrators see this."
+    "use": {
+      "ask": "Ask to use it",
+      "askNamed": "Ask to use {name}",
+      "note": "This server does not use this service yet. Your request goes to whoever runs the server.",
+      "mine": "Your request",
+      "wants": "{email} wants to use it",
+      "rejectNamed": "Refuse the request of {email} for {name}"
+    },
+    "app": {
+      "firstNote": "This is the first {name} account on this server. cognee needs an app there, once. After that everybody connects by signing in.",
+      "sharedFirst": "{names} connect through one app of {name}. When you save, all of them can be used.",
+      "steps": {
+        "make": "Make an app",
+        "values": "Enter the values",
+        "signIn": "Sign in"
+      },
+      "make": "{count, plural, one {Make an app at {name}, and enter this address there.} other {Make an app at {name}, and enter these # addresses there.}}",
+      "open": "Open {name}",
+      "address": "Return address",
+      "addressOf": "Return address, {name}",
+      "addressNote": "{count, plural, one {Enter it at {name} exactly like this.} other {Enter all of them at {name} exactly like this. Each service has its own.}}",
+      "hints": {
+        "google": "Make a client for a web application, and turn on the Google Drive API, the Gmail API and the Google Calendar API. A service whose API is off brings nothing.",
+        "slack": "To connect other workspaces than your own, turn on public distribution.",
+        "notion": "Make a public integration, so that other workspaces can use it too.",
+        "github": "Make a GitHub App that reads Contents and Metadata, and Members of the organization. Turn on “Request user authorization (OAuth) during installation”.",
+        "dropbox": "Allow the app to read the account, files and their metadata. The ID is called “App key” there, and the secret “App secret”.",
+        "linear": "Make an OAuth application."
+      },
+      "values": "Copy here what {name} shows. Secret values are stored encrypted and never shown again.",
+      "fields": {
+        "clientId": "Client ID",
+        "secret": "Client secret",
+        "appNumber": "App ID",
+        "appName": "App name in the address",
+        "privateKey": "Private key"
+      },
+      "fieldNotes": {
+        "appNumber": "The number on the page of the app.",
+        "appName": "What follows github.com/apps/",
+        "privateKey": "The whole content of the .pem file."
+      },
+      "kept": "Saved. Leave it empty to keep it",
+      "saveOnly": "Only save",
+      "saveAndGo": "Save and sign in",
+      "savedOnly": "Saved. Everybody can connect {name} accounts now.",
+      "leaving": "The values work and are saved. Going to the sign-in of {name}…",
+      "notLeft": "The values are saved, but the sign-in did not open.",
+      "cancelled": "You did not finish signing in to {name}. The values are saved, so “Connect” now goes straight to the sign-in.",
+      "problems": {
+        "wrongClient": "{name} does not know this client ID. Nothing was saved.",
+        "wrongSecret": "{name} did not accept the secret. Nothing was saved.",
+        "wrongValues": "{name} did not accept the ID and the secret. Nothing was saved.",
+        "wrongKey": "App ID, app name and private key are not of the same app. Nothing was saved.",
+        "wrongAddress": "A return address is missing in the app at {name}. Nothing was saved. Enter the return address there exactly as it is shown here, and save again.",
+        "noAnswer": "{name} does not answer, so the values could not be checked. Nothing was saved. Try again later.",
+        "noAddress": "This server does not know its own public address, so {name} cannot come back to it. No app can be saved until then. Tell whoever installed the server.",
+        "cannotKeep": "This server is not ready to store secret values safely. Nothing was saved. Tell whoever installed it."
+      },
+      "manage": "Manage app",
+      "manageNamed": "Manage the app of {name}",
+      "title": "App of {name}",
+      "note": "Everybody on this server connects {name} accounts through this app.",
+      "sharedNote": "What you change here, or stop, counts for all {count} services.",
+      "otherApp": "With the values of another app, accounts that are connected have to be connected again.",
+      "accounts": "{count, plural, =0 {No accounts on this server} one {# account on this server} other {# accounts on this server}}",
+      "saved": "Saved.",
+      "stop": "Stop using it",
+      "stopNamed": "Stop using {name}",
+      "stopNote": "{count, plural, =0 {If you stop, nobody can connect {name} accounts.} one {If you stop, the # connected {name} account is disconnected, and nobody can connect a new one.} other {If you stop, all # connected {name} accounts are disconnected, and nobody can connect a new one.}}",
+      "stopStays": "What was brought already stays in the datasets.",
+      "stopValues": "The values of the app are deleted. To use {name} again, enter them again.",
+      "keepOn": "Keep using it",
+      "stopped": "This server does not use {name} any more."
+    }
   },
   "sessions": {
     "title": "Conversations",

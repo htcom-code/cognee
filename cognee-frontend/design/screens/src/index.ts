@@ -40,6 +40,7 @@ export { BackupPage } from "./backup/BackupPage";
 export * from "./backup/types";
 export { ContactPage } from "./contact/ContactPage";
 export * from "./contact/types";
+export { ServiceCard, type ServiceCardProps } from "./sources/ServiceCard";
 export { SourcesByService, SourcesPage, type SourceListProps, type SourcesPageProps } from "./sources/SourcesPage";
 export { ConnectButton, SourceMark, SourceRow, SourceState, useBrings } from "./sources/parts";
 export * from "./sources/types";

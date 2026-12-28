@@ -5,13 +5,16 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import Field, ValidationError
+from pydantic import ConfigDict, Field, ValidationError
 from pydantic.alias_generators import to_camel
 
 from cognee.api.DTO import InDTO, OutDTO
-from cognee.modules.integrations.base import OAuthIntegration
 from cognee.modules.integrations.credentials import (
+    REVOKED_BY_OWNER,
+    REVOKED_BY_PROVIDER,
+    REVOKED_BY_SERVER,
     STATUS_ACTIVE,
+    count_active_credentials,
     list_credentials_of_user,
     owner_principal_id,
 )
@@ -19,6 +22,19 @@ from cognee.modules.integrations.failure_reasons import failure_reason
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.integrations.plugin_status import as_utc
 from cognee.modules.integrations.registry import supported_integrations
+from cognee.modules.integrations.source_apps import (
+    describe_app,
+    list_services,
+    save_app,
+    stop_app,
+)
+from cognee.modules.integrations.source_requests import (
+    ask_for_service,
+    forget_request,
+    list_own_requests,
+    list_waiting_requests,
+    reject_request,
+)
 from cognee.modules.integrations.sync_policy import (
     SyncPausedError,
     SyncPolicy,
@@ -30,23 +46,85 @@ from cognee.modules.integrations.sync_policy import (
     save_sync_policy,
 )
 from cognee.modules.integrations.sync_policy.policy import ALL_WEEKDAYS, WEEK_MINUTES
+from cognee.modules.users.approval.administrators import is_administrator
+from cognee.modules.users.connections.web_user import get_web_user
 from cognee.modules.users.methods import get_authenticated_user
-from cognee.modules.users.models import User
-
-
-class SourceProviderDTO(OutDTO):
-    id: str
-    name: str
-    # Its app is registered on this server. Without that nobody can connect it.
-    ready: bool
-    # What a server administrator still has to set for that: names of environment variables,
-    # never a value. None for everybody else.
-    needs: list[str] | None = None
+from cognee.modules.users.models import SourceRequest, User
 
 
 class SourceNameDTO(OutDTO):
     id: str
     name: str
+
+
+class UseRequestDTO(OutDTO):
+    id: UUID
+    state: Literal["waiting", "rejected"]
+    asked_at: datetime
+    reason: str | None
+
+
+class UseAskerDTO(OutDTO):
+    id: UUID
+    email: str
+    message: str | None
+    asked_at: datetime
+
+
+class SourceServiceDTO(OutDTO):
+    id: str
+    name: str
+    # The server has its app there, so that everybody can connect.
+    on: bool
+    # The caller's own request for it.
+    mine: UseRequestDTO | None
+    # Those who wait for it, for server administrators.
+    askers: list[UseAskerDTO]
+    # How many accounts of everybody are connected. None for who is no server administrator.
+    accounts: int | None
+
+
+class AppFieldDTO(OutDTO):
+    id: Literal["clientId", "secret", "appNumber", "appName", "privateKey"]
+    # None for a secret: of that only ``is_set`` is told.
+    value: str | None
+    is_set: bool
+
+
+class AppChangedDTO(OutDTO):
+    by_email: str
+    at: datetime
+
+
+class SourceAppDTO(OutDTO):
+    # What has to be registered in the app there. Empty when the server does not know its address.
+    return_addresses: list[str]
+    console_href: str
+    # Other services of the same app: they are switched on and off together.
+    shared_with: list[SourceNameDTO]
+    fields: list[AppFieldDTO]
+    changed: AppChangedDTO | None
+
+
+class SourceAppValues(InDTO):
+    """What is left out stays as it is."""
+
+    # A blank copied along is a wrong value to the service.
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    client_id: str | None = None
+    secret: str | None = None
+    app_number: str | None = None
+    app_name: str | None = None
+    private_key: str | None = None
+
+
+class UseRequestWish(InDTO):
+    message: str | None = None
+
+
+class UseRejection(InDTO):
+    reason: str | None = None
 
 
 class SourceSyncDTO(OutDTO):
@@ -65,7 +143,7 @@ class SourceScheduleDTO(OutDTO):
 
 class SourceEndDTO(OutDTO):
     at: datetime
-    by: Literal["person", "service"] | None
+    by: Literal["person", "service", "server"] | None
     data_deleted_after: datetime | None
     data_deleted_at: datetime | None
 
@@ -87,8 +165,15 @@ class SourceDTO(OutDTO):
     ended: SourceEndDTO | None
 
 
+_ENDED_BY = {
+    REVOKED_BY_OWNER: "person",
+    REVOKED_BY_PROVIDER: "service",
+    REVOKED_BY_SERVER: "server",
+}
+
+
 class SourcesDTO(OutDTO):
-    providers: list[SourceProviderDTO]
+    services: list[SourceServiceDTO]
     sources: list[SourceDTO]
     administers: bool
 
@@ -102,10 +187,6 @@ class SourceScheduleWish(InDTO):
         default="UTC",
         description="IANA name of the timezone of the slots, for a source without a schedule.",
     )
-
-
-def _sources() -> dict[str, OAuthIntegration]:
-    return {key: one for key, one in supported_integrations.items() if one.fills_dataset}
 
 
 def _sync(credential: IntegrationCredential) -> SourceSyncDTO:
@@ -166,26 +247,50 @@ async def _source(user: User, credential: IntegrationCredential) -> SourceDTO:
         if active
         else SourceEndDTO(
             at=as_utc(credential.revoked_at or credential.updated_at),
-            by={"owner": "person", "provider": "service"}.get(credential.revoked_by),
+            by=_ENDED_BY.get(credential.revoked_by),
             data_deleted_after=as_utc(integration.data_deleted_after(credential)),
             data_deleted_at=as_utc(integration.data_deleted_at(credential)),
         ),
     )
 
 
+def _mine(request: SourceRequest) -> UseRequestDTO:
+    return UseRequestDTO(
+        id=request.id,
+        state=request.state,
+        asked_at=as_utc(request.created_at),
+        reason=request.reason,
+    )
+
+
 async def _all(user: User) -> SourcesDTO:
-    integrations = _sources()
+    integrations = list_services()
+    administers = is_administrator(user)
+    own = await list_own_requests(user)
+    waiting = await list_waiting_requests() if administers else []
+    accounts = await count_active_credentials() if administers else {}
     return SourcesDTO(
-        providers=sorted(
+        services=sorted(
             (
-                SourceProviderDTO(
+                SourceServiceDTO(
                     id=key,
                     name=one.display_name,
-                    ready=not missing,
-                    needs=missing if user.is_superuser else None,
+                    on=on,
+                    mine=_mine(own[key]) if key in own and not on else None,
+                    askers=[
+                        UseAskerDTO(
+                            id=request.id,
+                            email=email,
+                            message=request.message,
+                            asked_at=as_utc(request.created_at),
+                        )
+                        for request, email in waiting
+                        if request.service == key
+                    ],
+                    accounts=accounts.get(key, 0) if administers else None,
                 )
                 for key, one in integrations.items()
-                for missing in [one.missing_settings()]
+                for on in [one.is_ready()]
             ),
             key=lambda one: one.name,
         ),
@@ -193,7 +298,7 @@ async def _all(user: User) -> SourcesDTO:
             await _source(user, credential)
             for credential in await list_credentials_of_user(user.id, list(integrations))
         ],
-        administers=user.is_superuser,
+        administers=administers,
     )
 
 
@@ -202,11 +307,64 @@ def get_sources_router() -> APIRouter:
 
     @router.get("/sources")
     async def list_sources(user: User = Depends(get_authenticated_user)) -> SourcesDTO:
-        """Every service that can fill a dataset, and every account the caller has connected.
+        """Every service that can fill a dataset, on or not, and the caller's accounts.
 
         Accounts whose connection ended are there too, with who ended it and what becomes of
         their data. No token material is in the answer.
         """
+        return await _all(user)
+
+    @router.get("/sources/services/{service}/app")
+    async def get_app(service: str, user: User = Depends(get_web_user)) -> SourceAppDTO:
+        """The app this server has at a service, for its administrators. A secret is only said
+        to be set."""
+        app = await describe_app(service, user)
+        fields = [{**one, "id": to_camel(one["id"])} for one in app["fields"]]
+        return SourceAppDTO.model_validate({**app, "fields": fields})
+
+    @router.put("/sources/services/{service}/app")
+    async def change_app(
+        service: str, values: SourceAppValues, user: User = Depends(get_web_user)
+    ) -> SourcesDTO:
+        """Switch a service on for everybody, or change its app. What is left out stays.
+
+        The service is asked first and only what it takes is saved. A refused change is a 409
+        with the reason in `code`: `wrong_client`, `wrong_secret`, `wrong_values` (the service
+        does not say which), `wrong_key` (GitHub: number, name and key are not of one app),
+        `wrong_address`, `no_answer`, `no_address`, `cannot_keep` or `incomplete`.
+        """
+        await save_app(service, values.model_dump(exclude_none=True), user)
+        return await _all(user)
+
+    @router.delete("/sources/services/{service}/app")
+    async def end_app(service: str, user: User = Depends(get_web_user)) -> SourcesDTO:
+        """Switch a service off: forget its app and end the accounts of everybody.
+
+        What the accounts brought in stays. Services of the same app are switched off with it.
+        """
+        await stop_app(service, user)
+        return await _all(user)
+
+    @router.post("/sources/services/{service}/requests")
+    async def ask(
+        service: str, wish: UseRequestWish, user: User = Depends(get_web_user)
+    ) -> SourcesDTO:
+        """Ask the server administrators to switch a service on."""
+        await ask_for_service(service, wish.message, user)
+        return await _all(user)
+
+    @router.delete("/sources/requests/{request_id}")
+    async def forget(request_id: UUID, user: User = Depends(get_web_user)) -> SourcesDTO:
+        """Take back an own request that waits, or put away one that was rejected."""
+        await forget_request(request_id, user)
+        return await _all(user)
+
+    @router.post("/sources/requests/{request_id}/reject")
+    async def reject(
+        request_id: UUID, answer: UseRejection, user: User = Depends(get_web_user)
+    ) -> SourcesDTO:
+        """Reject a request for a service, for server administrators."""
+        await reject_request(request_id, answer.reason, user)
         return await _all(user)
 
     @router.put("/sources/{source_id}/schedule")
@@ -232,7 +390,7 @@ def get_sources_router() -> APIRouter:
         - **timezone** (str): IANA timezone name for an account that had no schedule.
           Defaults to 'UTC'.
         """
-        found = await list_credentials_of_user(user.id, list(_sources()))
+        found = await list_credentials_of_user(user.id, list(list_services()))
         credential = next((one for one in found if one.id == source_id), None)
         if credential is None or credential.status != STATUS_ACTIVE:
             raise HTTPException(status_code=404, detail="Not a connected account")

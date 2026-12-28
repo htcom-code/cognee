@@ -69,6 +69,11 @@
         "text": "Access: {level}. Team it works in: {team}. What it is for: {message}",
         "button": "See the request"
       },
+      "sourceRequest": {
+        "title": "{person} asks to use {tool}",
+        "text": "They wrote: {message}",
+        "button": "See the request"
+      },
       "accountApproved": {
         "title": "Your account was approved",
         "text": "You can use cognee now. You are in the team {team} with this access: {level}.",
@@ -108,7 +113,9 @@
       "dataset": "The dataset {dataset} was shared with you. Access: {level}. They wrote: {reason}",
       "datasetRefused": "Your request for a dataset was rejected. You were looking for: {about}. Reason: {reason}",
       "connection": "The connection of {tool} was approved. Access: {level}. Start connecting again in the tool, or get the key on the page “Connections” if you connect with a key. They wrote: {reason}",
-      "connectionRefused": "Your request to connect {tool} was rejected. Reason: {reason}"
+      "connectionRefused": "Your request to connect {tool} was rejected. Reason: {reason}",
+      "source": "You can connect {tool} now. Open the data sources and sign in with your account.",
+      "sourceRefused": "Your request to use {tool} was rejected. Reason: {reason}"
     },
     "test": {
       "title": "Test from cognee",
@@ -119,6 +126,7 @@
   "ticket": {
     "howTo": "Answer “approve” to approve, or “refuse: reason” to refuse. It has to come from somebody who may decide this, with the same e-mail address as in cognee.",
     "howToDataset": "Answer “approve: name of the dataset” to share it for reading, or “refuse: reason” to refuse. It has to come from somebody who may decide this, with the same e-mail address as in cognee.",
+    "howToSource": "To approve, connect the service on the page “Data sources” of cognee, as it needs the values of an app. To refuse, answer “refuse: reason” here. It has to come from somebody who may decide this, with the same e-mail address as in cognee.",
     "notCounted": "The answer of {email} was not counted. It is not a cognee account that may decide this request.",
     "notUnderstood": "The answer was not understood, so nothing was decided.",
     "approved": "{email} approved this.",

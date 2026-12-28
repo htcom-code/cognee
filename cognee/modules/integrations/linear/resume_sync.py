@@ -24,6 +24,7 @@ from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.integrations.linear.linear_settings import linear_settings
 from cognee.modules.integrations.linear.sync import PROVIDER, RESUME_KEY, request_sync
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
+from cognee.modules.integrations.source_apps import load_source_apps
 from cognee.shared.logging_utils import get_logger
 
 logger = get_logger("linear_resume")
@@ -90,7 +91,9 @@ async def _worker() -> None:
     await asyncio.sleep(_STARTUP_DELAY_SECONDS)
     while True:
         try:
-            await resume_cut_short_syncs()
+            await load_source_apps()
+            if linear_settings.client_id:
+                await resume_cut_short_syncs()
         except asyncio.CancelledError:
             raise
         except Exception:  # keep the scheduler alive across transient failures
@@ -101,7 +104,8 @@ async def _worker() -> None:
 @asynccontextmanager
 async def linear_resume_lifespan(app):
     task = None
-    if linear_settings.client_id and linear_settings.resume_sync_enabled:
+    # Without an app as well: an administrator can set it while the server runs.
+    if linear_settings.resume_sync_enabled:
         task = asyncio.create_task(_worker())
     try:
         yield

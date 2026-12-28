@@ -17,6 +17,7 @@ NotifyEvent = Literal[
     "levelRequest",
     "datasetRequest",
     "connectionRequest",
+    "sourceRequest",
     # To the person it is about.
     "accountApproved",
     "accountRefused",
@@ -26,7 +27,7 @@ NotifyEvent = Literal[
     "newConnection",
 ]
 EVENTS: tuple[NotifyEvent, ...] = get_args(NotifyEvent)
-DECIDED = frozenset(EVENTS[:5])
+DECIDED = frozenset(EVENTS[:6])
 # What a team has a say in.
 TEAM_EVENTS = frozenset(
     {
@@ -45,6 +46,7 @@ _EVENT_OF: dict[str, NotifyEvent] = {
     "access_requested": "levelRequest",
     "dataset_requested": "datasetRequest",
     "connection_requested": "connectionRequest",
+    "source_requested": "sourceRequest",
     "account_approved": "accountApproved",
     "account_rejected": "accountRefused",
     "member_added": "addedToTeam",
@@ -61,6 +63,8 @@ _ANSWER_OF = {
     "dataset_rejected": "datasetRefused",
     "connection_approved": "connection",
     "connection_rejected": "connectionRefused",
+    "source_accepted": "source",
+    "source_rejected": "sourceRefused",
 }
 _REFUSALS = frozenset({"account_rejected", *(one for one in _ANSWER_OF if "rejected" in one)})
 

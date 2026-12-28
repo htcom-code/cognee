@@ -26,10 +26,11 @@ export function skillPlace([datasetId, skillId, ...more]: string[]): { datasetId
   return skillId === undefined || more.length > 0 ? undefined : { datasetId, skillId };
 }
 
-/** The account an address below /sources names: `<provider>/<account>`. Undefined when it names nothing, and null for the list. */
-export function sourcePlace([provider, sourceId, ...more]: string[]): string | null | undefined {
-  if (provider === undefined) return null;
-  return sourceId === undefined || more.length > 0 ? undefined : sourceId;
+export interface SourcePlace { serviceId: string | null; sourceId: string | null }
+
+/** What an address below /sources names: `<service>` to connect it for the first time, or `<service>/<account>`. Null when it names nothing. */
+export function sourcePlace([serviceId, sourceId, ...more]: string[]): SourcePlace | null {
+  return more.length > 0 ? null : { serviceId: serviceId ?? null, sourceId: sourceId ?? null };
 }
 
 /** What the server put into the address after a service did not connect: `?refused=<provider>`, or `?failed=<provider>&reason=<why>`. */

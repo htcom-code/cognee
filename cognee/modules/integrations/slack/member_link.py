@@ -28,7 +28,7 @@ from cognee.modules.integrations.slack.handle_slack_link import (
     MEMBER_LINK_PROVIDER,
     member_link_account_id,
 )
-from cognee.modules.integrations.slack.slack_settings import SlackSettings, require
+from cognee.modules.integrations.slack.slack_settings import SlackSettings, require, slack_settings
 
 _AUTHORIZE_URL = "https://slack.com/openid/connect/authorize"
 _TOKEN_URL = "https://slack.com/api/openid.connect.token"
@@ -43,6 +43,8 @@ class SlackMemberIntegration(OAuthIntegration):
     provider = MEMBER_LINK_PROVIDER
     fills_dataset = False
     settings_cls = SlackSettings
+    settings = slack_settings
+    shared_app = "slack"
 
     def authorize_url(self, state: str) -> str:
         query = urlencode(

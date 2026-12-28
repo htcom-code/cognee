@@ -43,6 +43,7 @@ from cognee.modules.integrations import ingestion
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.integrations.slack.options import history_since
 from cognee.modules.integrations.slack.slack_settings import slack_settings
+from cognee.modules.integrations.source_apps import load_source_apps
 from cognee.shared.logging_utils import get_logger
 
 logger = get_logger("slack_integration")
@@ -843,7 +844,9 @@ async def _worker() -> None:
     while True:
         if slack_settings.history_sync_enabled:
             try:
-                await sync_due_workspaces()
+                await load_source_apps()
+                if slack_settings.client_id:
+                    await sync_due_workspaces()
             except asyncio.CancelledError:
                 raise
             except Exception:  # keep the scheduler alive across a failed credential read
@@ -859,14 +862,13 @@ async def _worker() -> None:
 
 @asynccontextmanager
 async def slack_sync_lifespan(app):
-    # Runs without the history sync too: remembered copies need the uninstall cleanup.
-    task = None
-    if slack_settings.client_id:
-        task = asyncio.create_task(_worker())
+    # Runs without the history sync too: remembered copies need the uninstall cleanup. And
+    # without an app, which an administrator can set while the server runs.
+    task = asyncio.create_task(_worker())
     try:
         yield
     finally:
-        pending = [*_scheduled, *([task] if task else [])]
+        pending = [*_scheduled, task]
         for running in pending:
             running.cancel()
         # A sync's own failure is logged by its done callback; here it only has to end.

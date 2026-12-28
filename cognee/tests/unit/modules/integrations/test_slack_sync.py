@@ -953,6 +953,8 @@ async def test_a_workspace_that_becomes_due_starts_while_another_sync_still_runs
     with (
         patch.object(sync_module, "get_relational_engine", return_value=credentials_table(rows)),
         patch.object(sync_module, "sync_slack", fake_sync),
+        patch.object(sync_module, "load_source_apps", AsyncMock()),
+        patch.object(sync_module.slack_settings, "client_id", "client"),
         patch.object(sync_module, "_STARTUP_DELAY_SECONDS", 0),
         patch.object(sync_module, "_TICK_SECONDS", 0.01),
     ):
@@ -1140,12 +1142,25 @@ def test_a_channel_stuck_on_one_day_waits_the_interval_while_a_real_cut_resumes(
 
 
 @pytest.mark.asyncio
-async def test_the_worker_does_not_start_without_slack(monkeypatch):
+async def test_the_worker_syncs_once_an_administrator_has_set_the_app(monkeypatch):
+    """The app can be saved while the server runs, so the worker looks at each round."""
     monkeypatch.setattr(sync_module.slack_settings, "client_id", "")
-    with patch.object(sync_module.asyncio, "create_task") as create_task:
-        async with sync_module.slack_sync_lifespan(None):
-            pass
-    create_task.assert_not_called()
+    monkeypatch.setattr(sync_module, "forget_uninstalled_workspaces", AsyncMock())
+    sync_due = AsyncMock()
+    monkeypatch.setattr(sync_module, "sync_due_workspaces", sync_due)
+    seen = []
+
+    async def load():
+        seen.append(sync_due.await_count)
+        if len(seen) == 2:
+            monkeypatch.setattr(sync_module.slack_settings, "client_id", "saved")
+
+    monkeypatch.setattr(sync_module, "load_source_apps", load)
+    sleep = AsyncMock(side_effect=[None, None, asyncio.CancelledError()])
+    monkeypatch.setattr(sync_module.asyncio, "sleep", sleep)
+    with pytest.raises(asyncio.CancelledError):
+        await sync_module._worker()
+    assert seen == [0, 0] and sync_due.await_count == 1
 
 
 @pytest.mark.asyncio

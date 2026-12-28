@@ -69,6 +69,11 @@
         "text": "요청한 권한: {level}. 일할 팀: {team}. 쓰는 이유: {message}",
         "button": "요청 보기"
       },
+      "sourceRequest": {
+        "title": "{person} 님이 {tool} 사용을 요청했습니다",
+        "text": "남긴 말: {message}",
+        "button": "요청 보기"
+      },
       "accountApproved": {
         "title": "계정이 승인됐습니다",
         "text": "이제 cognee 를 쓸 수 있습니다. {team} 팀에 {level} 권한으로 들어갔습니다.",
@@ -108,7 +113,9 @@
       "dataset": "「{dataset}」 데이터셋을 공유받았습니다. 권한: {level}. 남긴 말: {reason}",
       "datasetRefused": "데이터셋 요청이 거절됐습니다. 찾던 것: {about}. 이유: {reason}",
       "connection": "{tool} 연결이 승인됐습니다. 권한: {level}. 도구에서 연결을 다시 시작하거나, 키로 연결한다면 「연결」 화면에서 키를 받으세요. 남긴 말: {reason}",
-      "connectionRefused": "{tool} 연결 요청이 거절됐습니다. 이유: {reason}"
+      "connectionRefused": "{tool} 연결 요청이 거절됐습니다. 이유: {reason}",
+      "source": "이제 {tool} 계정을 연결할 수 있습니다. 데이터 소스 화면에서 내 계정으로 로그인하세요.",
+      "sourceRefused": "{tool} 사용 요청이 거절됐습니다. 이유: {reason}"
     },
     "test": {
       "title": "cognee 시험 알림",
@@ -119,6 +126,7 @@
   "ticket": {
     "howTo": "「승인」이라고 답하면 승인하고, 「거절: 이유」라고 답하면 거절합니다. 결정할 수 있는 사람이 cognee 와 같은 이메일로 답해야 합니다.",
     "howToDataset": "「승인: 데이터셋 이름」이라고 답하면 읽기로 공유하고, 「거절: 이유」라고 답하면 거절합니다. 결정할 수 있는 사람이 cognee 와 같은 이메일로 답해야 합니다.",
+    "howToSource": "승인하려면 앱의 값이 필요하므로 cognee 의 「데이터 소스」 화면에서 그 서비스를 연결하세요. 거절하려면 여기에 「거절: 이유」라고 답하세요. 결정할 수 있는 사람이 cognee 와 같은 이메일로 답해야 합니다.",
     "notCounted": "{email} 님의 답은 결정으로 세지 않았습니다. 이 요청을 결정할 수 있는 cognee 계정이 아닙니다.",
     "notUnderstood": "답을 알아듣지 못해서 결정하지 않았습니다.",
     "approved": "{email} 님이 승인했습니다.",

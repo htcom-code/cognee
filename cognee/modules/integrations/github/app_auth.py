@@ -20,6 +20,7 @@ from typing import Any
 from urllib.parse import quote
 
 import aiohttp
+from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.asymmetric.rsa import RSAPrivateKey
@@ -46,18 +47,22 @@ def build_app_jwt(*, now: int | None = None) -> str:
 
     ``now`` is injectable for tests; production callers omit it.
     """
+    return _sign_app_jwt(require("app_id"), private_key_pem(), now)
+
+
+def _sign_app_jwt(app_id: str, pem: str, now: int | None = None) -> str:
     issued_at = int(now if now is not None else time.time())
     header = {"alg": "RS256", "typ": "JWT"}
     payload = {
         "iat": issued_at - _JWT_BACKDATE_SECONDS,
         "exp": issued_at + _JWT_LIFETIME_SECONDS,
-        "iss": require("app_id"),
+        "iss": app_id,
     }
     signing_input = (
         f"{_b64url(json.dumps(header, separators=(',', ':')).encode())}"
         f".{_b64url(json.dumps(payload, separators=(',', ':')).encode())}"
     )
-    private_key = serialization.load_pem_private_key(private_key_pem().encode(), password=None)
+    private_key = serialization.load_pem_private_key(pem.encode(), password=None)
     if not isinstance(private_key, RSAPrivateKey):
         raise RuntimeError("GITHUB_APP_PRIVATE_KEY is not an RSA private key")
     signature = private_key.sign(signing_input.encode(), padding.PKCS1v15(), hashes.SHA256())
@@ -70,6 +75,28 @@ def _api_headers(bearer: str) -> dict[str, str]:
         "Accept": "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
     }
+
+
+async def fetch_app(app_id: str, private_key: str) -> dict[str, Any] | None:
+    """The app these belong to, or None when GitHub does not know them as one.
+
+    Raises ``ValueError`` for what is no RSA key.
+    """
+    try:
+        token = _sign_app_jwt(app_id, private_key.replace("\\n", "\n"))
+    except (RuntimeError, TypeError, UnsupportedAlgorithm) as error:
+        raise ValueError("not an RSA private key") from error
+    async with (
+        client_session("github", timeout=_TIMEOUT) as session,
+        session.get(
+            f"{API_BASE_URL}/app", headers=_api_headers(token), allow_redirects=False
+        ) as response,
+    ):
+        if response.status in (401, 404):
+            return None
+        if response.status != 200:
+            raise aiohttp.ClientError(f"GitHub app lookup failed: HTTP {response.status}")
+        return await response.json()
 
 
 async def get_installation(installation_id: int) -> dict[str, Any]:

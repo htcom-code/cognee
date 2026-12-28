@@ -20,6 +20,7 @@ export interface AuditRow {
   via: "web" | "mcp" | "api" | "server";
   /** The account, team, dataset, tool or setting it was done to. */
   subject: string | null;
+  /** Null when the subject is the team itself. */
   team: string | null;
   /** By name, such as "level", "reason", "before" and "after". Of a secret only that it was changed. */
   details: Record<string, string>;

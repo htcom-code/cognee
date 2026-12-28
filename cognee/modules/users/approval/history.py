@@ -52,6 +52,10 @@ Action = Literal[
     "connection_withdrawn",
     "connection_made",
     "connection_ended",
+    "source_requested",
+    "source_accepted",
+    "source_rejected",
+    "source_withdrawn",
     "share_changed",
     "share_ended",
     "signed_in",
@@ -68,6 +72,8 @@ Action = Literal[
     "team_settings_changed",
     "backup_started",
     "backup_settings_changed",
+    "source_app_changed",
+    "source_app_stopped",
 ]
 Kind = Literal["account", "team", "share", "key", "connection", "signIn", "setting"]
 _SETTINGS = frozenset(
@@ -82,6 +88,8 @@ _SETTINGS = frozenset(
         "team_settings_changed",
         "backup_started",
         "backup_settings_changed",
+        "source_app_changed",
+        "source_app_stopped",
     }
 )
 _KIND_OF_PREFIX: dict[str, Kind] = {
@@ -92,6 +100,7 @@ _KIND_OF_PREFIX: dict[str, Kind] = {
     "share": "share",
     "key": "key",
     "connection": "connection",
+    "source": "connection",
     "signed": "signIn",
     "sign": "signIn",
 }
@@ -172,7 +181,7 @@ def record_event(
 
 # Not values to show. Of a secret only that it was changed.
 _LEFT_OUT = frozenset({"changed_by", "changed_at"})
-_SECRETS = frozenset({"password", "secret", "credential", "api_key"})
+_SECRETS = frozenset({"password", "secret", "credential", "api_key", "private_key"})
 
 
 def _flatten(value: Any, names: dict[str, str], name: str = "") -> dict[str, str | None]:
@@ -292,7 +301,9 @@ def _describe(event: AccessEvent) -> dict[str, Any]:
         # The reason of such a row is the name of the dataset.
         subject, reason = reason, None
         details.setdefault("to", about)
-    elif kind in ("connection", "key") and reason:
+    elif action in ("source_accepted", "source_rejected"):
+        details["to"] = about
+    elif kind in ("connection", "key") and reason and not action.startswith("source_"):
         # That of the tool or the key.
         subject, reason = reason, None
         details["of"] = about

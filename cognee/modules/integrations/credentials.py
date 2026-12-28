@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Final, Literal
 from uuid import UUID
 
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, func, or_, select, update
 
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.infrastructure.locks.loop_agnostic_lock import LoopAgnosticLock
@@ -30,6 +30,8 @@ STATUS_REVOKED = "revoked"
 # Who revoked a connection (``IntegrationCredential.revoked_by``).
 REVOKED_BY_OWNER: Final = "owner"
 REVOKED_BY_PROVIDER: Final = "provider"
+# An administrator stopped the service for everybody.
+REVOKED_BY_SERVER: Final = "server"
 
 
 class CredentialInactiveError(RuntimeError):
@@ -494,6 +496,36 @@ async def revoke_credential_by_account(
             await db.commit()
 
         return True
+
+
+async def count_active_credentials() -> dict[str, int]:
+    """How many accounts of everybody are connected, by provider."""
+    async with get_relational_engine().get_async_session() as db:
+        rows = await db.execute(
+            select(IntegrationCredential.provider, func.count())
+            .where(IntegrationCredential.status == STATUS_ACTIVE)
+            .group_by(IntegrationCredential.provider)
+        )
+        return dict(rows.tuples().all())
+
+
+async def revoke_credentials_of_providers(providers: list[str]) -> list[IntegrationCredential]:
+    """End every connection to ``providers`` in the name of the server. Returns those it ended."""
+    async with get_relational_engine().get_async_session() as db:
+        ended = list(
+            await db.scalars(
+                select(IntegrationCredential).where(
+                    IntegrationCredential.provider.in_(providers),
+                    IntegrationCredential.status == STATUS_ACTIVE,
+                )
+            )
+        )
+        for credential in ended:
+            credential.status = STATUS_REVOKED
+            credential.revoked_at = datetime.now(timezone.utc)
+            credential.revoked_by = REVOKED_BY_SERVER
+        await db.commit()
+    return ended
 
 
 async def update_provider_metadata(

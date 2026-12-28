@@ -11,7 +11,7 @@ const source = (id: string, provider: string, more = {}) => ({
   sync: { state: "ok", lastAt: "", reason: null }, schedule: { everyMinutes: null, paused: false, nextAt: null }, ended: null, ...more,
 });
 const LIST = "GET /v1/integrations/sources";
-const all = { providers: [{ id: "slack", name: "Slack", ready: true }], administers: false, sources: [source("s1", "slack"), source("g1", "github", { hasParts: false, chosen: null })] };
+const all = { services: [{ id: "slack", name: "Slack", on: true, mine: null, askers: [], accounts: null }], administers: false, sources: [source("s1", "slack"), source("g1", "github", { hasParts: false, chosen: null })] };
 const part = (id: string, more = {}) => ({ id, name: `name of ${id}`, description: null, attributes: {}, opens: false, ...more });
 const parts = { resources: [part("c1")], selected: null, allowsAll: true, supportedOptions: [], options: null };
 
@@ -25,6 +25,7 @@ function server(answers: Record<string, unknown>) {
     const url = new URL(String(path), "http://server"), key = `${method} ${url.pathname}`, found = known[key];
     sent.push({ key, query: Object.fromEntries(url.searchParams), body: typeof body === "string" ? JSON.parse(body) : undefined });
     if (found === undefined) throw new Error(`not expected: ${key}`);
+    if (found instanceof HttpError) throw found;
     if (typeof found === "number") throw new HttpError(found, "", "");
     return { ok: true, status: 200, json: async () => found } as Response;
   });
@@ -33,17 +34,34 @@ function server(answers: Record<string, unknown>) {
 it("lists the accounts without what only the routes need", async () => {
   server({});
   const answer = await sourcesServer.list();
-  expect(answer).toMatchObject({ ok: true, value: { providers: all.providers, sources: [{ id: "s1" }, { id: "g1" }] } });
+  expect(answer).toMatchObject({ ok: true, value: { services: all.services, sources: [{ id: "s1" }, { id: "g1" }] } });
   expect(JSON.stringify(answer)).not.toContain("account of");
 });
 
-it("names what is still to be set only when the server does", async () => {
-  const slack = { id: "slack", name: "Slack", ready: false };
-  for (const [needs, shown] of [[["SLACK_CLIENT_ID"], { ...slack, needs: ["SLACK_CLIENT_ID"] }], [null, slack]] as const) {
-    server({ [LIST]: { ...all, providers: [{ ...slack, needs }] } });
-    const answer = await sourcesServer.list();
-    expect(answer.ok && answer.value.providers).toEqual([shown]);
+it("switches a service on and off, and says why its values were refused", async () => {
+  const app = "/v1/integrations/sources/services/slack/app", values = { clientId: "a", secret: "b" };
+  server({ [`GET ${app}`]: { fields: [] }, [`PUT ${app}`]: all, [`DELETE ${app}`]: all });
+  expect(await sourcesServer.app("slack")).toEqual({ ok: true, value: { fields: [] } });
+  expect(await sourcesServer.saveApp("slack", values)).toMatchObject({ ok: true, value: { services: all.services } });
+  expect(sent.at(-1)?.body).toEqual(values);
+  expect(await sourcesServer.stopApp("slack")).toMatchObject({ ok: true });
+  for (const [refused, problem] of [["wrong_client", "wrongClient"], ["cannot_keep", "cannotKeep"], ["incomplete", "unknown"], [403, "notAllowed"]] as const) {
+    server({ [`PUT ${app}`]: typeof refused === "number" ? refused : new HttpError(409, "", "", { code: refused }) });
+    expect(await sourcesServer.saveApp("slack", values)).toEqual({ ok: false, problem });
   }
+});
+
+it("asks for a service, takes it back and rejects", async () => {
+  const requests = "/v1/integrations/sources/services/slack/requests", one = "/v1/integrations/sources/requests/r1";
+  server({ [`POST ${requests}`]: all, [`DELETE ${one}`]: all, [`POST ${one}/reject`]: all });
+  expect(await sourcesServer.ask("slack", "please")).toMatchObject({ ok: true });
+  expect(sent.at(-1)?.body).toEqual({ message: "please" });
+  expect(await sourcesServer.forget("slack", "r1")).toMatchObject({ ok: true });
+  expect(await sourcesServer.reject("slack", "r1", null)).toMatchObject({ ok: true });
+  expect(sent.at(-1)?.body).toEqual({ reason: null });
+  // Somebody switched it on a moment ago.
+  server({ [`POST ${requests}`]: 409 });
+  expect(await sourcesServer.ask("slack", null)).toMatchObject({ ok: true, value: { services: all.services } });
 });
 
 it("asks for the parts of the right account, and knows a service without any", async () => {
@@ -105,7 +123,10 @@ it("sets how often it comes", async () => {
 });
 
 it("reads the address", () => {
-  expect([sourcePlace([]), sourcePlace(["slack", "s1"]), sourcePlace(["slack"]), sourcePlace(["slack", "s1", "x"])]).toEqual([null, "s1", undefined, undefined]);
+  expect(sourcePlace([])).toEqual({ serviceId: null, sourceId: null });
+  expect(sourcePlace(["slack"])).toEqual({ serviceId: "slack", sourceId: null });
+  expect(sourcePlace(["slack", "s1"])).toEqual({ serviceId: "slack", sourceId: "s1" });
+  expect(sourcePlace(["slack", "s1", "x"])).toBeNull();
   expect(returnedFrom(new URLSearchParams("refused=slack"))).toEqual({ provider: "slack", outcome: "refused" });
   expect(returnedFrom(new URLSearchParams("failed=gmail&reason=error_exchange_failed"))).toEqual({ provider: "gmail", outcome: "failed" });
   expect(returnedFrom(new URLSearchParams("failed=slack&reason=error_already_connected"))).toEqual({ provider: "slack", outcome: "taken" });

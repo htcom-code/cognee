@@ -2,11 +2,14 @@ import { Badge, Button, cn, ProviderLogo } from "@cognee-ui/core";
 import { useFormatter, useTranslations } from "use-intl";
 import { useApp } from "../shell/context";
 import { useAgo } from "../shell/time";
-import type { DataSource, SourceProvider } from "./types";
+import type { DataSource } from "./types";
+
+/** They have one app together, and one logo. */
+export const isGoogle = (id: string) => id === "gmail" || id.startsWith("google_");
 
 /** The logos there are, and a letter for the others. */
 export function SourceMark({ provider }: { provider: { id: string; name: string } }) {
-  const logo = provider.id === "github" ? "github" : provider.id === "gmail" || provider.id.startsWith("google_") ? "google" : null;
+  const logo = provider.id === "github" ? "github" : isGoogle(provider.id) ? "google" : null;
   return <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-control bg-sunken text-body font-semibold">{logo ? <ProviderLogo provider={logo} /> : provider.name.slice(0, 1)}</span>;
 }
 
@@ -51,7 +54,7 @@ export function SourceRow({ source, named }: { source: DataSource; /** The servi
   );
 }
 
-export function ConnectButton({ provider, again, busy, onConnect }: { provider: SourceProvider; again: boolean; busy: string | null; onConnect: (id: string) => void }) {
+export function ConnectButton({ provider, again, busy, onConnect }: { provider: { id: string; name: string }; again: boolean; busy: string | null; onConnect: (id: string) => void }) {
   const t = useTranslations("sources");
   return <Button className="shrink-0" aria-label={t(again ? "connectMore" : "connectNamed", { name: provider.name })} busy={busy === provider.id} disabled={busy !== null && busy !== provider.id} onClick={() => onConnect(provider.id)}>{t(again ? "more" : "connect")}</Button>;
 }

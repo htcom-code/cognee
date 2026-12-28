@@ -742,6 +742,35 @@ def test_a_new_account_is_refused_or_approved_in_its_ticket(client, world, desk)
     )
 
 
+def test_a_data_source_can_only_be_refused_in_its_ticket(client, world, desk):
+    """To switch one on takes the values of its app, which do not go into a ticket."""
+    _use_desk(client, world, desk, "sourceRequest")
+    path = "/api/v1/integrations/sources/services/notion/requests"
+    answer = _as(client, world.member)("POST", path, json={"message": "for the minutes"})
+    assert answer.is_success, answer.text
+    _round(client, tickets=True)
+    [issue] = desk.issues
+    assert world.member.email in issue.title and "Notion" in issue.title
+    assert "for the minutes" in issue.description
+    assert issue.description.endswith(say("en", "ticket.howToSource"))
+
+    boss = world.administrator.email
+    issue.comments += [(world.owner.email, "refuse"), (boss, "approve")]
+    for _ in range(2):
+        _round(client, tickets=True)
+    said = {body for email, body in issue.comments if email == "desk-robot@example.com"}
+    assert said == {
+        say("en", "ticket.notCounted", email=world.owner.email),
+        say("en", "ticket.notUnderstood"),
+    }
+    issue.comments.append((boss, "refuse: we use the wiki"))
+    _round(client, tickets=True)
+    assert issue.closed == say("en", "ticket.refused", email=boss, reason="we use the wiki")
+    services = _as(client, world.member)("GET", "/api/v1/integrations/sources").json()["services"]
+    [mine] = [one["mine"] for one in services if one["id"] == "notion"]
+    assert (mine["state"], mine["reason"]) == ("rejected", "we use the wiki")
+
+
 def test_a_ticket_hears_of_what_was_done_elsewhere(client, world, desk):
     _use_desk(client, world, desk, "levelRequest")
     request_id = _ask(client, world, **LEVEL)

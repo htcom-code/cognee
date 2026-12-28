@@ -41,7 +41,11 @@ from cognee.modules.integrations.base import (
     WebhookVerifier,
 )
 from cognee.modules.integrations.github import app_auth
-from cognee.modules.integrations.github.github_settings import GithubSettings, require
+from cognee.modules.integrations.github.github_settings import (
+    GithubSettings,
+    github_settings,
+    require,
+)
 from cognee.modules.integrations.github.handle_github_event import handle_github_event
 from cognee.modules.integrations.github.sync import dataset_name_for_credential, sync_repositories
 from cognee.modules.integrations.github.verify_github_signature import GithubWebhookVerifier
@@ -61,6 +65,7 @@ class GithubIntegration(OAuthIntegration):
     provider = "github"
     display_name = "GitHub"
     settings_cls = GithubSettings
+    settings = github_settings
     # An installed app has no redirect URI, and signs in with its own key.
     required_settings = (
         "client_id",

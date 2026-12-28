@@ -159,6 +159,11 @@ class OAuthIntegration(ABC):
         "redirect_uri",
         "frontend_base_url",
     )
+    # The one settings object the provider reads. Those of a provider that sets it can be saved in
+    # the web UI, see :mod:`cognee.modules.integrations.source_apps`.
+    settings: ClassVar[IntegrationSettings | None] = None
+    # Providers with the same key share one app at the service. ``None`` is an app of its own.
+    shared_app: ClassVar[str | None] = None
     # Optional provider metadata key used by the generic resource picker.
     # ``None`` means this provider has no selectable sub-resources.
     resource_selection_key: ClassVar[str | None] = None
@@ -176,18 +181,16 @@ class OAuthIntegration(ABC):
     # who somebody is there (Slack's member link).
     fills_dataset: ClassVar[bool] = True
 
-    def missing_settings(self) -> list[str]:
-        """The environment variables without which nobody can connect an account. Names only."""
-        settings = self.settings_cls()
-        prefix = settings.model_config["env_prefix"]
-        missing = [
-            f"{prefix}{name}".upper()
-            for name in self.required_settings
-            if not getattr(settings, name)
-        ]
-        if not has_credentials_key():
-            missing.append("INTEGRATION_CREDENTIALS_KEYS")
-        return missing
+    @property
+    def app_key(self) -> str:
+        return self.shared_app or self.provider
+
+    def is_ready(self) -> bool:
+        """Whether this server has an app at the service, so that people can connect accounts."""
+        settings = self.settings_cls() if self.settings is None else self.settings
+        return has_credentials_key() and all(
+            getattr(settings, name) for name in self.required_settings
+        )
 
     @abstractmethod
     def authorize_url(self, state: str) -> str:

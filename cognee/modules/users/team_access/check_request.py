@@ -57,6 +57,9 @@ _READ_ROUTES = _ALWAYS | {
     ("POST", "/permissions/tenants/{tenant_id}/my-access/requests"),
     ("DELETE", "/permissions/tenants/{tenant_id}/my-access/requests/{request_id}"),
     ("POST", "/permissions/tenants/{tenant_id}/my-access/requests/{request_id}/close"),
+    # What the server is asked to use, which is the same in every team.
+    ("POST", "/integrations/sources/services/{service}/requests"),
+    ("DELETE", "/integrations/sources/requests/{request_id}"),
     # A person's connections, in every team they are in.
     ("POST", "/connections/keys"),
     ("PATCH", "/connections/{connection_id}"),
@@ -92,6 +95,9 @@ _READ_ROUTES = _ALWAYS | {
     ("PUT", "/login-settings/providers/{provider}"),
     ("DELETE", "/login-settings/providers/{provider}"),
     ("POST", "/login-settings/providers/{provider}/check"),
+    ("PUT", "/integrations/sources/services/{service}/app"),
+    ("DELETE", "/integrations/sources/services/{service}/app"),
+    ("POST", "/integrations/sources/requests/{request_id}/reject"),
     ("PUT", "/records/keeping"),
     ("POST", "/records/keeping/check"),
     ("POST", "/backups"),

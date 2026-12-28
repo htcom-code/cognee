@@ -17,6 +17,8 @@ class SettingEvent:
     actor: User
     # Which part was changed, where the action does not say it.
     subject: str | None = None
+    # The key in the value that was changed, when the names of what is in it are enough.
+    part: str | None = None
     # What to call the ids that are in the value.
     names: dict[str, str] = field(default_factory=dict)
 
@@ -42,5 +44,7 @@ async def change_server_setting(
             session.add(ServerSetting(name=name, value=after))
         else:
             stored.value = after
+        if event.part:
+            before, after = before.get(event.part, {}), after.get(event.part, {})
         record_setting(session, event, before, after)
         await session.commit()
