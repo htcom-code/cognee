@@ -2309,7 +2309,11 @@
       "open": "{name} 열기",
       "address": "돌아올 주소",
       "addressOf": "돌아올 주소, {name}",
-      "addressNote": "{count, plural, =1 {{name}에 이 주소를 그대로 넣으세요.} other {{name}에 모두 그대로 넣으세요. 서비스마다 주소가 하나씩입니다.}}",
+      "addressUses": {
+        "slack": "대화를 가져오는 연결",
+        "slack_member": "각자 자기 Slack 계정을 cognee 계정과 잇는 로그인"
+      },
+      "addressNote": "{count, plural, =1 {{name}에 이 주소를 그대로 넣으세요.} other {{name}에 모두 그대로 넣으세요. 주소마다 쓰임이 다릅니다.}}",
       "hints": {
         "google": "웹 애플리케이션용 클라이언트를 만들고 Google Drive API, Gmail API, Google Calendar API를 켜세요. API를 켜지 않은 서비스에서는 아무것도 가져오지 못합니다.",
         "slack": "내 워크스페이스가 아닌 곳도 연결하려면 앱의 공개 배포(public distribution)를 켜세요.",

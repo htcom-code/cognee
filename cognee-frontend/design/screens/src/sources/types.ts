@@ -23,7 +23,7 @@ export interface AppField { id: AppValue; value: string | null; isSet: boolean }
 
 /** The app of cognee at a service. One for the whole server, and everybody connects through it. */
 export interface SourceApp {
-  /** All of them go into the settings of the app there, one for each service that uses it. Empty when the server does not know its own address, and then nothing can be saved. */
+  /** All of them go into the settings of the app there, one for each service that uses it, and for Slack one more for people who link their own account. Empty when the server does not know its own address, and then nothing can be saved. */
   returnAddresses: string[];
   /** The page of the service on which an app is made. */
   consoleHref: string;

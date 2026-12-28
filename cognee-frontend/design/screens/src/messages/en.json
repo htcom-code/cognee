@@ -2309,7 +2309,11 @@
       "open": "Open {name}",
       "address": "Return address",
       "addressOf": "Return address, {name}",
-      "addressNote": "{count, plural, one {Enter it at {name} exactly like this.} other {Enter all of them at {name} exactly like this. Each service has its own.}}",
+      "addressUses": {
+        "slack": "For bringing messages",
+        "slack_member": "For people who link their own Slack account to cognee"
+      },
+      "addressNote": "{count, plural, one {Enter it at {name} exactly like this.} other {Enter all of them at {name} exactly like this. Each has its own use.}}",
       "hints": {
         "google": "Make a client for a web application, and turn on the Google Drive API, the Gmail API and the Google Calendar API. A service whose API is off brings nothing.",
         "slack": "To connect other workspaces than your own, turn on public distribution.",

@@ -69,10 +69,16 @@ export function AppFields({ form, name }: { form: AppForm; name: string }) {
   return <div className="grid gap-4 sm:grid-cols-2">{form.fields.map((field) => <ValueInput key={field.id} field={field} form={form} name={name} />)}</div>;
 }
 
+/** Slack has two: people also sign in there to link their own account. */
+const USES = ["slack", "slack_member"] as const;
+
 export function ReturnAddresses({ app: { returnAddresses, sharedWith }, service }: { app: SourceApp; service: SourceService }) {
   const t = useTranslations("sources.app"), count = returnAddresses.length, name = makerOf(service);
   // On a phone only their beginning is seen, and that is the same for all.
-  const whose = (address: string, index: number) => [service, ...sharedWith].find(({ id }) => address.split("/").includes(id))?.name ?? String(index + 1);
+  const whose = (address: string, index: number) => {
+    const parts = address.split("/"), use = USES.find((one) => parts.includes(one));
+    return use ? t(`addressUses.${use}`) : [service, ...sharedWith].find(({ id }) => parts.includes(id))?.name ?? String(index + 1);
+  };
   if (count === 0) return null;
   return (
     <div className="grid gap-1.5">
