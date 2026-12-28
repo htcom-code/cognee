@@ -80,6 +80,4 @@ async def test_bm25_ranks_repeated_term_chunk_first(setup_bm25_corpus):
     texts = [chunk["text"] for chunk in chunks]
 
     # beta repeats "logistics" three times, alpha once, gamma not at all.
-    # Only the matched chunks have a defined order; gamma ties with any other zero-score chunk.
-    assert texts[0] == BETA_TEXT
-    assert texts[1] == ALPHA_TEXT
+    assert texts == [BETA_TEXT, ALPHA_TEXT]

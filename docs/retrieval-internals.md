@@ -22,7 +22,7 @@ Available search types (from `cognee/modules/search/types/SearchType.py`), passe
 - **GRAPH_COMPLETION_CONTEXT_EXTENSION** - Extended context graph retrieval
 - **RAG_COMPLETION** - Traditional RAG with chunks
 - **CHUNKS** - Vector similarity search over chunks
-- **CHUNKS_LEXICAL** - Lexical (keyword) search over chunks
+- **CHUNKS_LEXICAL** - Lexical (keyword) search over chunks (BM25; Korean, Japanese and Chinese words are compared by pairs of characters, and a chunk that shares nothing with the query is not returned)
 - **SUMMARIES** - Search pre-computed document summaries
 - **CYPHER** - Direct Cypher query execution (disabled by default; `ALLOW_CYPHER_QUERY=true` enables it)
 - **NATURAL_LANGUAGE** - Natural language to structured query (LLM writes Cypher, then runs it; disabled by default behind the same `ALLOW_CYPHER_QUERY=true` flag)
