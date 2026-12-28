@@ -4,7 +4,7 @@ from sqlalchemy.exc import IntegrityError
 
 from cognee.infrastructure.databases.exceptions import EntityAlreadyExistsError
 from cognee.infrastructure.databases.relational import get_relational_engine
-from cognee.modules.users.methods import get_user
+from cognee.modules.users.methods import get_signed_in_user
 from cognee.modules.users.models import (
     Role,
 )
@@ -35,7 +35,7 @@ async def create_role(
     # Resolve the user and check permission (each opens its own session) BEFORE
     # opening ours, so this request never holds two pooled connections at once:
     # that overlap deadlocks the pool under concurrency (issue #4197 class).
-    user = await get_user(owner_id)
+    user = await get_signed_in_user(owner_id)
     tenant_id = user.tenant_id
 
     await has_user_management_permission(requester_id=owner_id, tenant_id=tenant_id)

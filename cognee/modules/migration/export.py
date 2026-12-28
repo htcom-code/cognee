@@ -841,10 +841,10 @@ def _space_access(space, acl_version: int) -> dict[str, Any]:
 
 async def _held_permissions(dataset, user, permissions: tuple[str, ...]) -> set[str]:
     """Which of ``permissions`` the user holds on the dataset."""
-    from cognee.modules.users.methods import get_user
+    from cognee.modules.users.methods import get_signed_in_user
     from cognee.modules.users.permissions.methods import get_all_user_permission_datasets
 
-    user = await get_user(user.id)
+    user = await get_signed_in_user(user.id)
     held = set()
     for permission in permissions:
         datasets = await get_all_user_permission_datasets(user, permission)

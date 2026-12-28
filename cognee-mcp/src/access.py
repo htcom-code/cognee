@@ -91,7 +91,8 @@ class AccessMiddleware(Middleware):
             if scope == "read" and tool not in READ_TOOLS:
                 raise ToolError(
                     f"{tool} changes data, and you may only read in this team through MCP. The "
-                    "team's owner and admins can change that."
+                    "team's owner and admins can change that, or, when it is this connection "
+                    "that only reads, make another one in the web UI."
                 )
             if scope != "admin" and tool in ADMIN_TOOLS:
                 raise ToolError(

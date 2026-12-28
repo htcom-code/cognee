@@ -25,6 +25,7 @@ from .connections.credential import (
     current_credential,
     is_past,
     require_unlimited_credential,
+    work_in_own_team,
 )
 from .get_user_db import get_user_db
 from .models import User
@@ -260,6 +261,7 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
             current_credential.set(
                 Credential(
                     user_api_key.id,
+                    user_api_key.user_id,
                     user_api_key.tenant_id,
                     user_api_key.access,
                     is_limited=(user_api_key.tenant_id or user_api_key.access) is not None
@@ -276,6 +278,8 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
             except Exception as error:
                 logger.warning("Failed to update API key last_used_at: %s", error, exc_info=True)
 
+            if user is not None:
+                work_in_own_team(user)
             return user
 
     @staticmethod

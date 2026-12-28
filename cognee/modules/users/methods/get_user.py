@@ -29,7 +29,11 @@ async def get_user(user_id: UUID):
 
 
 async def get_signed_in_user(user_id: UUID) -> User:
-    """The user of the current request, in the team its connection is for."""
+    """The user, for a check of what they may do now.
+
+    When the current request is theirs, they are in the team its connection is for, which
+    may be another one than they chose in the web UI (``get_user``).
+    """
     user = await get_user(user_id)
     work_in_own_team(user)
     return user

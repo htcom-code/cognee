@@ -198,6 +198,34 @@ def test_one_that_reads_cannot_write(client, world, kind):
     assert writes("POST", "/api/v1/datasets", json={"name": f"{uuid4()}"}).status_code == 200
 
 
+@pytest.mark.parametrize("kind", ["key", "tool"])
+def test_what_it_does_to_a_dataset_stays_in_its_own_team(client, world, kind):
+    if kind == "key":
+        send = _with_key(client, _key(client, world.person, world.other))
+    else:
+        _, send, _ = _tool(client, world.person, world.other)
+    own, foreign = (
+        f"/api/v1/datasets/{world.datasets[name].id}" for name in ("in other", "in team")
+    )
+
+    assert send("GET", "/api/v1/users/me").json()["tenant_id"] == str(world.other)
+    assert send("GET", f"{foreign}/data").status_code == 403
+    assert send("DELETE", foreign).status_code in (403, 404)
+    assert _dataset_names(_web(client, world.person)) == ["in team"]
+    assert send("GET", f"{own}/data").status_code == 200
+    assert send("DELETE", own).status_code == 200
+    assert _dataset_names(send) == []
+    # Reading them that way moved nobody.
+    assert client.portal.call(get_user, world.person.id).tenant_id == world.team
+
+
+@pytest.mark.parametrize(("access", "scope"), [("read", "read"), ("write", "write")])
+def test_it_says_itself_what_it_may_do(client, world, access, scope):
+    _, send, _ = _tool(client, world.person, world.team, access=access)
+    assert send("GET", "/api/v1/permissions/mcp").json()["scope"] == scope
+    assert _web(client, world.person)("GET", "/api/v1/permissions/mcp").json()["scope"] == "write"
+
+
 def test_it_manages_no_other_team_and_none_when_it_reads(client, world):
     rename = f"/api/v1/permissions/tenants/{world.other}/requests"
     for team, access, status in (

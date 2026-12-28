@@ -149,7 +149,7 @@ def exporter(store, engine, monkeypatch):
     )
     monkeypatch.setattr(graph_module, "get_graph_engine", get_graph_engine)
     monkeypatch.setattr(relational_module, "get_relational_engine", lambda: engine)
-    monkeypatch.setattr(user_methods, "get_user", get_user)
+    monkeypatch.setattr(user_methods, "get_signed_in_user", get_user)
     monkeypatch.setattr(permission_methods, "get_dataset_space", get_dataset_space)
     monkeypatch.setattr(permission_methods, "get_dataset_grants", get_dataset_grants)
     monkeypatch.setattr(export_module, "_load_edge_support", no_edge_support)

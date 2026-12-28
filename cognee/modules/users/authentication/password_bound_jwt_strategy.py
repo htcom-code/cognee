@@ -106,7 +106,9 @@ class PasswordBoundJWTStrategy(JWTStrategy[models.UP, models.ID]):
         connection_id = data.get(CONNECTION_CLAIM)
         if connection_id is not None:
             from cognee.modules.users.connections.browser import accept_connection
+            from cognee.modules.users.connections.credential import work_in_own_team
 
             if not await accept_connection(UUID(connection_id), user.id):
                 return None
+            work_in_own_team(user)
         return user

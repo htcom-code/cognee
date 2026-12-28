@@ -3,7 +3,7 @@ from uuid import UUID
 from cognee.modules.call_log.current_call import note_call
 from cognee.modules.data.models.Dataset import Dataset
 from cognee.modules.users.exceptions import PermissionDeniedError
-from cognee.modules.users.methods import get_user
+from cognee.modules.users.methods import get_signed_in_user
 from cognee.modules.users.permissions.methods.get_all_user_permission_datasets import (
     get_all_user_permission_datasets,
 )
@@ -24,7 +24,7 @@ async def get_specific_user_permission_datasets(
         list[Dataset]: List of datasets user has permission for
     """
     note_call(dataset_ids=dataset_ids or ())
-    user = await get_user(user_id)
+    user = await get_signed_in_user(user_id)
     # Find all datasets user has permission for
     user_permission_access_datasets = await get_all_user_permission_datasets(user, permission_type)
 

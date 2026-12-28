@@ -111,7 +111,9 @@ async def accept_connection(connection_id: UUID, user_id: UUID) -> bool:
         connection = await session.get(McpConnection, connection_id)
         if connection is None or connection.user_id != user_id or is_past(connection.expires_at):
             return False
-        current_credential.set(Credential(connection.id, connection.tenant_id, connection.access))
+        current_credential.set(
+            Credential(connection.id, user_id, connection.tenant_id, connection.access)
+        )
         last_used = connection.last_used_at
         if last_used is None or as_utc(last_used) + _LAST_USED_INTERVAL <= now:
             await session.execute(
