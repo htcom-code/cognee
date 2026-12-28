@@ -168,6 +168,13 @@ server that keeps a chat model and an embedding model on one GPU sets
 `LLM_ARGS`: without it Ollama unloads the idle embedding model, and loads it mostly onto the CPU
 when the chat model is already there.
 
+Some embedding models are trained with a prompt before each text, a different one for a query and
+for a document, and Ollama does not add it. `EMBEDDING_QUERY_PROMPT` and `EMBEDDING_DOCUMENT_PROMPT`
+do, for every provider. EmbeddingGemma's are `"task: search result | query: "` and
+`"title: none | text: "`, trailing space included. Stored vectors keep the prompt they were made
+with, so after changing `EMBEDDING_DOCUMENT_PROMPT` run `reembed_dataset`
+(`cognee.modules.data.methods`) on each dataset; the query prompt needs no re-embedding.
+
 #### Custom / OpenRouter / vLLM
 ```bash
 LLM_PROVIDER="custom"

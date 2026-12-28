@@ -63,7 +63,7 @@ from ..collection_vector_length import (
     require_collection_length,
     shorten_vector,
 )
-from ..embeddings.EmbeddingGateway import EmbeddingGateway
+from ..embeddings.EmbeddingGateway import EmbeddingGateway, embed_queries
 from ..exceptions import CollectionNotFoundError, PgvectorVersionError, SharedDatabasePruneError
 from ..models.ScoredResult import ScoredResult
 from ..stored_vector_size import choose_stored_vector_size
@@ -1606,7 +1606,7 @@ class PGVectorAdapter(SQLAlchemyAdapter, VectorDBInterface):
             raise MissingQueryParameterError()
 
         if query_text and not query_vector:
-            query_vector = (await self.embedding_engine.embed_text([query_text]))[0]
+            query_vector = (await embed_queries(self.embedding_engine, [query_text]))[0]
 
         # Get PGVectorDataPoint Table from database
         PGVectorDataPoint = await self.get_table(collection_name)
@@ -1773,7 +1773,7 @@ class PGVectorAdapter(SQLAlchemyAdapter, VectorDBInterface):
         node_name: list[str] | None = None,
     ):
         """Run `search` concurrently for each query text and return a list of result lists."""
-        query_vectors = await self.embedding_engine.embed_text(query_texts)
+        query_vectors = await embed_queries(self.embedding_engine, query_texts)
 
         return await asyncio.gather(
             *[

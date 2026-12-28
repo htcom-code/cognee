@@ -17,6 +17,7 @@ applied to a typed scope.
 """
 
 from cognee.exceptions import CogneeConfigurationError
+from cognee.infrastructure.databases.vector.embeddings.EmbeddingGateway import embed_queries
 from cognee.infrastructure.databases.vector.models.ScoredResult import ScoredResult
 from cognee.modules.retrieval.utils.node_edge_vector_search import engine_supports_id_scoring
 
@@ -77,7 +78,7 @@ async def search_scoped_chunks(
             ),
         )
 
-    query_vector = (await vector_engine.embedding_engine.embed_text([query]))[0]
+    query_vector = (await embed_queries(vector_engine.embedding_engine, [query]))[0]
     scored = await vector_engine.score_by_ids(CHUNK_COLLECTION, chunk_ids, query_vector)
     scored.sort(key=lambda result: result.score)
     if limit is not None:

@@ -38,7 +38,7 @@ from cognee.infrastructure.engine import DataPoint
 from cognee.infrastructure.engine.utils import parse_id
 from cognee.shared.logging_utils import get_logger
 
-from ..embeddings.EmbeddingGateway import EmbeddingGateway
+from ..embeddings.EmbeddingGateway import EmbeddingGateway, embed_queries
 from ..exceptions import CollectionNotFoundError
 from ..models.ScoredResult import ScoredResult
 from ..pgvector.serialize_data import serialize_data
@@ -624,7 +624,7 @@ class TursoVectorAdapter(VectorDBInterface):
             raise CollectionNotFoundError(f"Collection '{collection_name}' not found!")
 
         if query_text and not query_vector:
-            query_vector = (await self.embedding_engine.embed_text([query_text]))[0]
+            query_vector = (await embed_queries(self.embedding_engine, [query_text]))[0]
 
         if limit is None:
             rows = await self._execute(f'SELECT count(*) FROM "{collection_name}"', fetch=True)
@@ -686,7 +686,7 @@ class TursoVectorAdapter(VectorDBInterface):
         node_name: list[str] | None = None,
     ):
         """Run ``search`` for each query text and return a list of result lists."""
-        query_vectors = await self.embedding_engine.embed_text(query_texts)
+        query_vectors = await embed_queries(self.embedding_engine, query_texts)
 
         return await asyncio.gather(
             *[

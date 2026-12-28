@@ -223,6 +223,13 @@ class EmbeddingConfig(BaseSettings):
     # e.g. {"keep_alive": -1, "options": {"num_gpu": 99}}. Read by the ollama provider
     # only; with another provider the engine is not created (get_embedding_engine.py).
     embedding_args: dict[str, Any] | None = None
+    # Text put before every query and before every stored document, for a model trained
+    # with one, such as EmbeddingGemma ("task: search result | query: " and
+    # "title: none | text: "). Applied by EmbeddingGateway for every provider. Stored
+    # vectors keep the document prompt they were made with: after changing it, run
+    # reembed_dataset on each dataset.
+    embedding_query_prompt: str | None = None
+    embedding_document_prompt: str | None = None
     # Rate-limiting for embedding requests. Lives here (not in LLMConfig) so the
     # knobs sit with the embedding settings they govern.
     embedding_rate_limit_enabled: bool = DEFAULT_EMBEDDING_RATE_LIMIT_ENABLED
@@ -287,6 +294,8 @@ class EmbeddingConfig(BaseSettings):
             "huggingface_tokenizer": self.huggingface_tokenizer,
             "embedding_input_type": self.embedding_input_type,
             "embedding_args": self.embedding_args,
+            "embedding_query_prompt": self.embedding_query_prompt,
+            "embedding_document_prompt": self.embedding_document_prompt,
             "embedding_encoding_format": self.embedding_encoding_format,
             "embedding_batch_size": self.embedding_batch_size,
             "embedding_max_concurrent_requests": self.embedding_max_concurrent_requests,

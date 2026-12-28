@@ -5,6 +5,7 @@ from cognee.base_config import get_base_config
 from cognee.context_global_variables import session_user
 from cognee.infrastructure.databases.cache.config import CacheConfig
 from cognee.infrastructure.databases.unified import get_unified_engine
+from cognee.infrastructure.databases.vector.embeddings.EmbeddingGateway import embed_queries
 from cognee.infrastructure.session.get_session_manager import get_session_manager
 from cognee.modules.ontology.models import ONTOLOGY_CLASS_CATEGORY
 from cognee.modules.ontology.query_grounding import (
@@ -156,7 +157,9 @@ class HybridRetriever(BaseRetriever):
         to its own limits right away; a retriever that reorders the candidates
         first (the temporal rerank) cuts afterwards. Nothing is kept on the
         instance, so ``query_batch`` can run this concurrently."""
-        query_embeddings = await self._unified_engine.vector.embedding_engine.embed_text([query])
+        query_embeddings = await embed_queries(
+            self._unified_engine.vector.embedding_engine, [query]
+        )
         query_vector = query_embeddings[0]
 
         truth = await build_truth_context(

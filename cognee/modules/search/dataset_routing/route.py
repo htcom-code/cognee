@@ -20,6 +20,7 @@ import math
 from dataclasses import dataclass, field
 from uuid import UUID
 
+from cognee.infrastructure.databases.vector.embeddings.EmbeddingGateway import embed_queries
 from cognee.infrastructure.databases.vector.exceptions import CollectionNotFoundError
 from cognee.modules.data.methods.get_data_ids_by_dataset import get_data_ids_by_dataset
 from cognee.shared.logging_utils import get_logger
@@ -125,7 +126,7 @@ async def _score_candidates(
         for row_id in dataset_route_ids(dataset_id, documents.get(dataset_id, [])):
             dataset_by_row[row_id] = dataset_id
 
-    query_vector = (await engine.embedding_engine.embed_text([query_text]))[0]
+    query_vector = (await embed_queries(engine.embedding_engine, [query_text]))[0]
     try:
         scored = await engine.score_by_ids(
             DATASET_ROUTE_COLLECTION, list(dataset_by_row), query_vector

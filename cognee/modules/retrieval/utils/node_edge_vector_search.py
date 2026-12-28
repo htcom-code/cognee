@@ -4,6 +4,7 @@ from typing import Any
 from uuid import UUID
 
 from cognee.infrastructure.databases.vector import get_vector_engine_async
+from cognee.infrastructure.databases.vector.embeddings.EmbeddingGateway import embed_queries
 from cognee.infrastructure.databases.vector.exceptions import CollectionNotFoundError
 from cognee.infrastructure.databases.vector.models.ScoredResult import ScoredResult
 from cognee.infrastructure.databases.vector.vector_db_interface import VectorDBInterface
@@ -122,7 +123,7 @@ class NodeEdgeVectorSearch:
             query_vectors = [self.query_vector]
         else:
             self.query_vector = None
-            query_vectors = await engine.embedding_engine.embed_text(query_batch)
+            query_vectors = await embed_queries(engine.embedding_engine, query_batch)
 
         async def score_collection(collection):
             ids = ids_by_collection.get(collection, [])
@@ -278,7 +279,7 @@ class NodeEdgeVectorSearch:
         with new_span("cognee.retrieval.embed_query") as span:
             span.set_attribute("cognee.vector.query_length", len(query))
             vector_engine = await self._get_vector_engine()
-            query_embeddings = await vector_engine.embedding_engine.embed_text([query])
+            query_embeddings = await embed_queries(vector_engine.embedding_engine, [query])
             self.query_vector = query_embeddings[0]
             span.set_attribute("cognee.vector.embedding_dimensions", len(self.query_vector))
 

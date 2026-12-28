@@ -7,11 +7,13 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
+from cognee.infrastructure.databases.vector.embeddings.config import EmbeddingConfig
 from cognee.infrastructure.databases.vector.embeddings.EmbeddingEngine import (
     EmbeddingResult,
 )
 from cognee.infrastructure.databases.vector.embeddings.EmbeddingGateway import (
     EmbeddingGateway,
+    embed_queries,
     embedding_request_scope,
 )
 
@@ -145,3 +147,51 @@ def test_reading_a_count_that_was_not_given_raises():
 def test_a_new_list_built_from_the_result_has_no_count():
     with pytest.raises(AttributeError):
         _ = EmbeddingResult([[1.0, 0.0], [0.0, 1.0]], tokens=5)[:1].tokens
+
+
+CONFIG = (
+    "cognee.infrastructure.databases.vector.embeddings.EmbeddingGateway"
+    ".get_embedding_context_config"
+)
+
+
+@pytest.mark.asyncio
+async def test_documents_and_queries_get_the_prompt_set_for_them():
+    """EmbeddingGemma is trained with a prompt for each role, trailing space included."""
+    engine = _SizedEngine()
+    config = EmbeddingConfig(
+        embedding_query_prompt="task: search result | query: ",
+        embedding_document_prompt="title: none | text: ",
+    )
+    with patch(RECORD, new=AsyncMock()), patch(CONFIG, return_value=config):
+        await EmbeddingGateway(engine).embed_text(["a report", " "])
+        await embed_queries(EmbeddingGateway(engine), ["which report?"])
+        await EmbeddingGateway(engine).embed_text(["another"])
+
+    assert engine.requests == [
+        # A blank text stays blank: the engines give it a vector of zeros.
+        ["title: none | text: a report", " "],
+        ["task: search result | query: which report?"],
+        ["title: none | text: another"],
+    ]
+
+
+@pytest.mark.asyncio
+async def test_without_prompts_a_query_is_embedded_as_given():
+    engine = _SizedEngine()
+    with patch(RECORD, new=AsyncMock()), patch(CONFIG, return_value=EmbeddingConfig()):
+        await embed_queries(EmbeddingGateway(engine), ["which report?"])
+
+    assert engine.requests == [["which report?"]]
+
+
+def test_the_prompts_are_read_from_the_environment_with_their_trailing_space(monkeypatch):
+    monkeypatch.setenv("EMBEDDING_QUERY_PROMPT", "query: ")
+    monkeypatch.setenv("EMBEDDING_DOCUMENT_PROMPT", "text: ")
+
+    config = EmbeddingConfig()
+
+    assert (config.embedding_query_prompt, config.embedding_document_prompt) == (
+        "query: ",
+        "text: ",
+    )
