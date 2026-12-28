@@ -4,7 +4,8 @@
 export type Source = "saved" | "environment" | "none";
 export interface Sourced<Value> { value: Value; source: Source; /** The variable, for those who set the server up. */ variable: string }
 
-export type LoginProblem = "notAllowed" | "changed" | "lastWay" | "noMail" | "offline" | "unknown";
+/** `organization`: what was entered is not the name of an organization of GitHub. */
+export type LoginProblem = "notAllowed" | "changed" | "lastWay" | "noMail" | "organization" | "offline" | "unknown";
 export type LoginAnswer<Value> = { ok: true; value: Value } | { ok: false; problem: LoginProblem };
 /** What the provider said to a check. */
 export type CheckResult = "works" | "wrongClient" | "wrongSecret" | "wrongAddress" | "noAnswer";

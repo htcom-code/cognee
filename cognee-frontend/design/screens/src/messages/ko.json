@@ -53,7 +53,6 @@
     },
     "moreTeams": "다른 팀…",
     "moreTeamsNote": "팀에 들어가거나 새로 만들기",
-    "firstTeam": "팀에 들어가기",
     "account": "내 계정",
     "signedInAs": "로그인한 계정",
     "profile": "내 프로필",
@@ -1123,7 +1122,8 @@
       "lastWay": "아무도 로그인할 수 없게 됩니다. 바뀐 것은 없습니다.",
       "noMail": "이 서버는 메일을 보낼 수 없습니다. 바뀐 것은 없습니다.",
       "offline": "서버에 연결할 수 없습니다. 바뀐 것은 없습니다.",
-      "unknown": "서버에서 문제가 생겼습니다. 바뀐 것은 없습니다."
+      "unknown": "서버에서 문제가 생겼습니다. 바뀐 것은 없습니다.",
+      "organization": "github.com/ 뒤에 오는 조직 이름을 적으세요. 바뀐 것은 없습니다."
     },
     "loadProblems": {
       "notAllowed": "이 서버의 관리자만 볼 수 있습니다.",
@@ -1131,7 +1131,8 @@
       "lastWay": "서버에서 문제가 생겼습니다.",
       "noMail": "서버에서 문제가 생겼습니다.",
       "offline": "서버에 연결할 수 없습니다.",
-      "unknown": "서버에서 문제가 생겼습니다."
+      "unknown": "서버에서 문제가 생겼습니다.",
+      "organization": "서버에서 문제가 생겼습니다."
     },
     "signUpOn": "가입 받는 중",
     "signUpOff": "가입 안 받음"
@@ -1656,7 +1657,9 @@
       "change_login_settings": "로그인 설정 변경",
       "check_login_settings": "로그인 설정 확인",
       "change_password": "비밀번호 변경",
-      "change_keeping": "보관 기간 변경"
+      "change_keeping": "보관 기간 변경",
+      "start_backup": "백업 시작",
+      "change_backup_settings": "백업 설정 변경"
     },
     "reasons": {
       "wrong_password": "비밀번호가 다름",
@@ -2391,7 +2394,7 @@
       "embedding": "뜻이 비슷한 글을 찾는 데 씁니다. 모든 문서의 글이 이 모델을 거칩니다."
     },
     "fixed": "언제나 서버 모델이 하는 일",
-    "fixedNote": "위에서 어떤 모델을 골라도 바뀌지 않습니다. 이 서버 안에서 도는 모델을 골라도, 이 일에 쓰이는 내용은 서버 밖으로 나갈 수 있습니다.",
+    "fixedNote": "위에서 어떤 모델을 골라도 바뀌지 않습니다. 이 일의 내용이 어디로 가는지는 아래 모델에 달려 있습니다.",
     "problems": {
       "notAllowed": "팀을 관리하는 사람만 바꿀 수 있습니다. 바뀐 것은 없습니다.",
       "notOffered": "고른 모델이 이 서버에 더 이상 없습니다. 바뀐 것은 없습니다. 다른 모델을 고르세요.",

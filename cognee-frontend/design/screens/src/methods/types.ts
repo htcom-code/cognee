@@ -49,4 +49,4 @@ export interface ExtractionServer {
   read(): Promise<MethodsAnswer<{ values: Extraction; mayAdd: boolean }>>;
   save(values: Extraction): Promise<MethodsAnswer<Extraction>>;
 }
-export const USUAL: Extraction = { chunkSize: 4096, chunksPerBatch: 5000, results: 30, references: true };
+export const USUAL: Extraction = { chunkSize: 4096, chunksPerBatch: 5000, results: 15, references: true };

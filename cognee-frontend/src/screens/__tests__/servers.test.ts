@@ -425,6 +425,8 @@ it("reads the login settings, and says why one was not saved", async () => {
   } });
   expect(await loginSettingsServer.saveProvider("github", { on: false })).toEqual({ ok: false, problem: "lastWay" });
   expect(await loginSettingsServer.check("github", { secret: "s" })).toEqual({ ok: true, value: "wrongSecret" });
+  answer({ "PUT /v1/login-settings/providers/github": new HttpError(409, "", "", { code: "organization" }) });
+  expect(await loginSettingsServer.saveProvider("github", { organization: "not one" })).toEqual({ ok: false, problem: "organization" });
 });
 
 const RECORDS = "/v1/records";

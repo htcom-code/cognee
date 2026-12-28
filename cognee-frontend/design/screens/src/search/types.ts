@@ -15,6 +15,8 @@ export interface SearchFound {
   answer: string | null;
   /** For an answer, what it was given to answer from. Null when that was not kept, as in older conversations. */
   passages: Passage[] | null;
+  /** The person has turned the sources off, so that an answer comes without a word about them. Never set for "passages". */
+  sourcesOff?: true;
   /** More was found than the model can take, so that it got only the closest of it. */
   partly: boolean;
 }

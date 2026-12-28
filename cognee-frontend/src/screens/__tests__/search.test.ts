@@ -41,6 +41,18 @@ it("brings back as many results as the settings say", async () => {
   expect(await searchServer.ask(question, never, () => {})).toEqual({ ok: false, problem: "unknown" });
 });
 
+it("leaves the sources of an answer out for somebody who switched them off", async () => {
+  settings = [{ name: "pipeline-settings", configuration: { includeReferences: false } }];
+  const hidden = { ...turn, found: { ...found, sourcesOff: true } };
+  server({ conversationId: null, turn });
+  expect(await searchServer.ask(question, never, () => {})).toEqual({ ok: true, value: { talkId: null, turn: hidden } });
+  server({ dataset: null, hasEarlier: false, entries: [{ ...turn, kind: "asked", answer: "In 1904." }] });
+  expect(await searchServer.open("me:search_1")).toMatchObject({ ok: true, value: { turns: [hidden] } });
+  const passages = { ...turn, found: { ...found, way: "passages", answer: null } };
+  server({ conversationId: null, turn: passages });
+  expect(await searchServer.ask({ ...question, way: "passages" }, never, () => {})).toEqual({ ok: true, value: { talkId: null, turn: passages } });
+});
+
 it.each([
   [422, "input_too_long", "tooLong"], [502, "no_answer", "noAnswer"], [403, undefined, "notAllowed"],
   [404, undefined, "gone"], [409, "other_dataset", "unknown"], [500, undefined, "unknown"],

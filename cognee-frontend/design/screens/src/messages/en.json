@@ -53,7 +53,6 @@
     },
     "moreTeams": "Other teams…",
     "moreTeamsNote": "Join one or create one",
-    "firstTeam": "Join a team",
     "account": "Your account",
     "signedInAs": "Signed in as",
     "profile": "Your profile",
@@ -1123,7 +1122,8 @@
       "lastWay": "Nobody could sign in any more. Nothing was changed.",
       "noMail": "This server cannot send mail. Nothing was changed.",
       "offline": "The server cannot be reached. Nothing was changed.",
-      "unknown": "Something went wrong on the server. Nothing was changed."
+      "unknown": "Something went wrong on the server. Nothing was changed.",
+      "organization": "Enter the name of the organization as it stands after github.com/. Nothing was changed."
     },
     "loadProblems": {
       "notAllowed": "Only an administrator of this server can see this.",
@@ -1131,7 +1131,8 @@
       "lastWay": "Something went wrong on the server.",
       "noMail": "Something went wrong on the server.",
       "offline": "The server cannot be reached.",
-      "unknown": "Something went wrong on the server."
+      "unknown": "Something went wrong on the server.",
+      "organization": "Something went wrong on the server."
     },
     "signUpOn": "Sign-up open",
     "signUpOff": "Sign-up closed"
@@ -1656,7 +1657,9 @@
       "change_login_settings": "Change sign-in settings",
       "check_login_settings": "Check sign-in settings",
       "change_password": "Change password",
-      "change_keeping": "Change how long logs are kept"
+      "change_keeping": "Change how long logs are kept",
+      "start_backup": "Start backup",
+      "change_backup_settings": "Change backup settings"
     },
     "reasons": {
       "wrong_password": "wrong password",
@@ -2391,7 +2394,7 @@
       "embedding": "Finds text with a similar meaning. The text of every document goes through this model."
     },
     "fixed": "Always done by the models of the server",
-    "fixedNote": "Whatever you choose above, these stay. Even with a model that runs on this server, the content of this work may leave it.",
+    "fixedNote": "They stay the same whatever you choose above. Where their content goes depends on these models.",
     "problems": {
       "notAllowed": "Only those who manage the team can change this. Nothing was changed.",
       "notOffered": "This server no longer has the chosen model. Nothing was changed. Choose another one.",

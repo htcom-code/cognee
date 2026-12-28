@@ -22,7 +22,7 @@ export function Waiting({ keeps, way, stage, answer, onStop }: { keeps: boolean;
   );
 }
 
-export function Answered({ found: { way, answer, passages, partly }, datasetId, onPassages }: { found: SearchFound; datasetId: string | null; /** Asks again for what was found alone. */ onPassages?: () => void }) {
+export function Answered({ found: { way, answer, passages, partly, sourcesOff }, datasetId, onPassages }: { found: SearchFound; datasetId: string | null; /** Asks again for what was found alone. */ onPassages?: () => void }) {
   const t = useTranslations("search");
   if (way === "passages") return !passages?.length ? <p className="text-control text-muted">{t(passages ? "nothing" : "notKept")}</p> : (
     <section aria-label={t("found")} className="grid gap-3"><h2 className="text-control font-semibold">{t("foundCount", { count: passages.length })}</h2><ol className="grid gap-3">{passages.map((one, at) => <li key={at} className="grid min-w-0 gap-1 rounded-card border border-line bg-surface px-4 py-3"><From of={one} datasetId={datasetId} /><p className="max-w-prose whitespace-pre-wrap break-words text-control">{one.text}</p></li>)}</ol></section>
@@ -33,7 +33,7 @@ export function Answered({ found: { way, answer, passages, partly }, datasetId, 
     <div className="grid min-w-0 gap-3">
       <Markdown text={answer} under={2} breaks className="rounded-card border border-line bg-surface px-4 py-3" />
       {partly && <p className="text-control text-muted">{t("partly")}</p>}
-      {passages && passages.length > 0 ? <Sources passages={passages} datasetId={datasetId} /> : <p className="text-control text-muted">{t(passages ? "noSources" : "notKept")}</p>}
+      {!sourcesOff && (passages && passages.length > 0 ? <Sources passages={passages} datasetId={datasetId} /> : <p className="text-control text-muted">{t(passages ? "noSources" : "notKept")}</p>)}
     </div>
   );
 }
