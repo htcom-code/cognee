@@ -17,12 +17,27 @@ from cognee.shared.logging_utils import get_logger
 logger = get_logger("LexicalRetriever")
 
 
+# Hangul, kana and Han: scripts whose words carry particles or have no space between them.
+_CJK = "\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7a3"
+_WORD_PART = re.compile(rf"[{_CJK}]+|[^\W{_CJK}]+")
+_CJK_PART = re.compile(rf"[{_CJK}]")
+
+
 def tokenize_words(text: str, stop_words: set[str] | None = None) -> list[str]:
     """Lowercase, split on word characters, and drop any stop words.
 
+    A Korean, Japanese or Chinese word becomes its overlapping pairs of characters:
+    a name is written together with the particle after it ("민서윤에게"), so compared as
+    whole words the name alone ("민서윤") would never be found.
+
     Shared by the lexical retrievers so tokenization stays consistent across scorers.
     """
-    tokens = re.findall(r"\w+", text.lower())
+    tokens = []
+    for part in _WORD_PART.findall(text.lower()):
+        if len(part) > 2 and _CJK_PART.match(part):
+            tokens.extend(part[i : i + 2] for i in range(len(part) - 1))
+        else:
+            tokens.append(part)
     if not stop_words:
         return tokens
     return [token for token in tokens if token not in stop_words]
@@ -100,7 +115,7 @@ class LexicalRetriever(BaseRetriever):
             logger.info("Initialized with %d document chunks", len(self.chunks))
 
     async def get_retrieved_objects(self, query: str) -> Any:
-        """Retrieves relevant chunks for the given query."""
+        """The best ``top_k`` chunks that share a token with the query; none if none does."""
         if not self._initialized:
             await self.initialize()
 
@@ -128,11 +143,12 @@ class LexicalRetriever(BaseRetriever):
             except Exception:
                 logger.exception("Scorer failed for chunk %s", chunk_id)
                 score = 0.0
-            results.append((chunk_id, score))
+            if score > 0:
+                results.append((chunk_id, score))
 
         top_results = nlargest(self.top_k, results, key=lambda x: x[1])
         logger.info(
-            "Retrieved %d/%d chunks for query (len=%d)",
+            "Retrieved %d of %d matching chunks for query (len=%d)",
             len(top_results),
             len(results),
             len(query_tokens),

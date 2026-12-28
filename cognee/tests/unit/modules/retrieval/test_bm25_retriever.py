@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from cognee.modules.retrieval.bm25_retriever import BM25ChunksRetriever
+from cognee.modules.retrieval.lexical_retriever import tokenize_words
 
 
 def _patch_graph(corpus: dict[str, str]):
@@ -50,10 +51,8 @@ async def test_term_frequency_orders_results():
         results = await retriever.get_retrieved_objects("project")
 
     ranked_ids = [payload["id"] for payload, _ in results]
-    assert ranked_ids[:2] == ["chunk_b", "chunk_a"]
-    # chunk_c shares no term with the query → zero score, ranked last.
-    assert results[-1][0]["id"] == "chunk_c"
-    assert results[-1][1] == 0.0
+    # chunk_c shares no term with the query, so it is no result.
+    assert ranked_ids == ["chunk_b", "chunk_a"]
 
 
 @pytest.mark.asyncio
@@ -110,13 +109,39 @@ async def test_stop_words_can_be_disabled():
 
 
 @pytest.mark.asyncio
-async def test_no_match_query_returns_zero_scored_chunks():
+async def test_no_match_query_returns_nothing():
     corpus = {"chunk_a": "alpha beta", "chunk_b": "gamma delta"}
     retriever = BM25ChunksRetriever(top_k=3, with_scores=True)
 
     with _patch_graph(corpus):
         results = await retriever.get_retrieved_objects("zzz")
 
-    # LexicalRetriever still returns top_k payloads for a no-match query; all score 0.0.
-    assert len(results) == 2
-    assert all(score == 0.0 for _, score in results)
+    assert results == []
+
+
+@pytest.mark.parametrize("query", ["민서윤", "민서윤은", "팀장 민서윤"])
+@pytest.mark.asyncio
+async def test_a_korean_name_is_found_with_another_particle_or_none(query):
+    corpus = {
+        "rooms": "예약은 총무팀 배이든이 관리한다.",
+        "leave": "신청은 사흘 전까지 팀장 민서윤에게 한다.",
+        "travel": "영수증은 재무팀 유선재에게 낸다.",
+    }
+    retriever = BM25ChunksRetriever(top_k=1)
+
+    with _patch_graph(corpus):
+        results = await retriever.get_retrieved_objects(query)
+
+    assert [payload["id"] for payload in results] == ["leave"]
+
+
+@pytest.mark.parametrize(
+    ("text", "tokens"),
+    [
+        ("Cognee를 v1.6 으로", ["cognee", "를", "v1", "6", "으로"]),
+        ("東京都 で", ["東京", "京都", "で"]),
+        ("naïve _id", ["naïve", "_id"]),
+    ],
+)
+def test_only_cjk_words_are_split_into_pairs(text, tokens):
+    assert tokenize_words(text) == tokens

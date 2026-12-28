@@ -4,12 +4,43 @@ from contextvars import ContextVar
 
 from cognee.shared.logging_utils import get_logger
 
+from .config import get_embedding_context_config
 from .EmbeddingEngine import EmbeddingEngine, EmbeddingResult, Vector
 
 logger = get_logger("EmbeddingGateway")
 
 
 _split_requests: ContextVar[bool] = ContextVar("embedding_split_requests", default=False)
+_embedding_queries: ContextVar[bool] = ContextVar("embedding_queries", default=False)
+
+
+async def embed_queries(engine: EmbeddingEngine, queries: list[str]) -> list[Vector]:
+    """Embed what somebody searches for, to compare with stored documents.
+
+    ``embed_text`` embeds documents. Some models want a different prompt before each
+    (``EMBEDDING_QUERY_PROMPT`` and ``EMBEDDING_DOCUMENT_PROMPT``); without the
+    settings both embed a text the same way. The role is a scope, not an argument, so
+    any engine works here, also one with only ``embed_text``.
+    """
+    token = _embedding_queries.set(True)
+    try:
+        return await engine.embed_text(queries)
+    finally:
+        _embedding_queries.reset(token)
+
+
+def _with_prompt(texts: list[str]) -> list[str]:
+    """``texts`` with the configured prompt before each. A blank text stays blank:
+    the engines give it no vector of its own."""
+    config = get_embedding_context_config()
+    prompt = (
+        config.embedding_query_prompt
+        if _embedding_queries.get()
+        else config.embedding_document_prompt
+    )
+    if not prompt:
+        return texts
+    return [prompt + text if isinstance(text, str) and text.strip() else text for text in texts]
 
 
 @contextmanager
@@ -34,12 +65,16 @@ class EmbeddingGateway:
     request is split into provider-sized requests that run concurrently, bounded by
     the process-wide embedding request cap. Outside that scope a call reaches the
     engine as it was given, in one request.
+
+    It also puts the configured prompt before each text: the one for documents, or
+    inside ``embed_queries`` the one for queries.
     """
 
     def __init__(self, engine: EmbeddingEngine):
         self._engine = engine
 
     async def embed_text(self, text: list[str]) -> list[Vector]:
+        text = _with_prompt(text)
         if not _split_requests.get():
             vectors = await self._engine.embed_text(text)
             await self._record_usage(vectors.tokens)

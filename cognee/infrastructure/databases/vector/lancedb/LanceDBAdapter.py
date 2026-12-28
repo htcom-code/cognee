@@ -74,7 +74,7 @@ from ..collection_vector_length import (
     require_collection_length,
     shorten_vector,
 )
-from ..embeddings.EmbeddingGateway import EmbeddingGateway
+from ..embeddings.EmbeddingGateway import EmbeddingGateway, embed_queries
 from ..models.ScoredResult import ScoredResult
 from ..stored_vector_size import choose_stored_vector_size
 from ..vector_db_interface import VectorDBInterface, validate_raw_vector_points
@@ -1752,7 +1752,7 @@ class LanceDBAdapter(VectorDBInterface):
                 raise MissingQueryParameterError()
 
             if query_text and not query_vector:
-                query_vector = (await self.embedding_engine.embed_text([query_text]))[0]
+                query_vector = (await embed_queries(self.embedding_engine, [query_text]))[0]
 
             collection = await self.get_collection(collection_name)
             query_vector = query_for_collection(
@@ -1834,7 +1834,7 @@ class LanceDBAdapter(VectorDBInterface):
         include_payload: bool = False,
         node_name: list[str] | None = None,
     ):
-        query_vectors = await self.embedding_engine.embed_text(query_texts)
+        query_vectors = await embed_queries(self.embedding_engine, query_texts)
 
         return await asyncio.gather(
             *[
