@@ -286,9 +286,16 @@ async def note_member_added(
 
 
 async def note_member_removed(
-    session: AsyncSession, user_id: UUID, tenant_id: UUID, actor_id: UUID
+    session: AsyncSession,
+    user_id: UUID,
+    tenant_id: UUID,
+    actor_id: UUID,
+    ended: list[tuple[Literal["connection_ended", "key_revoked"], str | None]],
 ):
+    """``ended`` are the connections and keys that went with the membership, by name."""
     await _note_member(session, "member_removed", user_id, tenant_id, actor_id)
+    for action, name in ended:
+        await _note_member(session, action, user_id, tenant_id, actor_id, reason=name)
 
 
 async def _note_member(
@@ -298,6 +305,7 @@ async def _note_member(
     tenant_id: UUID,
     actor_id: UUID,
     access: str | None = None,
+    reason: str | None = None,
 ) -> None:
     record_event(
         session,
@@ -306,4 +314,5 @@ async def _note_member(
         actor=await session.get(User, actor_id),
         team=await session.get(Tenant, tenant_id),
         access=access,
+        reason=reason,
     )

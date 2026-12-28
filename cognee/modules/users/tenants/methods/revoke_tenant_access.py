@@ -1,6 +1,7 @@
+from typing import Literal
 from uuid import UUID
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from cognee.modules.data.models.Dataset import Dataset
@@ -15,8 +16,12 @@ from cognee.modules.users.models.UserRole import UserRole
 from cognee.modules.users.models.UserTenant import UserTenant
 from cognee.modules.users.permissions.methods.delete_grants import delete_grants
 
+Ended = tuple[Literal["connection_ended", "key_revoked"], str | None]
 
-async def revoke_tenant_access(session: AsyncSession, user_id: UUID, tenant_id: UUID) -> None:
+
+async def revoke_tenant_access(
+    session: AsyncSession, user_id: UUID, tenant_id: UUID
+) -> list[Ended]:
     """Take a user's access to a tenant away, and that of the agents they created.
 
     An agent is a separate user with its own keys, ACLs and memberships, so
@@ -28,7 +33,8 @@ async def revoke_tenant_access(session: AsyncSession, user_id: UUID, tenant_id: 
     had the tenant as their current tenant lose that too, otherwise a new key
     or a new dataset would put them back in it. It is a function of its own so
     that the Cloud pod's removal path can call it instead of repeating the walk
-    over the agents. The caller owns the transaction.
+    over the agents. The caller owns the transaction, and gets the names of the
+    connections and keys that ended, for the audit record.
     """
     agent_ids = await get_agent_user_ids(session, user_id)
     principal_ids = [user_id, *agent_ids]
@@ -87,22 +93,32 @@ async def revoke_tenant_access(session: AsyncSession, user_id: UUID, tenant_id: 
     )
 
     # Before the current tenant is cleared below, which is what selects them.
+    of_agents_here = UserApiKey.user_id.in_(
+        select(User.id).where(User.id.in_(agent_ids), User.tenant_id == tenant_id)
+    )
+    # And the connections and keys made for this tenant, and what was asked for.
+    made_for_it = and_(UserApiKey.user_id.in_(principal_ids), UserApiKey.tenant_id == tenant_id)
+    keys = await session.scalars(
+        delete(UserApiKey).where(or_(of_agents_here, made_for_it)).returning(UserApiKey.name)
+    )
+    connections = await session.scalars(
+        delete(McpConnection)
+        .where(McpConnection.user_id.in_(principal_ids), McpConnection.tenant_id == tenant_id)
+        .returning(McpConnection.name)
+    )
+    ended: list[Ended] = [
+        *(("connection_ended", name) for name in connections),
+        *(("key_revoked", name) for name in keys),
+    ]
     await session.execute(
-        delete(UserApiKey).where(
-            UserApiKey.user_id.in_(
-                select(User.id).where(User.id.in_(agent_ids), User.tenant_id == tenant_id)
-            )
+        delete(ConnectionRequest).where(
+            ConnectionRequest.user_id.in_(principal_ids), ConnectionRequest.tenant_id == tenant_id
         )
     )
-
-    # The connections and keys made for this tenant, and what was asked for.
-    for model in (McpConnection, ConnectionRequest, UserApiKey):
-        await session.execute(
-            delete(model).where(model.user_id.in_(principal_ids), model.tenant_id == tenant_id)
-        )
 
     await session.execute(
         update(User)
         .where(User.id.in_(principal_ids), User.tenant_id == tenant_id)
         .values(tenant_id=None)
     )
+    return ended

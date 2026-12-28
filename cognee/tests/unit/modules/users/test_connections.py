@@ -15,7 +15,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import delete, update
+from sqlalchemy import delete, select, update
 
 import cognee
 from cognee.infrastructure.databases.relational import get_relational_engine
@@ -29,6 +29,7 @@ from cognee.modules.users.connections.browser import (
 from cognee.modules.users.connections.requests import add_request, get_approved_tool
 from cognee.modules.users.methods import create_user, get_user
 from cognee.modules.users.models import McpConnection, ServerSetting, User
+from cognee.modules.users.models.AccessEvent import AccessEvent
 from cognee.modules.users.models.UserApiKey import UserApiKey
 from cognee.modules.users.tenants.methods import (
     add_user_to_tenant,
@@ -42,6 +43,18 @@ _SYSTEM_ROOT = str(
 )
 CONNECTIONS = "/api/v1/connections"
 MCP = {"X-Cognee-Client": "mcp"}
+
+
+async def _ended(user_id, tenant_id) -> list[tuple]:
+    async with get_relational_engine().get_async_session() as session:
+        rows = await session.execute(
+            select(AccessEvent.action, AccessEvent.actor_id).where(
+                AccessEvent.user_id == user_id,
+                AccessEvent.tenant_id == tenant_id,
+                AccessEvent.action.in_(("connection_ended", "key_revoked")),
+            )
+        )
+        return [tuple(row) for row in rows]
 
 
 @pytest.fixture(autouse=True, scope="module")
@@ -395,6 +408,12 @@ def test_leaving_the_team_ends_what_was_made_for_it(client, world):
     assert tool("GET", "/api/v1/datasets").status_code == 401
     assert key("GET", "/api/v1/datasets").status_code == 401
     assert _dataset_names(stays) == ["in other"]
+
+    # The audit record says that they ended, and who ended them.
+    assert sorted(client.portal.call(_ended, world.person.id, world.team)) == [
+        ("connection_ended", world.owner.id),
+        ("key_revoked", world.owner.id),
+    ]
 
 
 def test_its_calls_are_its_own(client, world):
