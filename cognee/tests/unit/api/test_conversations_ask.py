@@ -89,7 +89,7 @@ def search(monkeypatch, document):
     return state
 
 
-def _ask(person, dataset, question="When?", way="answer", conversation=None):  # noqa: F811
+def _ask(person, dataset, question="When?", way="answer", conversation=None, **more):  # noqa: F811
     return person(
         "POST",
         f"{URL}/ask",
@@ -98,6 +98,7 @@ def _ask(person, dataset, question="When?", way="answer", conversation=None):  #
             "question": question,
             "way": way,
             "conversationId": conversation,
+            **more,
         },
     )
 
@@ -112,7 +113,7 @@ def test_an_answer_with_what_it_is_from(owner, dataset, document, search):  # no
         "answer": "In 1904.",
         "passages": [
             {"document": {"id": str(document), "name": "ships"}, "text": "The Ida is of 1904."},
-            {"document": None, "text": "### Ida (Ship)\n- is old"},
+            {"document": None, "text": "Ida (Ship)\nis old"},
             {"document": None, "text": "Ida was built in 1904"},
             {"document": None, "text": "Gone."},
         ],
@@ -123,6 +124,13 @@ def test_an_answer_with_what_it_is_from(owner, dataset, document, search):  # no
     assert (entry["id"], entry["found"]) == (turn["id"], turn["found"])
     assert entry["at"] == turn["at"]
     assert read["dataset"]["id"] == str(dataset)
+
+
+def test_it_brings_back_as_much_as_wished(owner, dataset, search):  # noqa: F811
+    assert _ask(owner, dataset, results=5).status_code == 200
+    assert _ask(owner, dataset).status_code == 200
+    assert [call.get("top_k") for call in search.calls] == [5, None]
+    assert _ask(owner, dataset, results=0).status_code in (400, 422)
 
 
 def test_a_conversation_goes_on(owner, dataset, search, say):  # noqa: F811

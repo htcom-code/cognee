@@ -17,7 +17,8 @@ export interface PipelineSettings {
 export const DEFAULT_PIPELINE_SETTINGS: PipelineSettings = {
   chunkSize: 4096,
   chunksPerBatch: 5000,
-  topK: 30,
+  // What a search brings back when it is not told, see search() of the SDK.
+  topK: 15,
   includeReferences: true,
 };
 

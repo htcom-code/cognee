@@ -5,7 +5,7 @@ from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import field_validator
+from pydantic import Field, field_validator
 
 from cognee.api.DTO import InDTO, OutDTO
 from cognee.modules.data.exceptions import DatasetNotFoundError
@@ -85,6 +85,7 @@ class AskDTO(InDTO):
     question: str
     way: Literal["answer", "passages"]
     conversation_id: str | None = None
+    results: int | None = Field(default=None, ge=1)
 
     @field_validator("question")
     @classmethod
@@ -182,6 +183,8 @@ def get_conversations_router() -> APIRouter:
         - **way** (str): `answer` lets a model answer; `passages` only finds, without a model.
         - **conversationId** (Optional[str]): The conversation to go on with. Omit it to begin
           a new one.
+        - **results** (Optional[int]): The most that the search brings back, as `topK` of
+          `/search`.
 
         ## Response
         The id of the conversation (null when this server keeps none) and the turn. When nothing
@@ -198,7 +201,12 @@ def get_conversations_router() -> APIRouter:
         if await get_authorized_dataset(user, question.dataset_id, "read") is None:
             raise DatasetNotFoundError()
         return await ask(
-            user, question.dataset_id, question.question, question.way, question.conversation_id
+            user,
+            question.dataset_id,
+            question.question,
+            question.way,
+            question.conversation_id,
+            question.results,
         )
 
     @router.get("/{conversation_id:path}", response_model=ConversationDetailsDTO)

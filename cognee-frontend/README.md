@@ -146,11 +146,12 @@ paths, or the browser does not send the refresh cookie back (nginx:
 ## Languages
 
 The UI is in English and Korean. The language is the one chosen on the Settings page (the
-`cognee_locale` cookie), else the browser's, else English. The texts are in
-`src/i18n/messages/`, one file per language with the same keys; components read them with
-`useTranslations` from [next-intl](https://next-intl.dev). Pages that do not are only in English.
+`cognee_locale` cookie), else the browser's, else English. The texts come with the screens
+from the design repository (`design/screens/src/messages/`, one file per language), and
+components read them with `useTranslations` from `use-intl`.
 
-To add a language, add its message file and its name in `src/i18n/locale.ts`.
+To add a language, add its message file there, pull the design, and add its name in
+`src/i18n/locale.ts`.
 
 ## Screens
 

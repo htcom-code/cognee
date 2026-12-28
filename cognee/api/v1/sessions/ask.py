@@ -19,7 +19,6 @@ from cognee.infrastructure.llm.exceptions import (
 )
 from cognee.modules.graph.utils.fact_conflicts import is_rejected_fact
 from cognee.modules.retrieval.exceptions.exceptions import NoDataError
-from cognee.modules.retrieval.hybrid.entities import format_entity
 from cognee.modules.retrieval.utils.results import display_value, payload
 from cognee.modules.search.types import SearchType
 from cognee.modules.session_lifecycle.conversations import (
@@ -75,6 +74,16 @@ def _edge_text(edge: Any) -> str:
     )
 
 
+def _entity_text(entity: dict) -> str | None:
+    """A thing and what is known of it, a line each. The model gets it as Markdown, a person not."""
+    name = display_value(entity.get("name"))
+    if not name:
+        return None
+    kind = display_value(entity.get("type"))
+    known = (display_value(edge.get("text")) for edge in entity.get("edges") or [])
+    return "\n".join([f"{name} ({kind})" if kind else name, *(text for text in known if text)])
+
+
 def _graph_passage(to_text: Callable[[Any], str | None]) -> Callable[[Any], FoundPassage]:
     return lambda piece: FoundPassage(data_id=None, text=to_text(piece) or "")
 
@@ -88,7 +97,7 @@ def list_passages(retrieved: Any) -> list[FoundPassage]:
     if isinstance(retrieved, dict):
         lanes = [
             map(_chunk_passage, retrieved.get("chunks") or []),
-            map(_graph_passage(format_entity), retrieved.get("entities") or []),
+            map(_graph_passage(_entity_text), retrieved.get("entities") or []),
             map(_graph_passage(lambda fact: fact.get("text")), retrieved.get("facts") or []),
         ]
         passages = [one for rank in zip_longest(*lanes) for one in rank if one]
@@ -98,7 +107,12 @@ def list_passages(retrieved: Any) -> list[FoundPassage]:
 
 
 async def _find(
-    user: User, dataset_id: UUID, question: str, way: str, session_id: str | None
+    user: User,
+    dataset_id: UUID,
+    question: str,
+    way: str,
+    session_id: str | None,
+    results: int | None,
 ) -> FoundPassages:
     # The search imports half of cognee, and this is loaded with every router.
     from cognee.api.v1.search.search import search
@@ -113,6 +127,7 @@ async def _find(
             session_id=session_id,
             only_context=way == "passages",
             verbose=True,
+            **({} if results is None else {"top_k": results}),
         )
     except NoDataError:
         return nothing
@@ -137,10 +152,14 @@ async def ask(
     question: str,
     way: Literal["answer", "passages"],
     conversation_id: str | None = None,
+    results: int | None = None,
 ) -> dict:
-    """Ask a dataset that ``user`` may read, and keep the turn when conversations are kept."""
+    """Ask a dataset that ``user`` may read, and keep the turn when conversations are kept.
+
+    ``results`` is the ``top_k`` of the search, whose own default counts without it.
+    """
     session_id = await open_search_conversation(user, conversation_id, dataset_id)
-    found = await _find(user, dataset_id, question, way, session_id)
+    found = await _find(user, dataset_id, question, way, session_id, results)
     [described] = await describe_found([found], dataset_id)
     if session_id is None:
         turn_id, at = str(uuid4()), datetime.now(timezone.utc)

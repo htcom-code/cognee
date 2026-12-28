@@ -1,5 +1,7 @@
 import type { ConversationPage, SearchFound, SearchProblem, SearchServer, SearchTurn } from "@cognee-ui/screens";
-import { ask, problemOf, type Asked } from "./ask";
+import { fetchPipelineSettings } from "@/modules/configuration/pipelineSettings";
+import { localInstance } from "@/modules/instances/localInstance";
+import { ask, asked, problemOf, type Asked } from "./ask";
 import { routeOf } from "./sessions";
 
 interface AskedBody { conversationId: string | null; turn: SearchTurn }
@@ -19,7 +21,9 @@ function failed({ status, code }: Extract<Asked<never>, { ok: false }>, conflict
 
 export const searchServer: SearchServer = {
   async ask({ datasetId, question, way, talkId }, signal) {
-    const answer = await ask<AskedBody>("POST", "/v1/conversations/ask", { datasetId, question, way, conversationId: talkId }, signal);
+    const settings = await asked(() => fetchPipelineSettings(localInstance));
+    if (!settings.ok) return failed(settings, "unknown");
+    const answer = await ask<AskedBody>("POST", "/v1/conversations/ask", { datasetId, question, way, conversationId: talkId, results: settings.body?.topK ?? null }, signal);
     return answer.ok ? { ok: true, value: { talkId: answer.body.conversationId, turn: answer.body.turn } } : failed(answer, "unknown");
   },
   async talks(after) {

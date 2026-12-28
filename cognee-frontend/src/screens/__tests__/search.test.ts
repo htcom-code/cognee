@@ -3,13 +3,16 @@ import { HttpError } from "@/services/http/errors";
 import { searchServer } from "../servers/search";
 
 jest.mock("@/modules/instances/localFetch");
+let settings: unknown[] | Error = [];
+beforeEach(() => { settings = []; });
 const fetchMock = localFetch as jest.MockedFunction<typeof localFetch>;
 
 function server(answer: unknown) {
   fetchMock.mockReset();
-  fetchMock.mockImplementation(async () => {
-    if (answer instanceof Error) throw answer;
-    return { status: 200, json: async () => answer } as Response;
+  fetchMock.mockImplementation(async (path) => {
+    const said = String(path).startsWith("/configuration/") ? settings : answer;
+    if (said instanceof Error) throw said;
+    return { ok: true, status: 200, json: async () => said } as Response;
   });
 }
 const refusal = (status: number, code?: string) => new HttpError(status, "", "", code === undefined ? undefined : { code });
@@ -25,8 +28,17 @@ it("asks one dataset, and gives the way to stop waiting on", async () => {
   expect(await searchServer.ask(question, never, () => {})).toEqual({ ok: true, value: { talkId: "me:search_1", turn } });
   expect(sent()).toBe("POST /v1/conversations/ask");
   const [, init] = fetchMock.mock.lastCall!;
-  expect(JSON.parse(String(init?.body))).toEqual({ datasetId: "d1", question: turn.question, way: "answer", conversationId: null });
+  expect(JSON.parse(String(init?.body))).toEqual({ datasetId: "d1", question: turn.question, way: "answer", conversationId: null, results: null });
   expect(init?.signal).toBe(never);
+});
+
+it("brings back as many results as the settings say", async () => {
+  server({ conversationId: "me:search_1", turn });
+  settings = [{ name: "pipeline-settings", configuration: { topK: 7 } }];
+  await searchServer.ask(question, never, () => {});
+  expect(JSON.parse(String(fetchMock.mock.lastCall![1]?.body)).results).toBe(7);
+  settings = refusal(500);
+  expect(await searchServer.ask(question, never, () => {})).toEqual({ ok: false, problem: "unknown" });
 });
 
 it.each([

@@ -126,7 +126,7 @@ it("offers only datasets with documents", async () => {
 
 it("reads and saves how documents are cut and how much a search gives", async () => {
   const stored = server({});
-  expect(await extractionServer.read()).toEqual({ ok: true, value: { mayAdd: true, values: { chunkSize: 4096, chunksPerBatch: 5000, results: 30, references: true } } });
+  expect(await extractionServer.read()).toEqual({ ok: true, value: { mayAdd: true, values: { chunkSize: 4096, chunksPerBatch: 5000, results: 15, references: true } } });
   await extractionServer.save({ chunkSize: 512, chunksPerBatch: 10, results: 5, references: false });
   expect(stored["pipeline-settings"]).toEqual({ chunkSize: 512, chunksPerBatch: 10, topK: 5, includeReferences: false });
 });
