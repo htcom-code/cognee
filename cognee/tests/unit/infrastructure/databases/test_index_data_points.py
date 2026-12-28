@@ -23,7 +23,11 @@ def batch_bound(monkeypatch):
     request cap, which the bound on admitted batches follows."""
     monkeypatch.setattr(rate_limiting, "_concurrency_state", {})
     config = SimpleNamespace(
-        embedding_max_concurrent_requests=0, embedding_dimensions=4, embedding_batch_size=32
+        embedding_max_concurrent_requests=0,
+        embedding_dimensions=4,
+        embedding_batch_size=32,
+        embedding_query_prompt=None,
+        embedding_document_prompt=None,
     )
     monkeypatch.setattr(embedding_config_module, "get_embedding_config", lambda: config)
     monkeypatch.setattr(rate_limiting, "available_memory", lambda: 2**40)
