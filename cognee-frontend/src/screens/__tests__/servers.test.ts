@@ -452,6 +452,12 @@ it("reads the audit record of the server or of one team, and goes on after the l
   expect(asked()).toEqual({});
 });
 
+it("names a team once in the rows about the team itself", async () => {
+  const row = { at: "2026-12-27T01:00:00Z", kind: "team", actor: "mina@example.com", via: "web", team: "Harbor", details: {} };
+  answerAll({ rows: [{ ...row, id: 8, action: "team_requests_opened", subject: "Harbor" }, { ...row, id: 7, action: "member_removed", subject: "leo@example.com" }], hasMore: false });
+  expect(await auditServer(null).rows({ kind: null, account: "", after: null })).toMatchObject({ value: { rows: [{ subject: "Harbor", team: null }, { subject: "leo@example.com", team: "Harbor" }] } });
+});
+
 it("shows calls with the reason they failed, and no dataset without a name", async () => {
   answerAll({ people: null, hasMore: false, calls: [{ id: "c1", createdAt: "2026-12-27T01:00:00Z", userEmail: "mina@example.com", team: null, source: "mcp", action: "recall", datasets: [{ state: "readable", name: "harbor-notes" }, { state: "private", name: null }], target: null, success: false, problem: "modelFailed", durationMs: 12 }] });
   expect(await activityServer.calls({ days: null, source: "mcp", failed: true, personId: "u1", after: "c0" })).toEqual({

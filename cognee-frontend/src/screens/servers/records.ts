@@ -26,7 +26,8 @@ const query = (values: Record<string, string | number | null>) =>
 export const auditServer = (teamId: string | null): AuditServer => ({
   rows: async ({ kind, account, after }) =>
     read(await ask<PageBody<AuditBody>>("GET", `${PATH}/audit?${query({ team_id: teamId, kind, account, after })}`), ({ rows, hasMore }): Page<AuditRow> => ({
-      rows: rows.map(({ id, changes, ...row }) => ({ ...row, id: String(id), changes: changes ?? undefined })), hasMore,
+      // A row about the team itself names it once.
+      rows: rows.map(({ id, changes, team, ...row }) => ({ ...row, id: String(id), team: team === row.subject ? null : team, changes: changes ?? undefined })), hasMore,
     })),
 });
 
