@@ -1,5 +1,5 @@
 {
-  "commit": "25198c13b9a166f904e1fa7ba39694534c6aaf1b",
+  "commit": "f41db57a72c4cd110058bd32b32e11cfe1483806",
   "files": {
     "screens/package.json": "f057c04ba143e4da374bb6240f19d8494775ff99a8f6983e372b4a475f4b2d05",
     "screens/src/accounts/AccountsPage.tsx": "749904231a895abe7d9c518c57eb20c37a33f94d25ddba84812d3ca256f2ccdc",
@@ -45,8 +45,8 @@
     "screens/src/members/AddMembersDialog.tsx": "75131d13fad6c6aa0885fe3b1524dbcf4b400d143f91341fdca0b963c75af16e",
     "screens/src/members/parts.tsx": "7a589392892f1aae3bd8373436ea70bbdabb2cbef148aa71bac093b89be67ed6",
     "screens/src/members/types.ts": "c852f45df6a03efe90258a64c479095e2fe992fd82fe3ffdd2122a95fdd0b76b",
-    "screens/src/messages/en.json": "ffddbdc97f1b36ea5c7e49591637730595e01e8e49880ba2ae96b104f26316ac",
-    "screens/src/messages/ko.json": "a3b932326073914b242a6ab388069eea512204d6554d4e52e975460acd369add",
+    "screens/src/messages/en.json": "4d64b46ffa3d2bd20cf106d422be43eba3317a94eeba195a6ecacba9c9f16520",
+    "screens/src/messages/ko.json": "ebc882718c101ca0828c83cf9422563d204417b2ff1c99aa301316503a50ed86",
     "screens/src/methods/ExtractionPage.tsx": "0317142d1ea5ac754f89d0d902524c2bba6ef8c70ed0eade210ef2f7480c5152",
     "screens/src/methods/MethodsPage.tsx": "ae2bc8e6edf2df61df0bb82ddf50a802821e740e3411cf75a7e522863f6e3840",
     "screens/src/methods/ModelPage.tsx": "bc9882dfc85b21839edd1e9f8ab3e36b295182741ec83cf1de30f1fb99513ee5",
