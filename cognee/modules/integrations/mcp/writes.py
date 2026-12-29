@@ -62,6 +62,17 @@ async def _find_way(integration: McpIntegration, link: McpLink) -> tuple[Bring |
     return suggest(tools) if known else integration.wish.bring, known
 
 
+def _set_apart(arguments: dict[str, Any], text_param: str) -> dict[str, Any]:
+    """Outline puts what is added into the paragraph next to it, unless a line break is between."""
+    text = arguments[text_param]
+    mode = arguments.get(_MODE)
+    if mode == "append":
+        text = "\n\n" + text.lstrip("\n")
+    elif mode == "prepend":
+        text = text.rstrip("\n") + "\n\n"
+    return {**arguments, text_param: text}
+
+
 def _put_into(before: str, arguments: dict[str, Any], text: str) -> str:
     """The whole text as it will be.
 
@@ -70,9 +81,9 @@ def _put_into(before: str, arguments: dict[str, Any], text: str) -> str:
     """
     mode = arguments.get(_MODE, "replace")
     if mode == "append":
-        return f"{before.rstrip()}\n\n{text}"
+        return before.rstrip() + "\n\n" + text.lstrip("\n")
     if mode == "prepend":
-        return f"{text}\n\n{before.lstrip()}"
+        return text.rstrip("\n") + "\n\n" + before.lstrip()
     if mode == "patch":
         part = arguments.get(_FIND)
         if not part or part not in before:
@@ -118,6 +129,7 @@ async def prepare(tool: UsableTool, arguments: dict[str, Any], link: McpLink) ->
             if before is None and arguments.get(_MODE, "replace") != "replace":
                 raise McpSourceError("tool_fails", "The text to change cannot be read.")
             text = _put_into(before or "", arguments, text)
+            arguments = _set_apart(arguments, text_param)
             used |= {_MODE, _FIND}
     elif text is not None and title is not None:
         what = "new"

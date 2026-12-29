@@ -104,18 +104,20 @@ async def test_a_new_document_is_shown_with_its_place(source, wiki):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "arguments, text",
+    "arguments, text, sent",
     [
-        ({"text": "All"}, "All"),
-        ({"text": "end", "editMode": "append"}, "Text 0\n\nend"),
-        ({"text": "start", "editMode": "prepend"}, "start\n\nText 0"),
-        ({"text": "Word", "editMode": "patch", "findText": "Text"}, "Word 0"),
+        ({"text": "All"}, "All", "All"),
+        ({"text": "end", "editMode": "append"}, "Text 0\n\nend", "\n\nend"),
+        ({"text": "\nend", "editMode": "append"}, "Text 0\n\nend", "\n\nend"),
+        ({"text": "start", "editMode": "prepend"}, "start\n\nText 0", "start\n\n"),
+        ({"text": "Word", "editMode": "patch", "findText": "Text"}, "Word 0", "Word"),
     ],
 )
-async def test_a_change_is_shown_as_the_whole_text(source, arguments, text):
+async def test_a_change_is_shown_as_the_whole_text(source, arguments, text, sent):
     prepared = await _prepare(source, "update_document", {"id": "d0", **arguments})
     assert (prepared.shown["what"], prepared.shown["before"]) == ("change", "Text 0")
     assert prepared.shown["text"] == text
+    assert prepared.arguments["text"] == sent
     assert prepared.shown["values"] == []
 
 
@@ -168,7 +170,7 @@ async def test_a_text_that_changed_meanwhile_is_shown_again(source, wiki):
     assert wiki.written() == []
     assert await _actions(source) == []
     await writes.approve(row, source.member)
-    assert wiki.written() == [{"id": "d0", "text": "end", "editMode": "append"}]
+    assert wiki.written() == [{"id": "d0", "text": "\n\nend", "editMode": "append"}]
 
 
 @pytest.mark.asyncio
