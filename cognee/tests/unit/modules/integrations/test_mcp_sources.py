@@ -575,6 +575,7 @@ def bringing(wiki, monkeypatch):
         found = [row async for row in sync._iterate_rows(one, None, part, state, stats)]
         return {row["id"]: row.get("content") for row in found}, stats
 
+    run.source = McpIntegration(source)
     return run
 
 
@@ -633,6 +634,26 @@ async def test_a_text_that_cannot_be_read_keeps_what_is_stored(bringing, wiki, m
     assert stats["failed_read"] == 1
     wiki.documents["d1"] |= {"text": "Back"}
     assert (await bringing())[0] == {"d1": "Back"}
+
+
+@pytest.mark.asyncio
+async def test_what_was_just_connected_was_not_synced(bringing, monkeypatch):
+    ingestion = importlib.import_module("cognee.modules.integrations.ingestion")
+    ran = []
+
+    async def run(_, credential, __):
+        ran.append(credential)
+
+    monkeypatch.setattr(ingestion, "run_sync", run)
+    new = SimpleNamespace(provider_metadata={"selected_parts": []}, last_synced_at=None)
+    await sync.sync_mcp_source(bringing.source, new)
+    assert ran == []
+    # Somebody took back what was chosen: what is stored has to go.
+    emptied = SimpleNamespace(provider_metadata={"selected_parts": []}, last_synced_at=object())
+    everything = SimpleNamespace(provider_metadata={}, last_synced_at=None)
+    for credential in (emptied, everything):
+        await sync.sync_mcp_source(bringing.source, credential)
+    assert ran == [emptied, everything]
 
 
 @pytest.mark.asyncio

@@ -167,16 +167,24 @@ async def _open_to_team(credential: IntegrationCredential, dataset_name: str) ->
     await give_permission_on_dataset(team, dataset.id, "read")
 
 
+def _chosen(bring: Bring, credential: IntegrationCredential) -> list[str] | None:
+    """The parts that somebody chose, or None for everything."""
+    return (credential.provider_metadata or {}).get(SELECTION_KEY) if bring.pick else None
+
+
 async def sync_mcp_source(integration: McpIntegration, credential: IntegrationCredential) -> None:
     from cognee.modules.integrations import ingestion
 
     provider, bring = integration.provider, integration.wish.bring
+    if _chosen(bring, credential) == [] and credential.last_synced_at is None:
+        # Just connected. To record a sync now would say that something was brought.
+        return
 
     async def sync(
         credential: IntegrationCredential, counts: dict[str, int]
     ) -> tuple[str, dict[str, int]]:
         name = integration.dataset_name(credential)
-        chosen = (credential.provider_metadata or {}).get(SELECTION_KEY) if bring.pick else None
+        chosen = _chosen(bring, credential)
         if chosen == []:
             await ingestion.retire_resources(provider, credential, name, set())
             return "ok", counts
