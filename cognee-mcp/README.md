@@ -1057,7 +1057,7 @@ COGNEE_MCP_TOOL_MODE=all       # no search transform; advertise every tool
 
 Also settable per-process with `--tool-mode`. In `default`/`minimal` an agent calls `search_tools(query=...)` to find a tool and either calls it by name or goes through the `call_tool` proxy. Tiers are declared per tool via `@registry.tool(tags={...})` in `src/server.py`, so the pinned set is derived from the decorators rather than a separate list.
 
-`search_tools` returns up to `TOOL_SEARCH_MAX_RESULTS` (30) tools, sized for a catalog that will grow. The window only costs context on turns that actually call search; `tools/list` stays constant either way. See `tests/test_tool_search_benchmark.py` for the recall sweep behind the number.
+`search_tools` returns up to `TOOL_SEARCH_MAX_RESULTS` (40) tools, sized for a catalog that will grow. The window only costs context on turns that actually call search; `tools/list` stays constant either way. See `tests/test_tool_search_benchmark.py` for the recall sweep behind the number.
 
 #### Writing a tool so search can find it
 
