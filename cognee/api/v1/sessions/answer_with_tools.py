@@ -160,7 +160,11 @@ async def _run(
             wanted = await prepare(tool, arguments, link)
             if tool.integration.wish.asks:
                 prepared.append(wanted)
-                return "Not written yet. The person is shown it and has to approve it first."
+                return (
+                    "Prepared, and not written yet. Do not call it again. The person sees it below "
+                    "your answer and has to approve it first. Say that you prepared it and that it "
+                    "waits for their approval, not that it was created, changed or saved."
+                )
             done = await write_now(wanted, link, user)
             prepared.append(done)
             if done.state == "done":
@@ -194,6 +198,8 @@ async def answer_with_tools(
     found = await find_passages()
     talk = _Talk(question, history, manifest, found.passages)
     prepared: list[Prepared] = []
+    # A model may repeat itself. What it writes is written once.
+    written: set[tuple[str, str]] = set()
 
     async def ask(model: type, user_path: str = _USER, system_path: str = _SYSTEM) -> Any:
         return await generate_completion(
@@ -213,7 +219,12 @@ async def answer_with_tools(
                 answer = step.final_answer
                 break
             name, arguments = step.tool_call.tool_name, step.tool_call.arguments
-            if name in tools:
+            call = (name, json.dumps(arguments, sort_keys=True))
+            if call in written:
+                result = "ERROR: You called this already, with the same arguments. Go on."
+            elif name in tools:
+                if tools[name].writes:
+                    written.add(call)
                 result = await _run(tools[name], arguments, user, session_id is not None, prepared)
             else:
                 result = "ERROR: There is no such tool."
@@ -234,24 +245,3 @@ async def answer_with_tools(
         ),
         prepared,
     )
-
-
-async def say_what_was_done(rows: list[McpWrite]) -> str:
-    """What to tell the person once they decided on everything of a turn."""
-    results = [
-        {
-            "source": row.shown["source"]["name"],
-            "title": row.shown["title"],
-            "tool": row.tool,
-            "state": row.state,
-            "reason": row.answer if row.state == "refused" else None,
-        }
-        for row in rows
-    ]
-    with pipeline_stage("query"):
-        return await LLMGateway.acreate_structured_output(
-            text_input=f"QUESTION\n{rows[0].turn['question']}\n\nRESULTS\n"
-            + json.dumps(results, ensure_ascii=False),
-            system_prompt=read_query_prompt("writes_decided_system.txt"),
-            response_model=str,
-        )

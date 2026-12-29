@@ -23,7 +23,7 @@ from cognee.modules.session_lifecycle.conversations import (
 from cognee.modules.users.models import User
 from cognee.shared.logging_utils import get_logger
 
-from .answer_with_tools import MODEL_FAILURES, answer_with_tools, say_what_was_done
+from .answer_with_tools import MODEL_FAILURES, answer_with_tools
 
 logger = get_logger("ask")
 
@@ -191,18 +191,10 @@ async def decide(user: User, write_id: UUID, yes: bool) -> dict:
     """
     row = await writes.get_own(write_id, user)
     try:
-        decided = await (writes.approve if yes else writes.reject)(row, user)
+        await (writes.approve if yes else writes.reject)(row, user)
     except MODEL_FAILURES as error:
         raise NoAnswerError("It could not make the change in what stands there now.") from error
     rows = (await writes.list_of_session(user.id, row.session_id))[row.turn_id]
-    is_over = all(one.state not in ("waiting", "writing") for one in rows)
-    if decided and is_over and any(one.state != "rejected" for one in rows):
-        try:
-            await writes.keep_after(rows, await say_what_was_done(rows))
-        except MODEL_FAILURES:
-            # What was decided is done, and each write says for itself how it went.
-            logger.warning("The model did not say what was written", exc_info=True)
-        rows = (await writes.list_of_session(user.id, row.session_id))[row.turn_id]
     may_read = await get_authorized_dataset(user, row.dataset_id, "read") is not None
     [found] = await describe_found(
         [FoundPassages.model_validate(row.turn["found"])], row.dataset_id if may_read else None

@@ -103,6 +103,8 @@ class WriteDTO(OutDTO):
     state: Literal["waiting", "writing", "done", "rejected", "refused", "unknown"]
     # What stands there changed before it was approved. It is new here, and waits again.
     moved: bool
+    # What the service said when it "refused".
+    reason: str | None
     href: str | None
 
 
@@ -117,8 +119,6 @@ class TurnDTO(OutDTO):
     # None when it was not asked on the search page.
     found: FoundDTO | None
     writes: list[WriteDTO] = []
-    # What cognee said when the last of them was decided.
-    after: str | None = None
 
 
 class AskDTO(InDTO):
@@ -142,7 +142,6 @@ class AskedTurnDTO(OutDTO):
     at: datetime
     found: FoundDTO
     writes: list[WriteDTO] = []
-    after: str | None = None
 
 
 class DecisionDTO(InDTO):

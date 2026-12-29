@@ -93,10 +93,8 @@ class McpWrite(Base):
     state: Mapped[str] = mapped_column(String(16), nullable=False, default="waiting")
     moved: Mapped[bool] = mapped_column(nullable=False, default=False)
     href: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # What the service answered, for what cognee says afterwards.
-    answer: Mapped[str | None] = mapped_column(Text, nullable=True)
-    # What cognee said when this one was decided as the last of its turn.
-    after: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Why it is "refused".
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     asked_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=_now
     )

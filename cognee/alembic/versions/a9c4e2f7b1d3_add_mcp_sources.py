@@ -85,8 +85,7 @@ def upgrade() -> None:
             sa.Column("state", sa.String(length=16), nullable=False),
             sa.Column("moved", sa.Boolean(), nullable=False),
             sa.Column("href", sa.Text(), nullable=True),
-            sa.Column("answer", sa.Text(), nullable=True),
-            sa.Column("after", sa.Text(), nullable=True),
+            sa.Column("reason", sa.Text(), nullable=True),
             _moment("asked_at"),
             _moment("decided_at", nullable=True),
         )

@@ -8,7 +8,7 @@ import { routeOf } from "./sessions";
 interface AskedBody { conversationId: string | null; turn: SearchTurn }
 interface TalkBody {
   dataset: { id: string; name: string } | null;
-  entries: { kind: string; id: string; at: string; question: string; answer: string; found: SearchFound | null; writes: Write[]; after: string | null }[];
+  entries: { kind: string; id: string; at: string; question: string; answer: string; found: SearchFound | null; writes: Write[] }[];
   hasEarlier: boolean;
 }
 
@@ -50,9 +50,9 @@ export const searchServer: SearchServer = {
     if (!answer.ok) return failed(answer, "off");
     if (!settings.ok) return failed(settings, "unknown");
     const { dataset, entries, hasEarlier } = answer.body;
-    const turns = entries.filter(({ kind }) => kind === "asked").map(({ id, question, at, answer: text, found, writes, after }): SearchTurn => turnOf(
+    const turns = entries.filter(({ kind }) => kind === "asked").map(({ id, question, at, answer: text, found, writes }): SearchTurn => turnOf(
       // Asked elsewhere, in a conversation that was begun here: what it was answered from is not known.
-      { id, question, at, found: found ?? { way: "answer", answer: text || null, passages: null, partly: false }, writes, after }, settings.body,
+      { id, question, at, found: found ?? { way: "answer", answer: text || null, passages: null, partly: false }, writes }, settings.body,
     ));
     return { ok: true, value: { id: talkId, dataset, turns, hasEarlier } };
   },

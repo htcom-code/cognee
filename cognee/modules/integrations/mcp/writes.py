@@ -205,7 +205,6 @@ async def keep(
                 shown={**one.shown, "at": place},
                 state=one.state,
                 href=one.href,
-                answer=one.answer,
                 asked_at=now,
                 decided_at=None if one.state == "waiting" else now,
             )
@@ -227,9 +226,7 @@ async def list_of_session(user_id: UUID, session_id: str) -> dict[str, list[McpW
 
 
 def describe(rows: list[McpWrite]) -> dict[str, Any]:
-    """The "writes" of a turn, and what cognee said "after" the last was decided."""
-    is_over = all(row.state not in ("waiting", "writing") for row in rows)
-    last = max(rows, key=lambda row: row.decided_at or row.asked_at)
+    """The "writes" of a turn, for its page."""
     return {
         "writes": [
             {
@@ -238,12 +235,12 @@ def describe(rows: list[McpWrite]) -> dict[str, Any]:
                 "asked_at": row.asked_at,
                 "state": row.state,
                 "moved": row.moved,
+                "reason": row.reason if row.state == "refused" else None,
                 # Where to look when nobody knows how it ended.
                 "href": row.shown["where"] if row.state == "unknown" else row.href,
             }
             for row in rows
         ],
-        "after": last.after if is_over else None,
     }
 
 
@@ -328,7 +325,7 @@ async def approve(row: McpWrite, user: User) -> bool:
             and get_reach(integration, credential) == "write"
         )
         if not may_write:
-            await _change(row.id, state="refused", answer="Writing there is not allowed any more.")
+            await _change(row.id, state="refused", reason="Writing there is not allowed any more.")
             return True
         async with integration.open_account(credential) as link:
             fresh = await _look_again(row, integration, link)
@@ -338,11 +335,11 @@ async def approve(row: McpWrite, user: User) -> bool:
             await record_source_event("write_approved", integration.wish.name, user)
             sent = True
             answer = await link.call(row.tool, row.arguments)
-        await _change(row.id, state="done", href=_find_link(answer), answer=str(answer))
+        await _change(row.id, state="done", href=_find_link(answer))
     except McpSourceError as error:
         # What was not sent changed nothing there.
         state = _state_after(error) if sent else "refused"
-        await _change(row.id, state=state, answer=error.message)
+        await _change(row.id, state=state, reason=error.message if state == "refused" else None)
     except BaseException:
         await _change(row.id, state="unknown" if sent else "waiting")
         raise
@@ -384,9 +381,3 @@ async def _write_anew(before: str, wanted: str, now: str) -> str:
         system_prompt=read_query_prompt("write_anew_system.txt"),
         response_model=str,
     )
-
-
-async def keep_after(rows: list[McpWrite], text: str) -> None:
-    """What cognee says now that all of a turn are decided."""
-    last = max(rows, key=lambda row: row.decided_at or row.asked_at)
-    await _change(last.id, after=text)

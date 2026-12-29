@@ -333,7 +333,7 @@ async def test_cognee_reads_and_then_asks_to_write(source, wiki, model):
     assert wiki.written() == []
     assert "Known" in model.contexts[0]
     assert "Page 0" in model.contexts[1]
-    assert "Not written yet" in model.contexts[2]
+    assert "not written yet" in model.contexts[2]
 
 
 @pytest.mark.asyncio
@@ -357,6 +357,24 @@ async def test_where_the_administrator_does_not_ask_it_is_written(source, wiki, 
     assert [one.state for one in prepared] == ["done"]
     assert len(wiki.written()) == 1
     assert (await _actions(source))[-1] == "write_done"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("asks", [True, False])
+async def test_a_model_that_repeats_itself_writes_once(source, wiki, model, asks):
+    from cognee.tests.unit.modules.integrations.test_mcp_sources import _wish
+
+    await source.act(0, "PUT", f"/mcp/sources/{source.id}", _wish(source, asks=asks), 204)
+    model.steps += [
+        _call("s1.create_document", title="Plan", text="x"),
+        _call("s1.create_document", text="x", title="Plan"),
+        _call("s1.create_document", title="Another", text="x"),
+        AgentStep(final_answer="Two."),
+    ]
+    _, prepared = await _answer_it(source)
+    assert [one.shown["title"] for one in prepared] == ["Plan", "Another"]
+    assert len(wiki.written()) == (0 if asks else 2)
+    assert "called this already" in model.contexts[2]
 
 
 @pytest.mark.asyncio
