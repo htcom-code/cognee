@@ -36,6 +36,25 @@
     "inputs": []
   },
   {
+    "name": "list_documents",
+    "needs": "read",
+    "does": {"en": "Lists the documents in a dataset, the newest first.", "ko": "데이터셋에 있는 문서를 최근 것부터 보여 줍니다."},
+    "inputs": [
+      {"name": "dataset_id", "required": true, "about": {"en": "Which dataset", "ko": "볼 데이터셋"}},
+      {"name": "find", "required": false, "about": {"en": "Only documents with this in their name", "ko": "이름에 이 말이 있는 문서만"}},
+      {"name": "after", "required": false, "about": {"en": "The last document of the page before, for the next page", "ko": "다음 쪽을 볼 때, 앞쪽의 마지막 문서"}}
+    ]
+  },
+  {
+    "name": "read_document",
+    "needs": "read",
+    "does": {"en": "Shows the text of one document.", "ko": "문서 하나의 내용을 보여 줍니다."},
+    "inputs": [
+      {"name": "dataset_id", "required": true, "about": {"en": "The dataset it is in", "ko": "문서가 있는 데이터셋"}},
+      {"name": "data_id", "required": true, "about": {"en": "Which document, from list_documents", "ko": "읽을 문서. list_documents 에 나오는 id"}}
+    ]
+  },
+  {
     "name": "cognify_status",
     "needs": "read",
     "does": {"en": "Shows how far adding documents in the background has come.", "ko": "백그라운드로 문서를 넣는 작업이 어디까지 됐는지 보여 줍니다."},
@@ -92,7 +111,21 @@
       {"name": "background", "required": false, "about": {"en": "Does not wait until the work is done", "ko": "작업이 끝날 때까지 기다리지 않습니다"}},
       {"name": "custom_prompt", "required": false, "about": {"en": "What to pay attention to in the text", "ko": "글에서 무엇을 눈여겨볼지"}},
       {"name": "ontology_key", "required": false, "about": {"en": "An uploaded vocabulary to follow", "ko": "따를 용어 체계(미리 올린 것)"}},
-      {"name": "self_improvement", "required": false, "about": {"en": "Improves the dataset afterwards. On when left out", "ko": "넣은 뒤 데이터셋을 다듬습니다. 비우면 켜짐"}}
+      {"name": "self_improvement", "required": false, "about": {"en": "Improves the dataset afterwards. On when left out", "ko": "넣은 뒤 데이터셋을 다듬습니다. 비우면 켜짐"}},
+      {"name": "name", "required": false, "about": {"en": "The name of the text, such as its title", "ko": "글의 이름. 예: 제목"}},
+      {"name": "external_metadata", "required": false, "about": {"en": "Facts to keep with it, such as where it came from", "ko": "함께 보관할 정보. 예: 어디서 왔는지"}}
+    ]
+  },
+  {
+    "name": "update_document",
+    "needs": "write",
+    "does": {"en": "Replaces a document with a new version.", "ko": "문서를 새 내용으로 바꿉니다."},
+    "inputs": [
+      {"name": "dataset_id", "required": true, "about": {"en": "The dataset it is in", "ko": "문서가 있는 데이터셋"}},
+      {"name": "data_id", "required": true, "about": {"en": "Which document, from list_documents", "ko": "바꿀 문서. list_documents 에 나오는 id"}},
+      {"name": "data", "required": false, "about": {"en": "The whole new text. Leave it out for a file", "ko": "새 글 전체. 파일로 바꿀 때는 비웁니다"}},
+      {"name": "filename", "required": false, "about": {"en": "The name of the new file", "ko": "새 파일의 이름"}},
+      {"name": "content_base64", "required": false, "about": {"en": "The content of the new file, encoded", "ko": "인코딩한 새 파일 내용"}}
     ]
   },
   {

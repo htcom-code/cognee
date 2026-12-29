@@ -27,6 +27,9 @@ _TEXT_ENDINGS = frozenset({".txt", ".md", ".csv", ".json"})
 # The name that ``save_data_to_file`` gives to a text that came without a file.
 _PASTED_NAME = re.compile(r"text_[0-9a-f]{32}\.txt")
 
+# The name that an update stores the new file under. The document's own is in ``Data.name``.
+_STAGED_NAME = re.compile(r"staged_original_[0-9a-f]+(\.[^.]+)?")
+
 
 @dataclass(frozen=True)
 class ReadText:
@@ -36,7 +39,9 @@ class ReadText:
 
 
 def _stored_name(data: Data) -> str:
-    return PurePosixPath(unquote(urlparse(data.original_data_location or "").path)).name
+    stored = PurePosixPath(unquote(urlparse(data.original_data_location or "").path)).name
+    staged = _STAGED_NAME.fullmatch(stored)
+    return f"{data.name}{staged[1] or ''}" if staged else stored
 
 
 def document_kind(data: Data) -> str:

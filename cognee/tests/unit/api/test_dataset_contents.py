@@ -170,6 +170,40 @@ def test_documents_as_they_were_added(owner, dataset):
     assert (build["state"], build["done"], build["total"]) == ("behind", 0, 2)
 
 
+@pytest.mark.parametrize(
+    ("part", "text", "title", "expected"),
+    [
+        (("harbour. notes.md", "Ida", "text/markdown"), None, None, ("harbour. notes.md", "file")),
+        (None, "The Ida lies in Bergen.", "A thought. Of mine", ("A thought. Of mine", "text")),
+    ],
+)
+def test_a_new_version_keeps_the_name(owner, dataset, part, text, title, expected):
+    """An update stores the new file under a name of its own, which nobody should see."""
+    import asyncio
+    from io import BytesIO
+
+    from fastapi import UploadFile
+
+    from cognee.api.v1.update.incremental import _stage_new_content
+    from cognee.modules.data.methods.publish_updated_data import publish_updated_data
+
+    _add(owner, dataset, *([part] if part else []), text=text, title=title)
+    documents = f"{DATASETS}/{dataset}/documents"
+    [before] = owner("GET", documents).json()["documents"]
+    filename = part[0] if part else f"text_{uuid4().hex}.txt"
+
+    async def update():
+        staged = await _stage_new_content(UploadFile(BytesIO(b"new"), filename=filename), None)
+        assert "staged_original_" in staged.original_data_location
+        await publish_updated_data(UUID(before["id"]), UUID(dataset), staged, 1, None)
+
+    asyncio.run(update())
+
+    [after] = owner("GET", documents).json()["documents"]
+    assert (after["name"], after["kind"]) == (before["name"], before["kind"]) == expected
+    assert owner("GET", f"{documents}/{after['id']}").json()["text"] == "new"
+
+
 def test_only_the_beginning_of_a_long_text(owner, dataset, monkeypatch):
     from cognee.modules.data.methods import read_documents
 

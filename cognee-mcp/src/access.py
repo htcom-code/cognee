@@ -23,6 +23,8 @@ READ_TOOLS = frozenset(
         "recall",
         "code_search",
         "list_datasets",
+        "list_documents",
+        "read_document",
         "cognify_status",
         "list_sessions",
         "get_session",

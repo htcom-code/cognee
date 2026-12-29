@@ -80,9 +80,10 @@ async def advertised(mode: str) -> set[str]:
 
 async def search(client, query: str) -> list[str]:
     result = await client.call_tool("search_tools", {"query": query})
-    if not result.content:  # no match -> empty content rather than an empty array
+    text = result.content[0].text
+    if text.startswith("No tool matches."):
         return []
-    return [tool["name"] for tool in json.loads(result.content[0].text)]
+    return [tool["name"] for tool in json.loads(text)]
 
 
 # --- tier declarations ---------------------------------------------------------
@@ -168,6 +169,11 @@ async def test_result_window_is_not_the_binding_constraint():
         ("what tools does the connected wiki have", "list_service_tools"),
         ("look up a document in the Outline wiki", "read_from_service"),
         ("create a document in the wiki", "write_to_service"),
+        ("show the documents stored in a dataset", "list_documents"),
+        ("list the files in a dataset", "list_documents"),
+        ("read a stored document", "read_document"),
+        ("change the content of a document", "update_document"),
+        ("replace a file with a new version", "update_document"),
         ("which teams am I in", "list_teams"),
         ("switch to another team", "select_team"),
         ("share this dataset with my team", "share_dataset"),
@@ -222,12 +228,23 @@ async def test_search_matches_on_vocabulary_not_everything():
         combined = set(
             await search(
                 client,
-                "background ingestion pipeline status progress sessions datasets feedback team account service",
+                "background ingestion pipeline status progress sessions datasets feedback team account service document",
             )
         )
 
     assert not unrelated
     assert combined == hidden
+
+
+async def test_a_search_in_another_language_says_to_use_english():
+    server.apply_tool_mode("default")
+
+    async with Client(server.mcp) as client:
+        [search_tools] = [t for t in await client.list_tools() if t.name == "search_tools"]
+        result = await client.call_tool("search_tools", {"query": "문서 내용 수정"})
+
+    assert "in English" in search_tools.description
+    assert "English" in result.content[0].text
 
 
 async def test_hidden_tools_are_discoverable_by_search():

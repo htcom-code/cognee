@@ -37,6 +37,7 @@ class Api:
         self.scope: str | None = None  # None: an API without MCP limits
         self.account = "approved"
         self.teams_only = False
+        self.more: dict[str, dict] = {}
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
@@ -137,6 +138,7 @@ class Api:
                 ]
             },
         }
+        answers |= self.more
         if self.scope is not None:
             answers["/permissions/mcp"] = {"scope": self.scope}
         return httpx.Response(200, json=answers[path]) if path in answers else httpx.Response(404)
@@ -173,9 +175,14 @@ async def api(monkeypatch):
 
 async def call(tool: str, /, **arguments) -> str:
     async with Client(server.mcp) as client:
-        result = await client.call_tool(tool, arguments)
+        result = await client.call_tool(tool, arguments, raise_on_error=False)
     await wait_for_background_tasks(5)
-    return result.content[0].text
+    text = result.content[0].text
+    # A tool that failed says so in its text. What kept it from running does not.
+    if result.is_error and not text.startswith("Error:"):
+        raise ToolError(text)
+    assert result.is_error or not text.startswith("Error:")
+    return text
 
 
 async def test_list_teams_shows_the_current_one(api):
@@ -438,15 +445,103 @@ async def test_a_refusal_of_the_api_reaches_the_user(api):
     assert text.startswith("Error:") and "Only the owner may do this" in text
 
 
-async def test_changing_tools_say_so():
+async def test_every_tool_says_whether_it_changes_anything():
+    from src.access import ADMIN_TOOLS, READ_TOOLS
+
     server.apply_tool_mode("all")
     tools = {tool.name: tool.annotations for tool in await server.mcp.list_tools()}
+    # Allowed to who may only read, but they do change something.
+    of_the_caller = {"select_team", "issue_own_key", "revoke_own_key"}
+    for name, annotations in tools.items():
+        if name not in ADMIN_TOOLS:
+            assert annotations.read_only_hint is (name in READ_TOOLS - of_the_caller), name
+        assert annotations.read_only_hint or annotations.destructive_hint is not None, name
+    for name in ("forget", "update_document"):
+        assert tools[name].destructive_hint is True
     for name in ("list_teams", "list_team_members"):
         assert tools[name].read_only_hint is True
     for name in ("select_team", "share_dataset", "add_team_member"):
         assert (tools[name].read_only_hint, tools[name].destructive_hint) == (False, False)
     for name in ("unshare_dataset", "remove_team_member"):
         assert (tools[name].read_only_hint, tools[name].destructive_hint) == (False, True)
+
+
+# -- Documents --------------------------------------------------------------
+
+DOCUMENT = "eeeeeeee-5555-4555-8555-555555555555"
+
+
+def _document(api, name="notes.md", kind="file", **read) -> str:
+    """Let the API have one document, and return the address of its dataset there."""
+    one = {"id": DOCUMENT, "name": name, "kind": kind, "bytes": 12, "ready": True}
+    one["addedAt"] = "2026-12-25T00:00:00Z"
+    path = f"/datasets/{NOTES}/documents"
+    api.more[path] = {"documents": [one], "hasMore": True}
+    api.more[f"{path}/{DOCUMENT}"] = {
+        "document": one,
+        "text": "# Old",
+        "extracted": False,
+        "cut": False,
+    } | read
+    return path
+
+
+async def test_documents_are_listed_page_by_page(api):
+    path = _document(api)
+    text = await call("list_documents", dataset_id=NOTES, find="notes", after=DOCUMENT)
+    assert f"- notes.md (data_id {DOCUMENT}, file, 12 bytes" in text
+    assert f"pass after={DOCUMENT}" in text
+    [asked] = api.requests_to(path)
+    assert dict(asked.url.params) == {"find": "notes", "after": DOCUMENT}
+
+
+async def test_a_document_is_read_and_says_what_is_missing(api):
+    _document(api)
+    text = await call("read_document", dataset_id=NOTES, data_id=DOCUMENT)
+    assert text == "Document 'notes.md'.\n\n# Old"
+    _document(api, "plan.pdf", extracted=True, cut=True)
+    text = await call("read_document", dataset_id=NOTES, data_id=DOCUMENT)
+    assert "taken out of the file" in text and "only its beginning" in text
+    _document(api, text=None)
+    text = await call("read_document", dataset_id=NOTES, data_id=DOCUMENT)
+    assert "no text" in text
+
+
+async def test_a_text_file_keeps_its_name_when_its_text_is_replaced(api):
+    _document(api)
+    text = await call("update_document", dataset_id=NOTES, data_id=DOCUMENT, data="# 새 글")
+    assert "is replaced" in text
+    [sent] = api.requests_to("/update")
+    assert dict(sent.url.params) == {"dataset_id": NOTES, "data_id": DOCUMENT}
+    assert b'filename="notes.md"' in sent.content and "# 새 글".encode() in sent.content
+
+
+@pytest.mark.parametrize("new", [{}, {"data": "a", "filename": "b", "content_base64": "Yg=="}])
+async def test_a_document_needs_one_new_version(api, new):
+    _document(api)
+    text = await call("update_document", dataset_id=NOTES, data_id=DOCUMENT, **new)
+    assert text.startswith("Error:") and not api.requests_to("/update")
+
+
+async def test_the_text_of_a_pdf_does_not_replace_the_pdf(api):
+    _document(api, "plan.pdf", extracted=True)
+    text = await call("update_document", dataset_id=NOTES, data_id=DOCUMENT, data="text")
+    assert text.startswith("Error:") and "is not a text" in text
+    assert not api.requests_to("/update")
+
+
+async def test_a_stored_text_gets_a_name_and_facts(api):
+    text = await call(
+        "remember", data="Hello", dataset_id=NOTES, name="인사", external_metadata={"from": "crm"}
+    )
+    assert "No dataset_id was given" not in text
+    [sent] = api.requests_to("/remember")
+    body = sent.content.decode()
+    assert json.dumps(["인사"]) in body and json.dumps([{"from": "crm"}]) in body
+
+
+async def test_a_text_without_a_dataset_says_where_it_went(api):
+    assert "No dataset_id was given" in await call("remember", data="Hello")
 
 
 # -- The call log -----------------------------------------------------------

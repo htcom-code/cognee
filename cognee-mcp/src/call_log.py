@@ -17,6 +17,7 @@ from uuid import UUID, uuid4
 import httpx
 from fastmcp.exceptions import NotFoundError
 from fastmcp.server.middleware import Middleware
+from fastmcp.tools.base import ToolResult
 
 from cognee.infrastructure.background_tasks import start_detached_background_task
 
@@ -63,12 +64,25 @@ def leave_to_background() -> None:
         call.logged = True
 
 
+class ErrorMiddleware(Middleware):
+    """Mark the answer of a failed tool as an error, so that a client need not read its text.
+
+    Not for ``recall``: what a refused or failed search answers is still to be decided.
+    """
+
+    async def on_call_tool(self, context, call_next):
+        result = await call_next(context)
+        if context.message.name != "recall" and not result.is_error and _failed(result):
+            return ToolResult(content=result.content, meta=result.meta, is_error=True)
+        return result
+
+
 def _failed(result) -> bool:
     """Whether a tool answered with an error: the tools say so in their text."""
     if getattr(result, "is_error", False):
         return True
     content = getattr(result, "content", None) or []
-    return bool(content) and str(getattr(content[0], "text", "")).startswith("Error:")
+    return bool(content) and str(getattr(content[0], "text", "")).startswith(("Error:", "❌"))
 
 
 def _dataset_ids(arguments: dict) -> list[str]:

@@ -1,3 +1,6 @@
+import en from "@cognee-ui/screens/messages/en.json";
+import ko from "@cognee-ui/screens/messages/ko.json";
+
 import localFetch from "@/modules/instances/localFetch";
 import { HttpError } from "@/services/http/errors";
 import { accountsServer } from "../servers/accounts";
@@ -5,6 +8,7 @@ import { connectionsServer, consentServer } from "../servers/connections";
 import { loginSettingsServer } from "../servers/login-settings";
 import { mailServer } from "../servers/mail";
 import { addMembersServer } from "../servers/members";
+import mcpTools from "../servers/mcp-tools.json";
 import { notifyServer } from "../servers/notifications";
 import { activityServer, auditServer, logServer } from "../servers/records";
 import { requestsServer } from "../servers/requests";
@@ -484,4 +488,10 @@ it("says what a shorter time would delete before it is saved", async () => {
   expect(await logServer.keep({ log: 30, calls: 0 })).toEqual({ ok: true, value: { log: 30, calls: 0, changed: { byEmail: "mina@example.com", at: "2026-12-27T01:00:00Z" } } });
   expect(await logServer.keeping()).toEqual({ ok: false, problem: "notAllowed" });
   expect(await activityServer.calls({ days: null, source: null, failed: false, personId: null, after: null })).toEqual({ ok: false, problem: "offline" });
+});
+
+it("has a name in the activity record for every MCP tool", () => {
+  for (const { calls } of [ko.records, en.records]) {
+    expect(mcpTools.map(({ name }) => name).filter((name) => !(name in calls))).toEqual([]);
+  }
 });
