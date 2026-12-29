@@ -116,6 +116,7 @@ IMPROVE_TOOLS = {"improve"}
 # The session loop the Claude Code plugin runs, and the reads around it.
 SESSION_TOOLS = {"create_session", "remember_turn", "add_feedback", "list_sessions", "get_session"}
 DATASET_TOOLS = {"list_datasets", "create_dataset"}
+DOCUMENT_TOOLS = {"list_documents", "read_document", "update_document"}
 TEAM_TOOLS = {
     "list_teams",
     "select_team",
@@ -150,6 +151,7 @@ EXPECTED_TOOLS = (
     | IMPROVE_TOOLS
     | SESSION_TOOLS
     | DATASET_TOOLS
+    | DOCUMENT_TOOLS
     | TEAM_TOOLS
     | SERVICE_TOOLS
 )
@@ -697,6 +699,8 @@ async def test_mcp_remember_forwards_file_uploads(monkeypatch):
             "ontology_key": None,
             "self_improvement": True,
             "node_set": None,
+            "name": None,
+            "external_metadata": None,
         }
     ]
     # The confirmation names the file and its decoded size, not the base64 length.

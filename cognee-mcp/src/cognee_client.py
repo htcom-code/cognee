@@ -550,7 +550,7 @@ class CogneeClient:
                 data=form_data,
                 headers=self._get_headers(include_content_type=False),
             )
-            response.raise_for_status()
+            _raise_for_status(response, "Adding the data")
             return response.json()
         else:
             with redirect_stdout(sys.stderr):
@@ -597,7 +597,7 @@ class CogneeClient:
                 payload["custom_prompt"] = custom_prompt
 
             response = await self.client.post(endpoint, json=payload, headers=self._get_headers())
-            response.raise_for_status()
+            _raise_for_status(response, "Building the graph")
             return response.json()
         else:
             # Direct mode: Call cognee directly
@@ -726,7 +726,7 @@ class CogneeClient:
             if response.status_code in {404, 405}:
                 endpoint = f"{self.api_url}/api/v1/datasets/{dataset_id!s}/data/{data_id!s}"
                 response = await self.client.delete(endpoint, headers=self._get_headers())
-            response.raise_for_status()
+            _raise_for_status(response, "Deleting the data")
             return self._json_or_success(response)
         else:
             # Direct mode: Call cognee directly
@@ -813,7 +813,7 @@ class CogneeClient:
             response = await self.client.get(
                 endpoint, params=params, headers=self._get_headers(), timeout=READ_TIMEOUT_SECONDS
             )
-            response.raise_for_status()
+            _raise_for_status(response, "Reading the progress")
             return response.json()
         else:
             # Direct mode: the SDK reads the local store, or the remote
@@ -855,7 +855,7 @@ class CogneeClient:
                 headers=self._get_headers(),
                 timeout=READ_TIMEOUT_SECONDS if timeout is None else timeout,
             )
-            response.raise_for_status()
+            _raise_for_status(response, "Listing the datasets")
             return response.json()
         else:
             # Direct mode: every dataset the caller can read, as in API
@@ -909,7 +909,7 @@ class CogneeClient:
     async def _team_request(self, method: str, path: str, action: str, **kwargs: Any) -> Any:
         response = await self._service_request(method, path, **kwargs)
         if response is None:
-            raise ValueError("Teams need a Cognee API server; this MCP server runs without one.")
+            raise ValueError("This needs a Cognee API server; this MCP server runs without one.")
         _raise_for_status(response, action)
         return response.json()
 
@@ -1032,6 +1032,45 @@ class CogneeClient:
     async def revoke_own_key(self, key_id: str) -> None:
         await self._team_request("DELETE", f"/api/v1/auth/api-keys/{key_id}", "Revoking the key")
 
+    # Documents of a dataset.
+
+    async def list_documents(
+        self, dataset_id: UUID, find: str = "", after: UUID | None = None
+    ) -> dict[str, Any]:
+        """A page of documents, the newest first, and whether there are more (``hasMore``)."""
+        params = [("find", find)] + ([("after", str(after))] if after else [])
+        return await self._team_request(
+            "GET",
+            f"/api/v1/datasets/{dataset_id}/documents",
+            "Listing the documents",
+            params=params,
+        )
+
+    async def read_document(self, dataset_id: UUID, data_id: UUID) -> dict[str, Any]:
+        return await self._team_request(
+            "GET", f"/api/v1/datasets/{dataset_id}/documents/{data_id}", "Reading the document"
+        )
+
+    async def update_document(
+        self,
+        dataset_id: UUID,
+        data_id: UUID,
+        data: str | None = None,
+        filename: str | None = None,
+        content_base64: str | None = None,
+    ) -> dict[str, Any]:
+        """Put a new version in the place of a document. It keeps its id, name and metadata."""
+        if not self.use_api:
+            raise ValueError("This needs a Cognee API server; this MCP server runs without one.")
+        response = await self.client.patch(
+            f"{self.api_url}/api/v1/update",
+            params={"dataset_id": str(dataset_id), "data_id": str(data_id)},
+            files=self._build_upload(data, filename, content_base64),
+            headers=self._get_headers(include_content_type=False),
+        )
+        _raise_for_status(response, "Replacing the document")
+        return response.json()
+
     # Other services, such as a wiki, that the caller or their team connected as data sources.
 
     async def list_service_tools(self) -> list[dict[str, Any]]:
@@ -1103,7 +1142,7 @@ class CogneeClient:
         """Create an empty dataset for this caller and return its UUID."""
         response = await self._service_request("POST", "/api/v1/datasets", json_body={"name": name})
         if response is not None:
-            response.raise_for_status()
+            _raise_for_status(response, "Creating the dataset")
             dataset_id = UUID(response.json()["id"])
             # POST also returns existing rows by owner and name. Only advertise
             # an ID that the caller can actually see in the active tenant.
@@ -1200,6 +1239,8 @@ class CogneeClient:
         self_improvement: bool = True,
         node_set: list[str] | None = None,
         dataset_id: UUID | None = None,
+        name: str | None = None,
+        external_metadata: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         """Store data in memory via remember().
 
@@ -1224,8 +1265,12 @@ class CogneeClient:
         is refused by the server with HTTP 409. In API mode a session
         ``node_set`` needs a server that has it on ``QAEntry``; against an
         older server the call raises instead of storing the entry untagged.
+        name and external_metadata describe the stored document, so they are
+        permanent-memory only.
         """
         dataset_name = self._write_target(dataset_name, dataset_id)
+        if session_id and (name or external_metadata):
+            raise ValueError("name and external_metadata describe a document; omit session_id.")
         if content_base64 and data:
             raise ValueError("Pass either `data` or `filename` + `content_base64`, not both.")
         if content_base64 and session_id:
@@ -1272,6 +1317,10 @@ class CogneeClient:
                 form_data["ontology_key"] = ontology_keys
             if node_set:
                 form_data["node_set"] = list(node_set)
+            if name:
+                form_data["labels"] = json.dumps([name])
+            if external_metadata:
+                form_data["external_metadata"] = json.dumps([external_metadata])
             if not self_improvement:
                 form_data["self_improvement"] = "false"
             response = await self.client.post(
@@ -1280,7 +1329,7 @@ class CogneeClient:
                 data=form_data,
                 headers=self._get_headers(include_content_type=False),
             )
-            response.raise_for_status()
+            _raise_for_status(response, "Storing the data")
             return response.json()
         else:
             with redirect_stdout(sys.stderr):
@@ -1317,6 +1366,12 @@ class CogneeClient:
                     remember_data = UploadFile(file=io.BytesIO(raw_bytes), filename=safe_name)
                 else:
                     remember_data = data
+                if name or external_metadata:
+                    from cognee.tasks.ingestion.data_item import DataItem
+
+                    remember_data = DataItem(
+                        data=remember_data, label=name, external_metadata=external_metadata
+                    )
 
                 kwargs = {"data": remember_data, **await caller_user_kwargs()}
                 if dataset_id:
@@ -1519,7 +1574,7 @@ class CogneeClient:
             if clean_history:
                 payload["clean_history"] = True
             response = await self.client.post(endpoint, json=payload, headers=self._get_headers())
-            response.raise_for_status()
+            _raise_for_status(response, "Deleting the data")
             return response.json()
         else:
             with redirect_stdout(sys.stderr):
@@ -1564,7 +1619,7 @@ class CogneeClient:
             if run_in_background:
                 payload["run_in_background"] = True
             response = await self.client.post(endpoint, json=payload, headers=self._get_headers())
-            response.raise_for_status()
+            _raise_for_status(response, "Improving the dataset")
             return response.json()
         else:
             with redirect_stdout(sys.stderr):

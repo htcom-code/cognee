@@ -822,9 +822,9 @@ docker run \
 - `API_TOKEN`: Authentication token, used over stdio (optional, required if API has authentication enabled)
 
 **API Mode behavior:**
-The MCP server exposes the memory API (`remember`, `recall`, `forget`), the session tools the Claude Code plugin's loop needs (`create_session`, `remember_turn`, `add_feedback`, `improve`, `list_sessions`, `get_session`), `list_datasets`, `create_dataset`, `code_search`, the team tools, and the `cognify_status` progress check.
+The MCP server exposes the memory API (`remember`, `recall`, `forget`), the session tools the Claude Code plugin's loop needs (`create_session`, `remember_turn`, `add_feedback`, `improve`, `list_sessions`, `get_session`), `list_datasets`, `create_dataset`, the document tools (`list_documents`, `read_document`, `update_document`), `code_search`, the team tools, and the `cognify_status` progress check.
 In API mode these tools call the Cognee API server endpoints directly. Operational helpers such as
-`cognify`, `search`, `list_data`, `delete`, `prune`, and document retrieval helpers are
+`cognify`, `search`, `list_data`, `delete` and `prune` are
 kept internal and are not exposed as MCP tools.
 
 ## 💻 Basic Usage
@@ -834,9 +834,9 @@ The MCP server exposes its functionality through tools. Call them from any MCP c
 
 ### Available Tools
 
-The MCP server exposes twenty tools. By default, clients see `remember`, `recall`, `forget`, `list_datasets`, `code_search`, `create_session`, `remember_turn` and `improve`. The other twelve tools are discoverable through `search_tools`.
+By default, clients see `remember`, `recall`, `forget`, `list_datasets`, `code_search`, `create_session`, `remember_turn` and `improve`. The other tools are discoverable through `search_tools`.
 
-- **remember**: Store data in memory. Pass `data` for text, or `filename` + `content_base64` to ingest an uploaded file (up to 10 MB). With `session_id`: fast session cache (text only). Without `session_id`: permanent graph memory
+- **remember**: Store data in memory. Pass `data` for text, or `filename` + `content_base64` to ingest an uploaded file (up to 10 MB). With `session_id`: fast session cache (text only). Without `session_id`: permanent graph memory; `name` and `external_metadata` then give the document a title and facts to keep with it
 - **recall**: Search memory with auto-routing. Searches session cache first when `session_id` is provided, then falls through to the permanent graph. `only_context=True` returns the retrieved context instead of the answer. `retriever_specific_config` passes retriever options such as `max_subqueries` for `HYBRID_COMPLETION_DECOMPOSITION`; see [Recall defaults](#recall-defaults) for server-side defaults
 - **forget**: Delete memory by dataset UUID, a single data item by `data_id` (paired with its `dataset_id`, both shown by `recall` with `include_references=True`), one session with `session_id`, or delete all owned memory with `everything=True`
 - **cognify_status**: Check the progress of background ingestion started by `remember(background=True)`. Unadvertised by default; discoverable via `search_tools` and callable by name
@@ -848,6 +848,16 @@ The MCP server exposes twenty tools. By default, clients see `remember`, `recall
 - **get_session**: Read a session's latest turns with their `qa_id`s and ratings. Unadvertised by default
 - **list_datasets** lists the datasets you can read, their UUIDs and whether each is owned or shared.
 - **create_dataset** creates an empty dataset under your account and returns its UUID. Find it through `search_tools`.
+
+A tool that fails sets `isError` in its answer. `recall` does not yet: it answers with a text that starts with `Error:`.
+
+### Document tools
+
+These need a Cognee API server. Find them through `search_tools`.
+
+- **list_documents** lists the documents of a dataset with their `data_id`, the newest first and 50 at a time. `find` keeps those with a word in their name.
+- **read_document** returns the text of one document: a text as it was added, of another file what Cognee took out of it. It says when a very long text is cut.
+- **update_document** puts a new version in the place of a document, which keeps its `data_id` and metadata. Pass the whole new text as `data`, or a file as `filename` + `content_base64`.
 
 ### Team tools
 
@@ -1078,7 +1088,7 @@ Search works well on natural-language queries. Every phrasing below returns its 
 | "rate an answer" | `add_feedback` |
 | "the user says the answer was wrong" | `add_feedback` |
 
-The one thing to know when **adding** a tool: matching is purely lexical. FastMCP's BM25 tokenizer does no stemming and drops tools that score zero, so a query shares no credit with a word it doesn't literally contain. Multi-word queries paper over this (they usually contain some matching token), which is why the table above passes, but terse queries won't.
+The one thing to know when **adding** a tool: matching is purely lexical. FastMCP's BM25 tokenizer does no stemming and drops tools that score zero, so a query shares no credit with a word it doesn't literally contain. Multi-word queries paper over this (they usually contain some matching token), which is why the table above passes, but terse queries won't. The descriptions are in English, so `search_tools` asks for a query in English, and says so again when nothing matches.
 
 So: **write descriptions in the words an agent would use, including both singular and plural.** Recall is bounded by vocabulary, not by `TOOL_SEARCH_MAX_RESULTS`. If lexical matching ever stops being enough, `BaseSearchTransform` leaves `_search()` abstract — a semantic ranker over cognee's own embeddings can be dropped in without touching the rest of the plumbing.
 
