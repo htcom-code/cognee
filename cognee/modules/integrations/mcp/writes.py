@@ -83,16 +83,17 @@ def _put_into(before: str, arguments: dict[str, Any], text: str) -> str:
 
 async def _read_before(
     link: McpLink, way: Bring, document_id: str
-) -> tuple[str | None, str | None, str | None]:
-    """The text, title and place of what is to be changed."""
+) -> tuple[str | None, str | None, str | None, str | None]:
+    """The text, title, place and address of what is to be changed."""
     try:
         answer = await link.call(way.read.tool, {**way.read.fixed, way.read.id_param: document_id})
     except McpSourceError as error:
         if error.error_code != "tool_fails":
             raise
-        return None, None, None
+        return None, None, None, None
     title = get_field(answer, "document.title") or get_field(answer, "title")
-    return get_field(answer, way.read.text_at), title, get_field(answer, "breadcrumb")
+    text, place = get_field(answer, way.read.text_at), get_field(answer, "breadcrumb")
+    return text, title, place, _find_link(answer)
 
 
 async def prepare(tool: UsableTool, arguments: dict[str, Any], link: McpLink) -> Prepared:
@@ -106,10 +107,11 @@ async def prepare(tool: UsableTool, arguments: dict[str, Any], link: McpLink) ->
     text = arguments[text_param] if text_param else None
     title = arguments[title_param] if title_param else None
     used = {text_param, title_param}
-    what, before, place = "other", None, None
+    what, before, place, where = "other", None, None, None
     if text is not None and way and arguments.get(way.read.id_param):
         what = "change"
-        before, title_before, place = await _read_before(link, way, arguments[way.read.id_param])
+        document_id = arguments[way.read.id_param]
+        before, title_before, place, where = await _read_before(link, way, document_id)
         title = title or title_before
         used.add(way.read.id_param)
         if known:
@@ -141,6 +143,7 @@ async def prepare(tool: UsableTool, arguments: dict[str, Any], link: McpLink) ->
             "tool": tool.name,
             "title": title,
             "place": place,
+            "where": where,
             "text": text,
             "before": before,
             "values": [
@@ -235,7 +238,8 @@ def describe(rows: list[McpWrite]) -> dict[str, Any]:
                 "asked_at": row.asked_at,
                 "state": row.state,
                 "moved": row.moved,
-                "href": row.href,
+                # Where to look when nobody knows how it ended.
+                "href": row.shown["where"] if row.state == "unknown" else row.href,
             }
             for row in rows
         ],
@@ -355,7 +359,7 @@ async def _look_again(
     way, known = await _find_way(integration, link)
     if way is None:
         raise McpSourceError("tool_fails", "The text to change cannot be read any more.")
-    now, _, _ = await _read_before(link, way, row.arguments[way.read.id_param])
+    now, *_ = await _read_before(link, way, row.arguments[way.read.id_param])
     if now == before:
         return None
     if now is None:
