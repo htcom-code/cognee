@@ -1,19 +1,21 @@
-import { Button, cn, Loading, Notice, Select } from "@cognee-ui/core";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Badge, Button, cn, Loading, Notice, Select } from "@cognee-ui/core";
+import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { useTranslations } from "use-intl";
 import type { Dataset, DatasetsServer } from "../datasets/types";
+import { waitsForYes, WriteApproval, type WriteProps } from "../mcp/WriteApproval";
 import { useAnswer, useApp } from "../shell/context";
 import { linkButton } from "../shell/link-button";
 import { STAYS } from "../shell/stays";
 import { useAgo, useFresh } from "../shell/time";
 import { AskForm } from "./AskForm";
 import { Answered, Asked, Waiting } from "./parts";
+import { useWrites, Writes } from "./Writes";
 import type { EarlierSearches, SearchProblem, SearchServer, SearchTalk, SearchTurn, SearchWay } from "./types";
 
-export interface SearchPageProps { server: SearchServer; datasets: DatasetsServer; /** From the address, `/search/<id>`. Null for a new question. */ talkId: string | null }
+export interface SearchPageProps { server: SearchServer; datasets: DatasetsServer; /** From the address, `/search/<id>`. Null for a new question. */ talkId: string | null; Approval?: ComponentType<WriteProps> }
 
 /** Questions about one dataset, with what the answers come from. What was asked before stands beside it. */
-export function SearchPage({ server, datasets, talkId }: SearchPageProps) {
+export function SearchPage({ server, datasets, talkId, Approval = WriteApproval }: SearchPageProps) {
   const t = useTranslations("search");
   // One that began here gets its own address with the first answer, and goes on as it is. Once it is left it is read like any other.
   const [made, setMade] = useState<string | null>(null), [round, setRound] = useState(0), before = useRef(talkId);
@@ -30,7 +32,7 @@ export function SearchPage({ server, datasets, talkId }: SearchPageProps) {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
         {!all.answer ? <Loading>{t("loading")}</Loading> : !all.answer.ok ? <Notice tone="danger" action={<Button onClick={all.retry}>{t("retry")}</Button>}>{t(`problems.${all.answer.problem === "nameTaken" ? "unknown" : all.answer.problem}`)}</Notice>
           : all.answer.value.datasets.length === 0 && id === null ? <Nothing reads={!all.answer.value.mayCreate} />
-          : <Talk key={`${id} ${round}`} server={server} datasets={all.answer.value.datasets} id={id} onAnswer={list.look} onMade={setMade} keeps={!list.answer || list.answer.ok || list.answer.problem !== "off"} onNew={() => { if (talkId === null) setRound((count) => count + 1); }} />}
+          : <Talk key={`${id} ${round}`} server={server} datasets={all.answer.value.datasets} id={id} Approval={Approval} onAnswer={list.look} onMade={setMade} keeps={!list.answer || list.answer.ok || list.answer.problem !== "off"} onNew={() => { if (talkId === null) setRound((count) => count + 1); }} />}
         <Earlier server={server} asked={list} here={talkId} />
       </div>
     </div>
@@ -45,7 +47,7 @@ function Nothing({ reads }: { reads: boolean }) {
 /** The first one in which there is something to find. */
 const startsWith = (all: Dataset[]) => (all.find(({ hasGraph }) => hasGraph) ?? all.find(({ documentCount }) => documentCount > 0) ?? all[0])?.id ?? null;
 
-interface Around { /** Whether the server keeps conversations. */ keeps: boolean; onAnswer: () => void; onMade: (id: string) => void; onNew: () => void }
+interface Around { /** Whether the server keeps conversations. */ keeps: boolean; Approval: ComponentType<WriteProps>; onAnswer: () => void; onMade: (id: string) => void; onNew: () => void }
 
 function Talk({ server, datasets, id, ...rest }: { server: SearchServer; datasets: Dataset[]; id: string | null } & Around) {
   const t = useTranslations("search"), { answer, retry } = useAnswer(async () => id === null ? { ok: true as const, value: null } : server.open(id), `talk ${id}`);
@@ -57,7 +59,7 @@ function Talk({ server, datasets, id, ...rest }: { server: SearchServer; dataset
 /** What is asked right now, or was and got no answer. */
 interface Open { question: string; way: SearchWay; stage: "finding" | "answering" | null; answer: string; problem: SearchProblem | "stopped" | null }
 
-function Questions({ server, datasets, saved, keeps, onAnswer, onMade, onNew }: { server: SearchServer; datasets: Dataset[]; saved: SearchTalk | null } & Around) {
+function Questions({ server, datasets, saved, keeps, Approval, onAnswer, onMade, onNew }: { server: SearchServer; datasets: Dataset[]; saved: SearchTalk | null } & Around) {
   const t = useTranslations("search"), { Link, go } = useApp();
   const [talkId, setTalkId] = useState(saved?.id ?? null), [turns, setTurns] = useState<SearchTurn[]>(saved?.turns ?? []), [open, setOpen] = useState<Open | null>(null);
   const [chosen, setChosen] = useState(() => saved ? saved.dataset?.id ?? null : startsWith(datasets)), [way, setWay] = useState<SearchWay>(saved?.turns.at(-1)?.found.way ?? "answer"), [text, setText] = useState("");
@@ -65,6 +67,9 @@ function Questions({ server, datasets, saved, keeps, onAnswer, onMade, onNew }: 
   // Somebody who goes elsewhere gets the answer all the same: it is kept with the earlier questions.
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const begun = turns.length > 0 || open !== null, dataset = datasets.find((one) => one.id === chosen) ?? null, waiting = open !== null && open.problem === null;
+  const writes = useWrites({ server, talkId, turns, onTurn: (turn) => setTurns((all) => all.map((one) => (one.id === turn.id ? turn : one))), onAnswer });
+  /** What waits stands above something that came later. */
+  const above = turns.flatMap(({ writes: all = [] }, at) => at < turns.length - 1 || open !== null ? all.filter(({ state }) => state === "waiting") : []);
   useEffect(() => { if (begun) last.current?.scrollIntoView?.({ block: "start" }); }, [begun, turns.length, open?.question]);
 
   async function ask(question: string, how: SearchWay) {
@@ -95,14 +100,15 @@ function Questions({ server, datasets, saved, keeps, onAnswer, onMade, onNew }: 
       </div>}
       {saved?.hasEarlier && <p className="text-control text-muted"><Link href={`/sessions/${encodeURIComponent(saved.id)}`} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">{t("whole")}</Link></p>}
       {begun && <ol aria-label={t("course")} className="grid gap-8">
-        {turns.map((turn, at) => <li key={turn.id} ref={!open && at === turns.length - 1 ? last : undefined} className="grid min-w-0 scroll-mt-20 gap-3"><Asked question={turn.question} /><Answered found={turn.found} datasetId={chosen} onPassages={turn.found.way === "answer" && turn.found.answer === null && dataset ? () => void ask(turn.question, "passages") : undefined} /></li>)}
+        {turns.map((turn, at) => <li key={turn.id} ref={!open && at === turns.length - 1 ? last : undefined} className="grid min-w-0 scroll-mt-20 gap-3"><Asked question={turn.question} /><Answered found={turn.found} datasetId={chosen} onPassages={turn.found.way === "answer" && turn.found.answer === null && dataset ? () => void ask(turn.question, "passages") : undefined}>{!!turn.writes?.length && <Writes turn={turn} Approval={Approval} {...writes} />}</Answered></li>)}
         {open && <li ref={last} className="grid min-w-0 scroll-mt-20 gap-3"><Asked question={open.question} />
           {waiting ? <Waiting keeps={keeps} way={open.way} stage={open.stage} answer={open.answer} onStop={halt} />
             : open.problem && <Notice tone={open.problem === "stopped" ? "info" : "danger"} action={<span className="flex flex-wrap gap-2">{open.problem === "noAnswer" && <Button onClick={() => void ask(open.question, "passages")}>{t("passagesInstead")}</Button>}{open.problem !== "tooLong" && open.problem !== "notAllowed" && open.problem !== "gone" && <Button onClick={() => void ask(open.question, open.way)}>{t("again")}</Button>}</span>}>{t(open.problem === "stopped" ? "stopped" : `problems.${open.problem}`)}{open.problem === "tooLong" && turns.length > 0 && <> {t("longTalk")}</>}</Notice>}
         </li>}
       </ol>}
+      {above.length > 0 && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-control"><p>{t("writes.above", { count: above.length })}</p><Button onClick={() => writes.show(above[0].id)}>{t("writes.show")}</Button></div>}
       {begun && !dataset ? <Notice tone="warning">{t("goneNote")}</Notice> : (
-        <AskForm field={field} begun={begun} text={text} onText={setText} way={way} onWay={setWay} busy={waiting} empty={dataset?.documentCount === 0 ? dataset : null} onAsk={() => void ask(text.trim(), way)}
+        <AskForm field={field} begun={begun} below={turns.some(({ writes: all }) => all?.some((one) => waitsForYes(one) || one.state === "refused"))} text={text} onText={setText} way={way} onWay={setWay} busy={waiting} empty={dataset?.documentCount === 0 ? dataset : null} onAsk={() => void ask(text.trim(), way)}
           choice={!begun && <Select aria-label={t("dataset")} className="min-w-0 max-w-full" value={chosen ?? "-"} otherwise={t("choose")} onChange={setChosen} options={datasets.map((one) => ({ value: one.id, label: one.name }))} />} />
       )}
       <p role="status" className="sr-only">{!open && turns.length > (saved?.turns.length ?? 0) ? t("arrived") : ""}</p>
@@ -126,7 +132,7 @@ function Earlier({ server, asked: { answer, retry }, here }: { server: SearchSer
       {!answer ? <Loading>{t("loading")}</Loading> : !answer.ok ? answer.problem === "off" ? <p className="text-control text-muted">{t("keepsNone")}</p> : <Notice tone="danger" action={<Button onClick={retry}>{t("retry")}</Button>}>{t(`problems.${answer.problem}`)}</Notice>
         : talks.length === 0 ? <p className="text-control text-muted">{t("noEarlier")}</p> : (
           <>
-            <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">{talks.map((one) => <li key={one.id}><Link href={`/search/${encodeURIComponent(one.id)}`} aria-current={one.id === here ? "page" : undefined} className={cn("block min-h-11 px-4 py-2.5", one.id === here && "bg-selected text-on-selected")}><span className="line-clamp-2 break-words text-control font-medium">{one.title}</span><span className={cn("block text-caption", one.id !== here && "text-muted")}>{ago(one.lastAt)}</span></Link></li>)}</ul>
+            <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">{talks.map((one) => <li key={one.id}><Link href={`/search/${encodeURIComponent(one.id)}`} aria-current={one.id === here ? "page" : undefined} className={cn("block min-h-11 px-4 py-2.5", one.id === here && "bg-selected text-on-selected")}><span className="line-clamp-2 break-words text-control font-medium">{one.title}</span><span className={cn("block text-caption", one.id !== here && "text-muted")}>{ago(one.lastAt)}{!!one.waits && <> <Badge tone="warning">{t("writes.waits")}</Badge></>}</span></Link></li>)}</ul>
             {failed && <Notice tone="danger">{t("problems.unknown")}</Notice>}
             {(older ?? first)?.hasMore && <Button className="justify-self-center" busy={busy} onClick={() => void more()}>{t("more")}</Button>}
           </>

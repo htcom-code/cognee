@@ -9,6 +9,8 @@ export interface Conversation {
   lastAt: string;
   /** "done" is also for one that just stopped: agents seldom say that they are through. */
   state: "running" | "done" | "failed";
+  /** How many writes wait for a yes in it, which is given on the page of the search under the same id. Left out for none. */
+  waits?: number;
 }
 
 /** A question with its answer, or something that was told to be remembered. */

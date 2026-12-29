@@ -1,3 +1,5 @@
+import type { Write } from "../mcp/types";
+
 /** "answer": a model answers with what was found. "passages": what was found, and no model is asked. */
 export const SEARCH_WAYS = ["answer", "passages"] as const;
 export type SearchWay = (typeof SEARCH_WAYS)[number];
@@ -21,7 +23,16 @@ export interface SearchFound {
   partly: boolean;
 }
 
-export interface SearchTurn { id: string; question: string; at: string; found: SearchFound }
+export interface SearchTurn {
+  id: string;
+  question: string;
+  at: string;
+  found: SearchFound;
+  /** What cognee wants to write at other services for this answer, in the order it asked. Left out when there is nothing. */
+  writes?: Write[];
+  /** What cognee says when all of them are decided. Null while one still waits, and when it says nothing more. */
+  after?: string | null;
+}
 
 export interface SearchTalk {
   id: string;
@@ -32,7 +43,7 @@ export interface SearchTalk {
   hasEarlier: boolean;
 }
 
-export interface EarlierSearch { id: string; /** The first question. */ title: string; lastAt: string }
+export interface EarlierSearch { id: string; /** The first question. */ title: string; lastAt: string; /** How many writes wait for a yes in it. Left out for none. */ waits?: number }
 export interface EarlierSearches { talks: EarlierSearch[]; hasMore: boolean }
 
 /** "tooLong": the question does not fit into the model. "noAnswer": the model failed or gave nothing usable. "off": the server keeps no conversations. */
@@ -57,4 +68,9 @@ export interface SearchServer {
   /** The own ones that were begun on this screen, the last one first. The ids are those of the conversations in `ConversationServer`. */
   talks(after: string | null): Promise<SearchResult<EarlierSearches>>;
   open(talkId: string): Promise<SearchResult<SearchTalk>>;
+  /**
+   * Approves or rejects one write, and answers with the whole turn as it is then. It may take a minute.
+   * The server carries out one write only once. When it was decided already, elsewhere or before, the answer is just how it stands.
+   */
+  decide(writeId: string, yes: boolean): Promise<SearchResult<SearchTurn>>;
 }

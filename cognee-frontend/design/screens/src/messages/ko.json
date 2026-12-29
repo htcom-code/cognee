@@ -1058,7 +1058,9 @@
     "contact": "묻는 곳",
     "contactNote": "도움말 메뉴의 「관리자에게 묻기」",
     "backup": "백업",
-    "backupNote": "서버의 데이터를 저장하고, 문서와 그래프는 다른 곳에도 보내기"
+    "backupNote": "서버의 데이터를 저장하고, 문서와 그래프는 다른 곳에도 보내기",
+    "sources": "데이터 소스",
+    "sourcesNote": "직접 쓰는 서비스를 MCP 서버로 추가"
   },
   "login": {
     "title": "로그인 방법",
@@ -1477,7 +1479,17 @@
       "source_rejected": "데이터 소스 사용 요청을 거절함",
       "source_withdrawn": "데이터 소스 사용 요청을 취소함",
       "source_app_changed": "데이터 소스의 앱을 바꿈",
-      "source_app_stopped": "데이터 소스를 그만 씀"
+      "source_app_stopped": "데이터 소스를 그만 씀",
+      "mcp_source_added": "MCP 데이터 소스를 추가함",
+      "mcp_source_changed": "MCP 데이터 소스를 바꿈",
+      "mcp_source_turned_on": "MCP 데이터 소스를 켬",
+      "mcp_source_turned_off": "MCP 데이터 소스를 끔",
+      "mcp_source_removed": "MCP 데이터 소스를 지움",
+      "mcp_source_connected": "데이터 소스에 계정을 연결함",
+      "mcp_source_disconnected": "데이터 소스의 계정 연결을 끊음",
+      "write_approved": "데이터 소스에 쓰는 것을 승인함",
+      "write_rejected": "데이터 소스에 쓰는 것을 거절함",
+      "write_done": "승인을 거치지 않고 데이터 소스에 씀"
     },
     "details": {
       "level": "권한: {value}",
@@ -1687,7 +1699,10 @@
       "change_password": "비밀번호 변경",
       "change_keeping": "보관 기간 변경",
       "start_backup": "백업 시작",
-      "change_backup_settings": "백업 설정 변경"
+      "change_backup_settings": "백업 설정 변경",
+      "list_service_tools": "데이터 소스의 도구 목록 보기",
+      "read_from_service": "데이터 소스에서 읽기",
+      "write_to_service": "데이터 소스에 쓰기"
     },
     "reasons": {
       "wrong_password": "비밀번호가 다름",
@@ -2172,7 +2187,7 @@
   },
   "sources": {
     "title": "데이터 소스",
-    "note": "다른 서비스의 파일과 글을 데이터셋으로 저절로 가져옵니다. 내 계정으로 연결하고, 가져올 것을 고릅니다.",
+    "note": "다른 서비스의 파일과 글을 데이터셋으로 저절로 가져옵니다. 팀이 함께 쓰는 것이 있고, 내 계정으로 연결하는 것이 있습니다.",
     "loading": "불러오는 중…",
     "retry": "다시 시도",
     "close": "닫기",
@@ -2367,7 +2382,8 @@
       "stopValues": "앱의 값은 지워집니다. {name} 연결을 다시 쓰려면 값을 새로 넣어야 합니다.",
       "keepOn": "계속 쓰기",
       "stopped": "이제 이 서버에서 {name} 연결을 쓰지 않습니다."
-    }
+    },
+    "onlyAll": "이 계정으로 볼 수 있는 것을 모두 가져옵니다. 고를 수 있는 묶음은 없습니다."
   },
   "sessions": {
     "title": "대화 기록",
@@ -2431,7 +2447,10 @@
       "offline": "서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.",
       "unknown": "서버에서 문제가 생겼습니다."
     },
-    "whoSees": "대화는 나만 볼 수 있습니다. 여기에서 배운 것은 지식 그래프로 옮겨지고, 그 데이터셋을 볼 수 있는 사람에게도 보입니다."
+    "whoSees": "대화는 나만 볼 수 있습니다. 여기에서 배운 것은 지식 그래프로 옮겨지고, 그 데이터셋을 볼 수 있는 사람에게도 보입니다.",
+    "waits": "승인 기다림",
+    "waitsNote": "쓰기 요청 {count}개가 승인을 기다립니다.",
+    "toWaiting": "검색에서 정하기"
   },
   "teamSettings": {
     "loading": "불러오는 중…",
@@ -2611,7 +2630,18 @@
     },
     "staysKept": "다른 화면에 가 있어도 답은 앞선 질문에 남습니다.",
     "waiting": "답을 기다리는 중…",
-    "longTalk": "이 대화가 길어져서일 수도 있습니다. 그러면 「새 질문」에서 물어보세요."
+    "longTalk": "이 대화가 길어져서일 수도 있습니다. 그러면 「새 질문」에서 물어보세요.",
+    "writes": {
+      "notSaid": "서버에 연결할 수 없어서 정한 것이 전해지지 않았을 수 있습니다. 연결되면 다시 정하세요. 두 번 쓰지는 않습니다.",
+      "above": "위에 승인을 기다리는 요청이 {count}개 있습니다.",
+      "show": "보러 가기",
+      "several": "cognee가 {count}번 쓰려고 합니다. 하나씩 따로 정하세요.",
+      "note": "승인하기 전에는 아무것도 쓰지 않습니다. 정할 때까지 여기에 남아 있고, 그동안 다른 것을 물어도 됩니다.",
+      "writing": "쓰는 중…",
+      "waits": "승인 기다림",
+      "notAllowed": "이 요청을 정할 권한이 이제 없습니다.",
+      "gone": "이 요청은 이제 없습니다."
+    }
   },
   "backup": {
     "title": "백업",
@@ -2688,5 +2718,315 @@
       "offline": "서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.",
       "unknown": "서버에서 문제가 생겼습니다."
     }
+  },
+  "mcp": {
+    "title": "데이터 소스 관리",
+    "note": "직접 쓰는 서비스를 MCP 서버로 추가합니다. 추가한 것은 데이터 소스 화면에 원래 있던 서비스와 함께 나옵니다.",
+    "loading": "불러오는 중…",
+    "retry": "다시 시도",
+    "close": "닫기",
+    "cancel": "취소",
+    "toList": "데이터 소스 관리로",
+    "addNew": "새로 만들기",
+    "addTitle": "새 데이터 소스",
+    "add": "추가",
+    "save": "저장",
+    "added": "{name} 데이터 소스를 추가했습니다. 이제 데이터 소스 화면에 나옵니다.",
+    "saved": "{name} 데이터 소스를 저장했습니다.",
+    "noneTitle": "아직 추가한 것이 없습니다",
+    "noneNote": "위키나 게시판처럼 MCP 서버가 있는 서비스는 모두 데이터 소스로 만들 수 있습니다. 서버 주소와 로그인 방법만 알면 됩니다.",
+    "goneSource": "이 데이터 소스는 이제 없습니다.",
+    "parts": {
+      "server": "서버",
+      "serverNote": "여기에서 부를 이름과 서버의 주소입니다.",
+      "login": "로그인",
+      "loginNote": "cognee가 어떻게 들어가고 누구의 계정을 쓰는지 정합니다.",
+      "tools": "권한과 도구",
+      "toolsNote": "cognee가 그 서버에서 무엇을 할 수 있는지 정합니다.",
+      "bring": "문서 가져오기",
+      "bringNote": "그 서버의 문서를 여기에 저장할지, 어떻게 읽을지 정합니다."
+    },
+    "thatServer": "그 서버",
+    "name": "이름",
+    "nameNote": "모두에게 이 이름으로 보입니다. 예: Outline",
+    "image": "이미지",
+    "imageNote": "정사각형 PNG, JPG, WebP, 1MB까지. 없으면 이름의 첫 글자가 나옵니다.",
+    "imageAdd": "올리기",
+    "imageChange": "바꾸기",
+    "imageRemove": "빼기",
+    "imageWrong": "쓸 수 없는 파일입니다. 1MB 이하의 PNG, JPG, WebP를 고르세요.",
+    "address": "MCP 서버 주소",
+    "addressNote": "서비스의 도움말에 나와 있습니다. /mcp로 끝나는 경우가 많습니다.",
+    "signIn": "로그인 방법",
+    "signIns": {
+      "browser": "브라우저에서 로그인",
+      "key": "키로 로그인",
+      "none": "로그인 없음"
+    },
+    "signInNotes": {
+      "browser": "OAuth 방식입니다. 그 서비스의 화면에서 로그인하고, cognee는 비밀번호를 보지 않습니다.",
+      "key": "그 서비스에서 만든 API 키나 토큰을 넣습니다.",
+      "none": "주소를 아는 누구나 쓸 수 있는 서버입니다."
+    },
+    "openNote": "로그인이 없으면 계정도 없어서, 누가 쓰든 같은 것을 봅니다.",
+    "whose": "누구의 계정",
+    "whoses": {
+      "team": "팀 계정 하나",
+      "each": "각자 계정"
+    },
+    "whoseNotes": {
+      "team": "관리자가 한 번 로그인합니다. 가져온 문서는 팀 전체가 읽는 데이터셋에 들어갑니다.",
+      "each": "이 서버의 누구나 자기 계정으로 로그인하고, 그쪽에서 자기가 볼 수 있는 것만 가져옵니다."
+    },
+    "team": "팀",
+    "teamNote": "이 팀 사람에게만 데이터 소스가 보입니다.",
+    "chooseTeam": "팀 고르기",
+    "teamSees": "이 계정으로 보이는 문서를 {team} 팀 사람 모두가 보게 됩니다. 팀에 보여도 되는 것만 보이는 계정으로 로그인하세요.",
+    "key": "팀 계정의 키",
+    "keyNote": "암호화해서 저장하고 다시 보여 주지 않습니다.",
+    "keyTry": "도구를 확인할 내 키",
+    "keyTryNote": "지금 도구를 확인하는 데만 씁니다. 각자의 키는 나중에 각자 넣습니다.",
+    "keyKept": "저장돼 있습니다. 비우면 그대로 둡니다.",
+    "goesTeam": "로그인하러 {name}에 갔다가 여기로 돌아옵니다. 이 로그인이 그대로 팀 계정이 됩니다. 적은 것은 남아 있습니다.",
+    "goesEach": "로그인하러 {name}에 갔다가 여기로 돌아옵니다. 이 로그인은 도구를 확인하는 데만 쓰고, 내 계정을 연결하지는 않습니다. 적은 것은 남아 있습니다.",
+    "check": "연결 확인",
+    "checkLogin": "로그인하고 연결 확인",
+    "checkAgain": "다시 확인",
+    "checking": "{name}에 물어보는 중…",
+    "leaving": "{name}에서 로그인하는 중…",
+    "checkNeeds": "먼저 이름과 주소를 적으세요.",
+    "checkNeedsKey": "팀이나 키가 빠져 있습니다.",
+    "checked": "연결됩니다. 쓸 수 있는 도구가 {count}개 있습니다.",
+    "accountTeam": "팀 계정은 {account}입니다.",
+    "accountEach": "{account} 계정으로 확인했고, 이 계정을 연결하지는 않았습니다.",
+    "firstCheck": "연결을 확인하면 열립니다. 어떤 도구가 있는지는 서버가 알려 줍니다.",
+    "reach": "권한",
+    "reaches": {
+      "read": "읽기",
+      "write": "읽기와 쓰기"
+    },
+    "reachNotes": {
+      "read": "cognee가 찾고 읽습니다.",
+      "readEach": "누가 연결하든 cognee는 찾고 읽기만 합니다.",
+      "write": "cognee가 그쪽에 새로 만들고 고칠 수도 있습니다.",
+      "writeEach": "cognee가 그쪽에 새로 만들고 고칠 수도 있습니다. 각자 연결할 때 읽기만으로 낮출 수 있습니다."
+    },
+    "asks": "cognee가 쓰기 전에 승인 받기",
+    "asksNote": "cognee 화면에서 cognee가 쓸 때 내용을 보여 주고 승인을 기다립니다. AI 도구가 cognee MCP로 쓸 때는 여기서 묻지 않습니다. 그 도구가 스스로 확인합니다.",
+    "kinds": {
+      "reads": "읽기만 하는 도구 {count}개",
+      "silent": "읽기만 하는지 서버가 알려 주지 않은 도구 {count}개",
+      "writes": "만들거나 고치는 도구 {count}개"
+    },
+    "kindNotes": {
+      "reads": "서버가 읽기 전용이라고 표시했습니다.",
+      "silentRead": "쓰려면 읽기만 하는 도구라고 직접 정하세요. 아래 설명을 보고 판단하세요.",
+      "silentWrite": "읽기만 한다고 직접 정하지 않으면 쓰는 도구처럼 다룹니다.",
+      "writesRead": "「읽기와 쓰기」일 때 고를 수 있습니다.",
+      "writesWrite": "서버가 읽기 전용이 아니라고 표시했습니다."
+    },
+    "say": "읽기만 한다고 정하기",
+    "sayNamed": "{tool} 도구는 읽기만 한다고 정하기",
+    "saidByYou": "관리자가 정함: 읽기만",
+    "unsay": "되돌리기",
+    "unsayNamed": "{tool} 도구가 읽기만 한다고 정한 것 되돌리기",
+    "noReader": "이 서버의 도구는 모두 만들거나 고치는 것이라, 「읽기」에서는 고를 것이 없습니다. 「읽기와 쓰기」에서는 쓸 수 있습니다.",
+    "noTool": "도구를 하나 이상 고르세요.",
+    "uses": {
+      "bring": "문서를 가져와 저장하기",
+      "use": "저장하지 않고 물을 때만 이용"
+    },
+    "useNotes": {
+      "bring": "문서를 주기마다 읽어 데이터셋에 저장합니다. 지식 그래프와 검색에 나오고, 물을 때 그 서버의 도구도 부릅니다.",
+      "use": "저장하지 않습니다. cognee가 답하면서 필요할 때 도구를 부릅니다."
+    },
+    "noReaderBring": "이 서버에는 읽기만 하는 도구가 없어서 문서를 가져올 수 없습니다. 「저장하지 않고 물을 때만 이용」으로는 추가할 수 있습니다.",
+    "knownTitle": "{known}에 맞게 모두 채워 두었습니다",
+    "knownNote": "「시험하기」만 누르면 됩니다. 나온 문서가 이상할 때만 고치세요.",
+    "showDetails": "보거나 고치기",
+    "hideDetails": "접기",
+    "unknownNote": "cognee가 모르는 서비스입니다. 위에서부터 도구를 고르고 「불러 보기」를 누른 다음, 나온 값에서 맞는 것을 고르세요.",
+    "ask": {
+      "list": "문서 목록을 주는 도구는?",
+      "listNote": "이름에 list, search, find가 들어 있는 경우가 많습니다. 불러 보면 {name}의 첫 문서가 아래에 나옵니다.",
+      "title": "제목은",
+      "id": "문서를 구별하는 ID는",
+      "changed": "마지막으로 고친 때는",
+      "more": "목록이 길면 나머지는 어떻게 받나?",
+      "moreNote": "한 번에 일부만 주는 서버가 많습니다.",
+      "read": "문서의 본문을 주는 도구는?",
+      "readNote": "목록에 있는 문서마다 이 도구를 부릅니다.",
+      "text": "본문은",
+      "pick": "가져올 것을 고르게 할까?",
+      "pickNote": "폴더나 컬렉션이 있는 서비스에 씁니다. 없으면 모두 가져옵니다."
+    },
+    "mores": {
+      "skip": "건너뛸 개수를 보내기",
+      "mark": "결과에 있는 다음 표시를 다시 보내기",
+      "none": "이어 받을 방법이 없음"
+    },
+    "moreNotes": {
+      "skip": "offset과 limit이라는 이름이 많습니다.",
+      "mark": "cursor나 next라는 이름이 많습니다.",
+      "none": "처음에 오는 것만 가져옵니다."
+    },
+    "noMore": "그러면 목록이 전부인지 알 수 없습니다. 그래서 목록에서 없어진 문서도 여기에서 지우지 않습니다.",
+    "noChanged": "그러면 무엇이 바뀌었는지 보려고 매번 모든 문서를 읽습니다.",
+    "skipParam": "건너뛸 개수를 넣을 자리",
+    "sizeParam": "한 번에 받을 개수를 넣을 자리",
+    "size": "한 번에",
+    "markAt": "결과에 있는 다음 표시는",
+    "markParam": "다음 표시를 넣을 자리",
+    "idParam": "ID를 넣을 자리",
+    "partName": "이름은",
+    "partId": "구별하는 ID는",
+    "partParam": "고른 것을 넣을 자리",
+    "noPick": "아니요, 언제나 모두 가져오기",
+    "call": "불러 보기",
+    "came": "{count}개가 왔습니다. 아래에서 첫 번째 것의 값을 보고 고르세요.",
+    "callFirst": "먼저 불러 보세요",
+    "callListFirst": "먼저 위에서 목록을 불러 보세요. 그 첫 문서로 본문을 읽어 봅니다.",
+    "chooseTool": "도구 고르기",
+    "choosePlace": "고르기",
+    "noPlace": "없음",
+    "goneTool": "{tool} (이제 없음)",
+    "fixed": "{name}에 늘 보낼 값",
+    "fixedNote": "도구가 꼭 받아야 하는 값입니다.",
+    "tryOut": "시험하기",
+    "tryAgain": "다시 시험하기",
+    "tryNote": "문서 몇 개를 가져와 보여 줍니다. 저장하지는 않습니다.",
+    "tryNeeds": "먼저 위의 질문에 모두 답하세요.",
+    "tried": "잘 됩니다. 처음 문서 {count}개입니다.",
+    "triedNote": "제목과 본문이 맞으면 저장해도 됩니다.",
+    "triedNone": "부르기는 됐지만 문서가 하나도 오지 않았습니다. 이 계정으로 보이는 문서가 있는지 확인하세요.",
+    "changedAgo": "{ago} 고침",
+    "missingTry": "한 번 시험하면 저장할 수 있습니다.",
+    "filled": {
+      "list": "문서 목록",
+      "read": "문서의 본문",
+      "pick": "골라서 가져올 묶음"
+    },
+    "missing": "아직 남은 것: {part}",
+    "problems": {
+      "noAnswer": "{name}에서 답이 없습니다. 주소가 맞는지, 이 서버에서 그 주소에 닿는지 확인하세요.",
+      "notMcp": "이 주소에서 답은 오지만 MCP 서버가 아닙니다. 주소가 /mcp로 끝나는지 확인하세요.",
+      "refused": "{name}에서 로그인이 거부됐거나 끝나지 않았습니다. 연결된 것은 없습니다.",
+      "wrongKey": "{name}에서 이 키를 받지 않았습니다.",
+      "noTools": "{name}에서 답은 오지만 이 계정에 주는 도구가 없습니다.",
+      "toolFails": "{name}에서 이 값으로는 도구가 실행되지 않았습니다. 넣는 값을 확인하세요.",
+      "offline": "서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.",
+      "cannotKeep": "이 서버는 키와 로그인을 안전하게 저장할 수 없어서 저장하지 않았습니다. 서버를 운영하는 사람이 먼저 준비해야 합니다.",
+      "notAllowed": "이 서버의 관리자만 할 수 있습니다.",
+      "gone": "이 데이터 소스는 이제 없습니다. 다른 사람이 지웠습니다.",
+      "unknown": "서버에서 문제가 생겼습니다. 다시 시도하세요."
+    },
+    "factTeam": "팀 계정, {team}",
+    "factOpen": "로그인 없음, {team}",
+    "factEach": "각자 계정",
+    "cardTeam": "팀 계정",
+    "factBrings": "문서를 가져옴",
+    "factUses": "저장하지 않음",
+    "states": {
+      "draft": "설정 중",
+      "off": "꺼짐",
+      "toolsGone": "도구가 없어짐",
+      "noAnswer": "답이 없음",
+      "ended": "끊김"
+    },
+    "draftNote": "아직 설정 중입니다. 서버 관리자에게만 보입니다.",
+    "gone": "서버에서 도구 {count}개가 없어졌습니다: {tools}. 다른 도구를 고를 때까지 새로 가져오지 못합니다. 이미 가져온 것은 그대로입니다.",
+    "dropGone": "빼고 다시 고르기",
+    "endedAdmin": "{name}의 팀 계정이 끊겼습니다. 새로 가져오지 못합니다. 「로그인」에서 다시 로그인하세요.",
+    "ending": "끄거나 지우기",
+    "turnOff": "끄기",
+    "turnOn": "켜기",
+    "offNote": "끄면 아무에게도 보이지 않고 아무것도 가져오지 않습니다. 설정과 연결한 계정은 남습니다.",
+    "onNote": "꺼져 있습니다. 아무에게도 보이지 않고 아무것도 가져오지 않습니다.",
+    "turnedOff": "{name} 데이터 소스를 껐습니다.",
+    "turnedOn": "{name} 데이터 소스를 다시 켰습니다.",
+    "changedBy": "{ago} {email} 님이 바꿈",
+    "remove": "지우기",
+    "removeTitle": "{name} 지우기",
+    "removeNote": "{count, plural, =0 {연결된 계정은 없습니다.} other {연결된 계정 #개가 끊깁니다.}} 설정은 지워집니다. 이미 가져온 것은 데이터셋에 남습니다.",
+    "removed": "{name} 데이터 소스를 지웠습니다.",
+    "shared": "팀이 함께 쓰는 것",
+    "sharedNote": "관리자가 한 번 연결해 둔 것입니다. 따로 연결하지 않아도 됩니다.",
+    "own": "내 계정으로 연결하는 것",
+    "ownNote": "직접 연결하고, 내가 볼 수 있는 것만 가져옵니다.",
+    "teamNotYet": "아직 연결되지 않았습니다. 서버 관리자가 팀을 위해 한 번 연결합니다.",
+    "teamOne": "팀 계정 하나를 함께 씀",
+    "settings": "데이터 소스 설정",
+    "settingsNamed": "{name} 설정",
+    "ownBrings": "{name}에서 내 계정으로 보이는 문서를 내 데이터셋으로 가져옵니다.",
+    "ownUses": "cognee가 답할 때만 내 계정으로 {name}의 도구를 부릅니다. 저장하는 것은 없습니다.",
+    "ownReach": "내 계정으로 cognee가 할 수 있는 일",
+    "ownReaches": {
+      "read": "읽기만",
+      "write": "읽기와 쓰기"
+    },
+    "ownReachNotes": {
+      "read": "cognee가 찾고 읽기만 합니다.",
+      "write": "cognee가 내 이름으로 만들고 고칠 수도 있습니다."
+    },
+    "ownKey": "내 키",
+    "ownKeyNote": "{name}의 내 설정에서 만듭니다. 암호화해서 저장하고 다시 보여 주지 않습니다.",
+    "connectKey": "연결",
+    "toLogin": "{name}에서 로그인",
+    "lowered": "읽기만",
+    "manage": "계정 관리",
+    "manageNamed": "{name} 계정 관리",
+    "manageTeam": "{name} 팀 계정",
+    "manageOwn": "{name} 내 계정",
+    "connectedBy": "{ago} {email} 님이 연결함",
+    "onlyRead": "cognee는 {name}에서 읽기만 합니다. 관리자가 모두에게 그렇게 정했습니다.",
+    "endTeamNote": "팀 전체에 새로 가져오지 않습니다. 이미 가져온 것은 남습니다.",
+    "endOwnNote": "더는 가져오지 않습니다. 이미 가져온 것은 남습니다.",
+    "endedOwn": "{name}의 로그인이 끝났습니다. 다시 연결하세요.",
+    "endedTeam": "{name}의 로그인이 끝나 새로 가져오지 못합니다. 서버 관리자가 다시 연결해야 합니다.",
+    "endedTeamAdmin": "{name}의 로그인이 끝나 팀에 새로 가져오지 못합니다. 다시 연결하세요.",
+    "wants": {
+      "new": "cognee가 {name}에 새로 만들려고 합니다",
+      "change": "cognee가 {name}에 있는 것을 고치려고 합니다",
+      "other": "cognee가 {name}에서 {tool} 도구를 실행하려고 합니다"
+    },
+    "yes": {
+      "new": "승인하고 만들기",
+      "change": "승인하고 고치기",
+      "other": "승인하고 실행하기"
+    },
+    "no": "거절",
+    "did": {
+      "new": "{name}에 만들었습니다.",
+      "change": "{name}에서 고쳤습니다.",
+      "other": "{name}에서 실행했습니다."
+    },
+    "recorded": "활동 기록에 남았습니다.",
+    "approved": "승인함",
+    "rejected": "거절함",
+    "notWritten": "{name}에서 바뀐 것은 없습니다.",
+    "writeFailed": "{name}에서 받지 않았습니다. 그쪽에서 바뀐 것은 없습니다.",
+    "giveUp": "그만두기",
+    "askedAgo": "{ago} 요청",
+    "movedOn": "그사이 {name}에 있는 글이 바뀌어서 쓰지 않았습니다. 지금 내용으로 다시 보여 드립니다.",
+    "maybeDone": "됐는지 모름",
+    "maybeNote": "보냈지만 {name}에서 답이 오지 않았습니다. 두 번 쓰지 않도록 다시 보내지 않습니다. 됐는지 그쪽에서 확인하세요.",
+    "lookThere": "{name}에서 확인하기",
+    "openThere": "{name}에서 열기",
+    "whereTo": "어디에",
+    "asWhom": "누구로",
+    "withTool": "도구",
+    "asTeam": "{account} (팀 계정)",
+    "asOwn": "{account} (내 계정)",
+    "changes": "바뀌는 것",
+    "lineGone": "없어짐: ",
+    "lineNew": "새로 생김: ",
+    "noBefore": "지금 있는 내용을 읽지 못했습니다. 승인하기 전에 그쪽 글이 바뀌어도 알 수 없습니다. 아래 글이 그 자리에 들어갑니다.",
+    "values": "보내는 값",
+    "pendingNote": "아직 저장하지 않은 변경입니다. 저장하기 전까지는 전과 같이 동작합니다.",
+    "endsAccounts": "주소, 로그인 방법, 계정의 종류가 바뀌어서 저장하면 연결된 계정 {count}개가 끊깁니다.",
+    "ofTeam": "{team} 팀",
+    "comes": "가져올 것과 주기",
+    "comesNamed": "{name}에서 가져올 것과 주기",
+    "ownAccount": "내 계정"
   }
 }
