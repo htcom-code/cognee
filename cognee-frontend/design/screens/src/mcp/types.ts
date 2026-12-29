@@ -154,4 +154,6 @@ export interface Write extends WriteAsk {
   moved: boolean;
   /** The thing at the service when it is done. When that is unknown it is where to look, which nobody knows of a new one. */
   href: string | null;
+  /** Why the service said no, in its own words and language. Only with "refused", and null when it gave no reason. */
+  reason: string | null;
 }

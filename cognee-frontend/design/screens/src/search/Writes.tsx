@@ -2,7 +2,6 @@ import { Loading } from "@cognee-ui/core";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { useTranslations } from "use-intl";
 import type { WriteProps } from "../mcp/WriteApproval";
-import { Markdown } from "../shell/Markdown";
 import type { SearchProblem, SearchServer, SearchTurn } from "./types";
 
 type Decision = "yes" | "no";
@@ -38,8 +37,8 @@ export function useWrites({ server, talkId, turns, onTurn, onAnswer }: { server:
   };
 }
 
-/** What cognee wants to write for one answer, and what it says when all of it is decided. */
-export function Writes({ turn: { writes = [], after }, Approval, deciding, problems, decide, place }: Deciding & { turn: SearchTurn; Approval: ComponentType<WriteProps> }) {
+/** What cognee wants to write for one answer. What came of it stands on each of them, and a model says nothing about it: it may tell it wrong. */
+export function Writes({ turn: { writes = [] }, Approval, deciding, problems, decide, place }: Deciding & { turn: SearchTurn; Approval: ComponentType<WriteProps> }) {
   const t = useTranslations("search"), waits = writes.some(({ id, state }) => state === "waiting" && deciding[id] !== "yes"), open = waits || writes.some(({ state }) => state === "waiting" || state === "writing" || state === "refused"), writing = writes.some(({ id, state }) => state === "writing" || deciding[id] === "yes");
   const why = (problem: SearchProblem | undefined) => !problem ? null : problem === "notAllowed" || problem === "gone" ? t(`writes.${problem}`) : t("writes.notSaid");
   return (
@@ -48,7 +47,6 @@ export function Writes({ turn: { writes = [], after }, Approval, deciding, probl
       {writes.map((write) => <div key={write.id} ref={place(write.id)} tabIndex={-1} className="min-w-0 scroll-mt-20 rounded-card"><Approval write={write} deciding={deciding[write.id] ?? null} problem={why(problems[write.id])} onDecide={(yes) => decide(write.id, yes)} /></div>)}
       {writing && <Loading>{t("writes.writing")}</Loading>}
       {waits && <p className="text-caption text-muted">{t("writes.note")}</p>}
-      {after?.trim() && <Markdown text={after} under={2} breaks className="rounded-card border border-line bg-surface px-4 py-3" />}
     </>
   );
 }

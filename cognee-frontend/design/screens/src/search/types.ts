@@ -30,8 +30,6 @@ export interface SearchTurn {
   found: SearchFound;
   /** What cognee wants to write at other services for this answer, in the order it asked. Left out when there is nothing. */
   writes?: Write[];
-  /** What cognee says when all of them are decided. Null while one still waits, and when it says nothing more. */
-  after?: string | null;
 }
 
 export interface SearchTalk {

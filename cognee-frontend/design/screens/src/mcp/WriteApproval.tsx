@@ -70,8 +70,8 @@ export function WriteButtons({ write, deciding, onDecide }: WriteProps) {
 
 /** What came of it stands in the place of the question, and stays in the conversation. */
 export function WriteDecided({ write, deciding, problem, onDecide }: WriteProps) {
-  const t = useTranslations("mcp"), says = useWriteSays(write), { state, source, title, tool, href } = write, name = source.name;
-  if (state === "refused") return <div className="grid gap-2"><Notice tone="danger" action={<span className="flex flex-wrap gap-2"><Button busy={deciding === "no"} disabled={deciding === "yes"} onClick={() => onDecide(false)}>{t("giveUp")}</Button><Button busy={deciding === "yes"} disabled={deciding === "no"} onClick={() => onDecide(true)}>{t("retry")}</Button></span>}>{title && <span className="block break-words font-semibold">{title}</span>}{t("writeFailed", { name })}</Notice>{problem && <Notice tone="danger">{problem}</Notice>}</div>;
+  const t = useTranslations("mcp"), says = useWriteSays(write), { state, source, title, tool, href, reason } = write, name = source.name;
+  if (state === "refused") return <div className="grid gap-2"><Notice tone="danger" action={<span className="flex flex-wrap gap-2"><Button busy={deciding === "no"} disabled={deciding === "yes"} onClick={() => onDecide(false)}>{t("giveUp")}</Button><Button busy={deciding === "yes"} disabled={deciding === "no"} onClick={() => onDecide(true)}>{t("retry")}</Button></span>}>{title && <span className="block break-words font-semibold">{title}</span>}{t("writeFailed", { name })}{reason?.trim() && <span className="mt-1 block whitespace-pre-wrap break-words">{t("theirReason", { name, reason: reason.trim() })}</span>}</Notice>{problem && <Notice tone="danger">{problem}</Notice>}</div>;
   const kind = state === "done" ? "done" : state === "unknown" ? "unknown" : "rejected";
   return (
     <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-surface px-4 py-3">

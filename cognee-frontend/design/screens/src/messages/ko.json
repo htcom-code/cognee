@@ -3005,6 +3005,7 @@
     "rejected": "거절함",
     "notWritten": "{name}에서 바뀐 것은 없습니다.",
     "writeFailed": "{name}에서 받지 않았습니다. 그쪽에서 바뀐 것은 없습니다.",
+    "theirReason": "{name}의 답: {reason}",
     "giveUp": "그만두기",
     "askedAgo": "{ago} 요청",
     "movedOn": "그사이 {name}에 있는 글이 바뀌어서 쓰지 않았습니다. 지금 내용으로 다시 보여 드립니다.",
