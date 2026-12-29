@@ -144,6 +144,8 @@ ACTIONS: dict[tuple[str, str], str] = {
     ("POST", "/integrations/{provider}/authorize"): "connect_integration",
     ("DELETE", "/integrations/{provider}/connection"): "disconnect_integration",
     ("POST", "/integrations/{provider}/sync"): "sync_integration",
+    ("POST", "/integrations/mcp/cards/{source_id}/account"): "connect_integration",
+    ("DELETE", "/integrations/mcp/cards/{source_id}/account"): "disconnect_integration",
     ("POST", "/sync"): "sync",
 }
 

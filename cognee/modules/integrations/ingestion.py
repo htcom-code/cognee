@@ -222,6 +222,15 @@ _PROVIDERS: dict[str, _Provider] = {
 }
 
 
+def add_mcp_provider(provider: str) -> None:
+    """Sync the MCP server that an administrator registered under this id (``integrations/mcp``)."""
+    _PROVIDERS[provider] = _Provider(
+        prefix="mcp",
+        source_module="cognee.modules.integrations.mcp.sync",
+        source_name="mcp_source",
+    )
+
+
 def _provider(provider: str) -> _Provider:
     try:
         return _PROVIDERS[provider]
@@ -342,6 +351,18 @@ def extraction_checkpoint(credential: Any) -> Callable[[], None]:
     return check_active
 
 
+async def get_owner(credential: Any) -> Any:
+    """Who owns what a connection brings, working in the team that the connection belongs to."""
+    from sqlalchemy.orm.attributes import set_committed_value
+
+    from cognee.modules.users.methods import get_user
+
+    owner = await get_user(credential.user_id)
+    if getattr(credential, "workspace_id", None) is not None:
+        set_committed_value(owner, "tenant_id", credential.workspace_id)
+    return owner
+
+
 class _SourceProgress:
     """Bridge cumulative source counters to the sync's reporter on the API loop."""
 
@@ -416,10 +437,9 @@ async def retire_resources(
         return set()
 
     from cognee.api.v1.remember.remember import remember
-    from cognee.modules.users.methods import get_user
 
     await report_sync_progress(phase="finalizing", completed=0, total=len(retired), unit="scopes")
-    owner = await get_user(credential.user_id)
+    owner = await get_owner(credential)
     for completed, table in enumerate(sorted(retired), start=1):
         await require_active_credential(credential)
         result = await remember(
@@ -484,9 +504,8 @@ async def sync_scopes(
     from cognee.api.v1.remember.remember import remember
     from cognee.modules.integrations.credentials import CredentialInactiveError
     from cognee.modules.integrations.sync_progress import report_sync_progress
-    from cognee.modules.users.methods import get_user
 
-    owner = await get_user(credential.user_id)
+    owner = await get_owner(credential)
     retained: set[str] = set()
     await report_sync_progress(
         phase="processing", completed=0, total=len(scopes), unit="scopes", counts=counts
@@ -557,7 +576,6 @@ async def sync_selected_resources(
     """
     from cognee.api.v1.remember.remember import remember
     from cognee.modules.integrations.sync_progress import report_sync_progress
-    from cognee.modules.users.methods import get_user
 
     if selection == []:
         await retire_resources(provider, credential, dataset_name, set())
@@ -565,7 +583,7 @@ async def sync_selected_resources(
 
     make_source = source_factory(provider)
     service = build_service(provider, await access_token_for(credential))
-    owner = await get_user(credential.user_id)
+    owner = await get_owner(credential)
     name = resource_name(provider, credential)
     progress = _SourceProgress(credential, counts)
     source = make_source(

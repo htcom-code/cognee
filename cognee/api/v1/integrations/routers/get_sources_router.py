@@ -24,6 +24,7 @@ from cognee.modules.integrations.plugin_status import as_utc
 from cognee.modules.integrations.registry import supported_integrations
 from cognee.modules.integrations.source_apps import (
     describe_app,
+    list_filling,
     list_services,
     save_app,
     stop_app,
@@ -263,6 +264,23 @@ def _mine(request: SourceRequest) -> UseRequestDTO:
     )
 
 
+async def _list_accounts(user: User) -> list[tuple[User, IntegrationCredential]]:
+    """The accounts the user looks after, each with whose it is, newest first.
+
+    That is their own, and for a server administrator that of a team at an MCP server.
+    """
+    own, accounts = [], []
+    for provider, integration in list_filling().items():
+        holder = await integration.get_account_holder(user)
+        if holder is user:
+            own.append(provider)
+        elif holder is not None:
+            found = await list_credentials_of_user(holder.id, [provider])
+            accounts += [(holder, credential) for credential in found]
+    accounts += [(user, credential) for credential in await list_credentials_of_user(user.id, own)]
+    return sorted(accounts, key=lambda one: one[1].created_at, reverse=True)
+
+
 async def _all(user: User) -> SourcesDTO:
     integrations = list_services()
     administers = is_administrator(user)
@@ -295,8 +313,7 @@ async def _all(user: User) -> SourcesDTO:
             key=lambda one: one.name,
         ),
         sources=[
-            await _source(user, credential)
-            for credential in await list_credentials_of_user(user.id, list(integrations))
+            await _source(holder, credential) for holder, credential in await _list_accounts(user)
         ],
         administers=administers,
     )
@@ -390,13 +407,13 @@ def get_sources_router() -> APIRouter:
         - **timezone** (str): IANA timezone name for an account that had no schedule.
           Defaults to 'UTC'.
         """
-        found = await list_credentials_of_user(user.id, list(list_services()))
-        credential = next((one for one in found if one.id == source_id), None)
+        found = await _list_accounts(user)
+        holder, credential = next((one for one in found if one[1].id == source_id), (None, None))
         if credential is None or credential.status != STATUS_ACTIVE:
             raise HTTPException(status_code=404, detail="Not a connected account")
         owner = owner_principal_id(credential)
         try:
-            row, _ = await get_caller_effective_sync_policy(user, owner, credential.id)
+            row, _ = await get_caller_effective_sync_policy(holder, owner, credential.id)
         except SyncPolicyNotFoundError:
             row = None
         if (
@@ -417,11 +434,11 @@ def get_sources_router() -> APIRouter:
             except ValidationError as error:
                 messages = "; ".join(one["msg"] for one in error.errors())
                 raise HTTPException(status_code=400, detail=messages) from None
-            await save_sync_policy(user, owner, policy, credential.id)
+            await save_sync_policy(holder, owner, policy, credential.id)
         change = pause_sync_policy if wish.paused else resume_sync_policy
-        await change(user, owner, credential.id)
+        await change(holder, owner, credential.id)
         if not wish.paused:
-            _, held_by = await get_caller_effective_sync_policy(user, owner, credential.id)
+            _, held_by = await get_caller_effective_sync_policy(holder, owner, credential.id)
             if held_by is not None:
                 raise SyncPausedError(held_by)
         return await _all(user)

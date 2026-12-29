@@ -27,7 +27,7 @@ from cognee.modules.users.system_accounts.kind import account_kind
 
 from .models import Notice
 from .texts import say
-from .tools import ReadCall, get_pairs
+from .tools import ReadCall, get_rows
 
 _REQUESTS: dict[str, Any] = {
     "joinRequest": TeamJoinRequest,
@@ -72,7 +72,7 @@ def find_new_answers(
     """
     known, own = set(seen), [_plain(text) for text in own_texts if text]
     found = []
-    for email, text in get_pairs(answer, read.email_at, read.text_at):
+    for email, text in get_rows(answer, read.email_at, read.text_at):
         if not email or not text:
             continue
         plain = _plain(text)
