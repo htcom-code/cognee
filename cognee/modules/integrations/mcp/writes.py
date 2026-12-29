@@ -337,7 +337,7 @@ async def approve(row: McpWrite, user: User) -> bool:
             and get_reach(integration, credential) == "write"
         )
         if not may_write:
-            await _change(row.id, state="refused", reason="Writing there is not allowed any more.")
+            await _change(row.id, state="refused", reason=None)
             return True
         async with integration.open_account(credential) as link:
             fresh = await _look_again(row, integration, link)
@@ -351,7 +351,8 @@ async def approve(row: McpWrite, user: User) -> bool:
     except McpSourceError as error:
         # What was not sent changed nothing there.
         state = _state_after(error) if sent else "refused"
-        await _change(row.id, state=state, reason=error.message if state == "refused" else None)
+        said = error.message if sent and error.error_code == "tool_fails" else None
+        await _change(row.id, state=state, reason=said)
     except BaseException:
         await _change(row.id, state="unknown" if sent else "waiting")
         raise

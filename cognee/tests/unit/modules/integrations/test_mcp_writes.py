@@ -207,7 +207,8 @@ async def test_how_it_ends_when_the_service_does_not_take_it(source, wiki, error
 
     wiki.on_write = fail
     await writes.approve(row, source.member)
-    assert (await _state(source, row)).state == state
+    row = await _state(source, row)
+    assert (row.state, row.reason) == (state, error[1] if state == "refused" else None)
     wiki.on_write = lambda: None
     # One without an answer is never sent again.
     assert await writes.approve(row, source.member) == (state == "refused")
@@ -219,7 +220,8 @@ async def test_a_server_that_cannot_be_reached_was_sent_nothing(source, wiki):
     row = await _ask(source, "create_document", {"title": "Plan", "text": "x"})
     wiki.problem = SendingError("no_answer", "?")
     await writes.approve(row, source.member)
-    assert (await _state(source, row)).state == "refused"
+    row = await _state(source, row)
+    assert (row.state, row.reason) == ("refused", None)
 
 
 @pytest.mark.asyncio
