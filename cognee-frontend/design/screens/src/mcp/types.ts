@@ -144,7 +144,7 @@ export interface WriteAsk {
 
 /**
  * "waiting" stays until somebody decides. "writing": approved, and the service has not answered yet.
- * "refused": the service said no, and nothing changed there. It can be approved again, or rejected.
+ * "refused": the service said no, or cognee stopped before it sent anything. Nothing changed there. It can be approved again, or rejected.
  * "unknown": it was sent and no answer came. It is never sent again by itself.
  */
 export type WriteState = "waiting" | "writing" | "done" | "rejected" | "refused" | "unknown";
@@ -154,6 +154,6 @@ export interface Write extends WriteAsk {
   moved: boolean;
   /** The thing at the service when it is done. When that is unknown it is where to look, which nobody knows of a new one. */
   href: string | null;
-  /** Why the service said no, in its own words and language. Only with "refused", and null when it gave no reason. */
+  /** Why the service said no, in its own words and language. Only with "refused", and null when it gave no reason or cognee stopped by itself. */
   reason: string | null;
 }

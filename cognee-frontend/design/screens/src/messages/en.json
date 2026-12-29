@@ -3005,6 +3005,7 @@
     "rejected": "Rejected",
     "notWritten": "Nothing was changed in {name}.",
     "writeFailed": "{name} did not take it. Nothing was changed there.",
+    "writeStopped": "It could not be written. Nothing was changed in {name}.",
     "theirReason": "{name} answered: {reason}",
     "giveUp": "Leave it",
     "askedAgo": "Asked {ago}",
