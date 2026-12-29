@@ -30,6 +30,7 @@ from cognee.modules.agents.registry import (
 )
 from cognee.modules.data.methods.read_documents import name_documents
 from cognee.modules.data.models import Dataset
+from cognee.modules.integrations.mcp import writes
 from cognee.modules.pipelines.models import OperationOutcome, PipelineRun
 from cognee.modules.pipelines.operations.run_sessions import rows_of_session
 from cognee.modules.users.methods import get_visible_user_ids
@@ -202,6 +203,7 @@ async def _describe(rows, readable: set[UUID], tools: dict) -> list[dict]:
         used = {record.dataset_id for record, _ in rows} & readable
         found = await session.execute(select(Dataset.id, Dataset.name).where(Dataset.id.in_(used)))
         datasets = {id_: {"id": id_, "name": name} for id_, name in found}
+    waiting = await writes.count_waiting([record.user_id for record, _ in rows])
     return [
         {
             "id": _make_id(record),
@@ -210,6 +212,7 @@ async def _describe(rows, readable: set[UUID], tools: dict) -> list[dict]:
             "dataset": datasets.get(record.dataset_id),
             "last_at": _as_utc(record.last_activity_at),
             "state": _STATES.get(state, "done"),
+            "waits": waiting.get((record.user_id, record.session_id), 0),
         }
         for record, state in rows
     ]
@@ -309,6 +312,33 @@ async def _list_entries(manager: SessionManager, record: SessionRecord) -> list[
             key=itemgetter("at"),
         )
     )
+
+
+async def _add_writes(record: SessionRecord, entries: list[dict]) -> list[dict]:
+    """With each turn what cognee wanted to write for it.
+
+    A turn that the session cache has dropped comes back while something waits in it.
+    """
+    asked = await writes.list_of_session(record.user_id, record.session_id)
+    for entry in entries:
+        if rows := asked.pop(entry["id"], None):
+            entry |= writes.describe(rows)
+    dropped = [
+        {
+            "kind": "asked",
+            "id": turn_id,
+            "at": _to_moment(rows[0].turn["at"], record.started_at),
+            "question": rows[0].turn["question"],
+            "answer": rows[0].turn["found"]["answer"] or "",
+            "score": None,
+            "feedback": None,
+            "found": FoundPassages.model_validate(rows[0].turn["found"]),
+            **writes.describe(rows),
+        }
+        for turn_id, rows in asked.items()
+        if any(row.state == "waiting" for row in rows)
+    ]
+    return sorted([*entries, *dropped], key=itemgetter("at"))
 
 
 async def describe_found(
@@ -429,7 +459,7 @@ async def get_conversation(user: User, conversation_id: str, before: str | None 
     rows, readable = await _get_visible(user, conversation_id)
     record = rows[0][0]
     await _find_titles(manager, [record])
-    entries = await _list_entries(manager, record)
+    entries = await _add_writes(record, await _list_entries(manager, record))
     end = len(entries)
     if before is not None:
         end = next((at for at, one in enumerate(entries) if one["id"] == before), None)
@@ -464,3 +494,4 @@ async def delete_conversation(user: User, conversation_id: str) -> None:
     if record.user_id != user.id:
         raise ConversationNotOwnedError()
     await delete_session(user.id, record.session_id)
+    await writes.forget_session(user.id, record.session_id)

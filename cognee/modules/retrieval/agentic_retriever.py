@@ -39,6 +39,7 @@ from cognee.shared.unicode_text import compose_text
 
 logger = get_logger("AgenticRetriever")
 MAX_TOOL_OUTPUT_CHARS = 8_000
+MAX_TOOL_STEPS = 6
 
 
 class ToolCall(BaseModel):
@@ -99,7 +100,7 @@ class AgenticRetriever(GraphCompletionRetriever):
         user: User | None = None,
         dataset=None,
         dataset_id: UUID | None = None,
-        max_iter: int = 6,
+        max_iter: int = MAX_TOOL_STEPS,
         max_tool_output_chars: int = MAX_TOOL_OUTPUT_CHARS,
         agentic_system_prompt_path: str = "agentic_system.txt",
         agentic_user_prompt_path: str = "agentic_user.txt",

@@ -15,10 +15,11 @@ from cognee.modules.session_lifecycle.conversations import (
     get_conversation,
     list_conversations,
 )
+from cognee.modules.users.connections.web_user import get_web_user
 from cognee.modules.users.methods import get_authenticated_user
 from cognee.modules.users.models import User
 
-from ..ask import ask
+from ..ask import ask, decide
 from .get_sessions_router import RangeLiteral, range_since
 
 
@@ -37,6 +38,8 @@ class ConversationDTO(OutDTO):
     dataset: ConversationDatasetDTO | None
     last_at: datetime
     state: Literal["running", "done", "failed"]
+    # How many writes at other services wait in it for the person's yes.
+    waits: int
 
 
 class ConversationPageDTO(OutDTO):
@@ -68,6 +71,41 @@ class FoundDTO(OutDTO):
     partly: bool
 
 
+class WriteSourceDTO(OutDTO):
+    id: UUID
+    name: str
+    image: str | None
+
+
+class WriteValueDTO(OutDTO):
+    name: str
+    value: str
+
+
+class WriteDTO(OutDTO):
+    """Something cognee writes at another service, or wants to."""
+
+    id: UUID
+    asked_at: datetime
+    source: WriteSourceDTO
+    account: str | None
+    whose: Literal["team", "each"]
+    # "other" is a tool that cognee knows nothing about: its values are shown as they are.
+    what: Literal["new", "change", "other"]
+    tool: str
+    title: str | None
+    place: str | None
+    text: str | None
+    # The text as it is there, for a change. None when it could not be read.
+    before: str | None
+    values: list[WriteValueDTO]
+    # "refused": nothing changed there. "unknown": it was sent, and no answer came.
+    state: Literal["waiting", "writing", "done", "rejected", "refused", "unknown"]
+    # What stands there changed before it was approved. It is new here, and waits again.
+    moved: bool
+    href: str | None
+
+
 class TurnDTO(OutDTO):
     kind: Literal["asked", "saved"]
     id: str
@@ -78,6 +116,9 @@ class TurnDTO(OutDTO):
     feedback: str | None
     # None when it was not asked on the search page.
     found: FoundDTO | None
+    writes: list[WriteDTO] = []
+    # What cognee said when the last of them was decided.
+    after: str | None = None
 
 
 class AskDTO(InDTO):
@@ -100,6 +141,12 @@ class AskedTurnDTO(OutDTO):
     question: str
     at: datetime
     found: FoundDTO
+    writes: list[WriteDTO] = []
+    after: str | None = None
+
+
+class DecisionDTO(InDTO):
+    yes: bool
 
 
 class AskedDTO(OutDTO):
@@ -191,6 +238,9 @@ def get_conversations_router() -> APIRouter:
         was found its `answer` is null and `passages` is empty. `partly` says that more was found
         than the model can take, so that it was given the most relevant part.
 
+        An answer may use the tools of the caller's connected MCP servers. What it wants to
+        write there is in `writes` and waits until `/conversations/writes/{write_id}/decide`.
+
         ## Error Codes
         - **404 Not Found**: No such dataset or conversation
         - **409 Conflict** (`other_dataset`): The conversation is about another dataset
@@ -208,6 +258,25 @@ def get_conversations_router() -> APIRouter:
             question.conversation_id,
             question.results,
         )
+
+    @router.post("/writes/{write_id}/decide", response_model=AskedTurnDTO)
+    async def decide_endpoint(
+        write_id: UUID, decision: DecisionDTO, user: User = Depends(get_web_user)
+    ):
+        """
+        Approve or reject something that cognee wants to write at another service.
+
+        It is written once, however often it is approved. When what stands there changed since
+        it was shown, nothing is written: it waits again, with `moved` and the new text.
+
+        ## Response
+        The turn it was asked in, as it is now.
+
+        ## Error Codes
+        - **404 Not Found**: No such request of the caller
+        - **502 Bad Gateway** (`no_answer`): The model could not make the change anew
+        """
+        return await decide(user, write_id, decision.yes)
 
     @router.get("/{conversation_id:path}", response_model=ConversationDetailsDTO)
     async def get_conversation_endpoint(

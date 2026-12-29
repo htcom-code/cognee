@@ -1,0 +1,3 @@
+A person asks a knowledge base a question. It is looked up there in any case. Besides that there are the tools below, of other services that the person connected.
+Decide whether the question needs one of these tools: because the person asks for something to be written, created or changed, or because they ask for something at one of these services.
+A question that is only about facts needs none.

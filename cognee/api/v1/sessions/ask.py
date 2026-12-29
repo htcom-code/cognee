@@ -6,18 +6,11 @@ from itertools import zip_longest
 from typing import Any, Literal
 from uuid import UUID, uuid4
 
-from openai import OpenAIError
-
 from cognee.exceptions import CogneeSystemError
 from cognee.infrastructure.databases.cache.models import FoundPassage, FoundPassages
-from cognee.infrastructure.llm.exceptions import (
-    ContentPolicyFilterError,
-    LLMEmptyResponseError,
-    LLMOutputTruncatedError,
-    LLMPaymentRequiredError,
-    LLMQuotaExceededError,
-)
+from cognee.modules.data.methods.get_authorized_dataset import get_authorized_dataset
 from cognee.modules.graph.utils.fact_conflicts import is_rejected_fact
+from cognee.modules.integrations.mcp import writes
 from cognee.modules.retrieval.exceptions.exceptions import NoDataError
 from cognee.modules.retrieval.utils.results import display_value, payload
 from cognee.modules.search.types import SearchType
@@ -28,16 +21,11 @@ from cognee.modules.session_lifecycle.conversations import (
     open_search_conversation,
 )
 from cognee.modules.users.models import User
+from cognee.shared.logging_utils import get_logger
 
-# litellm's errors are kinds of OpenAIError, for every provider.
-_MODEL_FAILURES = (
-    OpenAIError,
-    ContentPolicyFilterError,
-    LLMEmptyResponseError,
-    LLMOutputTruncatedError,
-    LLMPaymentRequiredError,
-    LLMQuotaExceededError,
-)
+from .answer_with_tools import MODEL_FAILURES, answer_with_tools, say_what_was_done
+
+logger = get_logger("ask")
 
 
 class NoAnswerError(CogneeSystemError):
@@ -131,7 +119,7 @@ async def _find(
         )
     except NoDataError:
         return nothing
-    except _MODEL_FAILURES as error:
+    except MODEL_FAILURES as error:
         # The text of a provider may name its address, which is for the server log.
         raise NoAnswerError("It failed.") from error
     passages = list_passages(result["objects_result"])
@@ -159,15 +147,70 @@ async def ask(
     ``results`` is the ``top_k`` of the search, whose own default counts without it.
     """
     session_id = await open_search_conversation(user, conversation_id, dataset_id)
-    found = await _find(user, dataset_id, question, way, session_id, results)
+    with_tools = None
+    if way == "answer":
+
+        async def find_passages() -> FoundPassages:
+            return await _find(user, dataset_id, question, "passages", session_id, results)
+
+        try:
+            with_tools = await answer_with_tools(user, question, session_id, find_passages)
+        except MODEL_FAILURES as error:
+            raise NoAnswerError("It failed.") from error
+    if with_tools is None:
+        found = await _find(user, dataset_id, question, way, session_id, results)
+        prepared = []
+    else:
+        found, prepared = with_tools
     [described] = await describe_found([found], dataset_id)
     if session_id is None:
         turn_id, at = str(uuid4()), datetime.now(timezone.utc)
     else:
-        turn = await keep_found(user, session_id, dataset_id, question, found)
-        turn_id, at = turn.qa_id, datetime.fromisoformat(turn.time)
+        entry = await keep_found(user, session_id, dataset_id, question, found)
+        turn_id, at = entry.qa_id, datetime.fromisoformat(entry.time)
         conversation_id = make_conversation_id(user, session_id)
+    turn = {"id": turn_id, "question": question, "at": at, "found": described}
+    if prepared and session_id is not None:
+        kept = {"question": question, "at": at.isoformat(), "found": found.model_dump()}
+        await writes.keep(user, session_id, turn_id, dataset_id, kept, prepared)
+        rows = (await writes.list_of_session(user.id, session_id))[turn_id]
+        turn |= writes.describe(rows)
     return {
         "conversation_id": None if session_id is None else conversation_id,
-        "turn": {"id": turn_id, "question": question, "at": at, "found": described},
+        "turn": turn,
+    }
+
+
+async def decide(user: User, write_id: UUID, yes: bool) -> dict:
+    """Approve or reject what cognee wants to write. Returns the turn it was asked in.
+
+    One that was decided already stays as it is.
+
+    Raises:
+        EntityNotFoundError: If nobody asked the user that.
+    """
+    row = await writes.get_own(write_id, user)
+    try:
+        decided = await (writes.approve if yes else writes.reject)(row, user)
+    except MODEL_FAILURES as error:
+        raise NoAnswerError("It could not make the change in what stands there now.") from error
+    rows = (await writes.list_of_session(user.id, row.session_id))[row.turn_id]
+    is_over = all(one.state not in ("waiting", "writing") for one in rows)
+    if decided and is_over and any(one.state != "rejected" for one in rows):
+        try:
+            await writes.keep_after(rows, await say_what_was_done(rows))
+        except MODEL_FAILURES:
+            # What was decided is done, and each write says for itself how it went.
+            logger.warning("The model did not say what was written", exc_info=True)
+        rows = (await writes.list_of_session(user.id, row.session_id))[row.turn_id]
+    may_read = await get_authorized_dataset(user, row.dataset_id, "read") is not None
+    [found] = await describe_found(
+        [FoundPassages.model_validate(row.turn["found"])], row.dataset_id if may_read else None
+    )
+    return {
+        "id": row.turn_id,
+        "question": row.turn["question"],
+        "at": datetime.fromisoformat(row.turn["at"]),
+        "found": found,
+        **writes.describe(rows),
     }

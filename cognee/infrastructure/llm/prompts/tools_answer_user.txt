@@ -1,0 +1,6 @@
+Question: `{{ question }}`
+
+What was found in the knowledge base, the tools, and the results of the tools so far:
+{{ context }}
+
+Emit exactly one valid JSON object matching AgentStep, with either `tool_call` or `final_answer`.
