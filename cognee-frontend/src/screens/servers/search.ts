@@ -1,13 +1,14 @@
-import type { ConversationPage, SearchFound, SearchProblem, SearchServer, SearchTurn } from "@cognee-ui/screens";
+import type { ConversationPage, SearchFound, SearchProblem, SearchServer, SearchTurn, Write } from "@cognee-ui/screens";
 import { fetchPipelineSettings, type PipelineSettings } from "@/modules/configuration/pipelineSettings";
 import { localInstance } from "@/modules/instances/localInstance";
+import { withPicture } from "./mcp";
 import { ask, asked, problemOf, type Asked } from "./ask";
 import { routeOf } from "./sessions";
 
 interface AskedBody { conversationId: string | null; turn: SearchTurn }
 interface TalkBody {
   dataset: { id: string; name: string } | null;
-  entries: { kind: string; id: string; at: string; question: string; answer: string; found: SearchFound | null }[];
+  entries: { kind: string; id: string; at: string; question: string; answer: string; found: SearchFound | null; writes: Write[]; after: string | null }[];
   hasEarlier: boolean;
 }
 
@@ -25,6 +26,10 @@ const shown = (found: SearchFound, settings: PipelineSettings | null): SearchFou
   found.way === "answer" && settings?.includeReferences === false ? { ...found, sourcesOff: true } : found
 );
 
+const turnOf = (turn: SearchTurn, settings: PipelineSettings | null): SearchTurn => ({
+  ...turn, found: shown(turn.found, settings), writes: (turn.writes ?? []).map((one) => ({ ...one, source: withPicture(one.source) })),
+});
+
 export const searchServer: SearchServer = {
   async ask({ datasetId, question, way, talkId }, signal) {
     const settings = await readSettings();
@@ -32,23 +37,29 @@ export const searchServer: SearchServer = {
     const answer = await ask<AskedBody>("POST", "/v1/conversations/ask", { datasetId, question, way, conversationId: talkId, results: settings.body?.topK ?? null }, signal);
     if (!answer.ok) return failed(answer, "unknown");
     const { conversationId, turn } = answer.body;
-    return { ok: true, value: { talkId: conversationId, turn: { ...turn, found: shown(turn.found, settings.body) } } };
+    return { ok: true, value: { talkId: conversationId, turn: turnOf(turn, settings.body) } };
   },
   async talks(after) {
     const query = new URLSearchParams({ begunIn: "search", range: "all", ...(after !== null && { after }) });
     const answer = await ask<ConversationPage>("GET", `/v1/conversations?${query}`);
     if (!answer.ok) return failed(answer, "off");
-    return { ok: true, value: { talks: answer.body.conversations.map(({ id, title, lastAt }) => ({ id, title: title ?? "…", lastAt })), hasMore: answer.body.hasMore } };
+    return { ok: true, value: { talks: answer.body.conversations.map(({ id, title, lastAt, waits }) => ({ id, title: title ?? "…", lastAt, waits })), hasMore: answer.body.hasMore } };
   },
   async open(talkId) {
     const [settings, answer] = await Promise.all([readSettings(), ask<TalkBody>("GET", routeOf(talkId))]);
     if (!answer.ok) return failed(answer, "off");
     if (!settings.ok) return failed(settings, "unknown");
     const { dataset, entries, hasEarlier } = answer.body;
-    const turns = entries.filter(({ kind }) => kind === "asked").map(({ id, question, at, answer: text, found }): SearchTurn => (
+    const turns = entries.filter(({ kind }) => kind === "asked").map(({ id, question, at, answer: text, found, writes, after }): SearchTurn => turnOf(
       // Asked elsewhere, in a conversation that was begun here: what it was answered from is not known.
-      { id, question, at, found: shown(found ?? { way: "answer", answer: text || null, passages: null, partly: false }, settings.body) }
+      { id, question, at, found: found ?? { way: "answer", answer: text || null, passages: null, partly: false }, writes, after }, settings.body,
     ));
     return { ok: true, value: { id: talkId, dataset, turns, hasEarlier } };
+  },
+  async decide(writeId, yes) {
+    const [settings, answer] = await Promise.all([readSettings(), ask<SearchTurn>("POST", `/v1/conversations/writes/${writeId}/decide`, { yes })]);
+    if (!answer.ok) return failed(answer, "unknown");
+    // It is done, and only the wish for no sources is not known.
+    return { ok: true, value: turnOf(answer.body, settings.ok ? settings.body : null) };
   },
 };

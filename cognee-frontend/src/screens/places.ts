@@ -26,6 +26,11 @@ export function skillPlace([datasetId, skillId, ...more]: string[]): { datasetId
   return skillId === undefined || more.length > 0 ? undefined : { datasetId, skillId };
 }
 
+/** The MCP server an address below /settings/sources names, or "new". Undefined when it names nothing, and null for the list. */
+export function mcpSourcePlace([sourceId, ...more]: string[]): string | null | undefined {
+  return more.length > 0 ? undefined : sourceId ?? null;
+}
+
 export interface SourcePlace { serviceId: string | null; sourceId: string | null }
 
 /** What an address below /sources names: `<service>` to connect it for the first time, or `<service>/<account>`. Null when it names nothing. */

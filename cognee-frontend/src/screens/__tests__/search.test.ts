@@ -19,7 +19,7 @@ const refusal = (status: number, code?: string) => new HttpError(status, "", "",
 const sent = () => { const [path, init] = fetchMock.mock.lastCall!; return `${init?.method} ${path}`; };
 
 const found = { way: "answer", answer: "In 1904.", passages: [{ document: { id: "f1", name: "ships.pdf" }, text: "The Ida was built in 1904." }], partly: true } as const;
-const turn = { id: "t1", question: "When was the Ida built?", at: "2026-12-27T02:10:00Z", found };
+const turn = { id: "t1", question: "When was the Ida built?", at: "2026-12-27T02:10:00Z", found, writes: [], after: null };
 const question = { datasetId: "d1", question: turn.question, way: "answer", talkId: null } as const;
 const never = new AbortController().signal;
 
@@ -73,12 +73,26 @@ it("opens one, also with what was asked in it elsewhere", async () => {
   const dataset = { id: "d1", name: "harbor" };
   const { id, question: asked, at } = turn;
   server({ dataset, hasEarlier: false, entries: [
-    { kind: "asked", id, question: asked, at, answer: "In 1904.", found },
+    { kind: "asked", id, question: asked, at, answer: "In 1904.", found, writes: [], after: null },
     { kind: "noted", id: "n1", at },
-    { kind: "asked", id: "t2", question: "And the Bo?", at, answer: "In 1911.", found: null },
+    { kind: "asked", id: "t2", question: "And the Bo?", at, answer: "In 1911.", found: null, writes: [], after: null },
   ] });
   expect(await searchServer.open("me:search_1")).toEqual({ ok: true, value: { id: "me:search_1", dataset, hasEarlier: false, turns: [
-    turn, { id: "t2", question: "And the Bo?", at, found: { way: "answer", answer: "In 1911.", passages: null, partly: false } },
+    turn, { id: "t2", question: "And the Bo?", at, found: { way: "answer", answer: "In 1911.", passages: null, partly: false }, writes: [], after: null },
   ] } });
   expect(sent()).toBe("GET /v1/conversations/me%3Asearch_1");
+});
+
+it("approves a write, and shows what waits", async () => {
+  const write = { id: "w1", state: "done", source: { id: "s1", name: "Wiki", image: "/api/v1/integrations/mcp/images/i1" } };
+  server({ ...turn, writes: [write], after: "It is written." });
+  expect(await searchServer.decide("w1", true)).toEqual({ ok: true, value: { ...turn, writes: [write], after: "It is written." } });
+  const [path, init] = fetchMock.mock.calls.find(([, one]) => one?.method === "POST")!;
+  expect([path, init?.body]).toEqual(["/v1/conversations/writes/w1/decide", JSON.stringify({ yes: true })]);
+  settings = refusal(500);
+  expect(await searchServer.decide("w1", true)).toMatchObject({ ok: true });
+  server(refusal(502, "no_answer"));
+  expect(await searchServer.decide("w1", true)).toEqual({ ok: false, problem: "noAnswer" });
+  server({ conversations: [{ id: "me:search_1", title: "Ida", lastAt: turn.at, waits: 2 }], hasMore: false });
+  expect(await searchServer.talks(null)).toMatchObject({ ok: true, value: { talks: [{ waits: 2 }] } });
 });
