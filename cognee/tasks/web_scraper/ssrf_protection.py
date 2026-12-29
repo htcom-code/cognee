@@ -190,7 +190,15 @@ async def validate_outbound_url(url: str) -> list:
     host = parsed.hostname
     if not host:
         raise SSRFProtectionError("URL does not contain a valid host.")
+    return await resolve_public_host(host)
 
+
+async def resolve_public_host(host: str) -> list:
+    """The addresses of ``host``, all of them public.
+
+    Raises:
+        SSRFProtectionError: if it cannot be resolved, or one of them is internal or reserved.
+    """
     # If the host is an IP literal, validate it directly. This covers cases like
     # http://169.254.169.254 and http://[::1] without a DNS lookup.
     try:

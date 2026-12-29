@@ -180,6 +180,9 @@ class OAuthIntegration(ABC):
     # Whether what comes from the service lands in a dataset. False for one that only says
     # who somebody is there (Slack's member link).
     fills_dataset: ClassVar[bool] = True
+    # False for an MCP server that an administrator registered (``integrations/mcp``): it needs
+    # no app that is made at the service.
+    has_own_app: ClassVar[bool] = True
 
     @property
     def app_key(self) -> str:
@@ -263,6 +266,10 @@ class OAuthIntegration(ABC):
         """
         return
 
+    async def on_disconnected(self, user: User) -> None:
+        """Called once ``user`` has ended an account here. Default no-op."""
+        return
+
     async def sync_now(self, credential: IntegrationCredential) -> None:
         """Run a user-requested sync, when the provider supports one.
 
@@ -305,6 +312,13 @@ class OAuthIntegration(ABC):
         refused save is sent again.
         """
         return
+
+    async def get_account_holder(self, user: User) -> User | None:
+        """Whose account ``user`` looks after here: their own. None is nobody's.
+
+        An MCP server can have one account for a team, which its administrators look after.
+        """
+        return user
 
     def dataset_name(self, credential: IntegrationCredential) -> str | None:
         """Return the provider dataset to delete on an opted-in disconnect."""

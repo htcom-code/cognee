@@ -32,7 +32,7 @@ from cognee.modules.notifications.models import (
 )
 from cognee.modules.notifications.texts import say
 from cognee.modules.notifications.tickets import read_decision
-from cognee.modules.notifications.tools import ToolCall, find_fields, get_pairs
+from cognee.modules.notifications.tools import ToolCall, find_fields, get_rows
 from cognee.modules.users.methods import get_user
 from cognee.modules.users.methods.set_language import set_language
 from cognee.modules.users.models import PrincipalConfiguration, ServerSetting, User
@@ -831,7 +831,7 @@ def test_fields_of_an_answer():
         {"path": "result.by.mail", "value": "a"},
         {"path": "result.text", "value": "1"},
     ]
-    assert list(get_pairs(answer, "result.by.mail", "result.text")) == [("a", "1"), ("b", None)]
+    assert list(get_rows(answer, "result.by.mail", "result.text")) == [("a", "1"), ("b", None)]
 
 
 def test_a_sentence_without_its_value_is_left_out():

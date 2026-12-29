@@ -58,7 +58,7 @@ function Row({ one, here }: { one: Conversation; here: boolean }) {
   return (
     <Link href={`/sessions/${encodeURIComponent(one.id)}`} aria-current={here ? "page" : undefined} className={cn("block min-h-11 px-4 py-3", here && "bg-selected text-on-selected")}>
       <span className="line-clamp-2 break-words text-control font-semibold">{one.title ?? t("untitled")}</span>
-      <span className={cn("mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption", !here && "text-muted")}><span className="min-w-0 break-words">{[one.tool ?? t("unknownTool"), ago(one.lastAt)].join(" · ")}</span><StateBadge state={one.state} /></span>
+      <span className={cn("mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption", !here && "text-muted")}><span className="min-w-0 break-words">{[one.tool ?? t("unknownTool"), ago(one.lastAt)].join(" · ")}</span><StateBadge state={one.state} />{!!one.waits && <Badge tone="warning">{t("waits")}</Badge>}</span>
     </Link>
   );
 }

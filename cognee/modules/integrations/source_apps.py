@@ -66,9 +66,18 @@ class SourceAppError(CogneeValidationError):
         )
 
 
+def list_filling() -> dict[str, OAuthIntegration]:
+    """All that can fill a dataset, by provider: the services, and the MCP servers in use."""
+    return {
+        key: one
+        for key, one in supported_integrations.items()
+        if one.fills_dataset and (one.has_own_app or one.is_ready())
+    }
+
+
 def list_services() -> dict[str, OAuthIntegration]:
     """The services that can fill a dataset, by provider."""
-    return {key: one for key, one in supported_integrations.items() if one.fills_dataset}
+    return {key: one for key, one in list_filling().items() if one.has_own_app}
 
 
 def get_service(service: str) -> OAuthIntegration:
@@ -94,13 +103,18 @@ def _fields_of(integration: OAuthIntegration) -> list[str]:
     ]
 
 
-def _return_address(integration: OAuthIntegration) -> str | None:
-    """Where the service sends people back to. None when the server does not know its address."""
+def get_api_address() -> str | None:
+    """Where a service reaches this server. None when the server does not know its address."""
     callback = read_variable("LOGIN_REDIRECT_URI")
     if not callback.endswith(_LOGIN_CALLBACK) or not read_variable("LOGIN_UI_URL"):
         return None
-    base = callback.removesuffix(_LOGIN_CALLBACK)
-    return f"{base}/api/v1/integrations/{integration.provider}/callback"
+    return callback.removesuffix(_LOGIN_CALLBACK)
+
+
+def _return_address(integration: OAuthIntegration) -> str | None:
+    """Where the service sends people back to. None when the server does not know its address."""
+    base = get_api_address()
+    return f"{base}/api/v1/integrations/{integration.provider}/callback" if base else None
 
 
 def _return_addresses(app: str) -> list[str]:
@@ -140,7 +154,10 @@ def _apply(app: str, saved: dict[str, Any]) -> None:
 
 
 async def load_source_apps() -> None:
-    """Put what was saved into the settings the providers read."""
+    """Put what was saved into the settings the providers read, and add the MCP servers."""
+    from cognee.modules.integrations.mcp.integration import load_mcp_sources
+
+    await load_mcp_sources()
     stored, _ = await read_server_setting(SOURCE_APPS_SETTING)
     for app, saved in stored.items():
         _apply(app, saved)

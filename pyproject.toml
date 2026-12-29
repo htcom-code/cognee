@@ -149,6 +149,9 @@ dependencies = [
     "dlt[sqlalchemy]>=1.9.0,<1.31",
     # dlt's filesystem read_csv reader requires pandas but does not declare it
     "pandas>=2.2.2,<4.0.0",
+    # Signing in to a data source that is an MCP server with a browser (OAuth). Only there is it
+    # imported: the calls go through cognee's own client. It needs Python 3.11.
+    "mcp>=2.4.1,<3; python_version >= '3.11'",
 ]
 
 [project.optional-dependencies]

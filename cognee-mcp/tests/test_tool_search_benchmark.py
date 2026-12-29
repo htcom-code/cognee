@@ -30,7 +30,7 @@ Measured conclusion (fastmcp 3.4.5, 500 mock tools, 10 paraphrase queries):
 * Recall, not ranking, is the metric to optimise: the agent receives every
   returned schema and selects for itself, so a tool absent from the window is
   unrecoverable while its rank inside the window costs almost nothing. Hence
-  ``server.TOOL_SEARCH_MAX_RESULTS = 15``: past the knee of the sweep, and more than
+  ``server.TOOL_SEARCH_MAX_RESULTS = 40``: past the knee of the sweep, and more than
   the tools that are not advertised today.
 * Both rankers are purely lexical and plateau near 80%. The residual misses are
   vocabulary failures no ranker fixes — "wipe out" vs "permanently remove", and
@@ -69,7 +69,7 @@ PINNED = ["remember", "recall", "forget"]
 # The value the server actually ships, so the sweep below validates production
 # config rather than an arbitrary constant.
 TOP_K = TOOL_SEARCH_MAX_RESULTS
-K_SWEEP = (3, 5, 10, 15, 25, 30)
+K_SWEEP = (3, 5, 10, 15, 25, 30, 40)
 
 # Rough proxy: ~4 chars/token for JSON. Absolute values are indicative; the
 # flat-vs-gated ratio is the number that matters and is unit-independent.

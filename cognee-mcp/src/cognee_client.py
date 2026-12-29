@@ -1032,6 +1032,21 @@ class CogneeClient:
     async def revoke_own_key(self, key_id: str) -> None:
         await self._team_request("DELETE", f"/api/v1/auth/api-keys/{key_id}", "Revoking the key")
 
+    # Other services, such as a wiki, that the caller or their team connected as data sources.
+
+    async def list_service_tools(self) -> list[dict[str, Any]]:
+        return await self._team_request(
+            "GET", "/api/v1/integrations/mcp/tools", "Listing the tools of your services"
+        )
+
+    async def call_service_tool(
+        self, source_id: str, tool: str, arguments: dict[str, Any], *, writes: bool
+    ) -> Any:
+        body = {"source_id": source_id, "tool": tool, "arguments": arguments}
+        path = f"/api/v1/integrations/mcp/tools/{'write' if writes else 'read'}"
+        answer = await self._team_request("POST", path, f"Calling {tool}", json_body=body)
+        return answer["answer"]
+
     # Requests: of accounts, for the server's administrators, and to join the current team.
 
     async def list_accounts(self) -> list[dict[str, Any]]:

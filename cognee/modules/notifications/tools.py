@@ -142,16 +142,19 @@ def get_field(answer: Any, path: str) -> str | None:
     return next((value for at, value in _walk(answer) if at == path), None)
 
 
-def get_pairs(answer: Any, first: str, second: str) -> Iterator[tuple[str | None, str | None]]:
-    """Two fields of each entry of a list, such as who wrote a comment and what it says."""
+def get_rows(answer: Any, *paths: str | None) -> Iterator[tuple[str | None, ...]]:
+    """Fields of each entry of a list, such as who wrote a comment and what it says.
+
+    A path that is None is one the caller has no use for: its value is None.
+    """
     if isinstance(answer, list):
         for item in answer:
-            yield from get_pairs(item, first, second)
+            yield from get_rows(item, *paths)
         return
     if isinstance(answer, dict):
         for name, value in answer.items():
             start = f"{name}."
-            if first.startswith(start) and second.startswith(start):
-                yield from get_pairs(value, first[len(start) :], second[len(start) :])
+            if all(path is None or path.startswith(start) for path in paths):
+                yield from get_rows(value, *(path and path[len(start) :] for path in paths))
                 return
-    yield get_field(answer, first), get_field(answer, second)
+    yield tuple(None if path is None else get_field(answer, path) for path in paths)

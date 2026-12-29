@@ -15,6 +15,8 @@ interface Props {
   busy: boolean;
   problem: SourceProblem | null;
   stillThere: boolean;
+  /** Its sign, where the service is not one cognee brings along. */
+  mark?: ReactNode;
   onConnect: (providerId: string) => void;
   onChanged: (all: Sources) => void;
   onEnded: (all: Sources, stillThere: boolean) => void;
@@ -31,7 +33,7 @@ export function SourcePage(props: Props) {
   );
 }
 
-function Known({ server, source, mayAgain, busy: leaving, problem: notLeft, stillThere, onConnect, onChanged, onEnded }: Props & { source: DataSource }) {
+function Known({ server, source, mayAgain, busy: leaving, problem: notLeft, stillThere, mark, onConnect, onChanged, onEnded }: Props & { source: DataSource }) {
   const t = useTranslations("sources"), { Link } = useApp(), facts = useFacts(), day = useDay();
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState<SourceProblem | null>(null), [ending, setEnding] = useState(false);
   const { provider, account, sync, ended, schedule, dataset, chosen } = source, name = provider.name, told = problem ?? notLeft;
@@ -47,7 +49,7 @@ function Known({ server, source, mayAgain, busy: leaving, problem: notLeft, stil
   return (
     <>
       <header className="flex flex-wrap items-start gap-3">
-        <SourceMark provider={provider} />
+        {mark ?? <SourceMark provider={provider} />}
         <div className="min-w-0 flex-1 basis-60"><h1 className="break-words text-title">{name}</h1><p className="break-words text-control text-muted">{account ?? t("noAccount")}</p><p className="mt-2 flex flex-wrap items-center gap-2 text-control text-muted"><SourceState source={source} />{facts(source).join(" · ")}</p></div>
         {!ended && <Button variant="primary" busy={busy} disabled={sync.state === "syncing" || schedule.paused || chosen === 0} onClick={() => void run(() => server.sync(source.id))}>{t("syncNow")}</Button>}
       </header>
@@ -81,6 +83,7 @@ export function Section({ title, note, children }: { title: string; note?: strin
 function Parts({ server, source, onChanged }: { server: SourcesServer; source: DataSource; onChanged: (all: Sources) => void }) {
   const t = useTranslations("sources"), { answer, retry, look } = useAnswer(() => server.parts(source.id, null), `parts ${source.id}`);
   if (answer?.ok && answer.value === null) return <Section title={t("choose")} note={t("partsThere", { name: source.provider.name })} />;
+  if (answer?.ok && answer.value?.parts.length === 0 && answer.value.chosen === null && answer.value.since === undefined) return <Section title={t("choose")} note={t("onlyAll")} />;
   return (
     <Section title={t("choose")} note={t("chooseNote")}>
       {!answer ? <Loading>{t("loading")}</Loading> : !answer.ok ? <Notice tone="danger" action={<Button onClick={retry}>{t("retry")}</Button>}>{t(`problems.${answer.problem}`)}</Notice>

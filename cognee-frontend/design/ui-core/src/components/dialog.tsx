@@ -1,6 +1,6 @@
 import { X } from "lucide-react";
 import { Dialog as RadixDialog } from "radix-ui";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "../cn";
 import { Button } from "./button";
 
@@ -17,6 +17,8 @@ interface DialogProps {
 
 /** From the bottom on a phone, in the middle from 640 px on. Only its body scrolls. */
 export function Dialog({ title, description, closeLabel, onClose, children, footer, wide }: DialogProps) {
+  // Radix only knows a button of its own to go back to. Without this the focus is lost, and with the keyboard one begins at the top of the page again.
+  const [from] = useState(() => typeof document === "undefined" ? null : document.activeElement);
   return (
     <RadixDialog.Root open onOpenChange={(open) => { if (!open) onClose(); }}>
       <RadixDialog.Portal>
@@ -24,6 +26,7 @@ export function Dialog({ title, description, closeLabel, onClose, children, foot
         <RadixDialog.Content
           // The dialog itself, so that its title is read first and no button looks chosen.
           onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}
+          onCloseAutoFocus={(event) => { event.preventDefault(); if (from instanceof HTMLElement && from.isConnected) from.focus(); }}
           {...(description ? {} : { "aria-describedby": undefined })}
           className={cn(
             "fixed inset-x-0 bottom-0 z-40 flex max-h-[92dvh] flex-col overflow-hidden rounded-t-dialog border border-line bg-surface text-foreground shadow-dialog outline-none",

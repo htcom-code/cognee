@@ -26,3 +26,10 @@ class SendingError(CogneeApiError):
             status_code=status.HTTP_502_BAD_GATEWAY,
             log_level="INFO",
         )
+
+
+class NotMcpError(SendingError):
+    """Something answers at the address, and it is no MCP server."""
+
+    def __init__(self, message: str = "This is not the answer of an MCP server."):
+        super().__init__("no_answer", message)

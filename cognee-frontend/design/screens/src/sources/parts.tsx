@@ -13,7 +13,7 @@ export function SourceMark({ provider }: { provider: { id: string; name: string 
   return <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-control bg-sunken text-body font-semibold">{logo ? <ProviderLogo provider={logo} /> : provider.name.slice(0, 1)}</span>;
 }
 
-export const placeOf = ({ id, provider }: DataSource) => `/sources/${provider.id}/${encodeURIComponent(id)}`;
+export const placeOf = ({ id, provider }: { id: string; provider: { id: string } }) => `/sources/${provider.id}/${encodeURIComponent(id)}`;
 
 /** The one thing to know about it now. */
 export function SourceState({ source }: { source: DataSource }) {

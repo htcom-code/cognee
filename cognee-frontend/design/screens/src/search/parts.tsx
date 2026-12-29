@@ -1,5 +1,6 @@
 import { Button, Loading, Notice } from "@cognee-ui/core";
 import { FileText, Waypoints } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { useApp } from "../shell/context";
 import { Markdown } from "../shell/Markdown";
@@ -22,16 +23,17 @@ export function Waiting({ keeps, way, stage, answer, onStop }: { keeps: boolean;
   );
 }
 
-export function Answered({ found: { way, answer, passages, partly, sourcesOff }, datasetId, onPassages }: { found: SearchFound; datasetId: string | null; /** Asks again for what was found alone. */ onPassages?: () => void }) {
+export function Answered({ found: { way, answer, passages, partly, sourcesOff }, datasetId, children, onPassages }: { found: SearchFound; /** What it wants to write belongs to the answer, and stands before where that comes from. */ children?: ReactNode; datasetId: string | null; /** Asks again for what was found alone. */ onPassages?: () => void }) {
   const t = useTranslations("search");
   if (way === "passages") return !passages?.length ? <p className="text-control text-muted">{t(passages ? "nothing" : "notKept")}</p> : (
     <section aria-label={t("found")} className="grid gap-3"><h2 className="text-control font-semibold">{t("foundCount", { count: passages.length })}</h2><ol className="grid gap-3">{passages.map((one, at) => <li key={at} className="grid min-w-0 gap-1 rounded-card border border-line bg-surface px-4 py-3"><From of={one} datasetId={datasetId} /><p className="max-w-prose whitespace-pre-wrap break-words text-control">{one.text}</p></li>)}</ol></section>
   );
   if (answer !== null && isPage(answer)) return <Notice tone="danger">{t("problems.noAnswer")}</Notice>;
-  if (!answer?.trim()) return <div className="grid justify-items-start gap-2 rounded-card border border-line bg-surface px-4 py-3"><p className="text-body">{t("nothing")}</p><p className="text-control text-muted">{t("nothingNote")}</p>{onPassages && !!passages?.length && <Button onClick={onPassages}>{t("passagesInstead")}</Button>}</div>;
+  if (!answer?.trim() && !children) return <div className="grid justify-items-start gap-2 rounded-card border border-line bg-surface px-4 py-3"><p className="text-body">{t("nothing")}</p><p className="text-control text-muted">{t("nothingNote")}</p>{onPassages && !!passages?.length && <Button onClick={onPassages}>{t("passagesInstead")}</Button>}</div>;
   return (
     <div className="grid min-w-0 gap-3">
-      <Markdown text={answer} under={2} breaks className="rounded-card border border-line bg-surface px-4 py-3" />
+      {answer?.trim() && <Markdown text={answer} under={2} breaks className="rounded-card border border-line bg-surface px-4 py-3" />}
+      {children}
       {partly && <p className="text-control text-muted">{t("partly")}</p>}
       {!sourcesOff && (passages && passages.length > 0 ? <Sources passages={passages} datasetId={datasetId} /> : <p className="text-control text-muted">{t(passages ? "noSources" : "notKept")}</p>)}
     </div>

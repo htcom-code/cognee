@@ -1,6 +1,9 @@
 import { Button, Dialog, Loading, Notice } from "@cognee-ui/core";
-import { useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
+import { McpSourceCard } from "../mcp/McpSourceCard";
+import { McpFailed, McpMark } from "../mcp/parts";
+import type { McpAnswer, McpCard, McpProblem, McpServer } from "../mcp/types";
 import { useAnswer, useApp } from "../shell/context";
 import { useFresh } from "../shell/time";
 import { AppEditor, makerOf, Problem, WithApp } from "./AppParts";
@@ -10,9 +13,11 @@ import { SourcePage } from "./SourcePage";
 import type { DataSource, Returned, SourceAnswer, SourceApp, SourceProblem, Sources, SourceService, SourcesServer } from "./types";
 
 /** How accounts and services are put in order. `renderCard` gives the card of a service with these accounts in it. */
-export interface SourceListProps { services: SourceService[]; sources: DataSource[]; renderCard: (service: SourceService, sources: DataSource[]) => ReactNode }
+export interface SourceListProps { services: SourceService[]; sources: DataSource[]; renderCard: (service: SourceService, sources: DataSource[]) => ReactNode; /** Those an administrator has registered. */ cards: McpCard[]; renderMcp: (card: McpCard, whoseToo?: boolean) => ReactNode }
 export interface SourcesPageProps {
   server: SourcesServer;
+  /** Left out where the server knows no MCP sources. */
+  mcp?: McpServer;
   /** From the address, `/sources/<service>`: where an administrator connects a service the server does not use yet. Null elsewhere. */
   serviceId: string | null;
   /** From the address, `/sources/<service>/<sourceId>`. Null for the list. */
@@ -22,13 +27,15 @@ export interface SourcesPageProps {
   List?: ComponentType<SourceListProps>;
 }
 
-export function SourcesPage({ server, serviceId, sourceId, returned, List = SourcesByService }: SourcesPageProps) {
+export function SourcesPage({ server, mcp, serviceId, sourceId, returned, List = SourcesByAccount }: SourcesPageProps) {
   const t = useTranslations("sources"), { go } = useApp(), { answer, retry, look, show } = useAnswer(() => server.list(), "sources");
   const [busy, setBusy] = useState<string | null>(null), [problem, setProblem] = useState<SourceProblem | null>(null), [stillThere, setStillThere] = useState<string | null>(null);
   const [told, setTold] = useState<{ tone: "success" | "info"; text: string } | null>(null), [leaving, setLeaving] = useState<string | null>(null), [managing, setManaging] = useState<string | null>(null);
+  const cards = useAnswer<McpAnswer<{ cards: McpCard[]; administers: boolean }>>(async () => mcp ? mcp.cards() : { ok: true, value: { cards: [], administers: false } }, "cards"), registered = cards.answer?.ok ? cards.answer.value.cards : [], [mcpProblem, setMcpProblem] = useState<{ id: string; problem: McpProblem } | null>(null);
   const now = answer?.ok ? answer.value : null, find = (id: string | null | undefined) => now?.services.find((one) => one.id === id) ?? null;
   const syncing = now?.sources.some(({ sync }) => sync.state === "syncing") ?? false;
-  useFresh(look);
+  const lookAll = useCallback(() => { look(); cards.look(); }, [look, cards.look]);
+  useFresh(lookAll);
   useEffect(() => {
     if (!syncing) return;
     const timer = setInterval(look, 5000);
@@ -45,29 +52,41 @@ export function SourcesPage({ server, serviceId, sourceId, returned, List = Sour
     if (said.problem === "notReady") look();
     return false;
   }
+  async function runMcp(id: string, ask: () => Promise<McpAnswer<null>>): Promise<boolean> {
+    setBusy(id); setMcpProblem(null); setTold(null);
+    const said = await ask();
+    setBusy(null);
+    if (said.ok) lookAll(); else setMcpProblem({ id, problem: said.problem });
+    return said.ok;
+  }
   function connect(id: string) {
     const service = find(id);
+    // Its card asks what there is to know first.
+    if (registered.some((one) => one.id === id)) return go("/sources");
     if (!service) return;
     if (service.on) return void run(service, () => server.connect(id));
     setTold(null); setProblem(null);
     go(`/sources/${id}`);
   }
   if (now && sourceId) {
-    const source = now.sources.find(({ id }) => id === sourceId), service = find(source?.provider.id);
-    return <SourcePage key={sourceId} server={server} source={source ?? null} mayAgain={service !== null && (service.on || now.administers)} busy={busy !== null} problem={problem} onConnect={connect} onChanged={shown} stillThere={stillThere !== null} onEnded={(value, left) => { setStillThere(left ? sourceId : null); shown(value); }} />;
+    const source = now.sources.find(({ id }) => id === sourceId), service = find(source?.provider.id), card = registered.find(({ id }) => id === source?.provider.id);
+    return <SourcePage key={sourceId} server={server} source={source ?? null} mark={card && <McpMark of={card} />} mayAgain={card ? card.whose === "each" || now.administers : service !== null && (service.on || now.administers)} busy={busy !== null} problem={problem} onConnect={connect} onChanged={shown} stillThere={stillThere !== null} onEnded={(value, left) => { setStillThere(left ? sourceId : null); shown(value); cards.look(); }} />;
   }
-  const opened = find(serviceId), managed = find(managing), back = returned && find(returned.provider);
+  const opened = find(serviceId), managed = find(managing), back = returned && find(returned.provider), backName = returned && (back?.name ?? registered.find(({ id }) => id === returned.provider)?.name ?? returned.provider);
   if (opened && now?.administers && (!opened.on || leaving === opened.id)) return <FirstPage key={opened.id} server={server} service={opened} onLeaving={(value) => { setLeaving(opened.id); shown(value); }} onSaved={(value, names) => { shown(value); setTold({ tone: "success", text: t("app.savedOnly", { name: names }) }); go("/sources"); }} />;
   const accounts = (id: string, { sharedWith }: SourceApp) => [id, ...sharedWith.map((one) => one.id)].reduce((sum, one) => sum + (find(one)?.accounts ?? 0), 0);
   const done = (value: Sources, tone: "success" | "info", text: string) => { shown(value); setManaging(null); setTold({ tone, text }); };
   return (
     <div className="mx-auto grid max-w-5xl gap-5">
       <header><h1 className="text-title">{t("title")}</h1><p className="mt-1 max-w-prose text-control text-muted">{t("note")}</p></header>
-      {returned && <Notice tone={returned.outcome === "refused" ? "info" : "danger"}>{returned.outcome === "refused" && back?.on && back.accounts === 0 ? t("app.cancelled", { name: back.name }) : t(`returned.${returned.outcome}`, { name: back?.name ?? returned.provider })}</Notice>}
+      {returned && (back || cards.answer) && <Notice tone={returned.outcome === "refused" ? "info" : "danger"}>{returned.outcome === "refused" && back?.on && back.accounts === 0 ? t("app.cancelled", { name: back.name }) : t(`returned.${returned.outcome}`, { name: backName ?? "" })}</Notice>}
       {told && <Notice tone={told.tone}>{told.text}</Notice>}
       {problem && <Notice tone="danger">{t(`problems.${problem}`)}</Notice>}
-      {!answer ? <Loading>{t("loading")}</Loading> : !answer.ok ? <Problem problem={answer.problem} name="" action={<Button onClick={retry}>{t("retry")}</Button>} />
-        : <List services={answer.value.services} sources={answer.value.sources} renderCard={(service, sources) => (
+      {cards.answer?.ok === false && <McpFailed problem={cards.answer.problem} name="" action={<Button onClick={cards.retry}>{t("retry")}</Button>} />}
+      {!answer || !cards.answer ? <Loading>{t("loading")}</Loading> : !answer.ok ? <Problem problem={answer.problem} name="" action={<Button onClick={retry}>{t("retry")}</Button>} />
+        : <List services={answer.value.services} sources={answer.value.sources} cards={registered}
+          renderMcp={(card, whoseToo) => mcp && <McpSourceCard key={card.id} card={card} whoseToo={whoseToo} administers={answer.value.administers} busy={busy} problem={mcpProblem?.id === card.id ? mcpProblem.problem : null} server={mcp} run={(ask) => runMcp(card.id, ask)} />}
+          renderCard={(service, sources) => (
           <ServiceCard key={service.id} service={service} sources={sources} administers={answer.value.administers} busy={busy} onConnect={() => connect(service.id)} onManage={() => { setTold(null); setManaging(service.id); }}
             onAsk={(message) => run(service, () => server.ask(service.id, message))} onForget={(id) => run(service, () => server.forget(service.id, id))} onReject={(id, reason) => run(service, () => server.reject(service.id, id, reason))} />
         )} />}
@@ -80,7 +99,17 @@ export function SourcesPage({ server, serviceId, sourceId, returned, List = Sour
   );
 }
 
-/** A card for each service, with the accounts of it inside. */
-export function SourcesByService({ services, sources, renderCard }: SourceListProps) {
-  return <div className="grid items-start gap-4 lg:grid-cols-2">{services.map((one) => renderCard(one, sources.filter(({ provider }) => provider.id === one.id)))}</div>;
+/** What the team has together, and below it what everybody connects alone. The services cognee brings along are all of the second kind. */
+export function SourcesByAccount({ services, sources, renderCard, cards, renderMcp }: SourceListProps) {
+  const shared = cards.filter(({ whose }) => whose === "team"), own = cards.filter(({ whose }) => whose === "each");
+  return (
+    <>
+      {shared.length > 0 && <Kind of="shared">{shared.map((one) => renderMcp(one))}</Kind>}
+      <Kind of="own">{own.map((one) => renderMcp(one))}{services.map((one) => renderCard(one, sources.filter(({ provider }) => provider.id === one.id)))}</Kind>
+    </>
+  );
+}
+function Kind({ of, children }: { of: "shared" | "own"; children: ReactNode }) {
+  const t = useTranslations("mcp");
+  return <section aria-label={t(of)} className="grid gap-3"><div><h2 className="text-heading">{t(of)}</h2><p className="text-control text-muted">{t(`${of}Note`)}</p></div><div className="grid items-start gap-4 lg:grid-cols-2">{children}</div></section>;
 }

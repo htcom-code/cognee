@@ -1,14 +1,14 @@
 """Calling the tools of an MCP server over streamable HTTP.
 
-Only what a notification needs: listing the tools and calling one. The API server does not
-have the ``mcp`` package, which only cognee-mcp installs.
+Only listing the tools and calling one, for notifications and for data sources. Of the ``mcp``
+package the API server uses only the sign-in (``integrations/mcp/login.py``).
 """
 
 import ipaddress
 import json
 import socket
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from itertools import count
 from typing import Any
 from urllib.parse import urlsplit
@@ -18,7 +18,7 @@ import httpx
 from cognee.tasks.web_scraper.ssrf_protection import _resolve_host_ips, is_blocked_ip
 from cognee.version import get_cognee_version
 
-from .errors import SendingError
+from .errors import NotMcpError, SendingError
 
 _PROTOCOL = "2025-06-18"
 _TIMEOUT_SECONDS = 20
@@ -53,6 +53,16 @@ def check_address(address: str) -> None:
         raise SendingError("address_refused", "The address starts with https:// or http://.")
 
 
+@contextmanager
+def _as_sending_errors() -> Iterator[None]:
+    try:
+        yield
+    except (httpx.HTTPError, httpx.InvalidURL) as error:
+        raise SendingError("no_answer", "The MCP server does not answer.") from error
+    except (KeyError, TypeError, AttributeError, ValueError) as error:
+        raise NotMcpError() from error
+
+
 class McpSession:
     """One conversation with an MCP server. Open it with ``open_session``."""
 
@@ -60,6 +70,7 @@ class McpSession:
         self._client, self._url, self._options = client, url, options
         self._ids = count(1)
         self.headers: dict[str, str] = {}
+        self._tools: list[dict[str, Any]] | None = None
 
     async def _post(self, message: dict[str, Any], answer_to: int | None) -> dict[str, Any]:
         async with self._client.stream(
@@ -75,6 +86,8 @@ class McpSession:
         ) as response:
             if response.status_code in (401, 403):
                 raise SendingError("wrong_credential", "The MCP server refused the token.")
+            if response.status_code in (404, 405) and "Mcp-Session-Id" not in self.headers:
+                raise NotMcpError()
             if not response.is_success:
                 raise SendingError(
                     "no_answer", f"The MCP server answered with status {response.status_code}."
@@ -93,10 +106,11 @@ class McpSession:
     async def request(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         id_ = next(self._ids)
         message = {"jsonrpc": "2.0", "id": id_, "method": method, "params": params}
-        answer = await self._post(message, id_)
-        if "error" in answer:
-            raise SendingError("tool_failed", str(answer["error"].get("message", "")))
-        return answer["result"]
+        with _as_sending_errors():
+            answer = await self._post(message, id_)
+            if "error" in answer:
+                raise SendingError("tool_failed", str(answer["error"].get("message", "")))
+            return answer["result"]
 
     async def start(self) -> None:
         result = await self.request(
@@ -120,6 +134,12 @@ class McpSession:
             )
 
     async def list_tools(self) -> list[dict[str, Any]]:
+        """Those at the beginning of the session, which asks for them once."""
+        if self._tools is None:
+            self._tools = await self._read_tools()
+        return self._tools
+
+    async def _read_tools(self) -> list[dict[str, Any]]:
         tools: list[dict[str, Any]] = []
         params: dict[str, Any] = {}
         while True:
@@ -129,7 +149,7 @@ class McpSession:
                 return tools
             params = {"cursor": page["nextCursor"]}
 
-    async def call_tool(self, name: str, arguments: dict[str, str]) -> Any:
+    async def call_tool(self, name: str, arguments: dict[str, Any]) -> Any:
         """What the tool gave back: its structured answer, else its text, read as JSON if it is.
 
         Raises:
@@ -163,28 +183,30 @@ async def _read_events(response: httpx.Response) -> AsyncIterator[dict[str, Any]
 
 
 def _parse(text: str) -> Any:
+    """JSON where it has parts, else the text: a text that is a mere number stays one."""
     try:
-        return json.loads(text)
+        parsed = json.loads(text)
     except ValueError:
-        return {"text": text} if text else {}
+        parsed = None
+    return parsed if isinstance(parsed, dict | list) else {"text": text}
 
 
-def _with_types(arguments: dict[str, str], schema: dict[str, Any]) -> dict[str, Any]:
+def _with_types(arguments: dict[str, Any], schema: dict[str, Any]) -> dict[str, Any]:
     """What was typed or filled in is text, and a tool may want a number or a list."""
     properties = schema.get("properties") or {}
     typed: dict[str, Any] = {}
     for name, value in arguments.items():
         wanted = properties.get(name) or {}
         kinds = {wanted.get("type"), *(one.get("type") for one in wanted.get("anyOf") or [])}
-        if "string" in kinds or kinds == {None}:
+        if not isinstance(value, str) or "string" in kinds or kinds == {None}:
             typed[name] = value
             continue
-        parsed = _parse(value)
-        is_text = isinstance(parsed, dict) and parsed == {"text": value}
-        if "array" in kinds and not isinstance(parsed, list):
-            parsed = [value if is_text else parsed]
-        elif is_text:
+        try:
+            parsed = json.loads(value)
+        except ValueError:
             parsed = value
+        if "array" in kinds and not isinstance(parsed, list):
+            parsed = [parsed]
         typed[name] = parsed
     return typed
 
@@ -213,17 +235,13 @@ async def open_session(
         if not _is_ip(url.host):
             options["extensions"]["sni_hostname"] = url.host
         url = url.copy_with(host=ip)
-    try:
+    with _as_sending_errors():
         # Nothing is followed to another address, which nobody has checked.
         async with httpx.AsyncClient(timeout=_TIMEOUT_SECONDS, follow_redirects=False) as client:
             session = McpSession(client, url, options)
             await session.start()
             yield session
             await session.end()
-    except (httpx.HTTPError, httpx.InvalidURL) as error:
-        raise SendingError("no_answer", "The MCP server does not answer.") from error
-    except (KeyError, TypeError, AttributeError, ValueError) as error:
-        raise SendingError("no_answer", "This is not the answer of an MCP server.") from error
 
 
 def _is_ip(host: str) -> bool:

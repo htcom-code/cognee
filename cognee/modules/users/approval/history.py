@@ -74,6 +74,16 @@ Action = Literal[
     "backup_settings_changed",
     "source_app_changed",
     "source_app_stopped",
+    "mcp_source_added",
+    "mcp_source_changed",
+    "mcp_source_turned_on",
+    "mcp_source_turned_off",
+    "mcp_source_removed",
+    "mcp_source_connected",
+    "mcp_source_disconnected",
+    "write_approved",
+    "write_rejected",
+    "write_done",
 ]
 Kind = Literal["account", "team", "share", "key", "connection", "signIn", "setting"]
 _SETTINGS = frozenset(
@@ -90,6 +100,11 @@ _SETTINGS = frozenset(
         "backup_settings_changed",
         "source_app_changed",
         "source_app_stopped",
+        "mcp_source_added",
+        "mcp_source_changed",
+        "mcp_source_turned_on",
+        "mcp_source_turned_off",
+        "mcp_source_removed",
     }
 )
 _KIND_OF_PREFIX: dict[str, Kind] = {
@@ -101,6 +116,8 @@ _KIND_OF_PREFIX: dict[str, Kind] = {
     "key": "key",
     "connection": "connection",
     "source": "connection",
+    "mcp": "connection",
+    "write": "connection",
     "signed": "signIn",
     "sign": "signIn",
 }

@@ -1,0 +1,424 @@
+"""Tools of MCP servers while cognee answers, and what waits for a person's yes."""
+
+import asyncio
+import importlib
+from uuid import uuid4
+
+import pytest
+import pytest_asyncio
+from openai import OpenAIError
+
+from cognee.api.v1.sessions import answer_with_tools as answering
+from cognee.infrastructure.databases.cache.models import FoundPassage, FoundPassages
+from cognee.modules.call_log.models import CallLog
+from cognee.modules.integrations.mcp import use, writes
+from cognee.modules.notifications.errors import SendingError
+from cognee.modules.retrieval.agentic_retriever import AgentStep, ToolCall
+from cognee.modules.users.connections.credential import Credential, current_credential
+from cognee.modules.users.models import AccessEvent
+from cognee.tests.unit.modules.integrations.test_mcp_sources import (
+    Wiki,
+    _register,
+    _rows,
+    _tool,
+    link,
+    world,
+)
+
+DATASET = uuid4()
+
+
+class WritingWiki(Wiki):
+    def __init__(self):
+        super().__init__()
+        self.tools.append(
+            _tool("update_document", ["id", "text", "editMode", "findText"], ["id"], reads=False)
+        )
+        self.on_write = lambda: None
+
+    async def call_tool(self, name, arguments):
+        if name in ("create_document", "update_document"):
+            self.on_write()
+            self.calls.append((name, arguments))
+            await asyncio.sleep(0)
+            return {"document": {"id": "new", "url": "https://wiki.example/doc/new"}}
+        return await super().call_tool(name, arguments)
+
+    def written(self):
+        return [arguments for name, arguments in self.calls if name.endswith("e_document")]
+
+
+@pytest.fixture
+def wiki(monkeypatch):
+    wiki = WritingWiki()
+    monkeypatch.setattr(link, "open_session", wiki.open)
+    return wiki
+
+
+@pytest_asyncio.fixture
+async def source(world, monkeypatch):  # noqa: F811
+    monkeypatch.setattr(writes, "get_relational_engine", lambda: world.database)
+    world.id = await _register(
+        world, tools=["create_document", "update_document", "list_documents"]
+    )
+    world.member = world.people[1]
+    return world
+
+
+async def _prepare(source, name, arguments):
+    tool = next(one for one in await use.list_tools(source.member) if one.name == name)
+    async with tool.integration.open_account(tool.credential) as opened:
+        return await writes.prepare(tool, arguments, opened)
+
+
+async def _ask(source, name, arguments):
+    """One write that waits. Returns its row."""
+    prepared = await _prepare(source, name, arguments)
+    turn = {"question": "q", "at": "2026-01-01T00:00:00+00:00", "found": {}}
+    turn_id = str(uuid4())
+    await writes.keep(source.member, "s", turn_id, DATASET, turn, [prepared])
+    return (await writes.list_of_session(source.member.id, "s"))[turn_id][0]
+
+
+async def _state(source, row):
+    return await writes.get_own(row.id, source.member)
+
+
+async def _logged(source):
+    rows = await _rows(source, CallLog)
+    return [(one.source, one.action, one.target, one.problem) for one in rows]
+
+
+async def _actions(source):
+    return [one.action for one in await _rows(source, AccessEvent)][2:]
+
+
+@pytest.mark.asyncio
+async def test_a_new_document_is_shown_with_its_place(source, wiki):
+    prepared = await _prepare(
+        source,
+        "create_document",
+        {"title": "Plan", "text": "# Go", "collectionId": "c1", "icon": "x"},
+    )
+    shown = prepared.shown
+    assert (shown["what"], shown["title"], shown["place"]) == ("new", "Plan", "Handbook")
+    assert (shown["text"], shown["before"]) == ("# Go", None)
+    assert shown["values"] == [{"name": "icon", "value": "x"}]
+    assert shown["account"] == "robot@wiki.example"
+    assert wiki.written() == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "arguments, text, sent",
+    [
+        ({"text": "All"}, "All", "All"),
+        ({"text": "end", "editMode": "append"}, "Text 0\n\nend", "\n\nend"),
+        ({"text": "\nend", "editMode": "append"}, "Text 0\n\nend", "\n\nend"),
+        ({"text": "start", "editMode": "prepend"}, "start\n\nText 0", "start\n\n"),
+        ({"text": "Word", "editMode": "patch", "findText": "Text"}, "Word 0", "Word"),
+    ],
+)
+async def test_a_change_is_shown_as_the_whole_text(source, arguments, text, sent):
+    prepared = await _prepare(source, "update_document", {"id": "d0", **arguments})
+    assert (prepared.shown["what"], prepared.shown["before"]) == ("change", "Text 0")
+    assert prepared.shown["text"] == text
+    assert prepared.arguments["text"] == sent
+    assert prepared.shown["values"] == []
+
+
+@pytest.mark.asyncio
+async def test_what_is_not_understood_is_shown_as_it_is_sent(source):
+    prepared = await _prepare(source, "update_document", {"id": "d0", "publish": True})
+    assert prepared.shown["what"] == "other"
+    assert prepared.shown["values"] == [
+        {"name": "id", "value": "d0"},
+        {"name": "publish", "value": "True"},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_two_approvals_write_once(source, wiki):
+    row = await _ask(source, "create_document", {"title": "Plan", "text": "x"})
+    decided = await asyncio.gather(*(writes.approve(row, source.member) for _ in range(3)))
+    assert sorted(decided) == [False, False, True]
+    assert len(wiki.written()) == 1
+    row = await _state(source, row)
+    assert (row.state, row.href) == ("done", "https://wiki.example/doc/new")
+    assert await _actions(source) == ["write_approved"]
+    assert await _logged(source) == [("web", "write_to_service", "Wiki", None)]
+    assert not await writes.reject(row, source.member)
+
+
+@pytest.mark.asyncio
+async def test_a_rejected_one_is_not_written(source, wiki):
+    row = await _ask(source, "create_document", {"title": "Plan", "text": "x"})
+    assert await writes.reject(row, source.member)
+    assert not await writes.approve(row, source.member)
+    assert wiki.written() == []
+    assert await _actions(source) == ["write_rejected"]
+    assert await _logged(source) == []
+
+
+@pytest.mark.asyncio
+async def test_only_who_was_asked_decides(source):
+    row = await _ask(source, "create_document", {"title": "Plan", "text": "x"})
+    with pytest.raises(Exception, match="no such request"):
+        await writes.get_own(row.id, source.people[0])
+
+
+@pytest.mark.asyncio
+async def test_a_text_that_changed_meanwhile_is_shown_again(source, wiki):
+    row = await _ask(source, "update_document", {"id": "d0", "text": "end", "editMode": "append"})
+    wiki.documents["d0"]["text"] = "Other"
+    await writes.approve(row, source.member)
+    row = await _state(source, row)
+    assert (row.state, row.moved, row.decided_at) == ("waiting", True, None)
+    assert (row.shown["before"], row.shown["text"]) == ("Other", "Other\n\nend")
+    assert wiki.written() == []
+    assert await _actions(source) == []
+    await writes.approve(row, source.member)
+    assert wiki.written() == [{"id": "d0", "text": "\n\nend", "editMode": "append"}]
+
+
+@pytest.mark.asyncio
+async def test_a_whole_text_is_made_anew_or_waits_as_it_was(source, wiki, monkeypatch):
+    row = await _ask(source, "update_document", {"id": "d0", "text": "Mine"})
+    wiki.documents["d0"]["text"] = "Other"
+
+    async def fail(*_):
+        raise OpenAIError("off")
+
+    monkeypatch.setattr(writes, "_write_anew", fail)
+    with pytest.raises(OpenAIError):
+        await writes.approve(row, source.member)
+    assert (await _state(source, row)).state == "waiting"
+
+    async def write(before, wanted, now):
+        return f"{now} and {wanted}"
+
+    monkeypatch.setattr(writes, "_write_anew", write)
+    await writes.approve(row, source.member)
+    row = await _state(source, row)
+    assert row.arguments["text"] == row.shown["text"] == "Other and Mine"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "error, state", [(("tool_failed", "no"), "refused"), (("no_answer", "?"), "unknown")]
+)
+async def test_how_it_ends_when_the_service_does_not_take_it(source, wiki, error, state):
+    row = await _ask(source, "create_document", {"title": "Plan", "text": "x"})
+
+    def fail():
+        raise SendingError(*error)
+
+    wiki.on_write = fail
+    await writes.approve(row, source.member)
+    row = await _state(source, row)
+    assert (row.state, row.reason) == (state, error[1] if state == "refused" else None)
+    assert [problem for *_, problem in await _logged(source)] == ["unknown"]
+    wiki.on_write = lambda: None
+    # One without an answer is never sent again.
+    assert await writes.approve(row, source.member) == (state == "refused")
+    assert len(wiki.written()) == (state == "refused")
+
+
+@pytest.mark.asyncio
+async def test_a_server_that_cannot_be_reached_was_sent_nothing(source, wiki):
+    row = await _ask(source, "create_document", {"title": "Plan", "text": "x"})
+    wiki.problem = SendingError("no_answer", "?")
+    await writes.approve(row, source.member)
+    row = await _state(source, row)
+    assert (row.state, row.reason) == ("refused", None)
+
+
+@pytest.mark.asyncio
+async def test_nothing_is_written_after_it_was_forbidden(source, wiki):
+    row = await _ask(source, "create_document", {"title": "Plan", "text": "x"})
+    await source.act(0, "PUT", f"/mcp/cards/{source.id}/account", {"reach": "read"}, 204)
+    await writes.approve(row, source.member)
+    assert (await _state(source, row)).state == "refused"
+    assert wiki.written() == []
+    assert [one.name for one in await use.list_tools(source.member)] == ["list_documents"]
+
+
+@pytest.mark.asyncio
+async def test_what_was_being_sent_when_the_server_stopped_is_unknown(source):
+    row = await _ask(source, "create_document", {"title": "Plan", "text": "x"})
+    await writes._claim(row, "writing")
+    await writes.settle_interrupted()
+    assert (await _state(source, row)).state == "unknown"
+
+
+# --- An AI tool through cognee's own MCP server ----------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_an_ai_tool_writes_only_when_its_connection_may(source, wiki, monkeypatch):
+    asked = {"sourceId": source.id, "tool": "create_document", "arguments": {"title": "Plan"}}
+    monkeypatch.setattr(use, "_may_write_from_here", _answer(False))
+    listed = await source.act(1, "GET", "/mcp/tools", status=200)
+    assert [one["name"] for one in listed.json()] == ["list_documents"]
+    await source.act(1, "POST", "/mcp/tools/write", asked, 404)
+    monkeypatch.setattr(use, "_may_write_from_here", _answer(True))
+    # It does not write when the person was told that it reads.
+    await source.act(1, "POST", "/mcp/tools/read", asked, 409)
+    assert wiki.written() == []
+    answer = await source.act(1, "POST", "/mcp/tools/write", asked, 200)
+    assert answer.json()["answer"]["document"]["id"] == "new"
+    assert await _actions(source) == ["write_done"]
+    # A tool that the administrator did not tick is none, and neither is one of another team.
+    await source.act(1, "POST", "/mcp/tools/write", {**asked, "tool": "fetch"}, 404)
+    await source.act(2, "POST", "/mcp/tools/write", asked, 404)
+    assert len(wiki.written()) == 1
+
+
+def _answer(value):
+    async def answer(*_):
+        return value
+
+    return answer
+
+
+@pytest.mark.asyncio
+async def test_a_key_that_only_reads_does_not_write(monkeypatch, source):
+    monkeypatch.setattr(
+        importlib.import_module("cognee.modules.users.team_access.levels"),
+        "get_content_level",
+        _answer("read"),
+    )
+    assert await use._may_write_from_here(source.member)
+    token = current_credential.set(Credential(uuid4(), source.member.id, access="read"))
+    try:
+        assert not await use._may_write_from_here(source.member)
+    finally:
+        current_credential.reset(token)
+
+
+# --- Answering --------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def model(monkeypatch):
+    """What the model says at each turn. An exception is raised."""
+    completion = importlib.import_module("cognee.modules.retrieval.utils.completion")
+    steps, contexts = [], []
+
+    async def generate(*, context, **_):
+        contexts.append(context)
+        step = steps.pop(0)
+        if isinstance(step, Exception):
+            raise step
+        return step
+
+    monkeypatch.setattr(completion, "generate_completion", generate)
+    monkeypatch.setattr(answering, "_get_history", _answer(""))
+    monkeypatch.setattr(answering, "_need_tools", _answer(True))
+    steps_and_contexts = type("Model", (), {"steps": steps, "contexts": contexts})
+    return steps_and_contexts
+
+
+def _call(name, **arguments):
+    return AgentStep(tool_call=ToolCall(tool_name=name, arguments=arguments))
+
+
+async def _find():
+    passage = FoundPassage(data_id=None, text="Known")
+    return FoundPassages(way="passages", answer=None, passages=[passage], partly=False)
+
+
+async def _answer_it(source, session="s"):
+    return await answering.answer_with_tools(source.member, "q", session, _find)
+
+
+@pytest.mark.asyncio
+async def test_cognee_reads_and_then_asks_to_write(source, wiki, model):
+    model.steps += [
+        _call("s1.list_documents"),
+        _call("s1.create_document", title="Plan", text="x"),
+        AgentStep(final_answer="It waits."),
+    ]
+    found, prepared = await _answer_it(source)
+    assert (found.way, found.answer) == ("answer", "It waits.")
+    assert [one.state for one in prepared] == ["waiting"]
+    assert wiki.written() == []
+    assert "Known" in model.contexts[0]
+    assert "Page 0" in model.contexts[1]
+    assert "not written yet" in model.contexts[2]
+
+
+@pytest.mark.asyncio
+async def test_without_a_conversation_nothing_can_wait(source, model):
+    model.steps += [_call("s1.create_document", title="P", text="x"), AgentStep(final_answer="No")]
+    _, prepared = await _answer_it(source, session=None)
+    assert prepared == []
+    assert "Nothing was written" in model.contexts[1]
+
+
+@pytest.mark.asyncio
+async def test_where_the_administrator_does_not_ask_it_is_written(source, wiki, model):
+    from cognee.tests.unit.modules.integrations.test_mcp_sources import _wish
+
+    wish = _wish(source, asks=False)
+    await source.act(0, "PUT", f"/mcp/sources/{source.id}", wish, 204)
+    model.steps += [_call("s1.create_document", title="P", text="x"), OpenAIError("off")]
+    found, prepared = await _answer_it(source)
+    # The model failed afterwards, and what was written is seen all the same.
+    assert found.answer is None
+    assert [one.state for one in prepared] == ["done"]
+    assert len(wiki.written()) == 1
+    assert (await _actions(source))[-1] == "write_done"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("asks", [True, False])
+async def test_a_model_that_repeats_itself_writes_once(source, wiki, model, asks):
+    from cognee.tests.unit.modules.integrations.test_mcp_sources import _wish
+
+    await source.act(0, "PUT", f"/mcp/sources/{source.id}", _wish(source, asks=asks), 204)
+    model.steps += [
+        _call("s1.create_document", title="Plan", text="x"),
+        _call("s1.create_document", text="x", title="Plan"),
+        _call("s1.create_document", title="Another", text="x"),
+        AgentStep(final_answer="Two."),
+    ]
+    _, prepared = await _answer_it(source)
+    assert [one.shown["title"] for one in prepared] == ["Plan", "Another"]
+    assert len(wiki.written()) == (0 if asks else 2)
+    assert "called this already" in model.contexts[2]
+
+
+@pytest.mark.asyncio
+async def test_wrong_calls_are_said_to_the_model(source, wiki, model):
+    model.steps += [
+        _call("s1.fetch", resource="document", id="d0"),
+        _call("s1.update_document", id="d0", text="x", editMode="patch", findText="nowhere"),
+        AgentStep(final_answer="It cannot."),
+    ]
+    _, prepared = await _answer_it(source)
+    assert prepared == []
+    assert "no such tool" in model.contexts[1]
+    assert "does not stand in the text" in model.contexts[2]
+
+
+@pytest.mark.asyncio
+async def test_a_question_that_needs_no_tool_is_answered_as_before(source, model, monkeypatch):
+    monkeypatch.setattr(answering, "_need_tools", _answer(False))
+    assert await _answer_it(source) is None
+    # Nor does somebody without a data source ever wait for that decision.
+    monkeypatch.setattr(answering, "_need_tools", None)
+    assert await answering.answer_with_tools(source.people[2], "q", "s", _find) is None
+
+
+def test_a_result_that_is_too_long_is_refused_and_not_cut(monkeypatch):
+    fit = importlib.import_module("cognee.modules.retrieval.utils.fit_context")
+    monkeypatch.setattr(fit, "get_answer_room", lambda: 1000)
+    passages = [FoundPassage(data_id=None, text="word " * 200) for _ in range(9)]
+    talk = answering._Talk("q", "", "tools", passages)
+    talk.add_result("s1.fetch", {}, "x " * 5000)
+    assert "10000 characters" in talk.results[0]
+    talk.add_result("s1.fetch", {}, "short")
+    context = talk.fit()
+    assert 0 < len(talk.passages) < 9
+    assert context.endswith("short")

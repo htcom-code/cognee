@@ -53,6 +53,7 @@ from pydantic import Field
 from sqlalchemy.exc import IntegrityError
 
 from cognee.api.DTO import InDTO, OutDTO
+from cognee.api.v1.integrations.routers.get_mcp_router import get_mcp_router
 from cognee.api.v1.integrations.routers.get_sources_router import get_sources_router
 from cognee.api.v1.integrations.routers.get_sync_progress_router import get_sync_progress_router
 from cognee.modules.agents.create_agent import create_agent
@@ -386,7 +387,10 @@ async def _credential_or_404(user: User, integration: OAuthIntegration, account_
     another account: the caller asked for that one. A blank id names nothing and is a 422.
     """
     _require_non_blank(account_id)
-    credential = await get_active_credential_for_user(user.id, integration.provider, account_id)
+    holder = await integration.get_account_holder(user)
+    credential = holder and await get_active_credential_for_user(
+        holder.id, integration.provider, account_id
+    )
     if credential is None and account_id is not None:
         raise _account_not_connected(integration)
     return credential
@@ -579,6 +583,8 @@ def _start_authorization(provider: str, user: User) -> tuple[str, str]:
     caller sets the nonce cookie on its response: the state says which user started it,
     the cookie that the browser finishing it is the same one (:func:`_set_install_nonce`)."""
     integration = _integration_or_404(provider)
+    if not integration.has_own_app:
+        raise HTTPException(status_code=404, detail="An MCP server is connected at /mcp")
     _outbound_http_or_503(provider)
     try:
         nonce = secrets.token_urlsafe(32)
@@ -668,6 +674,7 @@ def get_integrations_router():
     integrations_router = APIRouter(lifespan=linear_resume_lifespan)
     integrations_router.include_router(get_sync_progress_router())
     integrations_router.include_router(get_sources_router())
+    integrations_router.include_router(get_mcp_router(), prefix="/mcp")
     # A router holds one lifespan, and an included router's lifespan runs with its parent's.
     integrations_router.include_router(APIRouter(lifespan=sync_scheduler_lifespan))
 
@@ -753,7 +760,9 @@ def get_integrations_router():
                 )
 
             integrations = []
-            for provider in sorted(supported_integrations):
+            for provider in sorted(
+                key for key, one in supported_integrations.items() if one.has_own_app
+            ):
                 credential = credentials.get(provider)
                 integrations.append(
                     IntegrationStatusItemDTO(
@@ -1761,6 +1770,7 @@ def get_integrations_router():
                 credential.provider_account_id,
                 revoked_by=REVOKED_BY_OWNER,
             )
+            await integration.on_disconnected(user)
 
             remote_revoke_skipped = False
             told = type(integration).revoke_remote is not OAuthIntegration.revoke_remote
@@ -1795,7 +1805,8 @@ def get_integrations_router():
                     try:
                         # Deletes dlt's staging copy, state and load packages with the
                         # dataset: they hold every synced row's text.
-                        await forget(dataset=dataset_name, user=user)
+                        holder = await integration.get_account_holder(user)
+                        await forget(dataset=dataset_name, user=holder)
                     except DatasetNotFoundError:
                         pass  # nothing was synced yet, so there is no dataset to delete
                     finally:

@@ -865,6 +865,14 @@ These need a Cognee API server. They act as the signed-in user, and the API deci
 
 Creating a team and making somebody an admin stay in the web UI.
 
+### Tools of connected services
+
+For an API whose administrators registered MCP servers, such as Outline, as data sources. They reach the services that the caller, or their team, connected on the data sources page.
+
+- **list_service_tools** lists the services with their tools, whether each reads or writes, and its arguments.
+- **read_from_service** calls a tool that reads.
+- **write_to_service** calls a tool that writes. It needs the `write` scope, a data source that may be written to, and an account connected for writing. Cognee does not ask again before it writes, so keep the confirmation of your AI tool on for it.
+
 ### Account tools
 
 For an API with `ACCOUNT_APPROVAL` on, and only for its server administrators, with the `admin` scope in the team they work in.
@@ -1049,7 +1057,7 @@ COGNEE_MCP_TOOL_MODE=all       # no search transform; advertise every tool
 
 Also settable per-process with `--tool-mode`. In `default`/`minimal` an agent calls `search_tools(query=...)` to find a tool and either calls it by name or goes through the `call_tool` proxy. Tiers are declared per tool via `@registry.tool(tags={...})` in `src/server.py`, so the pinned set is derived from the decorators rather than a separate list.
 
-`search_tools` returns up to `TOOL_SEARCH_MAX_RESULTS` (30) tools, sized for a catalog that will grow. The window only costs context on turns that actually call search; `tools/list` stays constant either way. See `tests/test_tool_search_benchmark.py` for the recall sweep behind the number.
+`search_tools` returns up to `TOOL_SEARCH_MAX_RESULTS` (40) tools, sized for a catalog that will grow. The window only costs context on turns that actually call search; `tools/list` stays constant either way. See `tests/test_tool_search_benchmark.py` for the recall sweep behind the number.
 
 #### Writing a tool so search can find it
 

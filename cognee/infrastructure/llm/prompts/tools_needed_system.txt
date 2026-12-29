@@ -1,0 +1,6 @@
+A person asks a knowledge base a question. It is looked up there in any case. Besides that there are the tools below, of other services that the person connected.
+Decide whether the question needs one of these tools. It does in two cases:
+- The person asks for something to be written, created, changed or saved.
+- The person names one of these services, or asks to look, search or list something there.
+Any other question needs none.
+Answer with {"needed": true} or {"needed": false} and nothing around it.

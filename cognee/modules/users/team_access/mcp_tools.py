@@ -20,6 +20,10 @@ MCP_TOOLS: dict[str, Literal["read", "write", "admin"]] = {
     "list_own_keys": "read",
     "issue_own_key": "read",
     "revoke_own_key": "read",
+    # Of the MCP servers that are data sources.
+    "list_service_tools": "read",
+    "read_from_service": "read",
+    "write_to_service": "write",
     "remember": "write",
     "improve": "write",
     "forget": "write",

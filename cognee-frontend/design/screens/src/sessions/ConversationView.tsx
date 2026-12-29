@@ -3,6 +3,7 @@ import { ArrowLeft, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { useAnswer, useApp } from "../shell/context";
+import { linkButton } from "../shell/link-button";
 import { Markdown } from "../shell/Markdown";
 import { useAgo, useFresh } from "../shell/time";
 import { StateBadge } from "./SessionsPage";
@@ -28,6 +29,7 @@ export function ConversationView({ server, id, onGone }: { server: ConversationS
       {!answer ? <Loading>{t("loading")}</Loading> : !answer.ok ? <Notice tone="danger" action={answer.problem !== "gone" && answer.problem !== "off" && <Button onClick={retry}>{t("retry")}</Button>}>{t(`problems.${answer.problem}`)}</Notice> : one && (
         <>
           <Head one={one} onDelete={() => setDeleting(true)} />
+          {!!one.waits && <Notice tone="warning" action={<Link href={`/search/${encodeURIComponent(one.id)}`} className={linkButton(false)}>{t("toWaiting")}</Link>}>{t("waitsNote", { count: one.waits })}</Notice>}
           {problem && <Notice tone="danger">{t(`problems.${problem}`)}</Notice>}
           {(earlier ?? one).hasEarlier && entries.length > 0 && <Button className="justify-self-center" busy={busy} onClick={() => void more()}>{t("earlier")}</Button>}
           {entries.length === 0 ? <p className="text-control text-muted">{t("nothingKept")}</p> : <ol aria-label={t("course")} className="grid gap-5">{inGroups(entries).map((group) => <li key={group[0].id}>{group[0].kind === "step" ? <Steps steps={group as Step[]} /> : <Said turn={group[0]} />}</li>)}</ol>}

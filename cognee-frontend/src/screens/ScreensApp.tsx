@@ -81,7 +81,7 @@ const HOME = "/home";
 /** The page for somebody the server has nothing for yet. It has no menu, because nothing in it would open. */
 const START = "/welcome";
 /** An administrator opens these without a team too: on a new server there is none yet. */
-const OF_THE_SERVER = ["/settings/accounts", "/settings/backup", "/settings/contact", "/settings/login", "/settings/mail", "/settings/notifications", "/settings/records", "/connections"];
+const OF_THE_SERVER = ["/settings/accounts", "/settings/backup", "/settings/contact", "/settings/login", "/settings/mail", "/settings/notifications", "/settings/records", "/settings/sources", "/connections"];
 
 /** A tool sent the browser here. The page says itself when there is no team to let it into. */
 const CONNECT = "/connect";

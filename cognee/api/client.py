@@ -92,6 +92,7 @@ from cognee.api.v1.validate.routers import get_validate_router
 from cognee.api.v1.visualize.routers import get_schema_router
 from cognee.exceptions import CogneeApiError, remediation_for
 from cognee.modules.call_log.middleware import CallLogMiddleware
+from cognee.modules.integrations.mcp.writes import settle_interrupted
 from cognee.modules.integrations.source_apps import load_source_apps
 from cognee.modules.users.authentication.redact_websocket_query_secrets import (
     install_websocket_query_param_redaction,
@@ -220,6 +221,7 @@ async def lifespan(app: FastAPI):
 
     get_call_log_config()
     await load_source_apps()
+    await settle_interrupted()
     # Same for LLM_MODEL_CHOICES: a bad entry would otherwise fail the first team to choose it.
     from cognee.infrastructure.llm.model_choices import get_llm_model_choices
 
