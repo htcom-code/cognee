@@ -32,6 +32,8 @@ READ_TOOLS = frozenset(
         "list_own_keys",
         "issue_own_key",
         "revoke_own_key",
+        "list_service_tools",
+        "read_from_service",
     }
 )
 # The tools that manage the team: they need the "admin" scope. share_dataset is one, because it

@@ -865,6 +865,14 @@ These need a Cognee API server. They act as the signed-in user, and the API deci
 
 Creating a team and making somebody an admin stay in the web UI.
 
+### Tools of connected services
+
+For an API whose administrators registered MCP servers, such as Outline, as data sources. They reach the services that the caller, or their team, connected on the data sources page.
+
+- **list_service_tools** lists the services with their tools, whether each reads or writes, and its arguments.
+- **read_from_service** calls a tool that reads.
+- **write_to_service** calls a tool that writes. It needs the `write` scope, a data source that may be written to, and an account connected for writing. Cognee does not ask again before it writes, so keep the confirmation of your AI tool on for it.
+
 ### Account tools
 
 For an API with `ACCOUNT_APPROVAL` on, and only for its server administrators, with the `admin` scope in the team they work in.

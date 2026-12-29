@@ -165,6 +165,9 @@ async def test_result_window_is_not_the_binding_constraint():
         ("show my chat history", "list_sessions"),
         ("show the turns stored in a session", "get_session"),
         ("create a new dataset", "create_dataset"),
+        ("what tools does the connected wiki have", "list_service_tools"),
+        ("look up a document in the Outline wiki", "read_from_service"),
+        ("create a document in the wiki", "write_to_service"),
         ("which teams am I in", "list_teams"),
         ("switch to another team", "select_team"),
         ("share this dataset with my team", "share_dataset"),
@@ -219,7 +222,7 @@ async def test_search_matches_on_vocabulary_not_everything():
         combined = set(
             await search(
                 client,
-                "background ingestion pipeline status progress sessions datasets feedback team account",
+                "background ingestion pipeline status progress sessions datasets feedback team account service",
             )
         )
 

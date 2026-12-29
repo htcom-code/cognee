@@ -48,6 +48,8 @@ class Api:
                 return httpx.Response(401, json={"detail": "Unauthorized"})
             text = f"Your account is {self.account}. [AccountNotApprovedError]"
             return httpx.Response(403, json={"detail": text})
+        if path == "/integrations/mcp/tools/call" and not self.refuse:
+            return httpx.Response(200, json={"answer": {"id": "d1"}})
         if self.refuse and request.method != "GET":
             return httpx.Response(403, json={"detail": self.refuse})
         if request.method == "POST" and path.endswith("keys"):
@@ -111,6 +113,17 @@ class Api:
                     }
                 ]
             },
+            "/integrations/mcp/tools": [
+                {
+                    "sourceId": KEY,
+                    "source": "Wiki",
+                    "name": name,
+                    "about": "About it",
+                    "writes": writes,
+                    "inputSchema": {"properties": {"id": {"type": "string"}}},
+                }
+                for name, writes in (("fetch", False), ("create_document", True))
+            ],
             "/auth/api-keys": [{"id": KEY, "name": "one", "label": "abcd1234****"}],
             "/accounts": {
                 "accounts": [
@@ -387,6 +400,26 @@ async def test_without_a_team_nothing_is_changed(api, tool, arguments):
     text = await call(tool, **arguments)
     assert text.startswith("Error:") and "select_team" in text
     assert api.changes() == []
+
+
+async def test_the_tools_of_connected_services(api):
+    api.scope = "read"
+    listed = await call("list_service_tools")
+    assert f"Wiki (service_id {KEY})" in listed
+    assert "fetch (reads)" in listed and "create_document (writes)" in listed
+    asked = {"service_id": KEY, "tool": "fetch", "arguments": {"id": "d1"}}
+    assert json.loads(await call("read_from_service", **asked)) == {"id": "d1"}
+    with pytest.raises(ToolError, match="may only read"):
+        await call("write_to_service", **asked)
+    api.scope = "write"
+    await call("write_to_service", **asked)
+    sent = [
+        json.loads(request.content) for request in api.requests_to("/integrations/mcp/tools/call")
+    ]
+    assert [one["writes"] for one in sent] == [False, True]
+    assert sent[0]["source_id"] == KEY and sent[0]["arguments"] == {"id": "d1"}
+    api.refuse = "There is no such tool that you may use."
+    assert "no such tool" in await call("write_to_service", **asked)
 
 
 async def test_unclear_targets_are_refused(api):

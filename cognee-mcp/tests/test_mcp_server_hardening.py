@@ -141,6 +141,8 @@ TEAM_TOOLS = {
     "issue_own_key",
     "revoke_own_key",
 }
+# Other services, connected as data sources.
+SERVICE_TOOLS = {"list_service_tools", "read_from_service", "write_to_service"}
 EXPECTED_TOOLS = (
     MEMORY_API_TOOLS
     | CODE_SEARCH_TOOLS
@@ -149,6 +151,7 @@ EXPECTED_TOOLS = (
     | SESSION_TOOLS
     | DATASET_TOOLS
     | TEAM_TOOLS
+    | SERVICE_TOOLS
 )
 
 

@@ -304,5 +304,40 @@
       {"name": "account", "required": true, "about": {"en": "Which account", "ko": "키가 있는 계정"}},
       {"name": "key_id", "required": true, "about": {"en": "Which key, from list_system_accounts", "ko": "끊을 키. list_system_accounts 에 나오는 id"}}
     ]
+  },
+  {
+    "name": "list_service_tools",
+    "needs": "read",
+    "does": {
+      "en": "Lists the tools of the services connected as data sources, such as a wiki.",
+      "ko": "데이터 소스로 연결한 서비스(위키 등)의 도구 목록을 보여 줍니다."
+   },
+    "inputs": []
+  },
+  {
+    "name": "read_from_service",
+    "needs": "read",
+    "does": {
+      "en": "Reads from a connected service.",
+      "ko": "연결한 서비스에서 읽습니다."
+   },
+    "inputs": [
+      {"name": "service_id", "required": true, "about": {"en": "Which service, from list_service_tools", "ko": "쓸 서비스. list_service_tools 에 나오는 id"}},
+      {"name": "tool", "required": true, "about": {"en": "The name of its tool", "ko": "그 서비스의 도구 이름"}},
+      {"name": "arguments", "required": false, "about": {"en": "What the tool is given", "ko": "도구에 넘기는 값"}}
+    ]
+  },
+  {
+    "name": "write_to_service",
+    "needs": "write",
+    "does": {
+      "en": "Writes to a connected service. The AI tool asks before it does, not cognee.",
+      "ko": "연결한 서비스에 씁니다. 쓰기 전 확인은 cognee가 아니라 AI 도구가 합니다."
+   },
+    "inputs": [
+      {"name": "service_id", "required": true, "about": {"en": "Which service, from list_service_tools", "ko": "쓸 서비스. list_service_tools 에 나오는 id"}},
+      {"name": "tool", "required": true, "about": {"en": "The name of its tool", "ko": "그 서비스의 도구 이름"}},
+      {"name": "arguments", "required": false, "about": {"en": "What the tool is given", "ko": "도구에 넘기는 값"}}
+    ]
   }
 ]
