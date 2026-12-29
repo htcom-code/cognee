@@ -146,6 +146,8 @@ ACTIONS: dict[tuple[str, str], str] = {
     ("POST", "/integrations/{provider}/sync"): "sync_integration",
     ("POST", "/integrations/mcp/cards/{source_id}/account"): "connect_integration",
     ("DELETE", "/integrations/mcp/cards/{source_id}/account"): "disconnect_integration",
+    ("POST", "/integrations/mcp/tools/read"): "read_from_service",
+    ("POST", "/integrations/mcp/tools/write"): "write_to_service",
     ("POST", "/sync"): "sync",
 }
 

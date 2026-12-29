@@ -43,7 +43,8 @@ _READ_ROUTES = _ALWAYS | {
     ("POST", "/checks/connection"),
     ("POST", "/users/get-user-id"),
     # Of an MCP server that is a data source. One that writes asks for writing itself.
-    ("POST", "/integrations/mcp/tools/call"),
+    ("POST", "/integrations/mcp/tools/read"),
+    ("POST", "/integrations/mcp/tools/write"),
     ("POST", "/conversations/writes/{write_id}/decide"),
     # The person's own account, not the team's data.
     ("DELETE", "/search/history"),

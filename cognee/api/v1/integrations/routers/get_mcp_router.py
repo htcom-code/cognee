@@ -174,8 +174,6 @@ class UseWish(InDTO):
     source_id: UUID
     tool: str
     arguments: dict[str, Any] = {}
-    # What the AI tool told its person. One that writes is not called as one that reads.
-    writes: bool
 
 
 class ToolAnswerDTO(OutDTO):
@@ -383,11 +381,19 @@ def get_mcp_router() -> APIRouter:
             for tool in await use.list_tools(user)
         ]
 
-    @router.post("/tools/call")
-    async def call(wish: UseWish, user: User = Depends(get_authenticated_user)) -> ToolAnswerDTO:
-        """Call one of them. Nobody is asked here before it writes: the AI tool does that."""
+    @router.post("/tools/read")
+    async def read(wish: UseWish, user: User = Depends(get_authenticated_user)) -> ToolAnswerDTO:
+        """Call one that only reads. One that writes is refused: the person was told it reads."""
         answer = await use.call_for_ai_tool(
-            user, wish.source_id, wish.tool, wish.arguments, writes=wish.writes
+            user, wish.source_id, wish.tool, wish.arguments, writes=False
+        )
+        return ToolAnswerDTO(answer=answer)
+
+    @router.post("/tools/write")
+    async def write(wish: UseWish, user: User = Depends(get_authenticated_user)) -> ToolAnswerDTO:
+        """Call one that writes. Nobody is asked here before it: the AI tool does that."""
+        answer = await use.call_for_ai_tool(
+            user, wish.source_id, wish.tool, wish.arguments, writes=True
         )
         return ToolAnswerDTO(answer=answer)
 

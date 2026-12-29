@@ -5,6 +5,9 @@ sent one time: the row goes from "waiting" to "writing" in one statement, so tha
 only one sends. What was changed at the service meanwhile is not overwritten, but shown again.
 """
 
+import time
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any
@@ -14,6 +17,7 @@ from sqlalchemy import delete, func, select, update
 
 from cognee.infrastructure.databases.exceptions import EntityNotFoundError
 from cognee.infrastructure.databases.relational import get_relational_engine
+from cognee.modules.call_log.methods import record_call
 from cognee.modules.integrations.models.McpSource import McpWrite
 from cognee.modules.notifications.tools import describe_tool, get_field
 from cognee.modules.users.models import User
@@ -172,16 +176,37 @@ def _find_link(answer: Any) -> str | None:
     return next((one for one in found if one and one.startswith("https://")), None)
 
 
+@asynccontextmanager
+async def _in_the_activity_log(name: str, user: User) -> AsyncIterator[None]:
+    """As what an AI tool writes, which is there as the request that it is."""
+    started, problem = time.monotonic(), "unknown"
+    try:
+        yield
+        problem = None
+    finally:
+        await record_call(
+            user_id=user.id,
+            tenant_id=user.tenant_id,
+            source="web",
+            action="write_to_service",
+            target=name,
+            problem=problem,
+            duration_ms=round((time.monotonic() - started) * 1000),
+        )
+
+
 async def write_now(prepared: Prepared, link: McpLink, user: User) -> Prepared:
     """Where the administrator has cognee write without asking."""
+    name = prepared.tool.integration.wish.name
     try:
-        answer = await link.call(prepared.tool.name, prepared.arguments)
+        async with _in_the_activity_log(name, user):
+            answer = await link.call(prepared.tool.name, prepared.arguments)
     except McpSourceError as error:
         state = _state_after(error)
         if state == "unknown":
             return replace(prepared, state=state, answer=error.message)
         raise
-    await record_source_event("write_done", prepared.tool.integration.wish.name, user)
+    await record_source_event("write_done", name, user)
     return replace(prepared, state="done", href=_find_link(answer), answer=str(answer))
 
 
@@ -346,7 +371,8 @@ async def approve(row: McpWrite, user: User) -> bool:
                 return True
             await record_source_event("write_approved", integration.wish.name, user)
             sent = True
-            answer = await link.call(row.tool, row.arguments)
+            async with _in_the_activity_log(integration.wish.name, user):
+                answer = await link.call(row.tool, row.arguments)
         await _change(row.id, state="done", href=_find_link(answer))
     except McpSourceError as error:
         # What was not sent changed nothing there.

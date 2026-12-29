@@ -10,6 +10,7 @@ from openai import OpenAIError
 
 from cognee.api.v1.sessions import answer_with_tools as answering
 from cognee.infrastructure.databases.cache.models import FoundPassage, FoundPassages
+from cognee.modules.call_log.models import CallLog
 from cognee.modules.integrations.mcp import use, writes
 from cognee.modules.notifications.errors import SendingError
 from cognee.modules.retrieval.agentic_retriever import AgentStep, ToolCall
@@ -83,6 +84,11 @@ async def _state(source, row):
     return await writes.get_own(row.id, source.member)
 
 
+async def _logged(source):
+    rows = await _rows(source, CallLog)
+    return [(one.source, one.action, one.target, one.problem) for one in rows]
+
+
 async def _actions(source):
     return [one.action for one in await _rows(source, AccessEvent)][2:]
 
@@ -140,6 +146,7 @@ async def test_two_approvals_write_once(source, wiki):
     row = await _state(source, row)
     assert (row.state, row.href) == ("done", "https://wiki.example/doc/new")
     assert await _actions(source) == ["write_approved"]
+    assert await _logged(source) == [("web", "write_to_service", "Wiki", None)]
     assert not await writes.reject(row, source.member)
 
 
@@ -150,6 +157,7 @@ async def test_a_rejected_one_is_not_written(source, wiki):
     assert not await writes.approve(row, source.member)
     assert wiki.written() == []
     assert await _actions(source) == ["write_rejected"]
+    assert await _logged(source) == []
 
 
 @pytest.mark.asyncio
@@ -209,6 +217,7 @@ async def test_how_it_ends_when_the_service_does_not_take_it(source, wiki, error
     await writes.approve(row, source.member)
     row = await _state(source, row)
     assert (row.state, row.reason) == (state, error[1] if state == "refused" else None)
+    assert [problem for *_, problem in await _logged(source)] == ["unknown"]
     wiki.on_write = lambda: None
     # One without an answer is never sent again.
     assert await writes.approve(row, source.member) == (state == "refused")
@@ -248,21 +257,20 @@ async def test_what_was_being_sent_when_the_server_stopped_is_unknown(source):
 @pytest.mark.asyncio
 async def test_an_ai_tool_writes_only_when_its_connection_may(source, wiki, monkeypatch):
     asked = {"sourceId": source.id, "tool": "create_document", "arguments": {"title": "Plan"}}
-    asked["writes"] = True
     monkeypatch.setattr(use, "_may_write_from_here", _answer(False))
     listed = await source.act(1, "GET", "/mcp/tools", status=200)
     assert [one["name"] for one in listed.json()] == ["list_documents"]
-    await source.act(1, "POST", "/mcp/tools/call", asked, 404)
+    await source.act(1, "POST", "/mcp/tools/write", asked, 404)
     monkeypatch.setattr(use, "_may_write_from_here", _answer(True))
     # It does not write when the person was told that it reads.
-    await source.act(1, "POST", "/mcp/tools/call", {**asked, "writes": False}, 409)
+    await source.act(1, "POST", "/mcp/tools/read", asked, 409)
     assert wiki.written() == []
-    answer = await source.act(1, "POST", "/mcp/tools/call", asked, 200)
+    answer = await source.act(1, "POST", "/mcp/tools/write", asked, 200)
     assert answer.json()["answer"]["document"]["id"] == "new"
     assert await _actions(source) == ["write_done"]
     # A tool that the administrator did not tick is none, and neither is one of another team.
-    await source.act(1, "POST", "/mcp/tools/call", {**asked, "tool": "fetch"}, 404)
-    await source.act(2, "POST", "/mcp/tools/call", asked, 404)
+    await source.act(1, "POST", "/mcp/tools/write", {**asked, "tool": "fetch"}, 404)
+    await source.act(2, "POST", "/mcp/tools/write", asked, 404)
     assert len(wiki.written()) == 1
 
 

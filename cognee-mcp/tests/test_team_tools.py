@@ -48,7 +48,7 @@ class Api:
                 return httpx.Response(401, json={"detail": "Unauthorized"})
             text = f"Your account is {self.account}. [AccountNotApprovedError]"
             return httpx.Response(403, json={"detail": text})
-        if path == "/integrations/mcp/tools/call" and not self.refuse:
+        if path.startswith("/integrations/mcp/tools/") and not self.refuse:
             return httpx.Response(200, json={"answer": {"id": "d1"}})
         if self.refuse and request.method != "GET":
             return httpx.Response(403, json={"detail": self.refuse})
@@ -414,9 +414,11 @@ async def test_the_tools_of_connected_services(api):
     api.scope = "write"
     await call("write_to_service", **asked)
     sent = [
-        json.loads(request.content) for request in api.requests_to("/integrations/mcp/tools/call")
+        json.loads(request.content)
+        for kind in ("read", "write")
+        for request in api.requests_to(f"/integrations/mcp/tools/{kind}")
     ]
-    assert [one["writes"] for one in sent] == [False, True]
+    assert len(sent) == 2
     assert sent[0]["source_id"] == KEY and sent[0]["arguments"] == {"id": "d1"}
     api.refuse = "There is no such tool that you may use."
     assert "no such tool" in await call("write_to_service", **asked)

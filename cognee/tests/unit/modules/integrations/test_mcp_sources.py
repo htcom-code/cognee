@@ -19,6 +19,7 @@ from sqlalchemy import select
 from cognee.api.client import exception_handler as render_cognee_error
 from cognee.api.v1.integrations.routers.get_integrations_router import get_integrations_router
 from cognee.exceptions import CogneeApiError
+from cognee.modules.call_log.models import CallLog
 from cognee.modules.integrations.credentials import decrypt_token_payload
 from cognee.modules.integrations.mcp import accounts, integration, link, reading, sync
 from cognee.modules.integrations.mcp.integration import McpIntegration, get_mcp_integration
@@ -51,6 +52,7 @@ from cognee.modules.users.models import (
 ADDRESS = "https://wiki.example/mcp"
 PNG = "data:image/png;base64," + base64.b64encode(b"\x89PNG\r\n\x1a\nrest").decode()
 _ENGINE_READERS = (
+    "cognee.modules.call_log.methods.record_call",
     "cognee.modules.integrations.mcp.accounts",
     "cognee.modules.integrations.mcp.images",
     "cognee.modules.integrations.mcp.integration",
@@ -150,6 +152,7 @@ async def world(database, wiki, monkeypatch):
     """Person 0 runs the server, 1 is in the team, 2 is in none. The team belongs to 1."""
     tables = (
         AccessEvent,
+        CallLog,
         McpImage,
         McpLogin,
         McpSource,

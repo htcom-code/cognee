@@ -1042,10 +1042,9 @@ class CogneeClient:
     async def call_service_tool(
         self, source_id: str, tool: str, arguments: dict[str, Any], *, writes: bool
     ) -> Any:
-        body = {"source_id": source_id, "tool": tool, "arguments": arguments, "writes": writes}
-        answer = await self._team_request(
-            "POST", "/api/v1/integrations/mcp/tools/call", f"Calling {tool}", json_body=body
-        )
+        body = {"source_id": source_id, "tool": tool, "arguments": arguments}
+        path = f"/api/v1/integrations/mcp/tools/{'write' if writes else 'read'}"
+        answer = await self._team_request("POST", path, f"Calling {tool}", json_body=body)
         return answer["answer"]
 
     # Requests: of accounts, for the server's administrators, and to join the current team.

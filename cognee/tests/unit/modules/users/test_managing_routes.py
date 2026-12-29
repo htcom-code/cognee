@@ -299,7 +299,8 @@ DELETE /api/v1/integrations/mcp/sources/{source_id}/pending
 GET /api/v1/integrations/mcp/sources/{source_id}/tools
 POST /api/v1/integrations/mcp/sources/{source_id}/try
 GET /api/v1/integrations/mcp/tools
-POST /api/v1/integrations/mcp/tools/call
+POST /api/v1/integrations/mcp/tools/read
+POST /api/v1/integrations/mcp/tools/write
 DELETE /api/v1/integrations/plugins/{plugin_key}
 GET /api/v1/integrations/plugins/{plugin_key}/keys
 DELETE /api/v1/integrations/plugins/{plugin_key}/keys/{key_id}

@@ -10,6 +10,7 @@ from typing import Any
 from uuid import UUID
 
 from cognee.infrastructure.databases.exceptions import EntityNotFoundError
+from cognee.modules.call_log.current_call import note_call
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.notifications.tools import describe_tool
 from cognee.modules.users.connections.credential import current_credential
@@ -103,6 +104,7 @@ async def call_for_ai_tool(
     if account is None:
         raise EntityNotFoundError(message="There is no such data source.")
     integration, credential = account
+    note_call(target=integration.wish.name)
     may_write = await _may_write_from_here(user)
     async with integration.open_account(credential) as link:
         tools = await _list_of(integration, credential, link, may_write)
