@@ -1,13 +1,15 @@
 import { Button, Loading, Notice, Select } from "@cognee-ui/core";
-import { useCallback, useEffect, useState, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import type { DatasetsServer } from "../datasets/types";
 import { useAnswer, useApp } from "../shell/context";
 import { linkButton } from "../shell/link-button";
 import { useFresh } from "../shell/time";
+import type { Kept } from "./all/AllThings";
 import { ChooseDatasets } from "./ChooseDatasets";
+import { LoadAll } from "./LoadAll";
 import { GraphTrouble, type GraphLayoutProps } from "./parts";
-import { MOST_SHOWN, type GraphServer, type GraphView } from "./types";
+import { GRAPH_LOOKS, MOST_SHOWN, type GraphLook, type GraphServer, type GraphView } from "./types";
 import { WholeGraph } from "./WholeGraph";
 
 export interface GraphPageProps {
@@ -18,6 +20,7 @@ export interface GraphPageProps {
   thingId: string | null;
   /** The other end of the way that is shown. */
   toId: string | null;
+  /** In place of all the ways to look at it. */
   Layout?: ComponentType<GraphLayoutProps>;
 }
 
@@ -26,7 +29,7 @@ const BETWEEN = "~";
 const SEVERAL = "several";
 const placeOf = (datasetIds: string[], ...things: string[]) => ["/graph", datasetIds.join(BETWEEN), ...things.map(encodeURIComponent)].join("/");
 
-export function GraphPage({ server, datasets, datasetId, thingId, toId, Layout = WholeGraph }: GraphPageProps) {
+export function GraphPage({ server, datasets, datasetId, thingId, toId, Layout }: GraphPageProps) {
   const t = useTranslations("graph"), { go, Link } = useApp(), { answer, retry, look } = useAnswer(() => datasets.list(), "graph datasets");
   const [choosing, setChoosing] = useState(false), [empty, setEmpty] = useState<ReadonlyMap<string, GraphView>>(new Map());
   const all = answer?.ok ? answer.value.datasets : [], none = answer?.ok === true && all.length === 0, reads = answer?.ok === true && !answer.value.mayCreate;
@@ -70,34 +73,49 @@ function NothingFound({ view, datasetIds, mayBuild }: { view: GraphView; dataset
   return <Blank title={t(`blank.${why}`)} note={t(`blankNote.${!mayBuild && (why === "failed" || why === "behind") ? "reader" : why}`)}><ToDatasets datasetIds={datasetIds} /></Blank>;
 }
 
-function Opened({ server, datasetIds, mayBuild, thingId, toId, Layout, onChoose, onNothing }: { server: GraphServer; datasetIds: string[]; mayBuild: boolean; thingId: string | null; toId: string | null; Layout: ComponentType<GraphLayoutProps>; onChoose: () => void; /** Another dataset can be shown in place of one without anything. */ onNothing?: (view: GraphView) => void }) {
-  const t = useTranslations("graph"), { go } = useApp(), several = datasetIds.length > 1, [shared, setShared] = useState(false);
+/** One choice of four. Side by side where there is room, on a phone a list that opens. */
+function Looks({ look, onLook }: { look: GraphLook; onLook: (look: GraphLook) => void }) {
+  const t = useTranslations("graph.looks");
+  return (
+    <>
+      <div role="group" aria-label={t("title")} className="flex gap-1.5 max-sm:hidden">{GRAPH_LOOKS.map((one) => <Button key={one} aria-pressed={look === one} variant={look === one ? "primary" : undefined} onClick={() => onLook(one)}>{t(one)}</Button>)}</div>
+      <label className="flex w-full items-center gap-3 text-control sm:hidden"><span aria-hidden>{t("title")}</span><Select aria-label={t("title")} className="flex-1" value={look} onChange={onLook} options={GRAPH_LOOKS.map((one) => ({ value: one, label: t(one) }))} /></label>
+    </>
+  );
+}
+
+function Opened({ server, datasetIds, mayBuild, thingId, toId, Layout, onChoose, onNothing }: { server: GraphServer; datasetIds: string[]; mayBuild: boolean; thingId: string | null; toId: string | null; Layout?: ComponentType<GraphLayoutProps>; onChoose: () => void; /** Another dataset can be shown in place of one without anything. */ onNothing?: (view: GraphView) => void }) {
+  const t = useTranslations("graph"), { go, graphLook, setGraphLook } = useApp(), look = Layout ? "most" : graphLook, kept = useRef<Kept | null>(null), several = datasetIds.length > 1, [shared, setShared] = useState(false);
   const [type, setType] = useState<string | null>(null), [last, setLast] = useState<GraphView | null>(null), [types, setTypes] = useState<GraphView["types"]>([]);
-  const { answer, retry, look } = useAnswer(() => server.view(datasetIds, { most: MOST_SHOWN, type, shared }), `view ${datasetIds} ${type} ${shared}`);
+  // The other ways have all things already, and take away what is not asked for themselves.
+  const which = look === "most" ? { type, shared } : { type: null, shared: false };
+  const { answer, retry, look: again } = useAnswer(() => server.view(datasetIds, { most: MOST_SHOWN, ...which }), `view ${datasetIds} ${which.type} ${which.shared}`);
   const building = answer?.ok === true && answer.value.state === "building";
-  useEffect(() => { if (answer?.ok) { setLast(answer.value); if (type === null) setTypes(answer.value.types); } }, [answer, type]);
-  const nothing = answer?.ok === true && type === null && answer.value.thingCount === 0 ? answer.value : null;
+  useEffect(() => { if (answer?.ok) { setLast(answer.value); if (which.type === null) setTypes(answer.value.types); } }, [answer, which.type]);
+  const nothing = answer?.ok === true && which.type === null && answer.value.thingCount === 0 ? answer.value : null;
   useEffect(() => { if (nothing) onNothing?.(nothing); }, [nothing]);
   useEffect(() => {
     if (!building) return;
-    const timer = setInterval(look, 10_000);
+    const timer = setInterval(again, 10_000);
     return () => clearInterval(timer);
-  }, [building, look]);
+  }, [building, again]);
   // While another type is asked for, the picture before it stays.
   const view = answer?.ok ? answer.value : answer ? null : last, colours = types.length ? types : view?.types ?? [];
   if (several && answer && !answer.ok && answer.problem === "gone") return <GoneDatasets several onChoose={onChoose} />;
   if (answer && !answer.ok) return <GraphTrouble problem={answer.problem} retry={retry} />;
   if (!view || (nothing && onNothing)) return <Loading>{t("loading")}</Loading>;
   if (view.thingCount === 0) return <NothingFound view={view} datasetIds={datasetIds} mayBuild={mayBuild} />;
+  const layout: GraphLayoutProps = { datasetIds, server, view, types: colours, type, onType: setType, shared, onShared: setShared, open: thingId, onOpen: (id) => go(id ? placeOf(datasetIds, id) : placeOf(datasetIds)), to: toId, onTo: (to) => { if (thingId) go(placeOf(datasetIds, thingId, "to", to)); } };
   return (
     <>
       {(view.state === "building" || view.state === "failed" || view.state === "outdated" || view.state === "behind") && <Notice tone={view.state === "building" ? "info" : "warning"} action={<ToDatasets datasetIds={datasetIds} />}>{t(`states.${view.state}`)}</Notice>}
       <div className="flex flex-wrap items-center gap-3">
         <p className="min-w-0 flex-1 basis-60 text-control text-muted">{t("counts", { things: view.thingCount, links: view.linkCount })}{several && <span className="block">{t("several.sameName")}</span>}</p>
-        {several && <Button aria-pressed={shared} variant={shared ? "primary" : undefined} disabled={!shared && view.sharedCount === 0} onClick={() => setShared(!shared)}>{t("several.shared", { count: view.sharedCount })}</Button>}
+        {several && (look === "most" || look === "filter") && <Button aria-pressed={shared} variant={shared ? "primary" : undefined} className="sm:mr-3" disabled={!shared && view.sharedCount === 0} onClick={() => setShared(!shared)}>{t("several.shared", { count: view.sharedCount })}</Button>}
+        {!Layout && <Looks look={look} onLook={setGraphLook} />}
       </div>
-      <Layout datasetIds={datasetIds} server={server} view={view} types={colours} type={type} onType={setType} open={thingId} onOpen={(id) => go(id ? placeOf(datasetIds, id) : placeOf(datasetIds))} to={toId} onTo={(to) => { if (thingId) go(placeOf(datasetIds, thingId, "to", to)); }} />
-      {view.things.length === 0 && <Button onClick={() => { setType(null); setShared(false); }}>{t("allTypes")}</Button>}
+      {Layout ? <Layout {...layout} /> : look === "most" ? <WholeGraph {...layout} /> : <LoadAll {...layout} look={look} kept={kept} />}
+      {look === "most" && view.things.length === 0 && <Button onClick={() => { setType(null); setShared(false); }}>{t("allTypes")}</Button>}
     </>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { Button, Loading, Notice } from "@cognee-ui/core";
-import { AccountsFrame, AppProvider, AppShell, contactLink, type AppContext, type HelpLink, type LinkProps, type Theme } from "@cognee-ui/screens";
+import { AccountsFrame, AppProvider, AppShell, contactLink, type AppContext, type GraphLook, type HelpLink, type LinkProps, type Theme } from "@cognee-ui/screens";
 import NextLink from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ComponentProps, type ReactNode } from "react";
@@ -10,6 +10,7 @@ import { localeCookie, type Locale } from "@/i18n/locale";
 import loadPage from "@/utils/loadPage";
 import { withBasePath } from "@/utils/withBasePath";
 import { Administers, AskTeamsAgain, ShowContact } from "./administers";
+import { readGraphLook, saveGraphLook } from "./graphLook";
 import { placeInOtherTeam } from "./places";
 import { ask, problemOf } from "./servers/ask";
 import { contactServer } from "./servers/contact";
@@ -67,14 +68,17 @@ function useShared(locale: Locale) {
   const router = useRouter();
   const path = usePathname();
   const [theme, setTheme] = useState<Theme>(readTheme);
+  const [graphLook, setGraphLook] = useState<GraphLook>(readGraphLook);
   return useMemo(() => ({
     Link,
     path,
     theme,
     setTheme: (next: Theme) => { saveTheme(next); setTheme(next); },
+    graphLook,
+    setGraphLook: (next: GraphLook) => { saveGraphLook(next); setGraphLook(next); },
     language: locale,
     setLanguage: (next: Locale) => { document.cookie = localeCookie(next); router.refresh(); },
-  }), [locale, path, router, theme]);
+  }), [graphLook, locale, path, router, theme]);
 }
 
 const HOME = "/home";

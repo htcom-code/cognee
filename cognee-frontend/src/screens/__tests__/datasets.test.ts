@@ -234,6 +234,13 @@ it("reads the graph of a dataset, a word in it, and one thing with a sign in its
   expect(await graphServer.thing(["d1"], "a/b", "c")).toEqual({ ok: true, value: thing });
 });
 
+it("asks for everything in the graph of several datasets", async () => {
+  const all = { types: ["ship"], ids: ["a", "b"], names: ["A", "B"], type: [0, 0], links: [1, 1], sets: [{ id: "d1", name: "one" }], datasets: [[0], [0]], pairs: [0, 1] };
+  answer({ "GET /v1/datasets/d1/things/all?with=d2": all, "GET /v1/datasets/d1/things/all?with=d3": 403 });
+  expect(await graphServer.all(["d1", "d2"])).toEqual({ ok: true, value: all });
+  expect(await graphServer.all(["d1", "d3"])).toEqual({ ok: false, problem: "gone" });
+});
+
 it("asks for several datasets as one graph, and for the ways between two things", async () => {
   const both = ["d1", "d2"], view = { state: "ready", things: [], links: [] };
   const step = { thing: ready.topics[0], label: null, outward: true };
