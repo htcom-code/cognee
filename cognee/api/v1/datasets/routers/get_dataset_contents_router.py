@@ -28,6 +28,7 @@ from cognee.modules.data.models import Data, Dataset
 from cognee.modules.graph.methods.read_things import (
     Thing,
     ThingGraph,
+    describe_all,
     describe_connections,
     describe_view,
     find_paths,
@@ -131,6 +132,17 @@ class DocumentNameDTO(OutDTO):
     id: UUID
     name: str
     dataset: DatasetNameDTO
+
+
+class WholeGraphDTO(OutDTO):
+    types: list[str]
+    ids: list[str]
+    names: list[str]
+    type: list[int]
+    links: list[int]
+    sets: list[DatasetNameDTO]
+    datasets: list[list[int]]
+    pairs: list[int]
 
 
 class ThingDetailsDTO(OutDTO):
@@ -341,6 +353,20 @@ def get_dataset_contents_router() -> APIRouter:
     async def find_things_by_name(graph: BuiltGraph, word: str = Query(min_length=1)):
         """The things with a word in their name, the most connected first."""
         return find_things(graph, word)
+
+    @router.get("/{dataset_id}/things/all", response_model=WholeGraphDTO)
+    async def get_all_things(datasets: GraphDatasets, graph: BuiltGraph):
+        """
+        Every thing and every connection, for drawing the whole graph.
+
+        `ids`, `names`, `type`, `links` and `datasets` are lists of equal length, the most
+        connected thing first. `type` is a place in `types`, `datasets` has places in `sets`.
+        `pairs` has the places of two connected things after each other: from, to, from, to.
+        """
+        return {
+            "sets": [{"id": one.id, "name": one.name} for one in datasets],
+            **await asyncio.to_thread(describe_all, graph, [one.id for one in datasets]),
+        }
 
     @router.get("/{dataset_id}/things/{thing_id}", response_model=ThingDetailsDTO)
     async def get_thing(

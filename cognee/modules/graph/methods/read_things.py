@@ -178,6 +178,30 @@ def describe_view(
     }
 
 
+def describe_all(graph: ThingGraph, datasets: list[UUID]) -> dict[str, Any]:
+    """Every thing and connection, small enough to send for tens of thousands of things.
+
+    Lists of equal length, the most connected thing first. A thing is named by its place in
+    them, a dataset by its place in ``datasets``. ``pairs`` is from, to, from, to and so on.
+    """
+    things = list(graph.things.values())
+    types = [name for name, _ in Counter(thing.type for thing in things).most_common()]
+    place_of_type = {name: place for place, name in enumerate(types)}
+    place_of_dataset = {dataset_id: place for place, dataset_id in enumerate(datasets)}
+    place_of = {thing.id: place for place, thing in enumerate(things)}
+    return {
+        "types": types,
+        "ids": [thing.id for thing in things],
+        "names": [thing.name for thing in things],
+        "type": [place_of_type[thing.type] for thing in things],
+        "links": [thing.links for thing in things],
+        "datasets": [
+            [place_of_dataset[one] for one in graph.datasets[thing.id]] for thing in things
+        ],
+        "pairs": [place_of[one] for pair in graph.links_between(set(place_of)) for one in pair],
+    }
+
+
 def find_things(graph: ThingGraph, word: str) -> list[dict[str, Any]]:
     """The things with ``word`` in their name, the most connected first."""
     wanted = word.casefold().strip()

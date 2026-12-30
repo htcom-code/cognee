@@ -250,6 +250,17 @@ def test_things(owner, dataset, built):
     found = owner("GET", f"{DATASETS}/{dataset}/things/find", params={"word": "ER"}).json()
     assert [thing["name"] for thing in found] == ["Bergen"]
 
+    every = owner("GET", f"{DATASETS}/{dataset}/things/all").json()
+    assert (every["ids"], every["names"]) == (["bergen", "ida", "eva"], ["Bergen", "Ida", "Eva"])
+    assert (every["types"], every["type"], every["links"]) == (
+        ["ship", "port"],
+        [1, 0, 0],
+        [3, 2, 1],
+    )
+    assert [one["id"] for one in every["sets"]] == [dataset]
+    # Ida has two connections with Bergen, which are one line in the picture.
+    assert (every["datasets"], every["pairs"]) == ([[0], [0], [0]], [1, 0, 2, 0])
+
     ida = owner("GET", f"{DATASETS}/{dataset}/things/ida").json()
     assert ida["note"] == "An old ship."
     # A description that only repeats the name says nothing.
@@ -293,7 +304,7 @@ def test_several_datasets_are_one_graph(client, world, owner, dataset, monkeypat
                 ("bergen", "crane", "has", {}),
             ),
         ]
-        * 6
+        * 7
     )
 
     async def engine():
@@ -319,6 +330,14 @@ def test_several_datasets_are_one_graph(client, world, owner, dataset, monkeypat
     assert (view["sharedCount"], view["linkCount"], view["documentCount"]) == (1, 2, 2)
     view = owner("GET", things, params=both | {"shared": True}).json()
     assert ([one["id"] for one in view["things"]], view["thingCount"]) == (["bergen"], 3)
+
+    every = owner("GET", f"{things}/all", params=both).json()
+    assert [one["id"] for one in every["sets"]] == [dataset, other]
+    assert dict(zip(every["ids"], every["datasets"])) == {
+        "bergen": [0, 1],
+        "crane": [1],
+        "ida": [0],
+    }
 
     bergen = owner("GET", f"{things}/bergen", params=both).json()
     assert bergen["note"] == "A port."
@@ -398,7 +417,8 @@ def test_nobody_else_reads_it(client, world, owner, dataset):  # noqa: F811
     _add(owner, dataset, ("one.txt", "Text", "text/plain"))
     [listed] = owner("GET", f"{DATASETS}/{dataset}/documents").json()["documents"]
     document = f"documents/{listed['id']}"
-    for path in ("contents", "documents", document, f"{document}/file", "things", "things/ida"):
+    things = ("things", "things/all", "things/ida")
+    for path in ("contents", "documents", document, f"{document}/file", *things):
         answer = _as(client, world.member)("GET", f"{DATASETS}/{dataset}/{path}")
         assert answer.status_code == 403, (path, answer.text)
 

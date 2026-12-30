@@ -86,6 +86,7 @@
   "GET /api/v1/datasets/{dataset_id}/processing-status",
   "GET /api/v1/datasets/{dataset_id}/schema",
   "GET /api/v1/datasets/{dataset_id}/things",
+  "GET /api/v1/datasets/{dataset_id}/things/all",
   "GET /api/v1/datasets/{dataset_id}/things/find",
   "GET /api/v1/datasets/{dataset_id}/things/{thing_id}",
   "GET /api/v1/datasets/{dataset_id}/things/{thing_id}/paths",
