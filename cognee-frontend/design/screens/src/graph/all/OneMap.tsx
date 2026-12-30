@@ -58,8 +58,10 @@ function Overview({ stage }: { stage: Stage }) {
     return () => clearTimeout(later);
   }, [stage, dress, wide, high, left, scale, box]);
   const a = stage.toGraph(0, 0), b = stage.toGraph(stage.wide, stage.high), from = { x: Math.max(1, left + (a.x - box.left) * scale), y: Math.max(1, 6 + (a.y - box.top) * scale) }, to = { x: Math.min(wide - 1, left + (b.x - box.left) * scale), y: Math.min(high - 1, 6 + (b.y - box.top) * scale) };
-  // With everything in sight it would tell nothing and only cover things.
-  const needed = !(a.x <= box.left && a.y <= box.top && b.x >= box.right && b.y >= box.bottom);
+  // With most of it in sight it would tell little and only cover things.
+  const part = (from: number, to: number, first: number, last: number) => Math.max(0, Math.min(to, last) - Math.max(from, first)) / Math.max(1e-6, last - first), needed = part(a.x, b.x, box.left, box.right) * part(a.y, b.y, box.top, box.bottom) < 0.6;
+  useEffect(() => { stage.covered.set("overview", needed ? [[0, wide + 12, stage.high - high - 12, stage.high]] : []); });
+  useEffect(() => () => { stage.covered.delete("overview"); }, [stage]);
   const go = (event: PointerEvent<HTMLDivElement>, fly: boolean) => { const at = event.currentTarget.getBoundingClientRect(), camera = { zoom: Math.max(stage.camera.zoom, stage.farthest * 2.4), x: (event.clientX - at.left - left) / scale + box.left, y: (event.clientY - at.top - 6) / scale + box.top }; if (fly) stage.flyTo(camera); else { stage.stop(); const now = stage.toScreen(camera.x, camera.y); stage.shift(stage.wide / 2 - now.x, stage.high / 2 - now.y); } };
   return (
     <div data-own aria-hidden className={cn("absolute bottom-2 left-2 cursor-pointer touch-none overflow-hidden rounded-control border border-line-strong bg-surface", !needed && "invisible")} style={{ width: wide, height: high }}

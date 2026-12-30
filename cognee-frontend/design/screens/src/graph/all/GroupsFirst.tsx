@@ -17,10 +17,10 @@ function tellGroups({ graph, laid }: Stage): Told[] {
   return all;
 }
 
-/** How far a group has opened: closed while it is small in the picture, open when it fills half of it. A way opens every group it goes through. */
+/** How far a group has opened: closed while it is small in the picture or all of them are in sight, open when it fills most of it. A way opens every group it goes through. */
 function openness(stage: Stage, chosen: number | null, through: ReadonlySet<number>) {
-  const least = Math.min(stage.wide, stage.high) || 1;
-  stage.laid.groups.forEach(({ r }, at) => { const part = Math.min(1, Math.max(0, ((2 * r * stage.camera.zoom) / least - 0.6) / 0.3)); stage.shown[at] = through.size ? +through.has(at) : at === chosen ? 1 : chosen !== null ? 0 : part * part * (3 - 2 * part); });
+  const least = Math.min(stage.wide, stage.high) || 1, { groups } = stage.laid, first = groups.length > 1 ? stage.fitting(stage.whole()).zoom : 0;
+  groups.forEach(({ r }, at) => { const from = Math.max(0.6, (2 * r * first) / least + 0.05), part = Math.min(1, Math.max(0, ((2 * r * stage.camera.zoom) / least - from) / 0.3)); stage.shown[at] = through.size ? +through.has(at) : at === chosen ? 1 : chosen !== null ? 0 : part * part * (3 - 2 * part); });
 }
 
 /** First a few groups of what belongs together. One of them opens when it is pressed or when one comes near, and the others stay closed around it. */
@@ -42,7 +42,7 @@ export function GroupsFirst({ layout, stage, types, open, way, onPressed, blind,
     if (group !== null) enter(group);
   };
   return (
-    <Beside blind={blind} open={layout.open !== null} several={layout.datasetIds.length > 1} picture={<Picture stage={stage} label={t("picture", { count: graph.count })} open={open} onPress={press} onBlind={onBlind} pressable={(at) => groupAt(at) !== null} under={<Discs stage={stage} groups={groups} nameOf={nameOf} chosen={chosen} />} />}>
+    <Beside blind={blind} open={layout.open !== null} several={layout.datasetIds.length > 1} picture={<Picture stage={stage} label={t("picture", { count: graph.count })} open={open} onPress={press} onBlind={onBlind} discs pressable={(at) => groupAt(at) !== null} under={<Discs stage={stage} groups={groups} nameOf={nameOf} chosen={chosen} />} />}>
       {told() ?? <Find graph={graph} types={types} onOpen={layout.onOpen}>{chosen === null
         ? <section aria-label={t("groups")} className="grid gap-2"><h2 className="text-control font-semibold">{t("groups")} <span className="font-normal text-muted">{groups.length}</span></h2><p className="text-caption text-muted">{t("groupsNote")}</p><GroupList all={laid.groups.map((_, at) => ({ group: at, count: groups[at].members.length }))} said="things" groups={groups} nameOf={nameOf} onOpen={enter} /></section>
         : <Inside key={chosen} stage={stage} types={types} told={groups[chosen]} name={nameOf(chosen)} groups={groups} nameOf={nameOf} onGroup={enter} onOpen={layout.onOpen} />}</Find>}
@@ -81,17 +81,22 @@ function onLines(name: string, most: number): string[] {
 function Discs({ stage, groups, nameOf, chosen }: { stage: Stage; groups: Told[]; nameOf: (at: number) => string; chosen: number | null }) {
   useMoved(stage);
   const { laid, camera: { zoom }, shown } = stage, places = laid.groups.map(({ x, y, r }) => ({ ...stage.toScreen(x, y), r: r * zoom })), most = Math.max(1, ...groups.flatMap(({ near }) => near.map(({ count }) => count)));
-  const quiet = stage.lit.size > 0;
+  const quiet = stage.lit.size > 0, told = places.map(({ r }, at) => {
+    const letters = Math.floor((1.8 * r) / (laid.groups[at].loose ? 12 : 7)), all = onLines(laid.groups[at].loose ? nameOf(at) : groups[at].names[0], letters);
+    return shown[at] < 0.6 && r > 17 ? r > 40 || (r > 30 && all.length === 1 && !all[0].endsWith("…")) ? all : [] : null;
+  });
+  useEffect(() => { stage.covered.set("discs", places.flatMap(({ x, y }, at) => { const lines = told[at]; if (!lines) return []; const half = Math.max(16, ...lines.map((line) => line.length * (laid.groups[at].loose ? 6.5 : 3.8))), high = (lines.length + 1) * 8.5; return [[x - half, x + half, y - high, y + high] as [number, number, number, number]]; })); });
+  useEffect(() => () => { stage.covered.delete("discs"); }, [stage]);
   return (
     <svg aria-hidden width="100%" height="100%" className="pointer-events-none absolute inset-0">
       {groups.flatMap(({ near }, a) => near.filter(({ group }) => group > a).map(({ group: b, count }) => <line key={`${a} ${b}`} x1={places[a].x} y1={places[a].y} x2={places[b].x} y2={places[b].y} strokeWidth={1 + 7 * Math.sqrt(count / most)} strokeLinecap="round" className="stroke-line-strong" opacity={0.3 * (1 - Math.max(shown[a], shown[b])) * (chosen === null ? 1 : 0.6)} />))}
       {places.map(({ x, y, r }, at) => {
-        const shut = 1 - shown[at], letters = Math.floor((1.8 * r) / (laid.groups[at].loose ? 12 : 7)), all = onLines(laid.groups[at].loose ? nameOf(at) : groups[at].names[0], letters), lines = r > 40 || (r > 30 && all.length === 1 && !all[0].endsWith("…")) ? all : [];
+        const shut = 1 - shown[at], lines = told[at];
         return (
           <g key={at}>
             <circle cx={x} cy={y} r={r} strokeWidth={at === chosen ? 2 : 1} strokeDasharray={laid.groups[at].loose ? "4 5" : undefined} className={cn("fill-surface", at === chosen ? "stroke-primary" : "stroke-line-strong")} fillOpacity={shut} strokeOpacity={at === chosen ? 0.7 : 0.35 + 0.65 * shut} />
             <circle cx={x} cy={y} r={r} className="fill-selected" fillOpacity={shut * (quiet ? 0.5 : 0.85)} />
-            {shut > 0.4 && r > 17 && <text textAnchor="middle" opacity={quiet ? 0.7 : 1} className="fill-on-selected text-caption">
+            {lines && <text textAnchor="middle" opacity={quiet ? 0.7 : 1} className="fill-on-selected text-caption">
               {lines.map((line, nth) => <tspan key={nth} x={x} y={y + 5 + (nth - lines.length / 2) * 17} className="font-semibold">{line}</tspan>)}
               <tspan x={x} y={y + 5 + (lines.length / 2) * 17}>{groups[at].members.length.toLocaleString()}</tspan>
             </text>}

@@ -55,11 +55,10 @@ function Ready({ layout, stage, look }: { layout: GraphLayoutProps; stage: Stage
   const way = useMemo(() => steps?.flatMap(({ thing }) => graph.at.get(thing.id) ?? []), [steps, graph]);
   // Whoever opens something in a list is led there. Whoever pressed it in the picture is there already.
   useEffect(() => {
-    if (way?.length) return stage.flyTo(stage.fitting(stage.around(way), 18));
+    if (way?.length) return stage.flyTo(stage.filled(stage.fitting(stage.around(way), 18)));
     if (at === null || pressed.current === at) { pressed.current = null; return; }
-    const { x, y } = stage.laid, near = [...graph.to.subarray(graph.start[at], graph.start[at + 1])].map((one) => Math.max(Math.abs(x[one] - x[at]), Math.abs(y[one] - y[at]))).sort((a, b) => a - b), far = Math.min(22, Math.max(4, near[Math.floor(near.length * 0.7)] ?? 4));
-    stage.flyTo(stage.fitting({ left: x[at] - far, right: x[at] + far, top: y[at] - far, bottom: y[at] + far }, 24));
-  }, [at, way, stage, graph]);
+    stage.flyTo(stage.aroundOne(at));
+  }, [at, way, stage]);
   const view = useMemo<GraphView>(() => ({ ...layout.view, things: [...graph.order.subarray(0, 12)].map((one) => thingAt(graph, one)) }), [layout.view, graph]);
   const told = (action?: ReactNode) => open === null ? null
     : asks ? <AskWhereTo {...layout} view={view} types={types} open={open} onTo={(id) => { setAsks(false); onTo(id); }} onBack={() => setAsks(false)} />

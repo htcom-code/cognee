@@ -6,6 +6,8 @@ export interface Box { left: number; right: number; top: number; bottom: number 
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ease = (part: number) => (part < 0.5 ? 4 * part ** 3 : 1 - (2 - 2 * part) ** 3 / 2);
 export const CLOSEST = 44;
+/** From here on the things around the open one can be told apart, as pixels for one step of the layout. */
+const READABLE = 7;
 
 /** Where one looks at the graph from, and what draws it. React only hears that something has moved. */
 export class Stage {
@@ -13,7 +15,11 @@ export class Stage {
   wide = 0; high = 0; version = 0;
   /** How open each group is, from 0 to 1. */
   shown = new Float32Array(32).fill(1);
+  /** Where other things stand on the picture, so that no name is put there: left, right, top, bottom. */
+  readonly covered = new Map<string, [number, number, number, number][]>();
   states: Uint8Array; lit: ReadonlySet<number> = new Set();
+  /** The open one, or both ends of a way. */
+  ends: number[] = [];
   readonly weight: Float32Array; readonly least: number;
   /** Before anything is moved by hand the whole graph stays in sight, also when the window changes. */
   private untouched = true;
@@ -40,7 +46,7 @@ export class Stage {
   }
   end() { cancelAnimationFrame(this.frame); cancelAnimationFrame(this.flight); this.frame = this.flight = 0; this.paint?.end(); this.paint = null; }
   dress(inks: Inks) { this.paint?.dress(inks); this.ask(); }
-  mark(states: Uint8Array, lit: ReadonlySet<number>) { this.states = states; this.lit = lit; this.paint?.mark(states, lit); this.ask(); }
+  mark(states: Uint8Array, lit: ReadonlySet<number>) { this.states = states; this.lit = lit; this.ends = []; states.forEach((state, one) => { if (state === OPEN) this.ends.push(one); }); this.paint?.mark(states, lit); this.ask(); }
 
   on = (listener: () => void) => { this.listeners.add(listener); return () => { this.listeners.delete(listener); }; };
   now = () => this.version;
@@ -56,8 +62,13 @@ export class Stage {
   }
 
   resize(wide: number, high: number) { this.wide = wide; this.high = high; if (this.untouched) this.camera = this.fitting(this.whole()); this.ask(); }
-  private all: Box | null = null;
-  whole(): Box { return this.all ??= this.around(null); }
+  /** The groups are drawn as discs, which reach farther than the things in them. */
+  discs = false;
+  private points: Box | null = null; private rims: Box | null = null;
+  whole(): Box {
+    const points = this.points ??= this.around(null);
+    return this.discs ? this.rims ??= this.laid.groups.reduce((box, { x, y, r }) => ({ left: Math.min(box.left, x - r), right: Math.max(box.right, x + r), top: Math.min(box.top, y - r), bottom: Math.max(box.bottom, y + r) }), points) : points;
+  }
   /** What encloses these things, or everything. */
   around(those: Iterable<number> | null): Box {
     const box = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity }, { x, y } = this.laid;
@@ -65,7 +76,22 @@ export class Stage {
     if (those) for (const one of those) add(one); else for (let one = 0; one < x.length; one++) add(one);
     return box.left > box.right ? { left: -1, right: 1, top: -1, bottom: 1 } : box;
   }
-  fitting({ left, right, top, bottom }: Box, closest = 22): Camera { const pad = Math.min(48, this.wide * 0.07); return { x: (left + right) / 2, y: (top + bottom) / 2, zoom: Math.min(closest, (this.wide - 2 * pad) / Math.max(right - left, 1), (this.high - 2 * pad) / Math.max(bottom - top, 1)) }; }
+  /** What is left free at the edges. */
+  private get pad() { return Math.min(48, this.wide * 0.07, this.high * 0.1); }
+  fitting({ left, right, top, bottom }: Box, closest = 22): Camera { const { pad } = this; return { x: (left + right) / 2, y: (top + bottom) / 2, zoom: Math.min(closest, (this.wide - 2 * pad) / Math.max(right - left, 1), (this.high - 2 * pad) / Math.max(bottom - top, 1)) }; }
+  /** The same, moved so that no side stays empty while there is something on the other. All that was in sight still is. */
+  filled(camera: Camera): Camera {
+    const { left, right, top, bottom } = this.whole(), { pad } = this;
+    const along = (at: number, from: number, to: number, size: number) => { const half = (size / 2 - pad) / camera.zoom; return to - from <= 2 * half ? (from + to) / 2 : Math.min(to - half, Math.max(from + half, at)); };
+    return { x: along(camera.x, left, right, this.wide), y: along(camera.y, top, bottom, this.high), zoom: camera.zoom };
+  }
+  /** The thing with all it is connected with, or where that would be too small, the thing in the middle of most of it. */
+  aroundOne(one: number): Camera {
+    const { x, y } = this.laid, { to, start } = this.graph, near = to.subarray(start[one], start[one + 1]), all = this.fitting(this.around([one, ...near]), 24);
+    const apart = [...near].map((other) => Math.max(Math.abs(x[other] - x[one]), Math.abs(y[other] - y[one]))).sort((a, b) => a - b), far = Math.min(22, Math.max(4, apart[Math.floor(apart.length * 0.7)] ?? 4));
+    const most = this.fitting({ left: x[one] - far, right: x[one] + far, top: y[one] - far, bottom: y[one] + far }, 24);
+    return all.zoom >= Math.min(READABLE, most.zoom) ? this.filled(all) : most;
+  }
   get farthest() { return this.fitting(this.whole()).zoom * 0.7; }
   toScreen(x: number, y: number) { const { camera } = this; return { x: (x - camera.x) * camera.zoom + this.wide / 2, y: (y - camera.y) * camera.zoom + this.high / 2 }; }
   toGraph(x: number, y: number) { const { camera } = this; return { x: (x - this.wide / 2) / camera.zoom + camera.x, y: (y - this.high / 2) / camera.zoom + camera.y }; }
