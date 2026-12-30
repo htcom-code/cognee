@@ -36,6 +36,31 @@ export type GraphAnswer<Value> = { ok: true; value: Value } | { ok: false; probl
 export interface PathStep { thing: Thing; label: string | null; /** From the one before to this one. */ outward: boolean }
 
 /**
+ * Every thing and every connection in one answer.
+ * Lists of equal length instead of one object for each thing, so that 20,000 of them stay a small answer. Things are named by their place in the lists.
+ */
+export interface AllOfGraph {
+  /** Most first, as in `GraphView`. */
+  types: string[];
+  ids: string[];
+  names: string[];
+  /** Place in `types`. */
+  type: number[];
+  /** All connections of each thing, as in `Thing`. */
+  links: number[];
+  /** The datasets that were asked for, in turn. */
+  sets: { id: string; name: string }[];
+  /** In which of them each thing is, as places in `sets`. */
+  datasets: number[][];
+  /** From, to, from, to … Once for each direction, and none from a thing to itself, so that `links` can be more. */
+  pairs: number[];
+}
+
+/** The most connected things, or all of them: on one map, in groups first, or with what nobody asked for taken away. */
+export const GRAPH_LOOKS = ["most", "map", "groups", "filter"] as const;
+export type GraphLook = (typeof GRAPH_LOOKS)[number];
+
+/**
  * Things and their connections only. How the server keeps documents, pieces and summaries is not shown.
  * One dataset or several are asked the same way. Things with the same name in several are one thing.
  * When one of the datasets cannot be read any more the answer is "gone", so that nobody takes the rest for all.
@@ -47,6 +72,8 @@ export interface GraphServer {
   thing(datasetIds: string[], thingId: string, after: string | null): Promise<GraphAnswer<ThingDetails>>;
   /** The shortest ways between two things, whichever way the connections go, at most three. None when they are not connected. */
   path(datasetIds: string[], from: string, to: string): Promise<GraphAnswer<PathStep[][]>>;
+  /** Asked only when all of it is looked at, and then once. */
+  all(datasetIds: string[]): Promise<GraphAnswer<AllOfGraph>>;
 }
 
 /** More than these cannot be told apart in a picture. */

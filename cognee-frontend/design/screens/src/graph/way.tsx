@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useAnswer } from "../shell/context";
+import { leadTo } from "./lead";
 import { GraphTrouble, ThingLine, type GraphLayoutProps } from "./parts";
 import type { GraphProblem, GraphServer, GraphView, PathStep, Thing } from "./types";
 
@@ -48,8 +49,7 @@ export function AskWhereTo({ server, datasetIds, view, types, open, onTo, onBack
 /** The way step by step, and the other ways there are. */
 export function WayPanel({ types, asked: { answer, retry }, which, onWhich, onOpen, onBack, onOther }: { types: GraphView["types"]; asked: ReturnType<typeof useWays>; which: number; onWhich: (at: number) => void; onOpen: (id: string) => void; onBack: () => void; onOther: () => void }) {
   const t = useTranslations("graph"), title = useRef<HTMLHeadingElement>(null), ways = answer?.ok ? answer.value : [], way = ways[which];
-  // The list that was pressed is gone.
-  useEffect(() => { title.current?.focus({ preventScroll: true }); }, []);
+  useEffect(() => leadTo(title.current), []);
   return (
     <section aria-label={t("path.title")} className="grid content-start gap-4">
       <Back onBack={onBack} />

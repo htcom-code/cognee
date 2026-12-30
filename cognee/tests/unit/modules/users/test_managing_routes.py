@@ -275,6 +275,7 @@ PATCH /api/v1/datasets/{dataset_id}/schema
 PUT /api/v1/datasets/{dataset_id}/schema
 POST /api/v1/datasets/{dataset_id}/sparql
 GET /api/v1/datasets/{dataset_id}/things
+GET /api/v1/datasets/{dataset_id}/things/all
 GET /api/v1/datasets/{dataset_id}/things/find
 GET /api/v1/datasets/{dataset_id}/things/{thing_id}
 GET /api/v1/datasets/{dataset_id}/things/{thing_id}/paths

@@ -1,4 +1,4 @@
-import type { Build, GraphServer, GraphView, PathStep, Thing, ThingDetails } from "@cognee-ui/screens";
+import type { AllOfGraph, Build, GraphServer, GraphView, PathStep, Thing, ThingDetails } from "@cognee-ui/screens";
 import { ask, problemOf, type Asked } from "./ask";
 import { stateOf } from "./datasets";
 
@@ -21,6 +21,10 @@ export const graphServer: GraphServer = {
     const state = await stateOf(datasetIds, answer.body.state);
     if (!state.ok) return failed(state, datasetIds);
     return { ok: true, value: { ...answer.body, state: state.body, links: answer.body.links.map(([from, to]) => ({ from, to })) } };
+  },
+  async all(datasetIds) {
+    const answer = await ask<AllOfGraph>("GET", pathOf(datasetIds, "/all", {}));
+    return answer.ok ? { ok: true, value: answer.body } : failed(answer, datasetIds);
   },
   async find(datasetIds, word) {
     const answer = await ask<Thing[]>("GET", pathOf(datasetIds, "/find", { word }));

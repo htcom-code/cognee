@@ -1,4 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
+import type { GraphLook } from "../graph/types";
 import type { NamedTeam } from "./team-names";
 
 export type Theme = "light" | "dark" | "system";
@@ -29,6 +30,9 @@ export interface AppContext {
   setTheme(theme: Theme): void;
   language: Language;
   setLanguage(language: Language): void;
+  /** How the person looks at the graph. Kept for the next visit like the theme, and "most" until somebody chose. */
+  graphLook: GraphLook;
+  setGraphLook(look: GraphLook): void;
   account: { email: string };
   /** The teams of the person, and the one they work in now. */
   teams: NamedTeam[];

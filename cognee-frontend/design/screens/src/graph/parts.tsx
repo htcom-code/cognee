@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 import { useTranslations } from "use-intl";
 import { useAnswer, useApp } from "../shell/context";
 import { TypeDot } from "./GraphPicture";
-import { MOST_LISTED, type GraphProblem, type GraphServer, type GraphView, type Thing, type ThingDetails } from "./types";
+import { leadTo } from "./lead";
+import { MOST_LISTED, type GraphAnswer, type GraphProblem, type GraphServer, type GraphView, type Thing, type ThingDetails } from "./types";
 
 export interface GraphLayoutProps {
   /** One, or several that are shown as one graph. */
@@ -16,6 +17,9 @@ export interface GraphLayoutProps {
   types: GraphView["types"];
   type: string | null;
   onType: (type: string | null) => void;
+  /** Only what is in more than one of the datasets. */
+  shared: boolean;
+  onShared: (shared: boolean) => void;
   open: string | null;
   onOpen: (id: string | null) => void;
   /** The other end, when the way from the open one to it is shown. */
@@ -66,12 +70,12 @@ export function FindThing({ datasetIds, server, view, types, type, onType, onOpe
   );
 }
 
-/** One thing: what it is, what it is connected with, and which documents say so. */
-export function useThing(server: GraphServer, datasetIds: string[], id: string) {
-  const { answer, retry, show } = useAnswer(() => server.thing(datasetIds, id, null), `thing ${datasetIds} ${id}`);
+/** One thing: what it is, what it is connected with, and which documents say so. Without one nothing is asked. */
+export function useThing(server: GraphServer, datasetIds: string[], id: string | null) {
+  const { answer, retry, show } = useAnswer(() => id === null ? new Promise<GraphAnswer<ThingDetails>>(() => {}) : server.thing(datasetIds, id, null), `thing ${datasetIds} ${id}`);
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState<GraphProblem | null>(null);
   async function more() {
-    if (!answer?.ok || busy) return;
+    if (id === null || !answer?.ok || busy) return;
     setBusy(true);
     const next = await server.thing(datasetIds, id, answer.value.connections.at(-1)?.thing.id ?? null);
     setBusy(false);
@@ -83,8 +87,7 @@ export function useThing(server: GraphServer, datasetIds: string[], id: string) 
 export function ThingPanel({ asked, several, types, outside, action, onOpen }: { asked: ReturnType<typeof useThing>; /** More than one dataset is shown, so it is told what is from which. */ several: boolean; types: GraphView["types"]; /** It is not among those in the picture. */ outside?: boolean; /** What else can be done with it. */ action?: ReactNode; onOpen: (id: string | null) => void }) {
   const t = useTranslations("graph"), { answer, retry, more, busy, problem } = asked, title = useRef<HTMLHeadingElement>(null);
   const id = answer?.ok ? answer.value.thing.id : null;
-  // Whoever pressed a line of the list that is gone now goes on here.
-  useEffect(() => { if (id) title.current?.focus({ preventScroll: true }); }, [id]);
+  useEffect(() => { if (id) leadTo(title.current); }, [id]);
   return (
     <section aria-label={answer?.ok ? answer.value.thing.name : t("loading")} className="grid content-start gap-4">
       <Button variant="ghost" className="-ml-3 justify-self-start" onClick={() => onOpen(null)}><ArrowLeft aria-hidden className="size-4" />{t("back")}</Button>
