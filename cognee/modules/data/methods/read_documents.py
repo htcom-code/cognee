@@ -2,7 +2,7 @@
 
 import re
 from dataclasses import dataclass
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import unquote, urlparse
 from uuid import UUID
@@ -15,7 +15,7 @@ from cognee.infrastructure.utils.run_async import run_async
 from cognee.modules.data.models import Data
 from cognee.shared.pipeline_names import COGNIFY_PIPELINE_NAME
 
-from .get_dataset_data import count_dataset_data, pending_data_condition
+from .get_dataset_data import count_dataset_data, get_dataset_data, pending_data_condition
 from .resolve_data_id import resolve_data_id
 
 # How much of a text a page shows. It says so when there is more, and offers the original.
@@ -61,7 +61,9 @@ def original_file_name(data: Data) -> str | None:
 
 
 def document_name(data: Data) -> str:
-    return original_file_name(data) or data.label or data.name
+    # A repository of code that was given no label has one that begins with how it is stored.
+    label = (data.label or "").removeprefix("code_repo:")
+    return original_file_name(data) or label or data.name
 
 
 def describe_document(data: Data, dataset_id: UUID) -> dict[str, Any]:
@@ -116,6 +118,23 @@ async def get_document(dataset_id: UUID, data_id: UUID) -> Data | None:
         return None
     async with get_relational_engine().get_async_session() as session:
         return await session.get(Data, known)
+
+
+async def find_repositories(dataset_id: UUID, name: str, folder: str | None) -> list[Data]:
+    """The documents that a repository of the code graph was read from.
+
+    That is the repository added from ``folder``, or the one file of code that the graph has
+    as a repository of its own.
+    """
+    from cognee.tasks.code_graph.cluster import code_repo_path
+    from cognee.tasks.code_graph.code_files import is_code_sourced
+
+    return [
+        data
+        for data in await get_dataset_data(dataset_id)
+        if (is_code_sourced(data) and name.endswith((f"_{data.id}", f"_{data.legacy_id}")))
+        or (folder is not None and code_repo_path(data) == Path(folder))
+    ]
 
 
 async def name_documents(dataset_id: UUID, data_ids: set[str]) -> dict[str, dict[str, Any]]:
