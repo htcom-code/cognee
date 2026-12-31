@@ -25,10 +25,10 @@ export function SourceState({ source }: { source: DataSource }) {
   return sync.state === "partly" ? <Badge tone={sync.reason === "catchingUp" ? "selected" : "warning"}>{t(sync.reason === "catchingUp" ? "states.catchingUp" : "states.partly")}</Badge> : null;
 }
 
-/** When it last came, how many there are, and how often it comes. */
+/** When it last came, how many there are, and how often it comes. While the first time still runs, or was stopped in between, there are some already although no time is known. */
 export function useFacts() {
   const t = useTranslations("sources"), ago = useAgo(), every = useEvery();
-  return ({ sync, items, schedule, ended }: DataSource) => ended ? [t("endedAgo", { ago: ago(ended.at) })] : [sync.lastAt ? t("last", { ago: ago(sync.lastAt) }) : t("never"), items !== null && t("items", { count: items }), every(schedule.everyMinutes)].filter((one): one is string => Boolean(one));
+  return ({ sync, items, schedule, ended }: DataSource) => ended ? [t("endedAgo", { ago: ago(ended.at) })] : [sync.lastAt ? t("last", { ago: ago(sync.lastAt) }) : !items && t("never"), items !== null && (items > 0 || sync.lastAt !== null) && t("items", { count: items }), every(schedule.everyMinutes)].filter((one): one is string => Boolean(one));
 }
 
 export function useEvery() {

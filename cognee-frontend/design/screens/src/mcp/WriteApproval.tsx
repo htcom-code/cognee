@@ -39,8 +39,8 @@ function What({ ask: { title, titleBefore, text, before, values, what } }: { ask
   const t = useTranslations("mcp"), minor = values.filter((one) => one.minor), open = values.filter((one) => !one.minor), others = t("otherValues", { count: minor.length });
   return (
     <div className="grid min-w-0 gap-2">
-      {title && (titleBefore ? <><p aria-hidden className="text-caption text-muted">{t("titleChanges")}</p><Changes name={t("titleChanges")} before={titleBefore} after={title} /><p aria-hidden className="text-caption text-muted">{t("textOf")}</p></> : <p className="break-words text-body font-semibold">{title}</p>)}
-      {what === "change" && (before === null ? <Notice tone="info">{t("noBefore")}</Notice> : text !== null && <Changes name={t("changes")} before={before} after={text} />)}
+      {title && (titleBefore ? <><p aria-hidden className="text-caption text-muted">{t("titleChanges")}</p><Changes name={t("titleChanges")} before={titleBefore} after={title} />{text !== null && <p aria-hidden className="text-caption text-muted">{t("textOf")}</p>}</> : <p className="break-words text-body font-semibold">{title}</p>)}
+      {what === "change" && (text === null ? <p className="text-control">{t("textStays")}</p> : before === null ? <Notice tone="info">{t("noBefore")}</Notice> : <Changes name={t("changes")} before={before} after={text} />)}
       {text !== null && (what !== "change" || before === null) && <Markdown text={text} under={3} breaks className="rounded-control border border-line px-4 py-3" />}
       {open.length > 0 && <Values name={t("values")} of={open} />}
       {minor.length > 0 && <details><summary className="min-h-11 cursor-pointer content-center text-caption text-muted">{others}</summary><Values name={others} of={minor} /></details>}
@@ -74,14 +74,15 @@ export function WriteButtons({ write, deciding, onDecide }: WriteProps) {
 /** What came of it stands in the place of the question, and stays in the conversation. */
 export function WriteDecided({ write, deciding, problem, onDecide }: WriteProps) {
   const t = useTranslations("mcp"), says = useWriteSays(write), { state, source, tool, href, reason } = write, name = source.name;
-  // What was not written has the title it had.
-  const title = state === "rejected" || state === "refused" ? write.titleBefore ?? write.title : write.title;
-  if (state === "refused") return <div className="grid gap-2"><Notice tone="danger" action={<span className="flex flex-wrap gap-2"><Button busy={deciding === "no"} disabled={deciding === "yes"} onClick={() => onDecide(false)}>{t("giveUp")}</Button><Button busy={deciding === "yes"} disabled={deciding === "no"} onClick={() => onDecide(true)}>{t("retry")}</Button></span>}>{title && <span className="block break-words font-semibold">{title}</span>}{t(reason?.trim() ? "writeFailed" : "writeStopped", { name })}{reason?.trim() && <span className="mt-1 block whitespace-pre-wrap break-words">{t("theirReason", { name, reason: reason.trim() })}</span>}</Notice>{problem && <Notice tone="danger">{problem}</Notice>}</div>;
+  // What was not written has the title it had. The other one of the two stands below it.
+  const not = state === "rejected" || state === "refused", title = not ? write.titleBefore ?? write.title : write.title;
+  const other = write.titleBefore && write.title && t(not ? "titleWanted" : "titleWas", { title: not ? write.title : write.titleBefore });
+  if (state === "refused") return <div className="grid gap-2"><Notice tone="danger" action={<span className="flex flex-wrap gap-2"><Button busy={deciding === "no"} disabled={deciding === "yes"} onClick={() => onDecide(false)}>{t("giveUp")}</Button><Button busy={deciding === "yes"} disabled={deciding === "no"} onClick={() => onDecide(true)}>{t("retry")}</Button></span>}>{title && <span className="block break-words font-semibold">{title}</span>}{other && <span className="block break-words">{other}</span>}{t(reason?.trim() ? "writeFailed" : "writeStopped", { name })}{reason?.trim() && <span className="mt-1 block whitespace-pre-wrap break-words">{t("theirReason", { name, reason: reason.trim() })}</span>}</Notice>{problem && <Notice tone="danger">{problem}</Notice>}</div>;
   const kind = state === "done" ? "done" : state === "unknown" ? "unknown" : "rejected";
   return (
     <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-surface px-4 py-3">
       <McpMark of={source} />
-      <div className="min-w-0 flex-1 basis-48"><p className="flex flex-wrap items-center gap-2 text-control font-semibold"><span className="min-w-0 break-words">{title ?? tool}</span><Badge tone={kind === "done" ? "success" : kind === "unknown" ? "warning" : "plain"}>{t(kind === "done" ? "approved" : kind === "unknown" ? "maybeDone" : "rejected")}</Badge></p><p className="text-control text-muted">{kind === "done" ? `${says.done} ${t("recorded")}` : t(kind === "unknown" ? "maybeNote" : "notWritten", { name })}</p></div>
+      <div className="min-w-0 flex-1 basis-48"><p className="flex flex-wrap items-center gap-2 text-control font-semibold"><span className="min-w-0 break-words">{title ?? tool}</span><Badge tone={kind === "done" ? "success" : kind === "unknown" ? "warning" : "plain"}>{t(kind === "done" ? "approved" : kind === "unknown" ? "maybeDone" : "rejected")}</Badge></p>{other && <p className="break-words text-control text-muted">{other}</p>}<p className="text-control text-muted">{kind === "done" ? [says.done, write.what === "change" && write.text === null && t("textStayed"), t("recorded")].filter(Boolean).join(" ") : t(kind === "unknown" ? "maybeNote" : "notWritten", { name })}</p></div>
       {href && <a href={href} target="_blank" rel="noreferrer" className={cn(linkButton(false), "gap-2")}><ExternalLink aria-hidden className="size-4" />{t(kind === "unknown" ? "lookThere" : "openThere", { name })}</a>}
     </div>
   );

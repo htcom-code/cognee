@@ -3097,6 +3097,10 @@
     "otherValues": "{count, plural, one {# other value that is sent} other {# other values that are sent}}",
     "titleChanges": "The title changes",
     "textOf": "The text",
+    "textStays": "The text is not changed. It stays as it is.",
+    "textStayed": "The text is as it was.",
+    "titleWas": "Title before: {title}",
+    "titleWanted": "Title it was to get: {title}",
     "visibility": {
       "name": "Visibility",
       "new": {
