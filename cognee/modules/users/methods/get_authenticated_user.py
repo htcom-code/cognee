@@ -127,7 +127,6 @@ async def _apply_team_settings(request: Request, user: User) -> None:
     from cognee.modules.settings.team_llm import get_team_llm_config
     from cognee.modules.users.team_access.check_request import check_request_access
 
-    _note_mcp(request)
     await check_request_access(request, user)
     team_config = await get_team_llm_config(user.tenant_id)
     if team_config is not None:
@@ -182,6 +181,7 @@ async def get_authenticated_user(
 
     await require_approved_account(user)
     if request is not None:
+        _note_mcp(request)
         await require_team(request, user)
         await _apply_team_settings(request, user)
 

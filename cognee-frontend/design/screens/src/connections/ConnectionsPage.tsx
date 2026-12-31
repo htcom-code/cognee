@@ -34,13 +34,15 @@ export function ConnectionsPage({ server, tab, List = OwnTable }: { server: Conn
   const change = useChange(), nameOf = useName();
   const named = useTeamNames(answer?.ok ? [...answer.value.teams, ...teamsIn(answer.value)] : []), data = answer?.ok ? withNames(answer.value, named) : null;
   const row = data?.connections.find(({ id }) => id === open?.id);
+  // A connection works in a team. An administrator comes here without one, for those of everybody.
+  const inTeam = data !== null && data.teams.length > 0;
   const changed = (value: Connections) => show({ ok: true, value });
   const choose = (what: "manage" | "end") => (id: string) => { setEnded(null); setOpen({ id, what }); };
   return (
     <div className="mx-auto max-w-5xl">
       <div className="mb-4 flex min-h-11 flex-wrap items-center gap-3">
         <h1 className="flex-1 text-title">{t("title")}</h1>
-        {data && tab === "mine" && <Button variant="primary" onClick={() => setAdding(true)}><Plus aria-hidden className="size-4" />{t("add")}</Button>}
+        {inTeam && tab === "mine" && <Button variant="primary" onClick={() => setAdding(true)}><Plus aria-hidden className="size-4" />{t("add")}</Button>}
       </div>
       <nav aria-label={t("title")} className="mb-5 flex gap-1 border-b border-line">
         {CONNECTION_TABS.filter((one) => one === "mine" || one === "tools" || data?.administers).map((one) => (
@@ -55,7 +57,8 @@ export function ConnectionsPage({ server, tab, List = OwnTable }: { server: Conn
           {ended && <Notice tone="success">{t("ended", { name: ended })}</Notice>}
           {data.teams.map((team) => <OwnToolsNotice key={team.id} team={team} />)}
           <OwnRequests requests={data.requests} server={server} onChanged={changed} onKey={setKey} />
-          {data.connections.length > 0 ? <List data={data} onManage={choose("manage")} onEnd={choose("end")} /> : (
+          {!inTeam && <div className="grid gap-3 rounded-card border border-line bg-surface p-6"><h2 className="text-heading">{t("outsideTitle")}</h2><p className="max-w-prose text-body text-muted">{t("outsideNote")}</p></div>}
+          {data.connections.length > 0 ? <List data={data} onManage={choose("manage")} onEnd={choose("end")} /> : inTeam && (
             <div className="grid justify-items-start gap-3 rounded-card border border-line bg-surface p-6"><h2 className="text-heading">{t("emptyTitle")}</h2><p className="max-w-prose text-body text-muted">{t("emptyNote")}</p><Button onClick={() => setAdding(true)}>{t("add")}</Button></div>
           )}
         </div>

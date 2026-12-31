@@ -695,6 +695,7 @@
     "keepExpiry": "Leave as it is",
     "calls": "Latest calls",
     "noCalls": "It has not been used yet.",
+    "noCallsHere": "It was last used {time}. There are no calls that you can see: those in other teams are not shown, and old ones are deleted.",
     "callFailed": "Failed",
     "address": "Address of this server",
     "browserSteps": {
@@ -727,6 +728,8 @@
     "putAway": "Put away",
     "emptyTitle": "Nothing is connected yet",
     "emptyNote": "Connect an AI tool, and it can search your datasets with your access and no more. You can end it here at any time.",
+    "outsideTitle": "You are in no team yet",
+    "outsideNote": "A connection works in a team. Create a team or join one, and you can add a connection here.",
     "toolsNote": "This is what a connected tool can do. It never does more than you may do yourself.",
     "findTool": "Find a tool",
     "noTool": "No tool fits.",
