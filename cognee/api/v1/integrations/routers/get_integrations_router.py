@@ -155,6 +155,7 @@ from cognee.modules.users.methods.store_principal_configuration import (
     store_principal_configuration,
 )
 from cognee.modules.users.models import User
+from cognee.modules.users.team_access import require_more_than_reading, require_write_access
 
 logger = logging.getLogger(__name__)
 
@@ -1094,6 +1095,9 @@ def get_integrations_router():
         """
         with new_span("cognee.integrations.start") as span:
             span.set_attribute("cognee.integrations.provider", provider)
+            if _integration_or_404(provider).fills_dataset:
+                # A GET, which no check before the route takes for writing.
+                await require_write_access(user, user.tenant_id)
             authorize_url, nonce = await _start_authorization(provider, user)
             redirect = RedirectResponse(url=authorize_url, status_code=302)
             _set_install_nonce(redirect, request, provider, nonce)
@@ -1724,6 +1728,10 @@ def get_integrations_router():
         integration that doesn't honor the "never raise" contract on
         ``revoke_remote`` still must not block the local disconnect.
 
+        Somebody who may only read in their team ends an account of their own as well, when
+        signed in to the web UI. The account of a team and ``delete_data`` are a 403 for them,
+        before anything is ended.
+
         ## Path Parameters
         - **provider** (str): Key of a registered OAuth provider (see GET
           /api/v1/integrations/status).
@@ -1754,9 +1762,14 @@ def get_integrations_router():
         with new_span("cognee.integrations.disconnect") as span:
             span.set_attribute("cognee.integrations.provider", provider)
             integration = _integration_or_404(provider)
+            if delete_data:
+                await require_more_than_reading(user, user.tenant_id)
             credential = await _credential_or_404(user, integration, account_id)
             if credential is None or credential.provider_account_id is None:
                 return ConnectionDisconnectResultDTO(disconnected=False)
+            if credential.workspace_id is not None:
+                # That of a team, which an administrator looks after.
+                await require_more_than_reading(user, user.tenant_id, credential.workspace_id)
 
             dataset_name = None
             if delete_data:

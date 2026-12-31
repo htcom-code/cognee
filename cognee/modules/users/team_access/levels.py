@@ -132,6 +132,17 @@ async def is_limited_to_reading(user: User, tenant_id: UUID | None) -> bool:
     return await _only_reads(user, person_id, tenant_id, access)
 
 
+async def require_more_than_reading(user: User, *tenant_ids: UUID | None) -> None:
+    """For a route that is open to who may only read, and the part of it that is not.
+
+    Raises:
+        AccessLimitedError: One of these teams lets the person only read.
+    """
+    for tenant_id in tenant_ids:
+        if await is_limited_to_reading(user, tenant_id):
+            raise AccessLimitedError("read")
+
+
 async def _only_reads(user: User, person_id: UUID, tenant_id: UUID, access: str | None) -> bool:
     # A limit set before somebody became an admin does not count while they are one.
     return access == "read" and (is_system(user) or not await is_team_manager(person_id, tenant_id))

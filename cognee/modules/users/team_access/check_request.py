@@ -14,6 +14,7 @@ from uuid import UUID
 from fastapi import Request
 
 from cognee.modules.call_log.actions import route_pattern
+from cognee.modules.users.connections.credential import current_credential
 from cognee.modules.users.models import User
 from cognee.modules.users.permissions.methods.get_managed_tenant_ids import get_managed_tenant_ids
 
@@ -124,6 +125,13 @@ _READ_ROUTES = _ALWAYS | {
     ("POST", "/notifications/failures/{failure_id}/retry"),
 }
 
+# Only for a person signed in to the web UI. They end an account of their own at a service, and
+# the routes refuse them what is more than that.
+_SIGNED_IN_ROUTES = {
+    ("DELETE", "/integrations/{provider}/connection"),
+    ("DELETE", "/integrations/mcp/cards/{source_id}/account"),
+}
+
 
 _ALWAYS_PATTERNS = [(method, route_pattern(path)) for method, path in _ALWAYS]
 _READ_PATTERNS = [
@@ -131,6 +139,7 @@ _READ_PATTERNS = [
     # A search as well, at the address its protocol sets.
     ("POST", re.compile("/omp/lookup/?")),
 ]
+_SIGNED_IN_PATTERNS = [(method, route_pattern(path)) for method, path in _SIGNED_IN_ROUTES]
 
 
 def _path(request: Request) -> str:
@@ -180,8 +189,12 @@ async def check_request_access(request: Request, user: User) -> None:
     level = await get_content_level(user, user.tenant_id)
     if level == "write":
         return
-    if level == "read" and (reads or _is_listed(request, _READ_PATTERNS)):
-        return
+    if level == "read":
+        if reads or _is_listed(request, _READ_PATTERNS):
+            return
+        signed_in = current_credential.get() is None and not via_mcp.get()
+        if signed_in and _is_listed(request, _SIGNED_IN_PATTERNS):
+            return
     if await _manages_another_team(request, user):
         return
     raise AccessLimitedError(level)

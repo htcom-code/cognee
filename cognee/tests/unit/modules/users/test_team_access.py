@@ -32,7 +32,7 @@ from cognee.modules.users.permissions.methods import (
 from cognee.modules.users.roles.methods import add_user_to_role, create_role
 from cognee.modules.users.system_accounts.methods import create_system_account
 from cognee.modules.users.team_access import AccessLimitedError, get_own_level
-from cognee.modules.users.team_access.check_request import _READ_ROUTES
+from cognee.modules.users.team_access.check_request import _READ_ROUTES, _SIGNED_IN_ROUTES
 from cognee.modules.users.tenants.methods import (
     add_user_to_tenant,
     create_tenant,
@@ -170,7 +170,7 @@ def test_read_only_ends_at_the_team(client, team):
 def _write_routes():
     """Every route that is not a GET and not listed as reading, with made-up ids."""
     routes = [tuple(route.split(" ", 1)) for route in json.loads(_ROUTES.read_text())]
-    reads = {(method, f"/api/v1{path}") for method, path in _READ_ROUTES}
+    reads = {(method, f"/api/v1{path}") for method, path in _READ_ROUTES | _SIGNED_IN_ROUTES}
     for method, path in routes:
         if method == "GET" or (method, path.rstrip("/")) in reads:
             continue
@@ -194,7 +194,9 @@ def test_the_listed_read_routes_exist():
         (method, path.rstrip("/"))
         for method, path in (route.split(" ", 1) for route in json.loads(_ROUTES.read_text()))
     }
-    assert {(method, f"/api/v1{path}") for method, path in _READ_ROUTES} <= routes
+    assert {
+        (method, f"/api/v1{path}") for method, path in _READ_ROUTES | _SIGNED_IN_ROUTES
+    } <= routes
 
 
 def test_a_read_only_member_is_refused_on_every_other_route(client, team):

@@ -118,7 +118,7 @@ export interface McpServer {
   /** `reach` is never more than the administrator allows. "browser" leaves, and comes back to `/sources`. The account of a team is connected by an administrator. */
   connect(id: string, reach: Reach, key: string): Promise<McpAnswer<null>>;
   change(id: string, reach: Reach): Promise<McpAnswer<null>>;
-  /** What was brought stays. */
+  /** What was brought stays. Whoever may only read in the team can end an account of their own, but not that of a team. */
   end(id: string): Promise<McpAnswer<null>>;
 }
 

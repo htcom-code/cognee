@@ -26,7 +26,7 @@ from cognee.modules.notifications.errors import SendingError
 from cognee.modules.users.approval.administrators import is_administrator, require_administrator
 from cognee.modules.users.models import Tenant, User
 from cognee.modules.users.models.UserTenant import UserTenant
-from cognee.modules.users.team_access.levels import may_write_in_team
+from cognee.modules.users.team_access.levels import may_write_in_team, require_more_than_reading
 from cognee.shared.logging_utils import get_logger
 
 from .errors import McpSourceError, UnfinishedSourceError, to_source_error
@@ -299,8 +299,15 @@ async def change_reach(source_id: UUID, reach: Reach, user: User) -> None:
 
 
 async def end_account(source_id: UUID, user: User) -> None:
-    """Disconnect it. What it brought stays."""
+    """Disconnect it. What it brought stays.
+
+    Raises:
+        AccessLimitedError: If it is the account of a team, and the user may only read there or
+            in the team they work in.
+    """
     integration, credential = await _get_connected(source_id, user)
+    if integration.wish.whose == "team":
+        await require_more_than_reading(user, user.tenant_id, credential.workspace_id)
     await revoke_credential_by_account(
         integration.provider, credential.provider_account_id, revoked_by=REVOKED_BY_OWNER
     )

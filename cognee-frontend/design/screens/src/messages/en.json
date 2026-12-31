@@ -2301,6 +2301,9 @@
     "pausedNote": "Paused. Nothing comes until you go on. What came before is still used.",
     "end": "Disconnect",
     "endNote": "Nothing comes any more. To use it again you have to connect it anew.",
+    "endNamed": "Disconnect {name}",
+    "endRead": "cognee does not use this account any more. What came stays in the dataset. To connect it again you have to be allowed to write.",
+    "endReadEmpty": "cognee does not use this account any more. To connect it again you have to be allowed to write.",
     "endQuestion": "Disconnect {name}?",
     "endWhat": "What came already",
     "keep": "Keep what came",
@@ -2341,7 +2344,7 @@
     },
     "readsOnly": "You may only read in this team, so you cannot connect accounts or change them. The owner and the admins of the team can let you write.",
     "readsOnlyAll": "You may only read in this team, so you cannot connect accounts or change them, and nothing new comes from those that are connected. The owner and the admins of the team can let you write.",
-    "readsOnlyStopped": "You may only read in this team, so nothing new comes, and there is nothing you can change here. The owner and the admins of the team can let you write.",
+    "readsOnlyStopped": "You may only read in this team, so nothing new comes. All you can do here is disconnect. The owner and the admins of the team can let you write.",
     "readsOnlyAccount": "You may only read in this team, so there is nothing you can change here. The owner and the admins of the team can let you write.",
     "reasonsRead": {
       "reconnect": "The sign-in at {name} ran out, or allows too little, so nothing new comes.",
