@@ -12,6 +12,8 @@ interface Props {
   source: DataSource | null;
   /** The service can still be connected on this server. */
   mayAgain: boolean;
+  /** An administrator took the service off the page. */
+  hidden: boolean;
   busy: boolean;
   problem: SourceProblem | null;
   stillThere: boolean;
@@ -33,7 +35,7 @@ export function SourcePage(props: Props) {
   );
 }
 
-function Known({ server, source, mayAgain, busy: leaving, problem: notLeft, stillThere, mark, onConnect, onChanged, onEnded }: Props & { source: DataSource }) {
+function Known({ server, source, mayAgain, hidden, busy: leaving, problem: notLeft, stillThere, mark, onConnect, onChanged, onEnded }: Props & { source: DataSource }) {
   const t = useTranslations("sources"), { Link } = useApp(), facts = useFacts(), day = useDay();
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState<SourceProblem | null>(null), [ending, setEnding] = useState(false);
   const { provider, account, sync, ended, schedule, dataset, chosen } = source, name = provider.name, told = problem ?? notLeft;
@@ -58,6 +60,7 @@ function Known({ server, source, mayAgain, busy: leaving, problem: notLeft, stil
       {ended ? (
         <>
           <Notice tone="warning" action={again}>{t(`ended.${ended.by ?? "unknown"}`, { name })}</Notice>
+          {hidden && !mayAgain && <p className="text-control">{t("hiddenAgain")}</p>}
           {ended.dataDeletedAt ? <p className="text-control">{t("dataDeleted", { name, day: day(ended.dataDeletedAt) })}</p> : ended.dataDeletedAfter ? <p className="text-control">{t("dataWillBeDeleted", { name, day: day(ended.dataDeletedAfter) })}</p> : dataset && <p className="text-control">{t("dataStays")}</p>}
           {!ended.dataDeletedAt && where}
         </>
