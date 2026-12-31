@@ -4,6 +4,7 @@ from typing import Any
 
 from cognee.context_global_variables import set_database_global_context_variables
 from cognee.modules.data.models import Dataset
+from cognee.modules.graph.methods.read_code import ARROW, get_symbol_type
 
 from .code_retriever import read_facts_of_file
 
@@ -13,10 +14,8 @@ SEARCHED_KINDS = ("symbol", "route", "module")
 # In its file there are also imports, and what it stores and calls.
 _KINDS_OF_FILE = (*SEARCHED_KINDS, "dependency", "storage", "service")
 
-_SYMBOLS = {
-    **dict.fromkeys(("function", "method", "getter"), "function"),
-    **dict.fromkeys(("class", "struct", "interface", "type", "enum"), "class"),
-}
+# Of a type of symbol, or of a kind of fact. All else is "other".
+_SYMBOLS = {"function": "function", "method": "function", "class": "class"}
 _KINDS = {"module": "module", "route": "route"}
 
 
@@ -25,10 +24,10 @@ def describe_place(fact: dict[str, Any]) -> dict[str, Any]:
     kind, name = fact["kind"], fact["name"]
     if kind == "dependency":
         # "orders -> json" in the file of the orders.
-        name = name.rpartition(" -> ")[2]
+        name = name.rpartition(ARROW)[2]
     return {
         "id": fact["id"],
-        "kind": _SYMBOLS.get(fact.get("symbol_kind")) or _KINDS.get(kind, "other"),
+        "kind": _SYMBOLS.get(get_symbol_type(fact.get("symbol_kind"))) or _KINDS.get(kind, "other"),
         "name": name,
         "file": fact.get("file") or "",
         "line": fact.get("line"),

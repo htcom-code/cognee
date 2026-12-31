@@ -54,7 +54,8 @@ class FoundCode(BaseModel):
 class FoundPassages(BaseModel):
     """What the search page showed for a question.
 
-    ``code`` is only there for the way "code". ``things`` is what of the graph it was found
+    ``code`` is only there for the way "code", and ``total``, how many texts match in all, for
+    "words", which may show fewer. ``things`` is what of the graph it was found
     in, None for a turn from before that was kept.
     """
 
@@ -62,6 +63,7 @@ class FoundPassages(BaseModel):
     answer: str | None
     passages: list[FoundPassage]
     partly: bool
+    total: int | None = None
     code: FoundCode | None = None
     things: list[FoundThing] | None = None
 

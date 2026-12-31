@@ -391,13 +391,24 @@ def test_finding_words_in_every_text(owner, dataset, document, monkeypatch):  # 
         assert (found["way"], found["answer"], found["partly"]) == ("words", None, False)
         assert "things" not in found and "code" not in found
         assert all(one["document"]["name"] == "ships" for one in found["passages"])
+        assert found["total"] >= len(found["passages"])
+        totals.append(found["total"])
         return [one["text"] for one in found["passages"]]
 
+    totals = []
     assert find("ship ida") == [texts["often"], texts["both"]]
     assert find('"old ship" ida') == find('"ship, lies in"') == [texts["both"]]
     assert find("ship ida", results=1) == [texts["often"]]
+    assert totals == [2, 1, 1, 2]
     assert len(find("new ship")) == 30
     assert find("ida submarine") == find("?!") == []
+    assert totals[-2:] == [0, 0]
+
+    # Who may not read the dataset any more is not told how much there is in it.
+    asked = _ask(owner, dataset, "ship ida", "words").json()
+    monkeypatch.setattr(conversations, "get_permitted_dataset_ids", AsyncMock(return_value=[]))
+    [entry] = owner("GET", f"{URL}/{asked['conversationId']}").json()["entries"]
+    assert "total" not in entry["found"]
 
 
 def test_finding_code(owner, dataset, search):  # noqa: F811

@@ -388,6 +388,7 @@ async def describe_found(
                 for passage in one.passages
             ],
             "partly": one.partly,
+            "total": one.total if dataset_id else None,
             "code": one.code if dataset_id else None,
             "things": one.things if dataset_id and one.way == "answer" else None,
         }

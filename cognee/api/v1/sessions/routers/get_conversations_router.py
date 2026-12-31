@@ -135,6 +135,9 @@ class FoundDTO(OutDTO):
     passages: list[PassageDTO] | None
     # More was found than the model can take.
     partly: bool
+    # How many texts match in all, of which `results` may have left some out. Left out for every
+    # way but "words", and when the caller may not read the dataset any more.
+    total: int | None = Field(None, exclude_if=lambda total: total is None)
     # Left out for every way but "code", and when the caller may not read the dataset any more.
     code: CodeFoundDTO | None = Field(None, exclude_if=lambda code: code is None)
     # What of the graph an answer was made from, with the ids of `/datasets/{id}/things`. Left
@@ -380,7 +383,8 @@ def get_conversations_router() -> APIRouter:
         The id of the conversation (null when this server keeps none) and the turn. When nothing
         was found its `answer` is null and `passages` is empty. `partly` says that more was found
         than the model can take, so that it was given the most relevant part. `things` is what of
-        the graph an answer was made from, and `code` what the way `code` found.
+        the graph an answer was made from, `code` what the way `code` found, and `total` how many
+        texts the way `words` found, also those that `results` cut off.
 
         An answer may use the tools of the caller's connected MCP servers. What it wants to
         write there is in `writes` and waits until `/conversations/writes/{write_id}/decide`.

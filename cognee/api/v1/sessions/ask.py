@@ -183,9 +183,13 @@ async def _find_words(
         query_type=SearchType.CHUNKS_LEXICAL,
         retriever_specific_config={"every_word": True},
     )
-    chunks = (result["objects_result"] or [])[:results] if result else []
+    chunks = (result["objects_result"] or []) if result else []
     return FoundPassages(
-        way="words", answer=None, passages=[_chunk_passage(one) for one in chunks], partly=False
+        way="words",
+        answer=None,
+        passages=[_chunk_passage(one) for one in chunks[:results]],
+        partly=False,
+        total=len(chunks),
     )
 
 
