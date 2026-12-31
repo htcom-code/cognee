@@ -83,6 +83,8 @@ def _part(info: dict[str, Any]) -> CodePart:
         kind = "file"  # A Markdown file. Those of programs come as modules and file references.
     if kind == "outside":
         name = _facts(info).get("package_name") or name
+    elif word == "section":
+        name = _facts(info).get("title") or name  # And not "docs/guide.md#step-one".
     return CodePart(
         name=name,
         type=_TYPES.get(kind) or get_symbol_type(word),
@@ -90,6 +92,12 @@ def _part(info: dict[str, Any]) -> CodePart:
         repository=info.get("repo") or "",
         note=info.get("doc"),
     )
+
+
+def is_told_backwards(a: str, b: str, label: str, infos: dict[str, dict[str, Any]]) -> bool:
+    """Whether a relation reads the wrong way round: enola says of what is in a module that it
+    ``declares`` the module. A Markdown file declares its sections, as it should."""
+    return label == "declares" and infos[b].get("type") == "CodeModule"
 
 
 def read_code(infos: dict[str, dict[str, Any]], triples: list[tuple[str, str, str]]) -> Code:

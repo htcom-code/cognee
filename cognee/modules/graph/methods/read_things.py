@@ -19,7 +19,7 @@ from cognee.context_global_variables import set_database_global_context_variable
 from cognee.infrastructure.databases.graph import get_graph_engine
 from cognee.modules.data.models import Dataset
 
-from .read_code import CodePlace, read_code
+from .read_code import CodePlace, is_told_backwards, read_code
 
 
 @dataclass(frozen=True)
@@ -129,7 +129,7 @@ def build_thing_graph(parts: dict[UUID, tuple[list, list]]) -> ThingGraph:
     for a, b, label in triples:
         ends = stages.get(a), stages.get(b)
         if (a in types or a in code.parts) and (b in types or b in code.parts):
-            links.append((a, b, label))
+            links.append((b, a, label) if is_told_backwards(a, b, label, infos) else (a, b, label))
         elif ends[0] == "chunk" and label == "is_part_of":
             piece_of[a].add(b)
         elif ends == ("chunk", "entity"):
