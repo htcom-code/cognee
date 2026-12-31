@@ -19,6 +19,7 @@ from cognee.modules.integrations.credentials import (
     owner_principal_id,
 )
 from cognee.modules.integrations.failure_reasons import failure_reason
+from cognee.modules.integrations.hidden_services import is_hidden, set_hidden
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.integrations.plugin_status import as_utc
 from cognee.modules.integrations.registry import supported_integrations
@@ -77,6 +78,8 @@ class SourceServiceDTO(OutDTO):
     name: str
     # The server has its app there, so that everybody can connect.
     on: bool
+    # Off the page. Nobody adds an account or asks for it, and those that are there go on.
+    hidden: bool
     # The caller's own request for it.
     mine: UseRequestDTO | None
     # Those who wait for it, for server administrators.
@@ -118,6 +121,10 @@ class SourceAppValues(InDTO):
     app_number: str | None = None
     app_name: str | None = None
     private_key: str | None = None
+
+
+class HiddenWish(InDTO):
+    hidden: bool
 
 
 class UseRequestWish(InDTO):
@@ -294,6 +301,7 @@ async def _all(user: User) -> SourcesDTO:
                     id=key,
                     name=one.display_name,
                     on=on,
+                    hidden=is_hidden(key),
                     mine=_mine(own[key]) if key in own and not on else None,
                     askers=[
                         UseAskerDTO(
@@ -360,6 +368,18 @@ def get_sources_router() -> APIRouter:
         What the accounts brought in stays. Services of the same app are switched off with it.
         """
         await stop_app(service, user)
+        return await _all(user)
+
+    @router.put("/sources/services/{service}/hidden")
+    async def hide(
+        service: str, wish: HiddenWish, user: User = Depends(get_web_user)
+    ) -> SourcesDTO:
+        """Take a service off the data sources page for everybody, or put it back.
+
+        Accounts that are connected go on, and requests that wait stay. They are answered when
+        the service is on and shown.
+        """
+        await set_hidden(service, wish.hidden, user)
         return await _all(user)
 
     @router.post("/sources/services/{service}/requests")

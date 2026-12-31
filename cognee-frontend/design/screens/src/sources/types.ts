@@ -4,11 +4,13 @@ import type { Changed } from "../login-settings/types";
 export interface UseRequest { id: string; state: "waiting" | "rejected"; askedAt: string; reason: string | null }
 export interface UseAsker { id: string; email: string; message: string | null; askedAt: string }
 
-/** `on`: the server has an app there, so that everybody can connect. The page shows all services in any case. */
+/** `on`: the server has an app there, so that everybody can connect. The page shows all services but the hidden ones. */
 export interface SourceService {
   id: string;
   name: string;
   on: boolean;
+  /** An administrator took it off the page. Nobody connects a new account or asks for it. Accounts that are connected go on, and their people keep its card. */
+  hidden: boolean;
   /** The own request, for who does not run the server. */
   mine: UseRequest | null;
   /** Those who wait for it. Empty for who does not run the server. */
@@ -69,7 +71,7 @@ export interface SourceParts {
   since?: string | null;
 }
 
-export type SourceProblem = "notAllowed" | "gone" | "notReady" | "syncing" | "paused" | "rateLimited" | "serviceFails" | "dataLeft" | "offline" | "unknown";
+export type SourceProblem = "notAllowed" | "gone" | "notReady" | "hidden" | "syncing" | "paused" | "rateLimited" | "serviceFails" | "dataLeft" | "offline" | "unknown";
 export type SourceAnswer<Value> = { ok: true; value: Value } | { ok: false; problem: SourceProblem };
 
 /**
@@ -83,7 +85,7 @@ export type AppAnswer<Value> = { ok: true; value: Value } | { ok: false; problem
 
 export interface SourcesServer {
   list(): Promise<SourceAnswer<Sources>>;
-  /** Leaves for the service, and comes back with `returned` in the address. Answers only when it cannot leave. "notReady" when the server does not use it any more. */
+  /** Leaves for the service, and comes back with `returned` in the address. Answers only when it cannot leave. "notReady" when the server does not use it any more, and "hidden" when it was hidden and the person has no account there. */
   connect(serviceId: string): Promise<SourceAnswer<null>>;
   /** Null for a service that has none to choose from. `inside` is the part that was opened. */
   parts(sourceId: string, inside: string | null): Promise<SourceAnswer<SourceParts | null>>;
@@ -94,7 +96,7 @@ export interface SourcesServer {
   /** `stillThere`: the service could not be told, and lists cognee until the person removes it there. "dataLeft" is ended too, but the data could not be deleted. */
   end(sourceId: string, deleteData: boolean): Promise<SourceAnswer<{ sources: Sources; stillThere: boolean }>>;
 
-  /** For who runs the server, as the three after it. */
+  /** For who runs the server, as the four after it. */
   app(serviceId: string): Promise<SourceAnswer<SourceApp>>;
   /** Asks the service first, and saves only what works. What is left out stays. It says yes to everybody who waits for the service, or for one that shares the app. */
   saveApp(serviceId: string, values: Partial<Record<AppValue, string>>): Promise<AppAnswer<Sources>>;
@@ -103,6 +105,9 @@ export interface SourcesServer {
   /** Of a request that is gone already it just answers what there is now. */
   reject(serviceId: string, requestId: string, reason: string | null): Promise<SourceAnswer<Sources>>;
 
+  /** Takes a service off the page, or puts it back. Those who wait for it stay, and are answered once it is on and shown. */
+  hide(serviceId: string, hidden: boolean): Promise<SourceAnswer<Sources>>;
+
   /** For everybody else: asks for a service the server does not use. */
   ask(serviceId: string, message: string | null): Promise<SourceAnswer<Sources>>;
   /** Takes back a request that waits, and puts away one that was rejected. */
@@ -110,5 +115,5 @@ export interface SourcesServer {
 }
 
 export const SYNC_EVERY = [15, 30, 60, 120, 240, 480, 1440];
-/** `refused`: the person said no there. `taken`: somebody else has connected this account here, so that trying again does not help. */
-export interface Returned { provider: string; outcome: "refused" | "taken" | "failed" }
+/** `refused`: the person said no there. `taken`: somebody else has connected this account here, so that trying again does not help. `hidden`: an administrator has hidden the service while the person was there. */
+export interface Returned { provider: string; outcome: "refused" | "taken" | "hidden" | "failed" }

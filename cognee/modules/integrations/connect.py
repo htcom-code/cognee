@@ -13,6 +13,7 @@ from uuid import UUID
 
 from cognee.modules.integrations.base import OAuthIntegration
 from cognee.modules.integrations.credentials import get_credential_by_account, upsert_credential
+from cognee.modules.integrations.hidden_services import require_connectable
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 
 
@@ -34,11 +35,13 @@ async def complete_installation(
     provider-specific ``RuntimeError``/``ValueError`` for a rejected or
     malformed exchange) or
     :class:`~cognee.modules.integrations.credentials.CrossUserConflictError`
-    from the upsert — callers (the callback endpoint) translate both into a
+    from the upsert, or ``ServiceHiddenError`` for a new account of a service
+    that is hidden — callers (the callback endpoint) translate them into a
     redirect outcome, never a raw 500.
     """
     token_response = await integration.exchange_callback(code, callback_params or {})
     installation = integration.parse_installation(token_response)
+    await require_connectable(integration.provider, user_id, installation.provider_account_id)
     metadata = dict(installation.provider_metadata)
     selection_key = integration.resource_selection_key
     if selection_key and selection_key in metadata:

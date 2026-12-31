@@ -1480,6 +1480,8 @@
       "source_withdrawn": "Took back a request for a data source",
       "source_app_changed": "Changed the app of a data source",
       "source_app_stopped": "Stopped using a data source",
+      "source_hidden": "Hid a data source",
+      "source_shown": "Showed a data source again",
       "mcp_source_added": "Added an MCP data source",
       "mcp_source_changed": "Changed an MCP data source",
       "mcp_source_turned_on": "Turned on an MCP data source",
@@ -2250,6 +2252,7 @@
     "returned": {
       "refused": "{name} was not connected, as you cancelled. Nothing was changed.",
       "taken": "Somebody else has already connected this {name} account. Nothing was changed.",
+      "hidden": "{name} was not connected, because an administrator has hidden it meanwhile.",
       "failed": "{name} could not be connected. Try again."
     },
     "states": {
@@ -2335,10 +2338,29 @@
       "notion": "Pages and databases",
       "slack": "Messages of channels"
     },
+    "nothingShown": "There is no service to connect now.",
+    "hiddenCount": "{count, plural, one {# service is hidden.} other {# services are hidden.}}",
+    "hiddenCard": "An administrator has hidden this service. The accounts here stay as they are, and no new one can be connected.",
+    "hiddenAgain": "It cannot be connected again, because an administrator has hidden this service.",
+    "builtIn": {
+      "title": "Services cognee brings along",
+      "note": "Choose which of them stand on the page of the data sources. Nobody can connect or ask for a hidden one. Accounts that are connected already go on, and nothing is deleted.",
+      "choose": "Choose which are shown",
+      "hidden": "Hidden",
+      "hide": "Hide",
+      "hideNamed": "Hide {name}",
+      "show": "Show",
+      "showNamed": "Show {name}",
+      "unused": "Not in use yet",
+      "waits": "{count, plural, one {# request waits} other {# requests wait}}",
+      "showAnswers": "When you show it, all requests below are accepted.",
+      "showFirst": "While it is hidden, the requests wait. To accept them, show it, and then connect it on the page of the data sources."
+    },
     "problems": {
       "notAllowed": "You are not allowed to do this. Nothing was changed.",
       "gone": "This connection does not exist any more.",
       "notReady": "This server does not use this service now.",
+      "hidden": "An administrator has hidden this service, so nobody can connect or ask for it.",
       "syncing": "Things are coming in right now, so they cannot be deleted. Try again when that is over.",
       "paused": "It is paused, so nothing can come. Go on with it first.",
       "rateLimited": "The service is limiting requests for now. Try again in a while.",

@@ -11,7 +11,7 @@ const source = (id: string, provider: string, more = {}) => ({
   sync: { state: "ok", lastAt: "", reason: null }, schedule: { everyMinutes: null, paused: false, nextAt: null }, ended: null, ...more,
 });
 const LIST = "GET /v1/integrations/sources";
-const all = { services: [{ id: "slack", name: "Slack", on: true, mine: null, askers: [], accounts: null }], administers: false, sources: [source("s1", "slack"), source("g1", "github", { hasParts: false, chosen: null })] };
+const all = { services: [{ id: "slack", name: "Slack", on: true, hidden: false, mine: null, askers: [], accounts: null }], administers: false, sources: [source("s1", "slack"), source("g1", "github", { hasParts: false, chosen: null })] };
 const part = (id: string, more = {}) => ({ id, name: `name of ${id}`, description: null, attributes: {}, opens: false, ...more });
 const parts = { resources: [part("c1")], selected: null, allowsAll: true, supportedOptions: [], options: null };
 
@@ -110,6 +110,16 @@ it("tells apart why a request was refused", async () => {
   expect(await sourcesServer.parts("s1", null)).toEqual({ ok: false, problem: "serviceFails" });
 });
 
+it("hides a service, and says when one is hidden", async () => {
+  server({ "PUT /v1/integrations/sources/services/slack/hidden": all });
+  expect(await sourcesServer.hide("slack", true)).toMatchObject({ ok: true, value: { services: all.services } });
+  expect(sent).toEqual([{ key: "PUT /v1/integrations/sources/services/slack/hidden", query: {}, body: { hidden: true } }]);
+  const hidden = new HttpError(409, "", "", { code: "hidden" });
+  server({ "POST /v1/integrations/slack/authorize": hidden, "POST /v1/integrations/sources/services/slack/requests": hidden });
+  expect(await sourcesServer.connect("slack")).toEqual({ ok: false, problem: "hidden" });
+  expect(await sourcesServer.ask("slack", null)).toEqual({ ok: false, problem: "hidden" });
+});
+
 it("ends a connection, and says when the service still lists cognee", async () => {
   server({ "DELETE /v1/integrations/github/connection": { disconnected: true, stillAtProvider: true } });
   expect(await sourcesServer.end("g1", false)).toMatchObject({ ok: true, value: { stillThere: true } });
@@ -130,5 +140,6 @@ it("reads the address", () => {
   expect(returnedFrom(new URLSearchParams("refused=slack"))).toEqual({ provider: "slack", outcome: "refused" });
   expect(returnedFrom(new URLSearchParams("failed=gmail&reason=error_exchange_failed"))).toEqual({ provider: "gmail", outcome: "failed" });
   expect(returnedFrom(new URLSearchParams("failed=slack&reason=error_already_connected"))).toEqual({ provider: "slack", outcome: "taken" });
+  expect(returnedFrom(new URLSearchParams("failed=slack&reason=error_hidden"))).toEqual({ provider: "slack", outcome: "hidden" });
   expect(returnedFrom(new URLSearchParams())).toBeNull();
 });

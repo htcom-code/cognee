@@ -101,6 +101,7 @@ _READ_ROUTES = _ALWAYS | {
     ("POST", "/login-settings/providers/{provider}/check"),
     ("PUT", "/integrations/sources/services/{service}/app"),
     ("DELETE", "/integrations/sources/services/{service}/app"),
+    ("PUT", "/integrations/sources/services/{service}/hidden"),
     ("POST", "/integrations/sources/requests/{request_id}/reject"),
     ("POST", "/integrations/mcp/sources/check"),
     ("POST", "/integrations/mcp/sources/{source_id}/call"),

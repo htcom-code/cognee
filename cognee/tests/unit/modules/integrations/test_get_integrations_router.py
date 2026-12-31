@@ -22,6 +22,7 @@ from cognee.api.v1.integrations.routers.get_integrations_router import get_integ
 from cognee.modules.integrations import credentials as store
 from cognee.modules.integrations.base import OAuthInstallation, OAuthIntegration
 from cognee.modules.integrations.credentials import CrossUserConflictError
+from cognee.modules.integrations.hidden_services import ServiceHiddenError
 from cognee.modules.integrations.registry import supported_integrations, use_integration
 from cognee.modules.users.methods import get_authenticated_user
 
@@ -222,6 +223,17 @@ def test_callback_success_redirects_connected(client):
             f"/api/v1/integrations/fake/callback?code=abc&state={state}", follow_redirects=False
         )
     assert "/sources/fake/" in response.headers["location"]
+
+
+def test_callback_of_a_hidden_service_says_so(client):
+    state = start_install(client)
+    with patch.object(
+        _router_module, "complete_installation", new=AsyncMock(side_effect=ServiceHiddenError())
+    ):
+        response = client.get(
+            f"/api/v1/integrations/fake/callback?code=abc&state={state}", follow_redirects=False
+        )
+    assert "/sources?failed=fake&reason=error_hidden" in response.headers["location"]
 
 
 def test_callback_cross_user_conflict_redirects_already_connected(client):

@@ -38,11 +38,14 @@ export function sourcePlace([serviceId, sourceId, ...more]: string[]): SourcePla
   return more.length > 0 ? null : { serviceId: serviceId ?? null, sourceId: sourceId ?? null };
 }
 
+/** Why a service failed, where the server names a reason that trying again does not change. */
+const FAILURES: Record<string, Returned["outcome"]> = { error_already_connected: "taken", error_hidden: "hidden" };
+
 /** What the server put into the address after a service did not connect: `?refused=<provider>`, or `?failed=<provider>&reason=<why>`. */
 export function returnedFrom(said: Pick<URLSearchParams, "get">): Returned | null {
   const refused = said.get("refused"), failed = said.get("failed");
   if (refused) return { provider: refused, outcome: "refused" };
-  return failed ? { provider: failed, outcome: said.get("reason") === "error_already_connected" ? "taken" : "failed" } : null;
+  return failed ? { provider: failed, outcome: FAILURES[said.get("reason") ?? ""] ?? "failed" } : null;
 }
 
 /** The conversation an address below /sessions or /search names. Undefined when it names nothing, and null for the list. */

@@ -5,6 +5,8 @@ import { useTranslations } from "use-intl";
 import { useAnswer, useApp } from "../shell/context";
 import { linkButton } from "../shell/link-button";
 import { useAgo } from "../shell/time";
+import { BuiltInServices } from "../sources/BuiltInServices";
+import type { SourcesServer } from "../sources/types";
 import { BringPart } from "./BringPart";
 import { isWhole, PARTS, useMcpForm, type McpForm, type Part } from "./form";
 import { LoginPart, McpFailed, McpMark, PartBox, ServerPart, ToolsPart } from "./parts";
@@ -27,9 +29,13 @@ export interface McpLayoutProps {
   none: boolean;
   add: ReactNode;
   editor: ReactNode | null;
+  /** The services cognee brings along, below the list. Null where they cannot be hidden, and while one is open. */
+  services: ReactNode | null;
 }
 export interface McpSourcesPageProps {
   server: McpAdminServer;
+  /** To hide the services cognee brings along. Left out where the server cannot. */
+  services?: SourcesServer;
   /** From the address, `/settings/sources/<id>`: "new", one of them, or null for the list. */
   openId: string | null;
   /** From the address, after somebody came back from the sign-in without it. */
@@ -137,7 +143,7 @@ function Opened(props: EditingProps & { source: McpSource }) {
 }
 
 /** The MCP servers an administrator has registered as data sources. */
-export function McpSourcesPage({ server, openId, returned = null, Editor = OnOnePage, Layout = McpOnPages }: McpSourcesPageProps) {
+export function McpSourcesPage({ server, services, openId, returned = null, Editor = OnOnePage, Layout = McpOnPages }: McpSourcesPageProps) {
   const t = useTranslations("mcp"), { Link, go } = useApp(), { answer, retry, look } = useAnswer(() => server.list(), "mcp"), [told, setTold] = useState<string | null>(null);
   const all = answer?.ok ? answer.value : null, source = all?.sources.find(({ id }) => id === openId) ?? null;
   useEffect(() => { if (openId) setTold(null); }, [openId]);
@@ -147,7 +153,7 @@ export function McpSourcesPage({ server, openId, returned = null, Editor = OnOne
   const add = <Link href={`${HOME}/new`} className={cn(linkButton(true), "gap-2")}><Plus aria-hidden className="size-4" />{t("addNew")}</Link>;
   const state = <>{told && <Notice tone="success">{told}</Notice>}{!answer ? <Loading>{t("loading")}</Loading> : !answer.ok && <McpFailed problem={answer.problem} name="" action={answer.problem !== "notAllowed" && <Button onClick={retry}>{t("retry")}</Button>} />}</>;
   const list = all && (all.sources.length > 0 ? <McpList sources={all.sources} teams={all.teams} here={openId} /> : <div className="grid justify-items-center gap-3 rounded-card border border-line bg-surface px-6 py-12 text-center"><h2 className="text-heading">{t("noneTitle")}</h2><p className="max-w-prose text-body text-muted">{t("noneNote")}</p>{add}</div>);
-  return <Layout openId={openId} source={source} state={state} list={list} none={all?.sources.length === 0} add={add} editor={editor} />;
+  return <Layout openId={openId} source={source} state={state} list={list} none={all?.sources.length === 0} add={add} editor={editor} services={services && !openId && answer && (answer.ok || answer.problem !== "notAllowed") ? <BuiltInServices server={services} /> : null} />;
 }
 
 export function McpHead({ add }: { add: ReactNode }) {
@@ -160,7 +166,7 @@ export function McpToList({ className }: { className?: string }) {
 }
 
 /** The list, or the one that is open on a page of its own. */
-function McpOnPages({ openId, source, state, list, none, add, editor }: McpLayoutProps) {
+function McpOnPages({ openId, source, state, list, none, add, editor, services }: McpLayoutProps) {
   const t = useTranslations("mcp");
   return openId ? (
     <article className="mx-auto grid max-w-3xl gap-5">
@@ -168,5 +174,5 @@ function McpOnPages({ openId, source, state, list, none, add, editor }: McpLayou
       <header className="flex items-center gap-3">{source && <McpMark of={source} />}<h1 className="min-w-0 break-words text-title">{source ? source.name : t("addTitle")}</h1></header>
       {state}{editor}
     </article>
-  ) : <div className="mx-auto grid max-w-3xl gap-5"><McpHead add={list && !none && add} />{state}{list}</div>;
+  ) : <div className="mx-auto grid max-w-3xl gap-5"><McpHead add={list && !none && add} />{state}{list}{services}</div>;
 }

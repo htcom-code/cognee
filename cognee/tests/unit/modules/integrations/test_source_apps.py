@@ -22,7 +22,14 @@ import cognee.modules.integrations.slack
 from cognee.api.client import exception_handler as render_cognee_error
 from cognee.api.v1.integrations.routers.get_integrations_router import get_integrations_router
 from cognee.exceptions import CogneeApiError
-from cognee.modules.integrations import app_checks, source_apps, source_requests
+from cognee.modules.integrations import app_checks, hidden_services, source_apps, source_requests
+from cognee.modules.integrations.credentials import (
+    REVOKED_BY_OWNER,
+    REVOKED_BY_PROVIDER,
+    revoke_credential_by_account,
+    upsert_credential,
+)
+from cognee.modules.integrations.hidden_services import ServiceHiddenError, require_connectable
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.integrations.registry import supported_integrations
 from cognee.modules.integrations.source_apps import load_source_apps
@@ -115,6 +122,7 @@ async def act(database, people, checked, monkeypatch):
             return await client.request(method, SOURCES + path, json=body)
 
         yield act
+    hidden_services._hidden.clear()
     for one, values in before:
         for name, value in values.items():
             setattr(one, name, value)
@@ -321,6 +329,85 @@ async def test_only_administrators_change_an_app(act, checked):
     # Only a link between a person and their Slack account, and no service of its own.
     assert (await act(0, "GET", "/services/slack_member/app")).status_code == 404
     assert checked == []
+
+
+async def _connect(person):
+    await upsert_credential(
+        provider="notion",
+        user_id=person.id,
+        provider_account_id="a1",
+        token_payload={"access_token": "t"},
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_hidden_service_takes_nobody_new(act, people, database):
+    await act(0, "PUT", "/services/notion/app", VALUES)
+    await _connect(people[1])
+    assert not any(one["hidden"] for one in _services(await act(1, "GET")).values())
+    assert (await act(1, "PUT", "/services/notion/hidden", {"hidden": True})).status_code == 403
+    assert (await act(0, "PUT", "/services/nothing/hidden", {"hidden": True})).status_code == 404
+    for _ in range(2):
+        services = _services(await act(0, "PUT", "/services/notion/hidden", {"hidden": True}))
+    assert [key for key, one in services.items() if one["hidden"]] == ["notion"]
+    assert (services["notion"]["on"], services["notion"]["accounts"]) == (True, 1)
+
+    # Who has an account keeps it, and can sign in to it again.
+    answer = (await act(1, "GET")).json()
+    assert [one["ended"] for one in answer["sources"]] == [None]
+    assert (await act(1, "POST", "/../notion/authorize")).status_code == 200
+    for method, path in (("POST", "/../notion/authorize"), ("GET", "/../notion/start")):
+        refused = await act(2, method, path)
+        assert (refused.status_code, refused.json()["code"]) == (409, "hidden")
+    refused = await act(2, "POST", "/services/notion/requests", {})
+    assert (refused.status_code, refused.json()["code"]) == (409, "hidden")
+    # The link between a person and their Slack account is no data source.
+    await act(0, "PUT", "/services/slack/hidden", {"hidden": True})
+    await require_connectable("slack_member", people[2].id)
+
+    services = _services(await act(0, "PUT", "/services/notion/hidden", {"hidden": False}))
+    assert [key for key, one in services.items() if one["hidden"]] == ["slack"]
+    assert (await act(2, "POST", "/../notion/authorize")).status_code == 200
+    events = [
+        (one.action, one.details["subject"])
+        for one in await _all(database, AccessEvent)
+        if one.action in ("source_hidden", "source_shown")
+    ]
+    assert events == [
+        ("source_hidden", "Notion"),
+        ("source_hidden", "Slack"),
+        ("source_shown", "Notion"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_sign_in_that_was_under_way_adds_no_account(act, people):
+    """``authorize`` cannot know yet which account it will be."""
+    await _connect(people[1])
+    await act(0, "PUT", "/services/notion/hidden", {"hidden": True})
+    await require_connectable("notion", people[1].id, "a1")
+    with pytest.raises(ServiceHiddenError):
+        await require_connectable("notion", people[1].id, "a2")
+    # One that the service ended is signed in to again, one that the person ended is not.
+    await revoke_credential_by_account("notion", "a1", revoked_by=REVOKED_BY_PROVIDER)
+    await require_connectable("notion", people[1].id, "a1")
+    await _connect(people[1])
+    await revoke_credential_by_account("notion", "a1", revoked_by=REVOKED_BY_OWNER)
+    with pytest.raises(ServiceHiddenError):
+        await require_connectable("notion", people[1].id, "a1")
+
+
+@pytest.mark.asyncio
+async def test_requests_for_a_hidden_service_wait_until_it_is_shown(act, database):
+    await act(1, "POST", "/services/gmail/requests", {})
+    await act(2, "POST", "/services/google_drive/requests", {})
+    await act(0, "PUT", "/services/gmail/hidden", {"hidden": True})
+    services = _services(await act(0, "PUT", "/services/gmail/app", VALUES))
+    assert (len(services["gmail"]["askers"]), services["google_drive"]["askers"]) == (1, [])
+    services = _services(await act(0, "PUT", "/services/gmail/hidden", {"hidden": False}))
+    assert services["gmail"]["askers"] == []
+    actions = [one.action for one in await _all(database, AccessEvent)]
+    assert actions.count("source_accepted") == 2
 
 
 def test_every_service_has_an_app_that_can_be_set():

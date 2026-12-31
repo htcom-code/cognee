@@ -13,15 +13,15 @@ interface PartsBody {
 }
 
 const PROBLEMS = { 403: "notAllowed", 404: "gone", 409: "paused", 429: "rateLimited", 502: "serviceFails", 503: "notReady" } as const;
-const failed = ({ status }: Extract<Asked<never>, { ok: false }>, others: Record<number, SourceProblem> = {}) =>
-  ({ ok: false, problem: problemOf(status, { ...PROBLEMS, ...others }) as SourceProblem }) as const;
+const failed = ({ status, code }: Extract<Asked<never>, { ok: false }>, others: Record<number, SourceProblem> = {}) =>
+  ({ ok: false, problem: code === "hidden" ? "hidden" : problemOf(status, { ...PROBLEMS, ...others }) as SourceProblem }) as const;
 
 /** Why the values of an app were not saved, by the name of the server. */
 const APP_PROBLEMS: Record<string, AppProblem> = {
   wrong_client: "wrongClient", wrong_secret: "wrongSecret", wrong_values: "wrongValues", wrong_key: "wrongKey", wrong_address: "wrongAddress",
   no_answer: "noAnswer", no_address: "noAddress", cannot_keep: "cannotKeep",
 };
-const serviceRoute = (serviceId: string, route: "app" | "requests") => `/v1/integrations/sources/services/${encodeURIComponent(serviceId)}/${route}`;
+const serviceRoute = (serviceId: string, route: "app" | "hidden" | "requests") => `/v1/integrations/sources/services/${encodeURIComponent(serviceId)}/${route}`;
 
 const requestRoute = (requestId: string) => `/v1/integrations/sources/requests/${encodeURIComponent(requestId)}`;
 
@@ -134,6 +134,7 @@ export const sourcesServer: SourcesServer = {
     return { ok: false, problem: APP_PROBLEMS[answer.code ?? ""] ?? failed(answer, { 409: "unknown" }).problem };
   },
   stopApp: (serviceId) => changed("DELETE", serviceRoute(serviceId, "app")),
+  hide: (serviceId, hidden) => changed("PUT", serviceRoute(serviceId, "hidden"), { hidden }),
   reject: (_, requestId, reason) => changed("POST", `${requestRoute(requestId)}/reject`, { reason }),
   async ask(serviceId, message) {
     const answer = await changed("POST", serviceRoute(serviceId, "requests"), { message });
