@@ -119,9 +119,9 @@ def test_the_prefix_is_applied_before_the_length_cut():
     assert len(ident) == 63
 
 
-def test_an_empty_name_is_refused():
-    with pytest.raises(InvalidDLTArgumentError):
-        ingest._to_safe_ident("___")
+def test_a_name_without_latin_letters_stages_under_a_name_of_its_own():
+    assert ingest._to_safe_ident("위키_운영팀") == "dataset"
+    assert ingest._to_safe_ident("___") == "dataset"
 
 
 @pytest.mark.asyncio
