@@ -64,6 +64,19 @@ PUT /api/v1/integrations/sources/{id}/schedule
 {"everyMinutes": 60, "paused": false, "timezone": "Europe/Belgrade"}
 ```
 
+With `"asUsual": true` the connection gives its own policy up and follows the default again.
+`schedule.asUsual` of an account says whether it does, and is null for an account of a team,
+whose schedule is always its own, and for one that ended.
+
+The default as the data sources page shows it is `usual` in the same answer: null while it was
+never set, and `{"everyMinutes": null}` when it syncs only by request. Setting it keeps its
+weekdays, its timezone and a pause:
+
+```http
+PUT /api/v1/integrations/sources/usual
+{"everyMinutes": 60, "timezone": "Europe/Belgrade"}
+```
+
 `GET` on a connection returns the policy it syncs by, with `level` set to
 `connection` or `default`, and `heldBy` set to the level that holds it paused (a
 paused default holds it even when its own policy is not paused). `DELETE` on a

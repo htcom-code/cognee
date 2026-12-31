@@ -653,8 +653,9 @@ def _retire_install_nonce(
 def _frontend_redirect(
     integration: OAuthIntegration, outcome: str, credential_id: UUID | None = None
 ) -> RedirectResponse:
-    """Back to the data sources: to the account when it was connected, else to the list, whose
-    address says for which service it was refused by the person or failed."""
+    """Back to the data sources: to the account when it was connected, else to the list or the
+    page of the provider (``return_path``), whose address says for which service it was refused
+    by the person or failed."""
     try:
         base = integration.frontend_base_url().rstrip("/")
     except RuntimeError:
@@ -678,9 +679,10 @@ def _frontend_redirect(
             if outcome == "cancelled"
             else f"failed={provider}&reason={quote(outcome)}"
         )
-        return RedirectResponse(url=f"{base}/sources?{said}")
-    account = f"/{integration.provider}/{credential_id}" if integration.fills_dataset else ""
-    return RedirectResponse(url=f"{base}/sources{account}")
+        return RedirectResponse(url=f"{base}{integration.return_path}?{said}")
+    account = f"/sources/{integration.provider}/{credential_id}"
+    path = account if integration.fills_dataset else integration.return_path
+    return RedirectResponse(url=f"{base}{path}")
 
 
 def get_integrations_router():

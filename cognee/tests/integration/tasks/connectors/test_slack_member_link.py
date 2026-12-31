@@ -119,8 +119,9 @@ async def test_a_member_who_signs_in_with_slack_reaches_the_users_memory(clean_c
     user = await _user()
     async with _browser(user) as browser:
         state = await _start_link(browser)
-        await _finish_link(browser, state, VICTIM_SLACK)
+        response = await _finish_link(browser, state, VICTIM_SLACK)
 
+    assert response.headers["location"].endswith("/sources/slack/guide")
     assert await _owner_of(VICTIM_SLACK) == user.id
     assert await _owner_of(ATTACKER_SLACK) is None
 
@@ -172,6 +173,7 @@ async def test_a_member_linked_to_one_user_is_not_moved_to_another(clean_cognee)
         response = await _finish_link(browser, await _start_link(browser), VICTIM_SLACK)
 
     assert response.status_code in (302, 303, 307)
+    assert "/sources/slack/guide?failed=slack_member" in response.headers["location"]
     assert "error_already_connected" in response.headers["location"]
     assert await _owner_of(VICTIM_SLACK) == first.id
 

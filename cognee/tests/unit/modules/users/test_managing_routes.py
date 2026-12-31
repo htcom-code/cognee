@@ -314,6 +314,10 @@ PUT /api/v1/integrations/sources/services/{service}/hidden
 POST /api/v1/integrations/sources/services/{service}/requests
 DELETE /api/v1/integrations/sources/requests/{request_id}
 POST /api/v1/integrations/sources/requests/{request_id}/reject
+GET /api/v1/integrations/sources/slack
+PUT /api/v1/integrations/sources/usual
+POST /api/v1/integrations/sources/wishes
+DELETE /api/v1/integrations/sources/wishes/{wish_id}
 PUT /api/v1/integrations/sources/{source_id}/schedule
 GET /api/v1/integrations/status
 DELETE /api/v1/integrations/sync/policy

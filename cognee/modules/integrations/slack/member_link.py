@@ -42,6 +42,7 @@ _TEAM_ID_CLAIM = "https://slack.com/team_id"
 class SlackMemberIntegration(OAuthIntegration):
     provider = MEMBER_LINK_PROVIDER
     fills_dataset = False
+    return_path = "/sources/slack/guide"
     settings_cls = SlackSettings
     settings = slack_settings
     shared_app = "slack"

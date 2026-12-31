@@ -23,6 +23,7 @@ from sqlalchemy import delete, select, update
 
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.data.methods import create_authorized_dataset
+from cognee.modules.integrations.source_wishes import end_wish
 from cognee.modules.notifications import mcp_client, worker
 from cognee.modules.notifications.models import (
     Notice,
@@ -769,6 +770,28 @@ def test_a_data_source_can_only_be_refused_in_its_ticket(client, world, desk):
     services = _as(client, world.member)("GET", "/api/v1/integrations/sources").json()["services"]
     [mine] = [one["mine"] for one in services if one["id"] == "notion"]
     assert (mine["state"], mine["reason"]) == ("rejected", "we use the wiki")
+
+
+@pytest.mark.parametrize("read_in", ["ticket", "page", "taken back"])
+def test_a_wish_for_a_service_has_a_ticket_as_well(client, world, desk, read_in):
+    _use_desk(client, world, desk, "sourceRequest")
+    wishes = "/api/v1/integrations/sources/wishes"
+    asked = _as(client, world.member)("POST", wishes, json={"name": "Harbor Wiki"})
+    assert asked.is_success, asked.text
+    [wish] = asked.json()["wishes"]
+    _round(client, tickets=True)
+    [issue] = desk.issues
+    assert "Harbor Wiki" in issue.title and issue.closed is None
+    if read_in == "ticket":
+        issue.comments.append((world.administrator.email, "refuse: we use the wiki"))
+    elif read_in == "page":
+        client.portal.call(end_wish, UUID(wish["id"]), world.administrator)
+    else:
+        assert _as(client, world.member)("DELETE", f"{wishes}/{wish['id']}").is_success
+    _round(client, tickets=True)
+    withdrawn = say("en", "ticket.withdrawn", email=world.member.email)
+    assert issue.closed == (withdrawn if read_in == "taken back" else say("en", "ticket.already"))
+    assert _as(client, world.member)("GET", "/api/v1/integrations/sources").json()["wishes"] == []
 
 
 def test_a_ticket_hears_of_what_was_done_elsewhere(client, world, desk):

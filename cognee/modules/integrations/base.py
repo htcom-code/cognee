@@ -180,6 +180,9 @@ class OAuthIntegration(ABC):
     # Whether what comes from the service lands in a dataset. False for one that only says
     # who somebody is there (Slack's member link).
     fills_dataset: ClassVar[bool] = True
+    # The page of the web UI people come back to when no account was connected that has a page
+    # of its own.
+    return_path: ClassVar[str] = "/sources"
     # False for an MCP server that an administrator registered (``integrations/mcp``): it needs
     # no app that is made at the service.
     has_own_app: ClassVar[bool] = True

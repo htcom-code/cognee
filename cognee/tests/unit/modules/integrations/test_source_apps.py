@@ -10,6 +10,7 @@ from uuid import uuid4
 
 import pytest
 import pytest_asyncio
+import yaml
 from fastapi import Depends, FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
@@ -32,6 +33,7 @@ from cognee.modules.integrations.credentials import (
 from cognee.modules.integrations.hidden_services import ServiceHiddenError, require_connectable
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.integrations.registry import supported_integrations
+from cognee.modules.integrations.slack.slack_settings import slack_settings
 from cognee.modules.integrations.source_apps import load_source_apps
 from cognee.modules.notifications.models import Notice, NoticeDelivery, NotificationWay
 from cognee.modules.users import server_settings
@@ -106,6 +108,8 @@ async def act(database, people, checked, monkeypatch):
     for one, _ in before:
         for name in ("client_id", "client_secret", "redirect_uri", "frontend_base_url"):
             setattr(one, name, "")
+        if hasattr(one, "signing_secret"):
+            one.signing_secret = ""
     app, caller = FastAPI(), {}
     app.include_router(
         get_integrations_router(),
@@ -494,3 +498,121 @@ async def test_what_is_no_rsa_key_is_told_apart():
 
     with pytest.raises(ValueError):
         await fetch_app("1", "not a key")
+
+
+SLACK = "/services/slack/app"
+
+
+@pytest.mark.asyncio
+async def test_the_signing_secret_of_slack_can_come_later(act, checked, database):
+    app = (await act(0, "GET", SLACK)).json()
+    assert [one["id"] for one in app["fields"]] == ["clientId", "secret", "signingSecret"]
+    assert _services(await act(0, "PUT", SLACK, VALUES))["slack"]["on"]
+    assert slack_settings.signing_secret == ""
+    assert (await act(1, "GET", "/slack")).json() == {"hears": False, "linked": False}
+
+    answer = await act(0, "PUT", SLACK, {"signingSecret": "s1gning"})
+    assert _services(answer)["slack"]["on"]
+    assert checked[-1][1] == {
+        "client_id": "my-app",
+        "secret": "s3cret",
+        "signing_secret": "s1gning",
+    }
+    assert slack_settings.signing_secret == "s1gning"
+    assert (await act(1, "GET", "/slack")).json()["hears"]
+    answer = await act(0, "GET", SLACK)
+    assert answer.json()["fields"][2] == {"id": "signingSecret", "value": None, "isSet": True}
+    written = answer.text + json.dumps(
+        [one.value for one in await _all(database, ServerSetting)]
+        + [one.details for one in await _all(database, AccessEvent)]
+    )
+    assert "s1gning" not in written
+    record = await _all(database, AccessEvent)
+    names = {change["name"] for one in record for change in one.details.get("changes", [])}
+    assert not any("signing" in name for name in names)
+
+    # Alone it is no app.
+    await act(0, "DELETE", SLACK)
+    assert slack_settings.signing_secret == ""
+    assert (await act(1, "GET", "/slack")).status_code == 404
+    refused = await act(0, "PUT", SLACK, {"signingSecret": "s1gning"})
+    assert (refused.status_code, refused.json()["code"]) == (409, "incomplete")
+
+
+@pytest.mark.asyncio
+async def test_where_the_signing_secret_counts_from(act, database, monkeypatch):
+    async def start_again():
+        monkeypatch.setattr(slack_settings, "signing_secret", "from-the-environment")
+        await load_source_apps()
+        return slack_settings.signing_secret
+
+    await act(0, "PUT", SLACK, VALUES)
+    # The app was saved here without one, so the one of the environment is not of this app.
+    assert await start_again() == ""
+    await act(0, "PUT", SLACK, {"signingSecret": "s1gning"})
+    assert await start_again() == "s1gning"
+
+    # An app that was saved before the page asked for it.
+    async with database.get_async_session() as session:
+        stored = await session.get(ServerSetting, source_apps.SOURCE_APPS_SETTING)
+        old = {key: one for key, one in stored.value["slack"].items() if key != "signing_secret"}
+        stored.value = {**stored.value, "slack": old}
+        await session.commit()
+    assert await start_again() == "from-the-environment"
+
+
+@pytest.mark.asyncio
+async def test_the_manifest_has_the_addresses_of_the_server(act, monkeypatch):
+    app = (await act(0, "GET", SLACK)).json()
+    manifest = yaml.safe_load(app["manifest"])
+    assert manifest["oauth_config"]["redirect_urls"] == app["returnAddresses"]
+    base = "https://cognee.example/ui/api/v1/slack"
+    settings = manifest["settings"]
+    assert settings["event_subscriptions"]["request_url"] == f"{base}/events"
+    assert settings["interactivity"]["request_url"] == f"{base}/interactive"
+    assert "<" not in app["manifest"] and "# " not in app["manifest"]
+    assert (await act(0, "GET", "/services/notion/app")).json()["manifest"] is None
+    monkeypatch.delenv("LOGIN_REDIRECT_URI")
+    assert (await act(0, "GET", SLACK)).json()["manifest"] is None
+
+
+async def _wishes(answer):
+    assert answer.status_code == 200, answer.text
+    return [(one["name"], one["message"], one["email"]) for one in answer.json()["wishes"]]
+
+
+@pytest.mark.asyncio
+async def test_wishing_for_a_service(act, people, database):
+    asked = await act(1, "POST", "/wishes", {"name": " Harbor Wiki ", "message": "The manuals."})
+    assert await _wishes(asked) == [("Harbor Wiki", "The manuals.", None)]
+    await act(2, "POST", "/wishes", {"name": "Valley", "message": "  "})
+    await act(0, "POST", "/wishes", {"name": "Mine"})
+    assert await _wishes(await act(2, "GET")) == [("Valley", None, None)]
+    assert await _wishes(await act(0, "GET")) == [
+        ("Harbor Wiki", "The manuals.", people[1].email),
+        ("Valley", None, people[2].email),
+        ("Mine", None, None),
+    ]
+    for name in ("", "   ", "x" * 81):
+        assert (await act(1, "POST", "/wishes", {"name": name})).status_code == 422
+
+    (first, second, _) = (await act(0, "GET")).json()["wishes"]
+    # That of somebody else is nobody's business but an administrator's.
+    await act(1, "DELETE", f"/wishes/{second['id']}")
+    assert len(await _wishes(await act(0, "GET"))) == 3
+    assert await _wishes(await act(1, "DELETE", f"/wishes/{first['id']}")) == []
+    left = await _wishes(await act(0, "DELETE", f"/wishes/{second['id']}"))
+    assert left == [("Mine", None, None)]
+    assert await _wishes(await act(2, "GET")) == []
+
+    events = [(one.action, one.details["subject"]) for one in await _all(database, AccessEvent)]
+    assert events == [
+        ("source_requested", "Harbor Wiki"),
+        ("source_requested", "Valley"),
+        ("source_requested", "Mine"),
+        ("source_withdrawn", "Harbor Wiki"),
+    ]
+    notices = await _all(database, Notice)
+    assert [one.event for one in notices] == ["sourceRequest"] * 3
+    told = {one.details["tool"]: one.details["message"] for one in notices}
+    assert told["Harbor Wiki"] == "The manuals."

@@ -53,11 +53,15 @@ before `users:read` or `channels:join` was added have to reconnect once (see "Li
    `https://<ngrok>` (not `localhost:3000`, which the CLI opens by itself) and set
    `SLACK_FRONTEND_BASE_URL=https://<ngrok>`. The UI forwards `/api/v1` to the API, Slack's
    signed requests included.
-2. Create the app from `scripts/slack-app-manifest.sdk.yml` (api.slack.com/apps > Create New
-   App > From a manifest), after replacing `<ngrok>` with your host and, for a real
-   deployment, the app's name and bot name. Slack tries to verify the events URL when the
+2. Create the app from its manifest (api.slack.com/apps > Create New App > From a manifest).
+   A server administrator gets it with the server's address filled in from the web UI
+   (`manifest` of `GET /api/v1/integrations/sources/services/slack/app`). By hand, take
+   `cognee/modules/integrations/slack/app-manifest.yml` and replace `<host>` with your host. Slack tries to verify the events URL when the
    manifest is saved; that first check fails until step 4, which is expected.
-3. Set in the server's `.env` (`.env.template`, "Slack"):
+3. Save the client ID, the client secret and the signing secret as a server administrator on
+   the page "Data sources" of the web UI; the addresses below then follow from
+   `LOGIN_REDIRECT_URI` and `LOGIN_UI_URL`, and what is saved there wins over the
+   environment. Or set in the server's `.env` (`.env.template`, "Slack"):
    - `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_SIGNING_SECRET` from the app's Basic
      Information (the events URL answers every request, Slack's check included, only once
      the signing secret is set);
@@ -201,7 +205,7 @@ connection another user took over is not told (G84).
 Members use `@cognee`, in a channel the app is in or in a direct message to the app
 (`handle_cognee_mention.py`; the app also needs `app_mentions:read`, `chat:write`,
 and `im:history`, and the events `app_mention` and `message.im`, all in
-`scripts/slack-app-manifest.sdk.yml`; a workspace connected before has to reconnect):
+`cognee/modules/integrations/slack/app-manifest.yml`; a workspace connected before has to reconnect):
 
 | Message | What it does |
 |---|---|

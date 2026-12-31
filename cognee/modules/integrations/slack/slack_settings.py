@@ -19,8 +19,8 @@ class SlackSettings(IntegrationSettings):
 
     model_config = SettingsConfigDict(env_prefix="SLACK_", extra="ignore")
 
-    # Keys every inbound request's X-Slack-Signature HMAC. Also keys the OAuth
-    # state parameter — both are server-side-only uses of the same secret.
+    # Keys every inbound request's X-Slack-Signature HMAC. Without it people can
+    # connect, and nothing that is said to the app in Slack is heard.
     # Env: SLACK_SIGNING_SECRET
     signing_secret: str = ""
 

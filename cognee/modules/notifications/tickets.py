@@ -8,6 +8,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 
 from cognee.infrastructure.databases.exceptions import EntityNotFoundError
@@ -20,6 +21,7 @@ from cognee.modules.users.models import (
     AccessRequest,
     ConnectionRequest,
     SourceRequest,
+    SourceWish,
     TeamJoinRequest,
     User,
 )
@@ -84,13 +86,21 @@ def find_new_answers(
     return found
 
 
+async def _get_request(session: AsyncSession, notice: Notice) -> Any | None:
+    request = await session.get(_REQUESTS[notice.event], notice.request_id)
+    if request is None and notice.event == "sourceRequest":
+        # The same notice tells of a service that cognee does not know yet.
+        return await session.get(SourceWish, notice.request_id)
+    return request
+
+
 async def is_waiting(notice: Notice) -> bool:
     """Whether the request of a notice for the people who decide is still open."""
     async with get_relational_engine().get_async_session() as session:
         if notice.event == "signUp":
             user = await session.get(User, notice.request_id)
             return user is not None and user.account_status == WAITING
-        request = await session.get(_REQUESTS[notice.event], notice.request_id)
+        request = await _get_request(session, notice)
         return request is not None and request.state == "waiting"
 
 
@@ -98,7 +108,7 @@ async def describe_outcome(notice: Notice, language: str) -> str:
     """Who decided the request and how, for its ticket."""
     async with get_relational_engine().get_async_session() as session:
         if notice.event != "signUp":
-            request = await session.get(_REQUESTS[notice.event], notice.request_id)
+            request = await _get_request(session, notice)
             # A request for a connection has one state for both, and an answer has a date.
             withdrawn = request is not None and (
                 request.state == "withdrawn"
@@ -252,9 +262,12 @@ async def _decide_connection(request_id: UUID, _: Notice, person: User, decision
 
 async def _decide_source(request_id: UUID, _: Notice, person: User, decision: Decision) -> bool:
     from cognee.modules.integrations.source_requests import reject_request
+    from cognee.modules.integrations.source_wishes import end_wish
 
     # To switch a service on takes the values of its app, which do not go into a ticket.
     if decision.approves:
         return False
     await reject_request(request_id, decision.rest, person)
+    # Of the two only one is there. Who wished for a service is not answered.
+    await end_wish(request_id, person)
     return True
