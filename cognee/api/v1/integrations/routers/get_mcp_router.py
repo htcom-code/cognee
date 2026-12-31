@@ -81,6 +81,8 @@ class CheckAnswerDTO(OutDTO):
     id: UUID
     # The page of the service to go to first. Then there is nothing in ``checked`` yet.
     leave: str | None
+    # The picture there is now: what was sent, or one that was found when there was none.
+    image: str | None
     checked: CheckedDTO | None
 
 
@@ -90,6 +92,8 @@ class CheckWish(InDTO):
     wish: McpWish
     # Empty for the one that is set.
     key: str = ""
+    # The administrator took the picture away in this form, so that none is looked for.
+    image_removed: bool = False
 
 
 class CallWish(InDTO):
@@ -266,9 +270,15 @@ def get_mcp_router() -> APIRouter:
         to `/settings/sources/<id>` of the web UI. What does not work is a 409 with the reason in
         `code`: `no_answer`, `not_mcp`, `refused`, `wrong_key`, `no_tools`, `tool_fails` or
         `cannot_keep`. Then nothing is kept.
+
+        Without a picture one is looked for: at the MCP server, then at the web site of its host
+        and of those above it. Back from a sign-in it is in the `wish` of the source. Finding none
+        is no error.
         """
         session_id = _get_session(request, user)
-        answer = await sources.check(wish.id, wish.wish, wish.key, user, session_id)
+        answer = await sources.check(
+            wish.id, wish.wish, wish.key, user, session_id, image_removed=wish.image_removed
+        )
         if answer["leave"]:
             _keep_session(response, request, user, session_id)
         return CheckAnswerDTO.model_validate(answer)

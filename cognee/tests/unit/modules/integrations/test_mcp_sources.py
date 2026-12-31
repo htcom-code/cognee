@@ -21,7 +21,7 @@ from cognee.api.v1.integrations.routers.get_integrations_router import get_integ
 from cognee.exceptions import CogneeApiError
 from cognee.modules.call_log.models import CallLog
 from cognee.modules.integrations.credentials import decrypt_token_payload
-from cognee.modules.integrations.mcp import accounts, integration, link, reading, sync
+from cognee.modules.integrations.mcp import accounts, integration, link, reading, sources, sync
 from cognee.modules.integrations.mcp.integration import McpIntegration, get_mcp_integration
 from cognee.modules.integrations.mcp.known import suggest
 from cognee.modules.integrations.mcp.wish import Bring, McpWish
@@ -94,6 +94,7 @@ class Wiki:
         self.problem = None
         # Documents that the next list leaves out.
         self.hidden = []
+        self.icons = None
 
     @asynccontextmanager
     async def open(self, address, credential, *, public_only=False):
@@ -153,6 +154,13 @@ def _person(**values):
 @pytest_asyncio.fixture
 async def world(database, wiki, monkeypatch):
     """Person 0 runs the server, 1 is in the team, 2 is in none. The team belongs to 1."""
+    looked_for = []
+
+    async def find_icon(address, named):
+        looked_for.append(address)
+        return PNG if named else None
+
+    monkeypatch.setattr(sources, "find_icon", find_icon)
     tables = (
         AccessEvent,
         CallLog,
@@ -216,7 +224,14 @@ async def world(database, wiki, monkeypatch):
                 assert response.status_code == status, response.text
             return response
 
-        yield SimpleNamespace(act=act, people=people, team=team, database=database, synced=synced)
+        yield SimpleNamespace(
+            act=act,
+            people=people,
+            team=team,
+            database=database,
+            synced=synced,
+            looked_for=looked_for,
+        )
     supported_integrations.clear()
     supported_integrations.update(before)
 
@@ -541,6 +556,81 @@ async def test_nobody_finishes_a_sign_in_in_another_browser(world, pages):
     back = await world.act(0, "GET", "/mcp/callback/x?code=c")
     assert back.headers["location"] == "https://cognee.example/sources"
     assert pages.started == []
+
+
+# --- Its picture ------------------------------------------------------------------------------
+
+
+async def _check(world, source_id=None, *, removed=False, **values):
+    body = {"id": source_id, "wish": _wish(world, **values), "key": "good", "imageRemoved": removed}
+    return (await world.act(0, "POST", "/mcp/sources/check", body, 200)).json()
+
+
+@pytest.mark.asyncio
+async def test_a_picture_is_found_with_the_check(world, wiki):
+    wiki.icons = [{"src": "x"}]
+    first = await _check(world)
+    assert first["image"].startswith("/api/v1/integrations/mcp/images/")
+    assert "icons" not in first["checked"]
+    [draft] = await _list(world)
+    assert draft["image"] == first["image"]
+    # What is there stays, and nothing is looked for.
+    again = await _check(world, first["id"], image=first["image"])
+    assert again["image"] == first["image"]
+    assert len(world.looked_for) == 1
+    # Another service has another one.
+    other = "https://other.example/mcp"
+    moved = await _check(world, first["id"], image=first["image"], address=other)
+    assert moved["image"] not in (None, first["image"])
+    assert world.looked_for == [ADDRESS, other]
+    await world.act(
+        0,
+        "PUT",
+        f"/mcp/sources/{first['id']}",
+        _wish(world, image=moved["image"], address=other),
+        204,
+    )
+    [kept] = await _rows(world, McpImage)
+    assert moved["image"].endswith(str(kept.id))
+
+
+@pytest.mark.asyncio
+async def test_a_picture_that_was_removed_does_not_come_back(world, wiki):
+    wiki.icons = [{"src": "x"}]
+    first = await _check(world)
+    assert (await _check(world, first["id"], removed=True))["image"] is None
+    # Also when the page was loaded anew, as after a sign-in, and does not know of it any more.
+    assert (await _check(world, first["id"], address="https://other.example/mcp"))["image"] is None
+    assert len(world.looked_for) == 1
+
+
+@pytest.mark.asyncio
+async def test_an_uploaded_picture_stays_for_another_address(world, wiki):
+    wiki.icons = [{"src": "x"}]
+    first = await _check(world, image=PNG)
+    moved = await _check(
+        world, first["id"], image=first["image"], address="https://other.example/mcp"
+    )
+    assert moved["image"] == first["image"]
+    assert world.looked_for == []
+
+
+@pytest.mark.asyncio
+async def test_a_check_works_without_a_picture(world):
+    assert (await _check(world))["image"] is None
+    assert world.looked_for == [ADDRESS]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("removed", [False, True])
+async def test_a_picture_is_found_when_the_browser_is_back(world, wiki, pages, removed):
+    wiki.icons = [{"src": "x"}]
+    answer = await _check(world, removed=removed, signIn="browser")
+    assert (answer["image"], world.looked_for) == (None, [])
+    await world.act(0, "GET", "/mcp/callback/x?code=c")
+    [draft] = await _list(world)
+    assert (draft["image"] is None) == removed
+    assert len(world.looked_for) == (0 if removed else 1)
 
 
 # --- What is brought ----------------------------------------------------------------------------
