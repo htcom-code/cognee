@@ -2,7 +2,7 @@
 
 import asyncio
 import importlib
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 import pytest_asyncio
@@ -32,7 +32,12 @@ class WritingWiki(Wiki):
     def __init__(self):
         super().__init__()
         self.tools.append(
-            _tool("update_document", ["id", "text", "editMode", "findText"], ["id"], reads=False)
+            _tool(
+                "update_document",
+                ["id", "title", "text", "editMode", "findText"],
+                ["id"],
+                reads=False,
+            )
         )
         create = next(one for one in self.tools if one["name"] == "create_document")
         create["inputSchema"]["properties"]["publish"] = {"type": "boolean"}
@@ -44,7 +49,12 @@ class WritingWiki(Wiki):
             self.calls.append((name, arguments))
             await asyncio.sleep(0)
             return {"document": {"id": "new", "url": "https://wiki.example/doc/new"}}
-        return await super().call_tool(name, arguments)
+        answer = await super().call_tool(name, arguments)
+        if name == "fetch" and arguments["resource"] == "document":
+            url = f"https://wiki.example/doc/{arguments['id']}"
+            answer[0]["document"] |= {"url": url}
+            answer[0]["breadcrumb"] = "Handbook"
+        return answer
 
     def written(self):
         return [arguments for name, arguments in self.calls if name.endswith("e_document")]
@@ -182,6 +192,89 @@ async def test_a_new_title_is_shown_with_the_one_there(source, wiki):
     assert (row.shown["title_before"], row.shown["text"]) == ("Of somebody else", "x")
     await writes.approve(row, source.member)
     assert (await _state(source, row)).state == "done"
+
+
+@pytest.mark.asyncio
+async def test_a_change_of_only_the_title_is_shown_with_the_one_there(source, wiki):
+    wanted = {"id": "d0", "title": "New", "publish": True, "icon": "x", "collectionId": "c9"}
+    shown = (await _prepare(source, "update_document", wanted)).shown
+    assert (shown["what"], shown["title"], shown["title_before"]) == ("change", "New", "Page 0")
+    assert (shown["text"], shown["before"], shown["visibility"]) == (None, None, "published")
+    assert (shown["place"], shown["where"]) == ("Handbook", "https://wiki.example/doc/d0")
+    assert [tuple(one.values()) for one in shown["values"]] == [
+        ("id", "d0", True),
+        ("icon", "x", True),
+        ("collectionId", "c9", False),
+    ]
+    same = await _prepare(source, "update_document", {"id": "d0", "title": "Page 0"})
+    assert (same.shown["what"], same.shown["title_before"]) == ("change", None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "meanwhile, before", [("Of somebody else", "Of somebody else"), ("New", None)]
+)
+async def test_a_title_that_changed_meanwhile_is_shown_again(source, wiki, meanwhile, before):
+    row = await _ask(source, "update_document", {"id": "d0", "title": "New"})
+    # The text is not part of it.
+    wiki.documents["d0"].update(title=meanwhile, text="Other")
+    await writes.approve(row, source.member)
+    row = await _state(source, row)
+    assert (row.state, row.moved, wiki.written()) == ("waiting", True, [])
+    assert (row.shown["title"], row.shown["title_before"]) == ("New", before)
+    assert (row.shown["text"], row.shown["before"]) == (None, None)
+    await writes.approve(row, source.member)
+    assert (await _state(source, row)).state == "done"
+    assert wiki.written() == [{"id": "d0", "title": "New"}]
+
+
+@pytest.mark.asyncio
+async def test_a_title_is_changed_whatever_became_of_the_text(source, wiki):
+    row = await _ask(source, "update_document", {"id": "d0", "title": "New"})
+    wiki.documents["d0"]["text"] = "Other"
+    await writes.approve(row, source.member)
+    assert (await _state(source, row)).state == "done"
+    assert wiki.written() == [{"id": "d0", "title": "New"}]
+
+
+@pytest.mark.asyncio
+async def test_the_title_of_what_is_gone_is_not_changed(source, wiki):
+    row = await _ask(source, "update_document", {"id": "d0", "title": "New"})
+    del wiki.documents["d0"]
+    await writes.approve(row, source.member)
+    assert ((await _state(source, row)).state, wiki.written()) == ("refused", [])
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("known, document_id", [(False, "d0"), (True, "no document")])
+async def test_a_title_nobody_can_compare_is_shown_as_it_is_sent(
+    source, monkeypatch, known, document_id
+):
+    if not known:
+        way = writes.suggest([writes.describe_tool(one) for one in Wiki().tools])
+        integration = writes.get_mcp_integration(UUID(source.id))
+        monkeypatch.setattr(integration.wish, "bring", way)
+        monkeypatch.setattr(writes, "know", lambda _: None)
+    wanted = {"id": document_id, "title": "New"}
+    shown = (await _prepare(source, "update_document", wanted)).shown
+    assert (shown["what"], shown["title"], shown["title_before"]) == ("other", None, None)
+    assert [tuple(one.values()) for one in shown["values"]] == [
+        ("id", document_id, False),
+        ("title", "New", False),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_title_kept_before_it_was_understood_can_be_approved(source, wiki):
+    """Then it was "other", with its values as they are."""
+    row = await _ask(source, "update_document", {"id": "d0", "title": "New"})
+    values = [{"name": "id", "value": "d0"}, {"name": "title", "value": "New"}]
+    old = {k: v for k, v in row.shown.items() if k not in ("title_before", "visibility")}
+    old |= {"what": "other", "title": None, "place": None, "where": None, "values": values}
+    await writes._change(row.id, shown=old)
+    await writes.approve(await _state(source, row), source.member)
+    assert (await _state(source, row)).state == "done"
+    assert wiki.written() == [{"id": "d0", "title": "New"}]
 
 
 @pytest.mark.asyncio

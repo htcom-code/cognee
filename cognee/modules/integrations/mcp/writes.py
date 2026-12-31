@@ -141,9 +141,16 @@ async def prepare(tool: UsableTool, arguments: dict[str, Any], link: McpLink) ->
     minor: set[str] = set()
     what, before, place, where = "other", None, None, None
     title_before, visibility = None, None
-    if text is not None and way and arguments.get(way.read.id_param):
+    document_id = arguments.get(way.read.id_param) if way else None
+    if document_id and text is None and title is not None and known:
+        _, title_now, place, where = await _read_before(link, way, document_id)
+        # Without one it is no document, or nobody can say what it is called now.
+        if title_now is not None:
+            what = "change"
+            title_before = title_now if title != title_now else None
+            minor.add(way.read.id_param)
+    elif text is not None and document_id:
         what = "change"
-        document_id = arguments[way.read.id_param]
         before, title_now, place, where = await _read_before(link, way, document_id)
         title_before = title_now if title and title != title_now else None
         title = title or title_now
@@ -161,7 +168,7 @@ async def prepare(tool: UsableTool, arguments: dict[str, Any], link: McpLink) ->
             place = parts.get(arguments[way.pick.param])
             used |= {way.pick.param} if place else set()
     if what == "other":
-        text, title, used = None, None, set()
+        text, title, used, place, where = None, None, set(), None, None
     elif known:
         minor |= {*_LOOKS, *(["format"] if arguments.get("format") == "markdown" else [])}
         visibility = _get_visibility(tool, arguments, what)
@@ -420,13 +427,15 @@ async def _look_again(
     row: McpWrite, integration: McpIntegration, link: McpLink
 ) -> dict[str, Any] | None:
     """The write anew when what stands there is not what the person saw."""
-    before = row.shown["before"]
-    if row.shown["what"] != "change" or before is None:
+    before, only_title = row.shown["before"], row.shown["text"] is None
+    if row.shown["what"] != "change" or (before is None and not only_title):
         return None
     way, known = await _find_way(integration, link)
     if way is None:
         raise McpSourceError("tool_fails", "The text to change cannot be read any more.")
     now, title_now, *_ = await _read_before(link, way, row.arguments[way.read.id_param])
+    if only_title:
+        return _look_at_title(row, title_now)
     # One that was kept before titles were compared has none.
     title_seen = row.shown.get("title_before")
     title_before = title_now if title_seen and title_now else title_seen
@@ -446,6 +455,17 @@ async def _look_again(
     title_before = None if title_before == row.shown["title"] else title_before
     shown = {**row.shown, "before": now, "text": text, "title_before": title_before}
     return {"arguments": arguments, "shown": shown}
+
+
+def _look_at_title(row: McpWrite, title_now: str | None) -> dict[str, Any] | None:
+    """As ``_look_again``, of a write that changes the title and no text."""
+    title = row.shown["title"]
+    if title_now is None:
+        raise McpSourceError("tool_fails", "The title to change cannot be read any more.")
+    if title_now == (row.shown["title_before"] or title):
+        return None
+    title_before = title_now if title_now != title else None
+    return {"shown": {**row.shown, "title_before": title_before}}
 
 
 async def _write_anew(before: str, wanted: str, now: str) -> str:
