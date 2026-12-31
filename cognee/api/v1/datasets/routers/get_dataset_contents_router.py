@@ -3,12 +3,13 @@
 import asyncio
 from collections.abc import AsyncIterator
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
+from pydantic import Field
 
 from cognee.api.DTO import OutDTO
 from cognee.api.v1.exceptions import DataNotFoundError, DatasetNotFoundError
@@ -20,6 +21,7 @@ from cognee.modules.data.methods.read_documents import (
     count_documents_in_graph,
     describe_document,
     find_documents,
+    find_repositories,
     get_document,
     original_file_name,
     read_text,
@@ -72,12 +74,27 @@ class DocumentPageDTO(OutDTO):
     has_more: bool
 
 
+CodeKind = Literal["file", "symbol", "route", "outside"]
+
+
+def _only_of_code() -> Any:
+    """A field that everything else goes without."""
+    return Field(None, exclude_if=lambda value: value is None)
+
+
+class CodePlaceDTO(OutDTO):
+    kind: CodeKind
+    file: str | None
+    line: int | None
+
+
 class ThingDTO(OutDTO):
     id: str
     name: str
     type: str
     links: int
     dataset_count: int
+    code: CodePlaceDTO | None = _only_of_code()
 
 
 class ContentsDTO(DocumentPageDTO):
@@ -100,6 +117,7 @@ class OpenDocumentDTO(OutDTO):
 class ThingTypeDTO(OutDTO):
     name: str
     count: int
+    code: CodeKind | None = _only_of_code()
 
 
 class GraphViewDTO(OutDTO):
@@ -110,6 +128,7 @@ class GraphViewDTO(OutDTO):
     thing_count: int
     link_count: int
     shared_count: int
+    code_count: int
     types: list[ThingTypeDTO]
 
 
@@ -138,6 +157,7 @@ class DocumentNameDTO(OutDTO):
 
 class WholeGraphDTO(OutDTO):
     types: list[str]
+    codes: list[CodeKind | None]
     ids: list[str]
     names: list[str]
     type: list[int]
@@ -259,14 +279,15 @@ def get_dataset_contents_router() -> APIRouter:
         - **build**: `state` (`empty`, `building`, `ready`, `failed`, or `behind` when documents
           wait for a build), how many documents are in the graph (`done` of `total`), what a
           search `answers` from now (`nothing`, `text`, `all`) and the `reason` of a failure
-        - **topics**, **topicLinks**: the most connected things and which of them are connected
+        - **topics**, **topicLinks**: the most connected things and which of them are connected,
+          without code
         - **documents**, **hasMore**: the first page of `GET /{dataset_id}/documents`
         """
         build = await get_build_state(dataset.id)
         page = await page_of_documents(dataset, "", None, DOCUMENTS_ON_A_PAGE)
         # Without a finished document there is no graph, and reading would create its database.
         view = (
-            describe_view(await read_thing_graph([dataset]), MOST_TOPICS)
+            describe_view(await read_thing_graph([dataset]), MOST_TOPICS, code=False)
             if build.done
             else {"things": [], "links": []}
         )
@@ -360,18 +381,24 @@ def get_dataset_contents_router() -> APIRouter:
         most: int = Query(120, ge=1, le=1000, description="At most this many things."),
         type_name: str | None = Query(None, alias="type", description="Only things of this type."),
         shared: bool = Query(False, description="Only things that are in several datasets."),
+        code: bool = Query(False, description="Only code."),
     ):
         """
         The most connected things of a dataset, and how many of each type there are in all.
 
         With other datasets (`with`) their graphs are one, where things of the same id are one
         thing. An entity gets its id from its name, so different things of one name are one too.
+
+        Things of a repository's code have `code`: its `kind`, `file` and `line`. The kind is
+        `file` (also a module, which is a folder in most languages), `symbol`, `route`, or
+        `outside` for a package from elsewhere. `codeCount` says how many there are, and
+        `types` has the kind of those of code. The counts are of the whole graph.
         """
         builds = [await get_build_state(one.id) for one in datasets]
         return {
             "state": state_of_several([build.state for build in builds]),
             "document_count": sum(build.total for build in builds),
-            **describe_view(graph, most, type_name, shared),
+            **describe_view(graph, most, type_name, shared, code or None),
         }
 
     @router.get("/{dataset_id}/things/find", response_model=list[ThingDTO])
@@ -386,6 +413,7 @@ def get_dataset_contents_router() -> APIRouter:
 
         `ids`, `names`, `type`, `links` and `datasets` are lists of equal length, the most
         connected thing first. `type` is a place in `types`, `datasets` has places in `sets`.
+        `codes` is as long as `types`: the kind of code each is, or null.
         `pairs` has the places of two connected things after each other: from, to, from, to.
         """
         return {
@@ -402,7 +430,10 @@ def get_dataset_contents_router() -> APIRouter:
             None, description="The thing of the last connection on the page before."
         ),
     ):
-        """One thing: what it is, what it is connected with, and which documents tell of it."""
+        """One thing: what it is, what it is connected with, and which documents tell of it.
+
+        The `note` of code is its docstring, and its document the repository it is in.
+        """
         thing = _known_thing(graph, thing_id)
         named = {one.id: {"id": one.id, "name": one.name} for one in datasets}
         places = [
@@ -410,7 +441,14 @@ def get_dataset_contents_router() -> APIRouter:
             for document in sorted(graph.documents[thing_id])
             for dataset_id in graph.datasets[document]
         ]
-        known = await asyncio.gather(*(get_document(*place) for place in places))
+        known = list(await asyncio.gather(*(get_document(*place) for place in places)))
+        if thing.code:
+            repository = graph.repositories[thing_id]
+            for dataset_id in graph.datasets[thing_id]:
+                folder = graph.places.get((dataset_id, repository))
+                for data in await find_repositories(dataset_id, repository, folder):
+                    places.append((dataset_id, data.id))
+                    known.append(data)
         return {
             "thing": thing.to_dict(),
             "note": graph.notes.get(thing_id),
