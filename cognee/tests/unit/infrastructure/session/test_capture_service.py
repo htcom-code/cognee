@@ -398,6 +398,17 @@ async def test_successful_trace_counts_no_error(service, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_a_low_rating_is_counted_once(service):
+    args = {**service.args, "entry": QAEntry(question="q", answer="a", feedback_score=2)}
+
+    receipt = await capture.remember_capture(**args)
+    assert await capture.remember_capture(**args) == receipt
+
+    async with service.sessions() as session:
+        assert await session.scalar(select(SessionRecord.low_rated_count)) == 1
+
+
+@pytest.mark.asyncio
 async def test_qa_capture_runs_no_trace_post_write(service, monkeypatch):
     from cognee.infrastructure.session.session_manager import SessionManager
 

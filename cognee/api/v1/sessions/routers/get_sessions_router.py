@@ -257,6 +257,9 @@ def get_sessions_router() -> APIRouter:
         Filters on ``session_records.last_activity_at`` to scope by
         range — requires a join back to the session row.
 
+        ``cost_usd`` is 0 for a model without a known price. ``GET /conversations/usage``
+        tells the two apart and counts with the prices that an administrator has set.
+
         ## Request Parameters
         - **range** (Literal): Time window: 24h, 7d, 30d, or all (default: 30d).
         """

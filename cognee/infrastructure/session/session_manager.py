@@ -36,6 +36,7 @@ from cognee.modules.observability import (
 from cognee.modules.retrieval.utils.completion import generate_completion
 from cognee.modules.session_lifecycle.metrics import (
     DEFAULT_SESSION_ID,
+    record_rating,
     record_session_activity,
 )
 from cognee.shared.distillation import DistillationMode, validate_distillation_mode
@@ -216,6 +217,7 @@ class SessionManager:
             await record_session_activity(
                 user_id, session_id, dataset_id=self.dataset_id, question=question
             )
+            await record_rating(user_id, session_id, None, feedback_score)
             return qa_id
 
     async def add_agent_trace_step(
@@ -772,6 +774,10 @@ class SessionManager:
 
         return await self._cache.get_agent_trace_count(user_id, session_id)
 
+    async def _get_score(self, user_id: str, session_id: str, qa_id: str) -> int | None:
+        entries = await self._cache.get_qa_entries_by_ids(user_id, session_id, [qa_id])
+        return entries[0].feedback_score if entries else None
+
     async def update_qa(
         self,
         *,
@@ -811,6 +817,11 @@ class SessionManager:
 
         text_changed = question is not None or answer is not None
         async with session_lock(session_id, "update_qa"):
+            score_before = (
+                await self._get_score(user_id, session_id, qa_id)
+                if feedback_score is not None
+                else None
+            )
             updated = await self._cache.update_qa_entry(
                 user_id=user_id,
                 session_id=session_id,
@@ -827,6 +838,9 @@ class SessionManager:
             )
             if not updated:
                 return False
+
+            if feedback_score is not None:
+                await record_rating(user_id, session_id, score_before, feedback_score)
 
             if text_changed:
                 entries = await self.get_session_entries_by_ids(
@@ -887,17 +901,24 @@ class SessionManager:
 
         Returns True if updated, False if not found or cache unavailable.
         """
+        from cognee.infrastructure.locks import session_lock
+
         session_id = self.resolve_session_id(session_id)
         self._validate_session_params(user_id=user_id, session_id=session_id, qa_id=qa_id)
         if not self.is_available:
             logger.debug("SessionManager: cache unavailable, skipping delete_feedback")
             return False
 
-        return await self._cache.delete_feedback(
-            user_id=user_id,
-            session_id=session_id,
-            qa_id=qa_id,
-        )
+        async with session_lock(session_id, "update_qa"):
+            score_before = await self._get_score(user_id, session_id, qa_id)
+            deleted = await self._cache.delete_feedback(
+                user_id=user_id,
+                session_id=session_id,
+                qa_id=qa_id,
+            )
+            if deleted:
+                await record_rating(user_id, session_id, score_before, None)
+            return deleted
 
     async def delete_qa(
         self,
