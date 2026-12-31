@@ -155,9 +155,11 @@ def _apply(app: str, saved: dict[str, Any]) -> None:
 
 async def load_source_apps() -> None:
     """Put what was saved into the settings the providers read, and add the MCP servers."""
+    from cognee.modules.integrations.hidden_services import load_hidden_services
     from cognee.modules.integrations.mcp.integration import load_mcp_sources
 
     await load_mcp_sources()
+    await load_hidden_services()
     stored, _ = await read_server_setting(SOURCE_APPS_SETTING)
     for app, saved in stored.items():
         _apply(app, saved)
@@ -213,13 +215,14 @@ async def save_app(service: str, given: dict[str, str], requester: User) -> None
     """Switch a service on, or change its app. What is left out stays.
 
     The service is asked first, and only what it takes is saved. Everybody who waits for a
-    service of this app is answered.
+    service of this app is answered, for a hidden one once it is shown.
 
     Raises:
         PermissionDeniedError: If the requester is no server administrator.
         EntityNotFoundError: If there is no such service.
         SourceAppError: If something is missing or wrong, or the server cannot keep a secret.
     """
+    from cognee.modules.integrations.hidden_services import is_hidden
     from cognee.modules.integrations.source_requests import accept_requests
     from cognee.modules.notifications.secret_box import lock
 
@@ -245,7 +248,8 @@ async def save_app(service: str, given: dict[str, str], requester: User) -> None
     kept = {name: lock(one) if name in SECRETS else one for name, one in values.items()}
     await _save(app, {"on": True, **kept}, "source_app_changed", requester)
     await load_source_apps()
-    await accept_requests(list_services_of_app(app), requester)
+    shown = [one for one in list_services_of_app(app) if not is_hidden(one)]
+    await accept_requests(shown, requester)
 
 
 async def _tell_service(credential) -> None:

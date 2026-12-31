@@ -80,8 +80,13 @@ async def ask_for_service(service: str, message: str | None, user: User) -> None
 
     Raises:
         EntityNotFoundError: If there is no such service.
+        ServiceHiddenError: If an administrator has hidden it.
         RequestConflictError: If it is on already, or the person waits for it.
     """
+    from cognee.modules.integrations.hidden_services import ServiceHiddenError, is_hidden
+
+    if is_hidden(service):
+        raise ServiceHiddenError()
     if get_service(service).is_ready():
         raise RequestConflictError("This service is on already.")
     message = (message or "").strip() or None

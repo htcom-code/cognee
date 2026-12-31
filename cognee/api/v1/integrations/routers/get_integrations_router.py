@@ -87,6 +87,10 @@ from cognee.modules.integrations.credentials import (
     revoke_credential_by_account,
 )
 from cognee.modules.integrations.crypto import oauth_state_signing_key
+from cognee.modules.integrations.hidden_services import (
+    ServiceHiddenError,
+    require_connectable,
+)
 from cognee.modules.integrations.linear.resume_sync import linear_resume_lifespan
 from cognee.modules.integrations.oauth_flow import (
     DEFAULT_STATE_TTL_SECONDS,
@@ -578,7 +582,7 @@ def _pending_install_nonces(request: Request, provider: str) -> list[str]:
     ]
 
 
-def _start_authorization(provider: str, user: User) -> tuple[str, str]:
+async def _start_authorization(provider: str, user: User) -> tuple[str, str]:
     """The provider's authorize URL for ``user`` and the nonce its state carries; the
     caller sets the nonce cookie on its response: the state says which user started it,
     the cookie that the browser finishing it is the same one (:func:`_set_install_nonce`)."""
@@ -586,6 +590,7 @@ def _start_authorization(provider: str, user: User) -> tuple[str, str]:
     if not integration.has_own_app:
         raise HTTPException(status_code=404, detail="An MCP server is connected at /mcp")
     _outbound_http_or_503(provider)
+    await require_connectable(provider, user.id)
     try:
         nonce = secrets.token_urlsafe(32)
         state = make_state(user.id, nonce, signing_secret=oauth_state_signing_key())
@@ -1067,10 +1072,13 @@ def get_integrations_router():
         ## Path Parameters
         - **provider** (str): Key of a registered OAuth provider (see GET
           /api/v1/integrations/status).
+
+        A service that an administrator has hidden answers 409 with the `code` `hidden`, unless
+        the user has an account there to sign in to again.
         """
         with new_span("cognee.integrations.authorize") as span:
             span.set_attribute("cognee.integrations.provider", provider)
-            authorize_url, nonce = _start_authorization(provider, user)
+            authorize_url, nonce = await _start_authorization(provider, user)
             _set_install_nonce(response, request, provider, nonce)
             return AuthorizeUrlDTO(authorize_url=authorize_url)
 
@@ -1086,7 +1094,7 @@ def get_integrations_router():
         """
         with new_span("cognee.integrations.start") as span:
             span.set_attribute("cognee.integrations.provider", provider)
-            authorize_url, nonce = _start_authorization(provider, user)
+            authorize_url, nonce = await _start_authorization(provider, user)
             redirect = RedirectResponse(url=authorize_url, status_code=302)
             _set_install_nonce(redirect, request, provider, nonce)
             return redirect
@@ -1160,6 +1168,12 @@ def get_integrations_router():
                     request,
                     provider,
                     nonce,
+                )
+            except ServiceHiddenError:
+                logger.info("%s is hidden; user %s adds no account", provider, user_id)
+                span.set_attribute("cognee.integrations.outcome", "error_hidden")
+                return _retire_install_nonce(
+                    _frontend_redirect(integration, "error_hidden"), request, provider, nonce
                 )
             except Exception:  # any exchange/parse failure must redirect, not 500
                 # Full trace server-side; the browser only learns that it failed.

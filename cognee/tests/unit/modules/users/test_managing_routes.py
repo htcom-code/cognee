@@ -310,6 +310,7 @@ GET /api/v1/integrations/sources
 GET /api/v1/integrations/sources/services/{service}/app
 PUT /api/v1/integrations/sources/services/{service}/app
 DELETE /api/v1/integrations/sources/services/{service}/app
+PUT /api/v1/integrations/sources/services/{service}/hidden
 POST /api/v1/integrations/sources/services/{service}/requests
 DELETE /api/v1/integrations/sources/requests/{request_id}
 POST /api/v1/integrations/sources/requests/{request_id}/reject

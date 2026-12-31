@@ -295,6 +295,7 @@
   "PUT /api/v1/integrations/mcp/sources/{source_id}",
   "PUT /api/v1/integrations/mcp/sources/{source_id}/on",
   "PUT /api/v1/integrations/sources/services/{service}/app",
+  "PUT /api/v1/integrations/sources/services/{service}/hidden",
   "PUT /api/v1/integrations/sources/{source_id}/schedule",
   "PUT /api/v1/integrations/sync/policy",
   "PUT /api/v1/integrations/{provider}/folders",

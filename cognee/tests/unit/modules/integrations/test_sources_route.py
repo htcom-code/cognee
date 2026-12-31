@@ -139,6 +139,7 @@ async def test_all_services_are_there_whether_they_are_on_or_not(http, person, a
             "id": key,
             "name": name,
             "on": on,
+            "hidden": False,
             "mine": None,
             "askers": [],
             "accounts": accounts,
