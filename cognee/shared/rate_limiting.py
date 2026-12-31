@@ -10,6 +10,7 @@ import.
 """
 
 import asyncio
+from collections import deque
 from contextlib import asynccontextmanager
 
 from aiolimiter import AsyncLimiter
@@ -25,15 +26,15 @@ from cognee.shared.container_limits import available_memory
 _llm_rate_limiters: "dict[int, AsyncLimiter]" = {}
 _embedding_rate_limiters: "dict[int, AsyncLimiter]" = {}
 
-# In-flight caps are asyncio.Semaphores, which are loop-bound and cognee runs
-# several event loops (and worker subprocesses) per process, so each cap is
+# In-flight caps are asyncio.Semaphores, for LLM calls _LLMSlots. Both are loop-bound and
+# cognee runs several event loops (and worker subprocesses) per process, so each cap is
 # keyed by (loop id, model). The model is the one an LLM call will actually
 # hit (base model, or the model the active pipeline stage is routed to),
 # because the cap protects a serving backend: two stages routed to the same
 # model share that model's slots. The governing cap comes from the *context*
 # config, the one pipeline-stage routing selects. Caps are
 # per-process, the same scope as DATASET_QUEUE_MAX_CONCURRENT. The dict keeps
-# one (cap, semaphore) per key; the entries of a loop are dropped once it closes.
+# one (cap, slots) per key; the entries of a loop are dropped once it closes.
 _concurrency_state: "dict[tuple, tuple]" = {}
 
 # The loops the caches above hold entries for, so the entries of a closed loop can
@@ -124,6 +125,59 @@ def _get_semaphore(key, cap):
     return entry[1]
 
 
+class _LLMSlots:
+    """The in-flight slots of one model on one event loop, a person's question first.
+
+    A call of the pipeline stage ``query`` gets the next free slot before every other
+    waiting call; calls of the same kind go in order of arrival. A running call is never
+    interrupted. A slot is handed over the moment it is free, so while calls wait, none
+    is free for a newcomer to take.
+    """
+
+    def __init__(self, cap: int):
+        self._cap = cap
+        self._in_use = 0
+        self._questions: deque[asyncio.Future] = deque()
+        self._others: deque[asyncio.Future] = deque()
+
+    def set_cap(self, cap: int) -> None:
+        """Take a changed cap. Lowered, it holds once enough of the running calls are done."""
+        self._cap = cap
+        self._hand_over()
+
+    def locked(self) -> bool:
+        return self._in_use >= self._cap
+
+    async def acquire(self) -> None:
+        # NOTE: Import inside function to avoid a circular import at module load.
+        from cognee.context_global_variables import current_pipeline_stage
+
+        if not self.locked():
+            self._in_use += 1
+            return
+        waiter = asyncio.get_running_loop().create_future()
+        is_question = current_pipeline_stage.get() == "query"
+        (self._questions if is_question else self._others).append(waiter)
+        try:
+            await waiter
+        except asyncio.CancelledError:
+            # Cancelled after the slot was handed to it: the next one gets it.
+            if not waiter.cancelled():
+                self.release()
+            raise
+
+    def release(self) -> None:
+        self._in_use -= 1
+        self._hand_over()
+
+    def _hand_over(self) -> None:
+        while not self.locked() and (waiting := self._questions or self._others):
+            waiter = waiting.popleft()
+            if not waiter.cancelled():
+                self._in_use += 1
+                waiter.set_result(None)
+
+
 @asynccontextmanager
 async def _paced_slot(should_pace, get_limiter, semaphore):
     """Pace (when ``should_pace()``) and then hold one slot of ``semaphore``.
@@ -184,13 +238,20 @@ async def _take_token_while_paced(should_pace, limiter) -> bool:
             waiting.cancel()
 
 
-def _llm_slot_semaphore() -> asyncio.Semaphore | None:
-    """The in-flight slots of the model this call hits, or None when the cap is off."""
+def _llm_slots() -> _LLMSlots | None:
+    """The in-flight slots of the model this call hits, or None when the cap is off.
+
+    A changed cap keeps the slots and their queue, so the calls that run still count.
+    """
     cap, model = _llm_concurrency_limit()
     if cap <= 0:
         return None
     key = (_running_loop_id(), model)
-    return _get_semaphore(key, cap)
+    current_cap, slots = _concurrency_state.get(key) or (cap, _LLMSlots(cap))
+    if current_cap != cap:
+        slots.set_cap(cap)
+    _concurrency_state[key] = (cap, slots)
+    return slots
 
 
 def _embedding_slot_semaphore(cap: int) -> asyncio.Semaphore | None:
@@ -288,8 +349,10 @@ async def _governed_llm_dispatch():
     or a timeout, with the period lapsing back to the configured state after a
     quiet cooldown. The concurrency cap (LLM_MAX_CONCURRENT_REQUESTS) bounds
     in-flight requests per backend model and applies independently of the RPM
-    pacing. Adapters enter this context manager INSIDE their tenacity retry,
-    so retried attempts are paced and slotted as well.
+    pacing; a person's question gets the next free slot (``_LLMSlots``). Adapters
+    enter this context manager INSIDE their tenacity retry, so retried attempts are
+    paced and slotted as well, and start the request inside it, so the wait for a slot
+    does not count towards the request timeout.
     """
     # NOTE: Imports inside function to avoid circular imports at module load.
     from cognee.infrastructure.llm.config import get_llm_config, llm_overload_policy
@@ -299,7 +362,7 @@ async def _governed_llm_dispatch():
     def should_pace() -> bool:
         return llm_config.llm_rate_limit_enabled or llm_overload_policy.is_paced()
 
-    async with _paced_slot(should_pace, _get_llm_rate_limiter, _llm_slot_semaphore()):
+    async with _paced_slot(should_pace, _get_llm_rate_limiter, _llm_slots()):
         try:
             yield
         except Exception as error:

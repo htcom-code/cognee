@@ -13,13 +13,17 @@ with more tasks open than any plausible cap.
 """
 
 import asyncio
+import json
 import os
+import threading
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager, suppress
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
 import cognee.shared.rate_limiting as rl
+from cognee.context_global_variables import current_pipeline_stage
 from cognee.infrastructure.llm.config import LLMConfig
 
 pytestmark = pytest.mark.asyncio
@@ -504,3 +508,224 @@ async def test_closed_loop_cleanup_survives_a_concurrent_cleanup(monkeypatch):
 
     assert list(rl._loops) == [id(closed.newcomer)]
     assert rl._concurrency_state == {}
+
+
+# --- Who gets the next free slot ------------------------------------------------
+
+
+class _Line:
+    """Calls that queue for the slots of one model and note the order they got one in."""
+
+    def __init__(self):
+        self.order = []
+        self._done = {}
+        self.tasks = {}
+
+    async def arrive(self, name, stage=None):
+        """Start a call and let it reach the seam. It keeps its slot until ``finish``."""
+        self._done[name] = asyncio.Event()
+
+        async def call():
+            token = current_pipeline_stage.set(stage)
+            try:
+                async with _seam():
+                    self.order.append(name)
+                    await self._done[name].wait()
+            finally:
+                current_pipeline_stage.reset(token)
+
+        self.tasks[name] = asyncio.create_task(call())
+        await _settle()
+
+    async def finish(self, *names):
+        for name in names:
+            self._done[name].set()
+            await self.tasks[name]
+            await _settle()
+
+
+async def _settle():
+    for _ in range(10):
+        await asyncio.sleep(0)
+
+
+def _set_cap(monkeypatch, cap):
+    _set_env(
+        monkeypatch,
+        LLM_MAX_CONCURRENT_REQUESTS=cap,
+        LLM_RATE_LIMIT_ENABLED="false",
+        AUTO_RATE_LIMIT="false",
+    )
+
+
+async def test_a_question_goes_before_the_analysis_and_each_kind_in_order(monkeypatch):
+    _set_cap(monkeypatch, 1)
+    line = _Line()
+    await line.arrive("running", "extraction")
+    await line.arrive("analysis 1", "extraction")
+    await line.arrive("analysis 2", "summarization")
+    await line.arrive("no stage")
+    await line.arrive("question 1", "query")
+    await line.arrive("question 2", "query")
+    assert line.order == ["running"]  # a running call is not interrupted
+
+    expected = ["running", "question 1", "question 2", "analysis 1", "analysis 2", "no stage"]
+    for name in expected:
+        await line.finish(name)
+    assert line.order == expected
+
+
+async def test_a_cancelled_waiter_is_passed_over(monkeypatch):
+    _set_cap(monkeypatch, 1)
+    line = _Line()
+    await line.arrive("running")
+    await line.arrive("cancelled", "query")
+    await line.arrive("next")
+    line.tasks["cancelled"].cancel()
+    await _settle()
+
+    await line.finish("running")
+    assert line.order == ["running", "next"]
+    await line.finish("next")
+
+
+@pytest.mark.parametrize("cancel_first", [True, False])
+async def test_a_waiter_cancelled_as_the_slot_comes_free_loses_no_slot(cancel_first):
+    """Both within one step of the loop: the waiter has no chance to run in between."""
+    slots = rl._LLMSlots(1)
+    await slots.acquire()
+    cancelled, following = (asyncio.create_task(slots.acquire()) for _ in range(2))
+    await _settle()
+
+    steps = [cancelled.cancel, slots.release]
+    for step in steps if cancel_first else reversed(steps):
+        step()
+    await asyncio.wait_for(following, timeout=5)
+    assert cancelled.cancelled()
+
+    slots.release()
+    assert not slots.locked()
+
+
+async def test_a_raised_cap_lets_waiting_calls_in(monkeypatch):
+    _set_cap(monkeypatch, 1)
+    line = _Line()
+    for name in ("a", "b", "c"):
+        await line.arrive(name)
+    assert line.order == ["a"]
+
+    _set_cap(monkeypatch, 3)
+    await line.arrive("d")
+    assert line.order == ["a", "b", "c"]
+    await line.finish("a", "b", "c", "d")
+
+
+async def test_a_lowered_cap_counts_the_running_calls(monkeypatch):
+    _set_cap(monkeypatch, 2)
+    line = _Line()
+    await line.arrive("a")
+    await line.arrive("b")
+
+    _set_cap(monkeypatch, 1)
+    await line.arrive("c")
+    await line.finish("a")
+    assert line.order == ["a", "b"]  # b still runs, and that is all the cap allows
+    await line.finish("b")
+    assert line.order == ["a", "b", "c"]
+    await line.finish("c")
+
+
+async def test_each_event_loop_has_its_own_slots(monkeypatch):
+    _set_cap(monkeypatch, 1)
+
+    async def one_call():
+        async with _seam():
+            pass
+
+    async with _seam():  # the only slot of this loop
+        await asyncio.wait_for(asyncio.to_thread(asyncio.run, one_call()), timeout=5)
+
+
+# --- The request timeout ----------------------------------------------------------
+
+ANSWER_SECONDS = 0.4
+REQUEST_TIMEOUT_SECONDS = 1.0
+
+
+@contextmanager
+def _serial_ollama():
+    """A server that answers one chat at a time, as Ollama does by default.
+
+    In threads of its own: litellm also asks it for the model in a blocking call.
+    """
+    one_at_a_time = threading.Lock()
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            reply = {}
+            if self.path == "/api/chat":
+                with one_at_a_time:
+                    time.sleep(ANSWER_SECONDS)
+                message = {"role": "assistant", "content": "ok"}
+                reply = {"model": "test", "message": message, "done": True, "done_reason": "stop"}
+            # One line of JSON, which is also a whole stream.
+            body = json.dumps(reply).encode() + b"\n"
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            with suppress(ConnectionError):  # the caller has given up
+                self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.parametrize("streamed", [False, True])
+async def test_waiting_for_a_slot_does_not_count_towards_the_request_timeout(monkeypatch, streamed):
+    """Five answers take twice the timeout. Queued in the server some calls are cut off,
+    queued for a slot none is. Called below the retry, which would hide it."""
+    import litellm
+
+    from cognee.infrastructure.llm.streaming.stream_completion import stream_text_completion
+    from cognee.infrastructure.llm.structured_output_framework.litellm_native.native_adapter import (
+        NativeLiteLLMAdapter,
+    )
+
+    class Sink:
+        def begin_attempt(self):
+            pass
+
+        def put_delta(self, piece):
+            pass
+
+    async def ask_five_times(endpoint):
+        model = "ollama_chat/test"
+        adapter = NativeLiteLLMAdapter(
+            api_key="none", model=model, max_completion_tokens=16, endpoint=endpoint
+        )
+        asked = {"api_key": "none", "endpoint": endpoint, "timeout": REQUEST_TIMEOUT_SECONDS}
+
+        def ask():
+            if streamed:
+                return stream_text_completion(
+                    sink=Sink(), model=model, system_prompt="s", text_input="q", **asked
+                )
+            return adapter._acreate_str_output("q", "s", model=model, api_version=None, **asked)
+
+        return await asyncio.gather(*(ask() for _ in range(5)), return_exceptions=True)
+
+    with _serial_ollama() as endpoint:
+        _set_cap(monkeypatch, 0)
+        assert any(isinstance(one, litellm.Timeout) for one in await ask_five_times(endpoint))
+    with _serial_ollama() as endpoint:
+        _set_cap(monkeypatch, 1)
+        assert await ask_five_times(endpoint) == ["ok"] * 5
