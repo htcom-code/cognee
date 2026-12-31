@@ -107,6 +107,7 @@ _ADMINISTRATOR_ON_THE_WEB = {
     ("GET", "/integrations/sources"),
     ("PUT", "/integrations/sources/services/{service}/hidden"),
     ("POST", "/integrations/sources/requests/{request_id}/reject"),
+    ("DELETE", "/integrations/sources/wishes/{wish_id}"),
     ("GET", "/integrations/mcp/sources"),
     ("POST", "/integrations/mcp/sources/check"),
     ("GET", f"{_MCP_SOURCE}/tools"),

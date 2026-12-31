@@ -1,7 +1,7 @@
 """Add source wishes
 
 Revision ID: b6e1d9a4c372
-Revises: a9c4e2f7b1d3
+Revises: c3f8a1d6e9b4
 Create Date: 2026-12-31 00:00:00.000000
 
 ``source_wishes`` (model in ``cognee/modules/users/models/SourceWish.py``) starts empty.
@@ -16,7 +16,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "b6e1d9a4c372"
-down_revision: str | None = "a9c4e2f7b1d3"
+down_revision: str | None = "c3f8a1d6e9b4"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

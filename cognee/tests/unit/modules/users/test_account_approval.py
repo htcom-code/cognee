@@ -292,6 +292,7 @@ _ON_THE_WEB = re.compile(
     r"GET /api/v1/activity/calls|(GET|PUT) /api/v1/contact|GET /api/v1/integrations/sources"
     rf"|PUT /api/v1/integrations/sources/services/{_ID}/hidden"
     rf"|POST /api/v1/integrations/sources/requests/{_ID}/reject"
+    rf"|DELETE /api/v1/integrations/sources/wishes/{_ID}"
     r"|GET /api/v1/integrations/mcp/sources|POST /api/v1/integrations/mcp/sources/check"
     rf"|(PUT|DELETE) /api/v1/integrations/mcp/sources/{_ID}"
     rf"|(GET /api/v1/integrations/mcp/sources/{_ID}/tools)"
@@ -308,7 +309,7 @@ def test_an_administrator_in_no_team_opens_the_pages_about_the_server(client, wo
     assert world.administrator.tenant_id is None
     send = _as(client, world.administrator)
     routes = [one for one in _routes() if _ON_THE_WEB.fullmatch(" ".join(one))]
-    assert len(routes) == 16
+    assert len(routes) == 17
     statuses = {one: send(*one, json={}).status_code for one in routes}
     # Nothing is refused, and what an empty request lacks or names is said.
     assert set(statuses.values()) <= {200, 400, 404}, statuses
