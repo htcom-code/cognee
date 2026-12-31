@@ -628,7 +628,7 @@ async def test_the_model_knows_why_a_person_writes_nowhere(source, let, model, m
         assert "list_documents" in told
         for reason in ("Nothing can be written", "read only", "owner and admins can change that"):
             assert (reason in told) == (level == "read")
-    assert "Also when no tool here can write" in asked[0]["system_prompt"]
+    assert "do not judge whether it can be done" in asked[0]["system_prompt"]
 
 
 @pytest.mark.asyncio
