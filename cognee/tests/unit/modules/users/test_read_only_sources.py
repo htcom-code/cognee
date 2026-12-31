@@ -3,6 +3,7 @@
 The real app, database and syncs. Only the services are fakes.
 """
 
+import base64
 import importlib
 from datetime import datetime, timezone
 from uuid import UUID, uuid4
@@ -66,6 +67,7 @@ async def _keep(*rows):
 @pytest.fixture
 def wiki(monkeypatch):
     wiki = Wiki()
+    monkeypatch.setenv("INTEGRATION_CREDENTIALS_KEY", base64.b64encode(b"0" * 32).decode())
     monkeypatch.setattr(link, "open_session", wiki.open)
     monkeypatch.setattr(mcp_integration, "decrypt_token_payload", lambda _: {"key": "good"})
     return wiki
@@ -263,7 +265,7 @@ def test_who_only_reads_ends_their_own_account(client, team, request, told, way)
 
 
 @pytest.mark.parametrize("reads_where", ["they work", "the account belongs"])
-def test_an_administrator_who_only_reads_ends_no_account_of_a_team(
+def test_an_administrator_who_only_reads_changes_no_account_of_a_team(
     client,  # noqa: F811
     team,  # noqa: F811
     second,  # noqa: F811
@@ -284,7 +286,7 @@ def test_an_administrator_who_only_reads_ends_no_account_of_a_team(
     account = _account(
         belongs.owner,
         provider,
-        metadata,
+        metadata | {"connected_by": "a@example.com", "connected_at": "2026-12-31T00:00:00Z"},
         workspace_id=belongs.id,
         provider_account_id=str(belongs.id),
     )
@@ -300,15 +302,44 @@ def test_an_administrator_who_only_reads_ends_no_account_of_a_team(
             await session.commit()
         return await get_user(administrator.id)
 
-    paths = (f"/{provider}/connection", f"/mcp/cards/{provider}/account")
+    connection, card = f"/{provider}/connection", f"/mcp/cards/{provider}/account"
+    schedule = {"everyMinutes": None, "paused": True, "timezone": "UTC"}
     signed_in = _as(client, client.portal.call(run_the_server))
-    for path in paths:
-        refused = signed_in.delete(INTEGRATIONS + path)
-        assert (refused.status_code, "read only" in refused.text) == (403, True), refused.text
+
+    def shown():
+        """Whether the card is there, the account in the list, and the buttons on them."""
+        cards = signed_in.get(INTEGRATIONS + "/mcp/cards").json()
+        sources = signed_in.get(INTEGRATIONS + "/sources").json()
+        assert cards["mayWrite"] == sources["mayWrite"]
+        return (
+            provider in [one["id"] for one in cards["cards"]],
+            str(account.id) in [one["id"] for one in sources["sources"]],
+            cards["mayWrite"],
+        )
+
+    # Where they may write now, nothing is shown that they could not change.
+    assert shown() == ((True, True, False) if works is team else (False, False, True))
+    for method, path, body in (
+        ("DELETE", connection, None),
+        ("DELETE", card, None),
+        ("POST", card, {"reach": "read", "key": "good"}),
+        ("PUT", card, {"reach": "read"}),
+        ("POST", f"/{provider}/sync", None),
+        ("PUT", f"/{provider}/resources", {"resourceIds": []}),
+        ("PUT", f"/{provider}/sync/policy", {"intervalMinutes": 60}),
+        ("DELETE", f"/{provider}/sync/policy", None),
+        ("POST", f"/{provider}/sync/policy/pause", None),
+        ("POST", f"/{provider}/sync/policy/resume", None),
+        ("PUT", f"/sources/{account.id}/schedule", schedule),
+    ):
+        refused = signed_in.request(method, INTEGRATIONS + path, json=body)
+        assert (refused.status_code, "read only" in refused.text) == (403, True), (path, refused)
     assert (client.portal.call(_status, account), told) == ("active", [])
 
     # It is the limit, and nothing else, that kept them from it.
     _limit(client, team, team.owner, administrator, access="write")
-    ended = _as(client, client.portal.call(run_the_server)).delete(INTEGRATIONS + paths[0])
+    signed_in = _as(client, client.portal.call(run_the_server))
+    assert shown() == (True, True, True)
+    ended = signed_in.delete(INTEGRATIONS + connection)
     assert ended.status_code == 200, ended.text
     assert client.portal.call(_status, account) == "revoked"

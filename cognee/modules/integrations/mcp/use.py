@@ -2,8 +2,8 @@
 an AI tool of theirs through cognee's own MCP server.
 
 A tool that writes needs the administrator, who allows writing at the source, whoever connected the
-account, and somebody who may write in the team they work in. An AI tool or a key may not do more
-there than it was given.
+account, and somebody who may write in the team they work in. The source of a team is used only by
+who works in that team. An AI tool or a key may not do more there than it was given.
 """
 
 from dataclasses import dataclass
@@ -44,8 +44,10 @@ class UsableTool:
 async def list_accounts(user: User) -> list[tuple[McpIntegration, IntegrationCredential]]:
     """The connected accounts ``user`` works with whose source offers tools, by name."""
     accounts = []
-    for one in await list_visible(user):
-        credential = await one.get_credential(user) if one.wish.tools else None
+    for one in list_visible(user):
+        # Who runs the server sees more than they use.
+        usable = one.wish.tools and one.is_used_by(user)
+        credential = await one.get_credential(user) if usable else None
         if is_connected(credential):
             accounts.append((one, credential))
     return sorted(accounts, key=lambda account: account[0].wish.name.casefold())

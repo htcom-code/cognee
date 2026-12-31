@@ -90,6 +90,10 @@ class McpIntegration(OAuthIntegration):
     def frontend_base_url(self) -> str:
         return read_variable("LOGIN_UI_URL")
 
+    def is_used_by(self, user: User) -> bool:
+        """The source of a team is there for who works in that team now, and for nobody else."""
+        return self.wish.whose == "each" or self.wish.team_id == str(user.tenant_id)
+
     def get_account_id(self, user: User) -> str:
         """Under which ``provider_account_id`` the account is that ``user`` works with."""
         return self.wish.team_id if self.wish.whose == "team" else str(user.id)

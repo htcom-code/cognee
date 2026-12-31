@@ -21,6 +21,7 @@ from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.call_log.methods import record_call
 from cognee.modules.integrations.models.McpSource import McpWrite
 from cognee.modules.notifications.tools import describe_tool, get_field
+from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.models import User
 from cognee.modules.users.team_access.levels import require_write_access
 from cognee.shared.logging_utils import get_logger
@@ -307,7 +308,13 @@ async def list_of_session(user_id: UUID, session_id: str) -> dict[str, list[McpW
     return turns
 
 
-def describe(rows: list[McpWrite], may_approve: bool) -> dict[str, Any]:
+def _is_elsewhere(row: McpWrite, user: User) -> bool:
+    """Whether it goes to the source of a team that ``user`` does not work in now."""
+    integration = get_mcp_integration(row.source_id)
+    return integration is not None and not integration.is_used_by(user)
+
+
+def describe(rows: list[McpWrite], user: User, may_write: bool) -> dict[str, Any]:
     """The "writes" of a turn, for its page and who looks at it."""
     return {
         "writes": [
@@ -318,7 +325,7 @@ def describe(rows: list[McpWrite], may_approve: bool) -> dict[str, Any]:
                 "state": row.state,
                 "moved": row.moved,
                 "reason": row.reason if row.state == "refused" else None,
-                "may_approve": may_approve,
+                "may_approve": may_write and not _is_elsewhere(row, user),
                 # Where to look when nobody knows how it ended.
                 "href": row.shown["where"] if row.state == "unknown" else row.href,
             }
@@ -393,11 +400,15 @@ async def approve(row: McpWrite, user: User) -> bool:
     """Send it. False when it was decided already, and then nothing is done.
 
     Raises:
-        PermissionDeniedError: If the user may only read in the team now. It waits on, to be
-            rejected, or approved once they may write.
+        PermissionDeniedError: If the user may only read in the team now, or works in another one
+            than that of the source. It waits on, to be rejected, or approved once they may.
         Exception: If a text could not be made anew for what stands there now. It waits again.
     """
     await require_write_access(user, user.tenant_id)
+    if _is_elsewhere(row, user):
+        raise PermissionDeniedError(
+            message="This data source belongs to another team. Work in that team to approve it."
+        )
     if not await _claim(row, "writing"):
         return False
     sent = False

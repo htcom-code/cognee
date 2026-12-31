@@ -384,12 +384,17 @@ def _integration_or_404(provider: str) -> OAuthIntegration:
         raise HTTPException(status_code=404, detail=f"Unknown integration provider: {provider!r}")
 
 
-async def _credential_or_404(user: User, integration: OAuthIntegration, account_id: str | None):
+async def _credential_or_404(
+    user: User, integration: OAuthIntegration, account_id: str | None, *, changes: bool = False
+):
     """The user's newest active connection, or the one ``account_id`` names.
 
     ``None`` means the user has no connection at all. A named account that is not the
     user's (unknown, disconnected, or someone else's) is a 404 and never falls back to
     another account: the caller asked for that one. A blank id names nothing and is a 422.
+
+    ``changes`` is for a route that does something with it. The account of a team, which an
+    administrator looks after, takes write access in that team as well as where they work.
     """
     _require_non_blank(account_id)
     holder = await integration.get_account_holder(user)
@@ -398,6 +403,8 @@ async def _credential_or_404(user: User, integration: OAuthIntegration, account_
     )
     if credential is None and account_id is not None:
         raise _account_not_connected(integration)
+    if changes and credential is not None and credential.workspace_id is not None:
+        await require_more_than_reading(user, user.tenant_id, credential.workspace_id)
     return credential
 
 
@@ -411,10 +418,10 @@ def _account_not_connected(integration: OAuthIntegration) -> HTTPException:
 
 
 async def _connected_credential_or_404(
-    user: User, integration: OAuthIntegration, account_id: str | None
+    user: User, integration: OAuthIntegration, account_id: str | None, *, changes: bool = False
 ):
     """``_credential_or_404`` for routes that act on a connection: none at all is a 404 too."""
-    credential = await _credential_or_404(user, integration, account_id)
+    credential = await _credential_or_404(user, integration, account_id, changes=changes)
     if credential is None:
         raise HTTPException(status_code=404, detail=f"{integration.provider} is not connected")
     return credential
@@ -1510,7 +1517,7 @@ def get_integrations_router():
         selection_key = integration.resource_selection_key
         if selection_key is None:
             raise HTTPException(status_code=404, detail=f"{provider} has no selectable resources")
-        credential = await _credential_or_404(user, integration, account_id)
+        credential = await _credential_or_404(user, integration, account_id, changes=True)
         if credential is None:
             raise HTTPException(status_code=404, detail=f"{provider} is not connected")
         if payload.resource_ids is None and not integration.resource_selection_allows_all:
@@ -1594,7 +1601,7 @@ def get_integrations_router():
         """
         integration = _integration_or_404(provider)
         _outbound_http_or_503(provider)
-        credential = await _connected_credential_or_404(user, integration, account_id)
+        credential = await _connected_credential_or_404(user, integration, account_id, changes=True)
         await require_sync_not_paused(
             credential_id=credential.id, principal_id=owner_principal_id(credential)
         )
@@ -1658,7 +1665,7 @@ def get_integrations_router():
           5, 6).
         """
         credential = await _connected_credential_or_404(
-            user, _integration_or_404(provider), account_id
+            user, _integration_or_404(provider), account_id, changes=True
         )
         return await _connection_policy_dto(
             await save_sync_policy(user, owner_principal_id(credential), policy, credential.id),
@@ -1675,7 +1682,7 @@ def get_integrations_router():
         - **account_id** (str, optional): As for POST /{provider}/sync.
         """
         credential = await _connected_credential_or_404(
-            user, _integration_or_404(provider), account_id
+            user, _integration_or_404(provider), account_id, changes=True
         )
         await delete_sync_policy(user, owner_principal_id(credential), credential.id)
 
@@ -1689,7 +1696,7 @@ def get_integrations_router():
         - **account_id** (str, optional): As for POST /{provider}/sync.
         """
         credential = await _connected_credential_or_404(
-            user, _integration_or_404(provider), account_id
+            user, _integration_or_404(provider), account_id, changes=True
         )
         return await _connection_policy_dto(
             await pause_sync_policy(user, owner_principal_id(credential), credential.id), credential
@@ -1705,7 +1712,7 @@ def get_integrations_router():
         - **account_id** (str, optional): As for POST /{provider}/sync.
         """
         credential = await _connected_credential_or_404(
-            user, _integration_or_404(provider), account_id
+            user, _integration_or_404(provider), account_id, changes=True
         )
         return await _connection_policy_dto(
             await resume_sync_policy(user, owner_principal_id(credential), credential.id),
@@ -1764,12 +1771,9 @@ def get_integrations_router():
             integration = _integration_or_404(provider)
             if delete_data:
                 await require_more_than_reading(user, user.tenant_id)
-            credential = await _credential_or_404(user, integration, account_id)
+            credential = await _credential_or_404(user, integration, account_id, changes=True)
             if credential is None or credential.provider_account_id is None:
                 return ConnectionDisconnectResultDTO(disconnected=False)
-            if credential.workspace_id is not None:
-                # That of a team, which an administrator looks after.
-                await require_more_than_reading(user, user.tenant_id, credential.workspace_id)
 
             dataset_name = None
             if delete_data:

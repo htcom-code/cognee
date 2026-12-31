@@ -321,10 +321,10 @@ async def _add_writes(user: User, record: SessionRecord, entries: list[dict]) ->
     A turn that the session cache has dropped comes back while something waits in it.
     """
     asked = await writes.list_of_session(record.user_id, record.session_id)
-    may_approve = await may_write_in_team(user)
+    may_write = await may_write_in_team(user)
     for entry in entries:
         if rows := asked.pop(entry["id"], None):
-            entry |= writes.describe(rows, may_approve)
+            entry |= writes.describe(rows, user, may_write)
     dropped = [
         {
             "kind": "asked",
@@ -335,7 +335,7 @@ async def _add_writes(user: User, record: SessionRecord, entries: list[dict]) ->
             "score": None,
             "feedback": None,
             "found": FoundPassages.model_validate(rows[0].turn["found"]),
-            **writes.describe(rows, may_approve),
+            **writes.describe(rows, user, may_write),
         }
         for turn_id, rows in asked.items()
         if any(row.state == "waiting" for row in rows)

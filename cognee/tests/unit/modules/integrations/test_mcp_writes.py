@@ -18,7 +18,7 @@ from cognee.modules.notifications.errors import SendingError
 from cognee.modules.retrieval.agentic_retriever import AgentStep, ToolCall
 from cognee.modules.users.connections.credential import Credential, current_credential
 from cognee.modules.users.exceptions import PermissionDeniedError
-from cognee.modules.users.models import AccessEvent, PrincipalCapability, Tenant, UserTenant
+from cognee.modules.users.models import AccessEvent, Tenant, UserTenant
 from cognee.tests.unit.modules.integrations.test_mcp_sources import (
     Wiki,
     _register,
@@ -32,7 +32,6 @@ from cognee.tests.unit.modules.integrations.test_mcp_sources import (
 DATASET = uuid4()
 # The fixture ``model`` puts an answer in its place.
 _need_tools = answering._need_tools
-_levels = importlib.import_module("cognee.modules.users.team_access.levels")
 
 
 class WritingWiki(Wiki):
@@ -452,9 +451,7 @@ def _answer(value):
 
 
 @pytest.mark.asyncio
-async def test_a_key_that_only_reads_does_not_write(monkeypatch, source):
-    source.member.tenant_id = source.team.id
-    monkeypatch.setattr(_levels, "get_relational_engine", lambda: source.database)
+async def test_a_key_that_only_reads_does_not_write(source):
     assert await use.may_write_in_team(source.member)
     token = current_credential.set(Credential(uuid4(), source.member.id, access="read"))
     try:
@@ -467,15 +464,8 @@ async def test_a_key_that_only_reads_does_not_write(monkeypatch, source):
 
 
 @pytest_asyncio.fixture
-async def let(source, monkeypatch):
+async def let(source):
     """Sets what the member may do in the team they work in, which belongs to somebody else."""
-    for name in ("get_effective_capabilities", "get_tenant"):
-        module = importlib.import_module(f"cognee.modules.users.permissions.methods.{name}")
-        monkeypatch.setattr(module, "get_relational_engine", lambda: source.database)
-    monkeypatch.setattr(_levels, "get_relational_engine", lambda: source.database)
-    async with source.database.engine.begin() as connection:
-        await connection.run_sync(PrincipalCapability.__table__.create)
-    source.member.tenant_id = source.team.id
 
     async def let(access, owner=0):
         async with source.database.get_async_session() as session:
@@ -551,10 +541,53 @@ async def test_a_limit_does_not_count_for_the_owner_of_the_team(source, let):
 
 
 @pytest.mark.asyncio
-async def test_the_team_that_counts_is_the_one_worked_in(source, let):
+async def test_an_own_account_goes_by_the_team_worked_in(source, let):
+    await _own_account(source)
     await let("read")
     source.member.tenant_id = None
     assert "create_document" in await _offered(source)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("person", [0, 1])
+async def test_the_source_of_a_team_is_used_only_in_that_team(source, wiki, model, person):
+    """Person 0 runs the server, and is no exception."""
+    who = source.people[person]
+    who.tenant_id = source.team.id
+    asked = {"sourceId": source.id, "tool": "list_documents", "arguments": {}}
+    await source.act(person, "POST", "/mcp/tools/read", asked, 200)
+    assert "create_document" in [one.name for one in await use.list_tools(who)]
+
+    # They may write in the team they work in now, which is not that of the source.
+    who.tenant_id = uuid4()
+    called = len(wiki.calls)
+    assert (await source.act(person, "GET", "/mcp/tools", status=200)).json() == []
+    await source.act(person, "POST", "/mcp/tools/read", asked, 404)
+    writing = {**asked, "tool": "create_document", "arguments": {"title": "Plan"}}
+    await source.act(person, "POST", "/mcp/tools/write", writing, 404)
+    assert await answering.answer_with_tools(who, "q", "s", _find) is None
+    assert len(wiki.calls) == called
+
+
+@pytest.mark.asyncio
+async def test_what_waits_for_the_source_of_a_team_is_approved_in_that_team(source, wiki):
+    row = await _ask(source, "create_document", {"title": "Plan", "text": "x"})
+
+    def may_approve():
+        [one] = writes.describe([row], source.member, True)["writes"]
+        return one["may_approve"]
+
+    assert may_approve()
+    source.member.tenant_id = uuid4()
+    assert not may_approve()
+    with pytest.raises(PermissionDeniedError, match="belongs to another team"):
+        await writes.approve(row, source.member)
+    assert (await _state(source, row)).state == "waiting"
+    assert wiki.written() == []
+
+    source.member.tenant_id = source.team.id
+    assert await writes.approve(row, source.member)
+    assert len(wiki.written()) == 1
 
 
 @pytest.mark.asyncio

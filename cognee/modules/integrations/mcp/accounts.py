@@ -25,8 +25,11 @@ from cognee.modules.integrations.models.IntegrationCredential import Integration
 from cognee.modules.notifications.errors import SendingError
 from cognee.modules.users.approval.administrators import is_administrator, require_administrator
 from cognee.modules.users.models import Tenant, User
-from cognee.modules.users.models.UserTenant import UserTenant
-from cognee.modules.users.team_access.levels import may_write_in_team, require_more_than_reading
+from cognee.modules.users.team_access.levels import (
+    is_limited_to_reading,
+    may_write_in_team,
+    require_more_than_reading,
+)
 from cognee.shared.logging_utils import get_logger
 
 from .errors import McpSourceError, UnfinishedSourceError, to_source_error
@@ -51,31 +54,37 @@ async def list_teams() -> dict[str, str]:
         return {str(id_): name for id_, name in rows}
 
 
-async def _list_own_teams(user: User) -> set[str]:
-    async with get_relational_engine().get_async_session() as session:
-        rows = await session.scalars(
-            select(UserTenant.tenant_id).where(UserTenant.user_id == user.id)
-        )
-        return {str(id_) for id_ in rows}
-
-
-async def list_visible(user: User) -> list[McpIntegration]:
-    """Those that are on. One of a team only its people see, and those who run the server."""
-    teams = await _list_own_teams(user)
+def list_visible(user: User) -> list[McpIntegration]:
+    """Those that are on. One of a team only who works in it sees, and who runs the server."""
     return [
         one
         for one in list_mcp_integrations()
-        if one.is_on
-        and (one.wish.whose == "each" or one.wish.team_id in teams or is_administrator(user))
+        if one.is_on and (one.is_used_by(user) or is_administrator(user))
     ]
 
 
-async def _get_visible(source_id: UUID, user: User) -> McpIntegration:
-    found = next((one for one in await list_visible(user) if one.source_id == source_id), None)
+async def is_out_of_reach(user: User, team_id: UUID | None) -> bool:
+    """Whether the account of a team is nothing for ``user`` to look after from where they work.
+
+    An administrator looks after those of other teams, but not where they may only read.
+    """
+    return team_id != user.tenant_id and await is_limited_to_reading(user, team_id)
+
+
+async def _get_changeable(source_id: UUID, user: User) -> McpIntegration:
+    """One whose account ``user`` may connect, change or end.
+
+    Raises:
+        EntityNotFoundError: If the user sees no such source.
+        PermissionDeniedError: If it is of a team, and the user no administrator, or somebody who
+            may only read there or in the team they work in.
+    """
+    found = next((one for one in list_visible(user) if one.source_id == source_id), None)
     if found is None:
         raise EntityNotFoundError(message="There is no such data source.")
     if found.wish.whose == "team":
         await require_administrator(user)
+        await require_more_than_reading(user, user.tenant_id, UUID(found.wish.team_id))
     return found
 
 
@@ -110,8 +119,11 @@ async def list_cards(user: User) -> dict[str, Any]:
     counts = await count_active_credentials() if is_administrator(user) else None
     may_write = await may_write_in_team(user)
     cards = []
-    for one in await list_visible(user):
-        wish, credential = one.wish, await one.get_credential(user)
+    for one in list_visible(user):
+        wish = one.wish
+        if wish.whose == "team" and await is_out_of_reach(user, UUID(wish.team_id)):
+            continue
+        credential = await one.get_credential(user)
         # One the person or an administrator ended is no account any more.
         if credential is not None and credential.revoked_by == REVOKED_BY_OWNER:
             credential = None
@@ -256,7 +268,7 @@ async def connect(
         EntityNotFoundError: If the user sees no such source.
         McpSourceError: If the service does not take it.
     """
-    integration = await _get_visible(source_id, user)
+    integration = await _get_changeable(source_id, user)
     wish = integration.wish
     if wish.sign_in == "browser":
         from .login import Login, start_login
@@ -273,7 +285,7 @@ async def finish_connect(
     source_id: UUID, login: dict[str, str], reach: Reach, user: User
 ) -> IntegrationCredential:
     """The second half of ``connect``, back from the page of the service."""
-    integration = await _get_visible(source_id, user)
+    integration = await _get_changeable(source_id, user)
     payload = {"login": login}
     found = await look_at(integration.wish.address, payload)
     return await keep_account(integration, user, payload, found["account"], reach)
@@ -282,7 +294,7 @@ async def finish_connect(
 async def _get_connected(
     source_id: UUID, user: User
 ) -> tuple[McpIntegration, IntegrationCredential]:
-    integration = await _get_visible(source_id, user)
+    integration = await _get_changeable(source_id, user)
     credential = await integration.get_credential(user)
     if credential is None:
         raise EntityNotFoundError(message="No account is connected.")
@@ -299,15 +311,8 @@ async def change_reach(source_id: UUID, reach: Reach, user: User) -> None:
 
 
 async def end_account(source_id: UUID, user: User) -> None:
-    """Disconnect it. What it brought stays.
-
-    Raises:
-        AccessLimitedError: If it is the account of a team, and the user may only read there or
-            in the team they work in.
-    """
+    """Disconnect it. What it brought stays."""
     integration, credential = await _get_connected(source_id, user)
-    if integration.wish.whose == "team":
-        await require_more_than_reading(user, user.tenant_id, credential.workspace_id)
     await revoke_credential_by_account(
         integration.provider, credential.provider_account_id, revoked_by=REVOKED_BY_OWNER
     )

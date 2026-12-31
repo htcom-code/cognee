@@ -20,6 +20,7 @@ from cognee.modules.integrations.credentials import (
 )
 from cognee.modules.integrations.failure_reasons import failure_reason
 from cognee.modules.integrations.hidden_services import is_hidden, set_hidden
+from cognee.modules.integrations.mcp.accounts import is_out_of_reach
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.integrations.plugin_status import as_utc
 from cognee.modules.integrations.registry import supported_integrations
@@ -52,7 +53,11 @@ from cognee.modules.users.approval.administrators import is_administrator
 from cognee.modules.users.connections.web_user import get_web_user
 from cognee.modules.users.methods import get_authenticated_user
 from cognee.modules.users.models import SourceRequest, User
-from cognee.modules.users.team_access import is_limited_to_reading, may_write_in_team
+from cognee.modules.users.team_access import (
+    is_limited_to_reading,
+    may_write_in_team,
+    require_more_than_reading,
+)
 
 
 class SourceNameDTO(OutDTO):
@@ -329,7 +334,9 @@ async def _all(user: User) -> SourcesDTO:
             key=lambda one: one.name,
         ),
         sources=[
-            await _source(holder, credential) for holder, credential in await _list_accounts(user)
+            await _source(holder, credential)
+            for holder, credential in await _list_accounts(user)
+            if not await is_out_of_reach(user, credential.workspace_id)
         ],
         administers=administers,
         may_write=await may_write_in_team(user),
@@ -440,6 +447,8 @@ def get_sources_router() -> APIRouter:
         holder, credential = next((one for one in found if one[1].id == source_id), (None, None))
         if credential is None or credential.status != STATUS_ACTIVE:
             raise HTTPException(status_code=404, detail="Not a connected account")
+        # That of a team, which an administrator looks after, takes write access there, too.
+        await require_more_than_reading(user, credential.workspace_id)
         owner = owner_principal_id(credential)
         try:
             row, _ = await get_caller_effective_sync_policy(holder, owner, credential.id)
