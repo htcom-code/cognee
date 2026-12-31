@@ -132,6 +132,7 @@ ACTIONS: dict[tuple[str, str], str] = {
     ("POST", "/backups"): "start_backup",
     ("PUT", "/backups/settings"): "change_backup_settings",
     ("POST", "/settings"): "change_settings",
+    ("PUT", "/conversations/usage/price"): "change_settings",
     ("PATCH", "/users/me"): "change_account",
     ("PATCH", "/users/{id}"): "change_account",
     ("DELETE", "/users/{id}"): "delete_account",

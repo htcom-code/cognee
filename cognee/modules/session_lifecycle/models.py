@@ -38,7 +38,8 @@ class SessionRecord(Base):
 
     LLM token counts are exact when the provider reports usage and estimated from
     text length otherwise; ``cost_usd`` comes from a rough pricing table and is 0
-    for unknown models.
+    for unknown models. What a conversation cost, with None for unknown, is counted
+    from its ``SessionModelUsage`` rows (``model_costs``).
     """
 
     __tablename__ = "session_records"
@@ -91,6 +92,10 @@ class SessionRecord(Base):
     # Cheap per-session counters useful for the dashboard without
     # scanning the cache.
     error_count = Column(Integer, nullable=False, default=0)
+    # Answers rated 1 or 2 (``metrics.record_rating``). Kept here because the
+    # answers themselves leave the session cache after its TTL. Ratings from
+    # before the column existed are not counted.
+    low_rated_count = Column(Integer, nullable=False, default=0)
 
     # Last-seen model string — informational only. Per-model cost
     # aggregates live in ``SessionModelUsage`` so mixed-model sessions
