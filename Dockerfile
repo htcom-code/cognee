@@ -175,6 +175,11 @@ USER cognee
 RUN python -c "from cognee_db_workers._kuzu_helpers import install_json_extension_local; install_json_extension_local(buffer_pool_size=268435456)" \
     || echo "WARNING: JSON extension pre-install skipped (no network at build time); it will be installed on first run if the container has network access."
 
+# The tag of the release this image is built from, e.g. v1.6.19-fork.6: what /health and the
+# news say. Only the release workflow passes it. Without it the image calls itself "-local".
+ARG COGNEE_RELEASE=""
+ENV COGNEE_RELEASE=${COGNEE_RELEASE}
+
 ENTRYPOINT ["/app/entrypoint.sh"]
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \

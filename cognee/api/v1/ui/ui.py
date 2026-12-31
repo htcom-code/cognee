@@ -188,8 +188,8 @@ def get_frontend_download_info() -> tuple[str, str]:
     """
     version = get_cognee_version()
 
-    # Clean up version string (remove -local suffix for development)
-    clean_version = version.replace("-local", "")
+    # The upstream release this is built on, without "-local" or "-fork.N"
+    clean_version = version.split("-")[0]
 
     # Download from specific release tag to ensure version compatibility
     download_url = f"https://github.com/topoteretes/cognee/archive/refs/tags/v{clean_version}.zip"

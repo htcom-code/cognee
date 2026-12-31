@@ -5,8 +5,16 @@ from pathlib import Path
 
 
 def get_cognee_version() -> str:
-    """Returns either the version of installed cognee package or the one
-    found in nearby pyproject.toml"""
+    """The version of the cognee that runs.
+
+    - An image built from a release tag: the tag without its ``v``, e.g. ``1.6.19-fork.6``.
+      The build puts the tag into ``COGNEE_RELEASE`` (see the Dockerfile).
+    - A checkout, or an image built from one without a tag: the version of the
+      pyproject.toml beside the package, marked with ``-local``.
+    - An installed package: the version of the package.
+    """
+    if release := os.environ.get("COGNEE_RELEASE"):
+        return release.removeprefix("v")
     with (
         suppress(FileNotFoundError, StopIteration),
         open(
