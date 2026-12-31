@@ -2319,7 +2319,6 @@
     "dataWillBeDeleted": "{name}의 규칙에 따라 가져온 것은 {day}에 지워집니다.",
     "dataDeleted": "{name}의 규칙에 따라 가져온 것은 {day}에 지워졌습니다.",
     "reasons": {
-      "readsOnly": "이 팀에서 읽기만 할 수 있는 동안에는 가져오지 못했습니다. 이제 쓸 수 있으니 다음에 이어서 가져옵니다.",
       "reconnect": "{name}의 로그인이 끝났거나 권한이 모자랍니다. 다시 연결하세요.",
       "accessBlocked": "고른 것 가운데 {name}이 열어 주지 않는 것이 있습니다. {name}에서 볼 수 있는지 확인하세요.",
       "selectionGone": "고른 것 가운데 {name}에 이제 없는 것이 있습니다. 아래에서 다시 고르세요.",

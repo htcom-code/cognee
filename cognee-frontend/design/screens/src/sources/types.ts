@@ -36,7 +36,7 @@ export interface SourceApp {
   changed: Changed | null;
 }
 
-/** Why the last time did not bring everything. The first that fits, in this order. "readsOnly": whose account it is may only read in the team, so nothing is brought, and `lastAt` stays as it was. */
+/** Why the last time did not bring everything. The first that fits, in this order. "readsOnly": for as long as whose account it is may only read in the team. Nothing is brought then, and `lastAt` stays as it was. */
 export const SYNC_REASONS = ["readsOnly", "reconnect", "accessBlocked", "selectionGone", "limitReached", "itemUnreadable", "providerUnavailable", "rateLimited", "catchingUp", "internal"] as const;
 export type SyncReason = (typeof SYNC_REASONS)[number];
 

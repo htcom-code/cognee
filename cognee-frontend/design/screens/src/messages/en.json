@@ -2319,7 +2319,6 @@
     "dataWillBeDeleted": "As {name} demands, what came is deleted on {day}.",
     "dataDeleted": "As {name} demands, what came was deleted on {day}.",
     "reasons": {
-      "readsOnly": "Nothing came while you could only read in this team. You may write now, so it goes on next time.",
       "reconnect": "The sign-in at {name} ran out, or allows too little. Connect it again.",
       "accessBlocked": "{name} does not let cognee see some of what you chose. Check there whether you can see it.",
       "selectionGone": "Some of what you chose is not at {name} any more. Choose again below.",

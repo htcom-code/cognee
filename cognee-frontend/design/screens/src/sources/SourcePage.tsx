@@ -80,7 +80,7 @@ function Known({ server, source, mayAgain, hidden, mayWrite, onRefused, busy: le
       ) : (
         <>
           {schedule.paused ? <Notice tone="info" action={mayWrite && <Button busy={busy} onClick={() => void run(() => server.schedule(source.id, { everyMinutes: schedule.everyMinutes, paused: false }))}>{t("resume")}</Button>}>{t("pausedNote")}</Notice>
-            : sync.state === "partly" && sync.reason && (mayWrite || sync.reason !== "readsOnly") && <Notice tone={sync.reason === "catchingUp" ? "info" : "warning"} action={sync.reason === "reconnect" && again}>{t(!mayWrite && isTodo(sync.reason) ? `reasonsRead.${sync.reason}` : `reasons.${sync.reason}`, { name })}</Notice>}
+            : sync.state === "partly" && sync.reason && sync.reason !== "readsOnly" && <Notice tone={sync.reason === "catchingUp" ? "info" : "warning"} action={sync.reason === "reconnect" && again}>{t(!mayWrite && isTodo(sync.reason) ? `reasonsRead.${sync.reason}` : `reasons.${sync.reason}`, { name })}</Notice>}
           {where}
           {mayWrite && <Parts server={server} source={source} onChanged={onChanged} />}
           {mayWrite && <Often source={source} busy={busy} onChange={(wish) => void run(() => server.schedule(source.id, wish))} />}
