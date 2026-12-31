@@ -22,6 +22,7 @@ from starlette.datastructures import Headers
 
 import cognee
 from cognee.infrastructure.databases.relational import get_relational_engine
+from cognee.modules.call_log.methods import record_call
 from cognee.modules.users.approval.accounts import approve_account, block_account, reject_account
 from cognee.modules.users.approval.administrators import (
     claim_first_administrator,
@@ -277,6 +278,124 @@ def test_without_a_team_there_is_only_the_way_into_one(client, world, headers):
     assert "not working in a team" in send("GET", "/api/v1/datasets").text
     assert send("GET", "/api/v1/users/me").status_code == 200
     assert send("GET", f"{TEAMS}/me").json() == []
+
+
+# What an administrator in no team may do besides: what the pages about the server ask for.
+# (/users/{id} is for superusers and asks for no team.)
+_ADMINISTRATOR_WITHOUT_TEAM = re.compile(
+    _WITHOUT_TEAM.pattern
+    + r"|[A-Z]+ /api/v1/((system-)?accounts|connections|notifications|mail|login-settings|records"
+    r"|backups)(/.*)?|(GET|POST) /api/v1/permissions/tenants|(GET|PATCH|DELETE) /api/v1/users/[0-9a-f-]{36}"
+)
+_ID = "[0-9a-f-]{36}"
+_ON_THE_WEB = re.compile(
+    r"GET /api/v1/activity/calls|(GET|PUT) /api/v1/contact|GET /api/v1/integrations/sources"
+    rf"|PUT /api/v1/integrations/sources/services/{_ID}/hidden"
+    rf"|POST /api/v1/integrations/sources/requests/{_ID}/reject"
+    r"|GET /api/v1/integrations/mcp/sources|POST /api/v1/integrations/mcp/sources/check"
+    rf"|(PUT|DELETE) /api/v1/integrations/mcp/sources/{_ID}"
+    rf"|(GET /api/v1/integrations/mcp/sources/{_ID}/tools)"
+    rf"|POST /api/v1/integrations/mcp/sources/{_ID}/(call|try)"
+    rf"|DELETE /api/v1/integrations/mcp/sources/{_ID}/pending"
+    rf"|PUT /api/v1/integrations/mcp/sources/{_ID}/on"
+    rf"|GET /api/v1/integrations/mcp/images/{_ID}"
+)
+NO_TEAM = "not working in a team"
+
+
+def test_an_administrator_in_no_team_opens_the_pages_about_the_server(client, world):
+    """In the web UI these routes and no others, and with an AI tool none of them."""
+    assert world.administrator.tenant_id is None
+    send = _as(client, world.administrator)
+    routes = [one for one in _routes() if _ON_THE_WEB.fullmatch(" ".join(one))]
+    assert len(routes) == 16
+    statuses = {one: send(*one, json={}).status_code for one in routes}
+    # Nothing is refused, and what an empty request lacks or names is said.
+    assert set(statuses.values()) <= {200, 400, 404}, statuses
+    allowed = re.compile(f"{_ADMINISTRATOR_WITHOUT_TEAM.pattern}|{_ON_THE_WEB.pattern}")
+    assert _let_through(send, allowed) == {}
+
+    through_mcp = _as(client, world.administrator, MCP)
+    for one in routes:
+        assert NO_TEAM in through_mcp(*one, json={}).text, one
+
+
+def test_the_keys_of_an_administrator_in_no_team_open_nothing_more(client, world):
+    send = _as(client, world.member)
+    key = send("POST", "/api/v1/auth/api-keys", json={"name": "script"}).json()["key"]
+    agent = send("POST", "/api/v1/agents/create?name=helper").json()["agentApiKey"]
+    client.portal.call(set_administrator, world.member.id, True, world.administrator)
+    client.portal.call(remove_user_from_tenant, world.member.id, world.team_id, world.owner.id)
+    routes = [one for one in _routes() if _ON_THE_WEB.fullmatch(" ".join(one))]
+    for headers in (None, MCP):
+        for one in routes:
+            assert NO_TEAM in _with_key(client, key, headers)(*one, json={}).text, one
+            assert _with_key(client, agent, headers)(*one, json={}).status_code == 401, one
+
+
+def test_an_administrator_in_no_team_gets_no_calls_of_a_team(client, world):
+    connection_id = uuid4()
+
+    async def _call(user_id, tenant_id):
+        await record_call(
+            user_id=user_id,
+            tenant_id=tenant_id,
+            connection_id=connection_id,
+            source="mcp",
+            action="recall",
+            problem=None,
+            duration_ms=1,
+        )
+
+    client.portal.call(_call, world.member.id, world.team_id)
+    path = "/api/v1/activity/calls"
+    # The call is there for who manages the team.
+    of_owner = _as(client, world.owner)("GET", path, params={"connection_id": connection_id})
+    assert of_owner.json()["total"] == 1
+
+    send = _as(client, world.administrator)
+    for which in (
+        {"connection_id": connection_id},
+        {"user_id": world.member.id},
+        {"after": of_owner.json()["calls"][0]["id"]},
+        {},
+    ):
+        answer = send("GET", path, params=which)
+        assert answer.status_code == 200, answer.text
+        body = answer.json()
+        assert (body["calls"], body["total"], body["people"]) == ([], 0, None), which
+    client.portal.call(_call, world.administrator.id, None)
+    assert send("GET", path).json()["total"] == 1
+
+
+def test_an_administrator_in_no_team_sets_the_contact(client, world):
+    send = _as(client, world.administrator)
+    contact = {"address": "help@example.com"}
+    assert send("PUT", "/api/v1/contact", json=contact).json() == contact
+    assert send("GET", "/api/v1/contact").json() == contact
+    assert _as(client, world.owner)("PUT", "/api/v1/contact", json=contact).status_code == 403
+
+
+def test_an_administrator_in_no_team_answers_and_hides_a_service(client, world):
+    sources = "/api/v1/integrations/sources"
+    asked = _as(client, world.member)("POST", f"{sources}/services/notion/requests", json={})
+    assert asked.status_code == 200, asked.text
+
+    def notion(answer):
+        assert answer.status_code == 200, answer.text
+        return next(one for one in answer.json()["services"] if one["id"] == "notion")
+
+    send = _as(client, world.administrator)
+    [asker] = [
+        one for one in notion(send("GET", sources))["askers"] if one["email"] == world.member.email
+    ]
+    after = notion(send("POST", f"{sources}/requests/{asker['id']}/reject", json={"reason": "No"}))
+    assert asker not in after["askers"]
+    for hidden in (True, False):
+        wish = {"hidden": hidden}
+        assert (
+            notion(send("PUT", f"{sources}/services/notion/hidden", json=wish))["hidden"] is hidden
+        )
 
 
 def test_there_is_no_space_outside_of_teams_for_members_either(client, world):
