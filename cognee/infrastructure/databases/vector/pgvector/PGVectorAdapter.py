@@ -260,13 +260,15 @@ def partition_name(table_name: str, remainder: int) -> str:
     return f"{prefix}_{digest}_p{remainder}"
 
 
-# The partitions of partitioned tables, as (schema, table). Reflection lists them as
-# tables of their own, but they are part of their parent's collection.
-_PARTITIONS_SQL = """
-SELECT n.nspname, c.relname
+# The tables of one schema, the connection's default when it is empty. A partition is left
+# out: it is a table of its own, but part of its parent's collection.
+_TABLE_NAMES_SQL = """
+SELECT c.relname
 FROM pg_class c
 JOIN pg_namespace n ON n.oid = c.relnamespace
-WHERE c.relispartition
+WHERE n.nspname = COALESCE(NULLIF(:schema, ''), current_schema())
+  AND c.relkind IN ('r', 'p')
+  AND NOT c.relispartition
 """
 
 
@@ -513,34 +515,14 @@ class PGVectorAdapter(SQLAlchemyAdapter, VectorDBInterface):
         return f'"{self.schema}".{quoted}' if self.schema else quoted
 
     async def get_table_names(self) -> list[str]:
-        """List collection tables, scoped to this adapter's schema when pinned.
+        """The tables of this adapter's schema: the pinned one, or the connection's default.
 
-        In shared-database mode this adapter's engine is pinned to a single
-        Postgres schema (``self.schema``); reflecting every schema (the base
-        adapter's behavior) would leak other datasets' collections into
-        schema-wide operations such as ``remove_belongs_to_set_tags``. Falls
-        back to the base (all non-system schemas) when not schema-pinned.
+        Only names are asked for. Reflecting the tables reads every column, index and key,
+        and with a schema per dataset that took seconds for each call.
         """
-        if not self.schema:
-            table_names = await super().get_table_names()
-        else:
-            table_names = []
-            async with self.engine.begin() as connection:
-                metadata = MetaData()
-                await connection.run_sync(metadata.reflect, schema=self.schema)
-                table_names.extend(metadata.tables.keys())
-
-        # A partitioned collection is listed once, as its parent table. Reflection keys
-        # are "schema.table", or a bare "table" in the connection's default schema.
         async with self.engine.connect() as connection:
-            partitions = (await connection.execute(text(_PARTITIONS_SQL))).all()
-            default_schema = (await connection.execute(text("SELECT current_schema()"))).scalar()
-        hidden = {f"{schema}.{name}" for schema, name in partitions}
-        return [
-            name
-            for name in table_names
-            if (name if "." in name else f"{default_schema}.{name}") not in hidden
-        ]
+            found = await connection.execute(text(_TABLE_NAMES_SQL), {"schema": self.schema})
+            return list(found.scalars())
 
     async def delete_database(self):
         """Drop this dataset's tables, scoped to its schema when pinned.
@@ -1852,24 +1834,8 @@ class PGVectorAdapter(SQLAlchemyAdapter, VectorDBInterface):
         if node_ids is not None and not node_ids:
             return
 
-        # `get_table_names()` returns the raw SQLAlchemy reflection keys; for
-        # Postgres those may be schema-qualified (`schema.table`) when the
-        # reflected schema isn't the search-path default, while SQLite and
-        # same-schema Postgres return plain table names. Strip any leading
-        # `schema.` prefix first, then keep only PascalCase names — cognee's
-        # vector collections are `Entity_name` / `DocumentChunk_text` etc.,
-        # whereas relational tables (`users`, `nodes`, …) are snake_case.
-        def _table_only(name: str) -> str:
-            """Strip any leading `schema.` prefix from a reflected table name."""
-            return name.rpartition(".")[2] if "." in name else name
-
-        candidate_tables: list[str] = []
-        for name in await self.get_table_names():
-            if not name:
-                continue
-            table_only = _table_only(name)
-            if table_only and table_only[0].isupper():
-                candidate_tables.append(table_only)
+        # Relational tables (`users`, `nodes`, …) stand beside the collections, in snake_case.
+        candidate_tables = [name for name in await self.get_table_names() if name[0].isupper()]
 
         id_scope_clause = "AND id = ANY(:node_ids)" if node_ids is not None else ""
         bind_params: dict[str, Any] = {"tags": list(tags)}

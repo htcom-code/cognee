@@ -180,8 +180,9 @@ async def test_pgvector_schema_isolation(two_schemas):
         assert len(await a1.search("Entity_name", query_text="alice", limit=50)) == 2
         assert len(await a2.search("Entity_name", query_text="alice", limit=50)) == 1
 
-        # get_table_names is scoped to the adapter's own schema.
-        assert all(s2 not in n for n in await a1.get_table_names())
+        # get_table_names is scoped to the adapter's own schema, also without a pinned one.
+        assert await a1.get_table_names() == ["Entity_name"]
+        assert "Entity_name" not in await PGVectorAdapter(_base_url(), "", emb).get_table_names()
 
         # Dropping schema 1 leaves schema 2 fully intact.
         await drop_pg_schema_if_exists(
