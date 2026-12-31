@@ -22,7 +22,7 @@ export function McpSourceCard({ card, whoseToo, administers, mayWrite, busy, pro
       </div>
       {asking && may && <Connecting card={card} busy={busy === id} onClose={() => setAsking(false)} onGo={async (wish, key) => { if (await run(() => server.connect(id, wish, key))) setAsking(false); }} />}
       {problem && (mayWrite || problem !== "notAllowed") && <div className="px-4 pb-3"><McpFailed problem={problem} name={name} /></div>}
-      {mine && <Account card={card} account={mine} may={may} busy={busy === id} onChange={(wish) => run(() => server.change(id, wish))} onEnd={() => run(() => server.end(id))} />}
+      {mine && <Account card={card} account={mine} may={may} mayEnd={!mayWrite && whose === "each" && !mine.ended} problem={problem} busy={busy === id} onChange={(wish) => run(() => server.change(id, wish))} onEnd={() => run(() => server.end(id))} />}
       {!mine && whose === "team" && !may && <p className="border-t border-line px-4 py-3 text-control text-muted">{t("teamNotYet")}</p>}
       {administers && <div className="flex items-center gap-3 border-t border-line py-1 pl-4 pr-1"><span className="min-w-0 flex-1 text-caption text-muted">{whose === "team" ? t("teamOne") : x("app.accounts", { count: accounts ?? 0 })}</span><Link href={`/settings/sources/${id}`} aria-label={t("settingsNamed", { name })} className="inline-flex min-h-11 items-center rounded-control px-3 text-control font-semibold hover:bg-sunken">{t("settings")}</Link></div>}
     </section>
@@ -44,17 +44,23 @@ function Connecting({ card: { name, whose, team, reach, signIn, brings }, busy, 
   );
 }
 
-function Account({ card: { id, name, whose, team, reach }, account, may, busy, onChange, onEnd }: { card: McpCard; account: McpAccount; may: boolean; busy: boolean; onChange: (reach: Reach) => Promise<boolean>; onEnd: () => Promise<boolean> }) {
-  const t = useTranslations("mcp"), x = useTranslations("sources"), ago = useAgo(), { Link } = useApp(), reaches = useReaches(), [managing, setManaging] = useState(false), [wish, setWish] = useState(account.reach), { dataset, ended, lastAt, items } = account;
+function Account({ card: { id, name, whose, team, reach }, account, may, mayEnd, problem, busy, onChange, onEnd }: { card: McpCard; account: McpAccount; may: boolean; /** Ending it is all the person may do. */ mayEnd: boolean; problem: McpProblem | null; busy: boolean; onChange: (reach: Reach) => Promise<boolean>; onEnd: () => Promise<boolean> }) {
+  const t = useTranslations("mcp"), x = useTranslations("sources"), ago = useAgo(), { Link } = useApp(), reaches = useReaches(), [managing, setManaging] = useState(false), [ending, setEnding] = useState<"asks" | "failed" | null>(null), [wish, setWish] = useState(account.reach), { dataset, ended, lastAt, items } = account;
   const lower = whose === "each" && reach === "write" && account.reach === "read";
   return (
     <div className="grid gap-1 border-t border-line px-4 py-3">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1"><p className="min-w-0 break-words text-body font-semibold">{account.account ?? x("noAccount")}</p>{ended && <Badge tone="danger">{x("states.ended")}</Badge>}{lower && <Badge>{t("lowered")}</Badge>}
-        {may && !ended && <Button variant="ghost" className="-my-1 -mr-3 ml-auto" aria-label={t("manageNamed", { name })} onClick={() => { setWish(account.reach); setManaging(true); }}>{t("manage")}</Button>}</div>
+        {may && !ended && <Button variant="ghost" className="-my-1 -mr-3 ml-auto" aria-label={t("manageNamed", { name })} onClick={() => { setWish(account.reach); setManaging(true); }}>{t("manage")}</Button>}
+        {mayEnd && <Button variant="ghost" className="-my-1 -mr-3 ml-auto" aria-label={x("endNamed", { name })} onClick={() => setEnding("asks")}>{x("end")}…</Button>}</div>
       <p className="text-caption text-muted">{[whose === "team" && t("connectedBy", { email: account.byEmail, ago: ago(account.at) }), !ended && lastAt && x("last", { ago: ago(lastAt) }), items !== null && x("items", { count: items })].filter(Boolean).join(" · ")}</p>
       {dataset && <p className="text-control">{x("filled")} <Link href={`/datasets/${dataset.id}`} className="inline-flex min-h-11 items-center font-semibold text-primary underline underline-offset-4 xl:min-h-0">{dataset.name}</Link></p>}
       {account.sourceId && may && !ended && <Link href={placeOf({ id: account.sourceId, provider: { id } })} aria-label={t("comesNamed", { name })} className="inline-flex min-h-11 items-center justify-self-start text-control font-semibold underline underline-offset-4 xl:min-h-0">{t("comes")}</Link>}
       {ended && <p className="text-control">{t(whose === "each" ? may ? "endedOwn" : "endedOwnRead" : may ? "endedTeamAdmin" : "endedTeam", { name })} {dataset && x("dataStays")}</p>}
+      {ending && mayEnd && (
+        <Dialog title={x("endQuestion", { name })} closeLabel={x("close")} onClose={() => setEnding(null)} footer={<><Button onClick={() => setEnding(null)}>{x("cancel")}</Button><Button variant="danger" busy={busy} onClick={async () => setEnding(await onEnd() ? null : "failed")}>{x("end")}</Button></>}>
+          <div className="grid gap-4">{ending === "failed" && problem && <McpFailed problem={problem} name={name} />}<p className="text-body">{x(dataset ? "endRead" : "endReadEmpty")}</p></div>
+        </Dialog>
+      )}
       {managing && may && (
         <Dialog title={t(whose === "team" ? "manageTeam" : "manageOwn", { name })} closeLabel={x("close")} onClose={() => setManaging(false)} footer={whose === "each" && reach === "write" ? <Button variant="primary" busy={busy} disabled={wish === account.reach} onClick={async () => { if (await onChange(wish)) setManaging(false); }}>{x("save")}</Button> : undefined}>
           <div className="grid gap-5">

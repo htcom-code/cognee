@@ -52,6 +52,7 @@ _ingest_dlt_module = importlib.import_module("cognee.tasks.ingestion.ingest_dlt_
 
 class _FakeUser:
     id = USER_ID
+    tenant_id = None
 
 
 class _FakeIntegration(OAuthIntegration):
@@ -424,7 +425,7 @@ def test_disconnect_with_delete_data_forgets_the_providers_dataset(client):
     integration = supported_integrations["fake"]
     forget = AsyncMock(return_value=FORGOTTEN)
     related = AsyncMock()
-    credential = type("Cred", (), {"provider_account_id": "ACC1"})()
+    credential = type("Cred", (), {"workspace_id": None, "provider_account_id": "ACC1"})()
     with (
         patch.object(
             _router_module,
@@ -457,7 +458,9 @@ def test_disconnect_with_delete_data_is_refused_without_a_dataset(client):
     with patch.object(
         _router_module,
         "get_active_credential_for_user",
-        new=AsyncMock(return_value=type("Cred", (), {"provider_account_id": "ACC1"})()),
+        new=AsyncMock(
+            return_value=type("Cred", (), {"workspace_id": None, "provider_account_id": "ACC1"})()
+        ),
     ):
         response = client.delete("/api/v1/integrations/fake/connection?delete_data=true")
 
@@ -654,7 +657,7 @@ def test_a_manual_sync_is_not_accepted_while_one_is_running(client):
 
 
 def test_disconnect_calls_revoke_remote_and_revokes_locally(client):
-    fake_credential = type("Cred", (), {"provider_account_id": "ACC1"})()
+    fake_credential = type("Cred", (), {"workspace_id": None, "provider_account_id": "ACC1"})()
     integration = supported_integrations["fake"]
     with (
         patch.object(
@@ -683,7 +686,7 @@ def test_disconnect_calls_revoke_remote_and_revokes_locally(client):
 def test_disconnect_records_the_owner_before_asking_the_provider_to_revoke(client):
     """The provider's echo of our own revoke (Slack ``tokens_revoked``, a refresh that
     hits the revoked token) must find the connection already ended by its owner."""
-    fake_credential = type("Cred", (), {"provider_account_id": "ACC1"})()
+    fake_credential = type("Cred", (), {"workspace_id": None, "provider_account_id": "ACC1"})()
     integration = supported_integrations["fake"]
     calls = []
     with (
@@ -713,7 +716,7 @@ def test_disconnect_reports_a_skipped_remote_revoke_while_outbound_http_is_disab
 ):
     """SDK-832: the local connection goes, but the token stays live at the provider
     and the caller is told so instead of reading ``disconnected: true`` as revoked."""
-    fake_credential = type("Cred", (), {"provider_account_id": "ACC1"})()
+    fake_credential = type("Cred", (), {"workspace_id": None, "provider_account_id": "ACC1"})()
     integration = supported_integrations["fake"]
     monkeypatch.setenv("ALLOW_HTTP_REQUESTS", "false")
     with (
@@ -750,7 +753,9 @@ def test_disconnect_says_when_the_provider_was_not_told(client):
         async def revoke_remote(self, credential):
             raise RuntimeError("the provider did not answer")
 
-    found = AsyncMock(return_value=type("Cred", (), {"provider_account_id": "ACC1"})())
+    found = AsyncMock(
+        return_value=type("Cred", (), {"workspace_id": None, "provider_account_id": "ACC1"})()
+    )
     for integration in (_CannotTell(), _Fails()):
         with (
             patch.dict(supported_integrations, {"fake": integration}),
@@ -1059,7 +1064,7 @@ def test_a_manual_sync_runs_for_the_named_account(client):
 
 
 def test_disconnect_revokes_the_named_account_only(client):
-    credential = type("Cred", (), {"provider_account_id": "ACC2"})()
+    credential = type("Cred", (), {"workspace_id": None, "provider_account_id": "ACC2"})()
     integration = supported_integrations["fake"]
     with (
         patch.object(
@@ -1165,7 +1170,11 @@ def test_disconnect_with_delete_data_leaves_the_staging_copy_to_forget(client):
         patch.object(
             _router_module,
             "get_active_credential_for_user",
-            new=AsyncMock(return_value=type("Cred", (), {"provider_account_id": "ACC1"})()),
+            new=AsyncMock(
+                return_value=type(
+                    "Cred", (), {"workspace_id": None, "provider_account_id": "ACC1"}
+                )()
+            ),
         ),
         patch.object(integration, "dataset_name", return_value="fake_acme"),
         patch.object(integration, "revoke_remote", new=AsyncMock()),
@@ -1207,7 +1216,7 @@ async def test_disconnect_with_delete_data_finishes_when_the_dataset_was_never_c
     supported_integrations.clear()
     integration = _FakeIntegration()
     use_integration(integration)
-    credential = type("Cred", (), {"provider_account_id": "ACC1"})()
+    credential = type("Cred", (), {"workspace_id": None, "provider_account_id": "ACC1"})()
     related = AsyncMock()
     try:
         with (
@@ -1247,7 +1256,7 @@ async def test_disconnect_with_delete_data_finishes_when_the_dataset_was_never_c
 
 def test_disconnect_forgets_the_related_data_even_when_the_dataset_cannot_be_deleted(client):
     integration = supported_integrations["fake"]
-    credential = type("Cred", (), {"provider_account_id": "ACC1"})()
+    credential = type("Cred", (), {"workspace_id": None, "provider_account_id": "ACC1"})()
     related = AsyncMock()
     with (
         patch.object(
@@ -1277,7 +1286,11 @@ def test_disconnect_without_delete_data_leaves_the_providers_related_data(client
         patch.object(
             _router_module,
             "get_active_credential_for_user",
-            new=AsyncMock(return_value=type("Cred", (), {"provider_account_id": "ACC1"})()),
+            new=AsyncMock(
+                return_value=type(
+                    "Cred", (), {"workspace_id": None, "provider_account_id": "ACC1"}
+                )()
+            ),
         ),
         patch.object(integration, "revoke_remote", new=AsyncMock()),
         patch.object(integration, "forget_related_data", related),
@@ -1301,7 +1314,11 @@ def test_disconnect_reports_related_data_that_could_not_be_deleted(client):
         patch.object(
             _router_module,
             "get_active_credential_for_user",
-            new=AsyncMock(return_value=type("Cred", (), {"provider_account_id": "ACC1"})()),
+            new=AsyncMock(
+                return_value=type(
+                    "Cred", (), {"workspace_id": None, "provider_account_id": "ACC1"}
+                )()
+            ),
         ),
         patch.object(integration, "dataset_name", return_value="fake_acme"),
         patch.object(integration, "revoke_remote", new=AsyncMock()),
@@ -1542,7 +1559,11 @@ def test_deleting_the_data_waits_for_no_running_sync(client):
         patch.object(
             _router_module,
             "get_active_credential_for_user",
-            new=AsyncMock(return_value=type("Cred", (), {"provider_account_id": "ACC1"})()),
+            new=AsyncMock(
+                return_value=type(
+                    "Cred", (), {"workspace_id": None, "provider_account_id": "ACC1"}
+                )()
+            ),
         ),
         patch.object(integration, "dataset_name", return_value="fake_acme"),
         patch.object(integration, "revoke_remote", new=AsyncMock()),

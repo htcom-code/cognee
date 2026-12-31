@@ -59,7 +59,7 @@ export interface DataSource {
   ended: { at: string; by: "person" | "service" | "server" | null; /** The service demands that what it gave is deleted then. */ dataDeletedAfter: string | null; dataDeletedAt: string | null } | null;
 }
 
-export interface Sources { /** All the server knows, also those it does not use. */ services: SourceService[]; sources: DataSource[]; /** The person runs the server. */ administers: boolean; /** False for who may only read in the team they work in, also when they run the server. Then nothing is connected, changed or brought. */ mayWrite: boolean }
+export interface Sources { /** All the server knows, also those it does not use. */ services: SourceService[]; sources: DataSource[]; /** The person runs the server. */ administers: boolean; /** False for who may only read in the team they work in, also when they run the server. Then nothing is connected, changed or brought, and all they can do is end an account of their own. */ mayWrite: boolean }
 
 export interface SourcePart { id: string; name: string; note: string | null; /** Has others in it, which `parts` gives. */ opens: boolean; /** Chosen before, and not at the service any more. */ gone: boolean }
 export interface SourceParts {
@@ -93,7 +93,7 @@ export interface SourcesServer {
   choose(sourceId: string, choice: { chosen: string[] | null; days?: number | null }): Promise<SourceAnswer<Sources>>;
   sync(sourceId: string): Promise<SourceAnswer<Sources>>;
   schedule(sourceId: string, wish: { everyMinutes: number | null; paused: boolean }): Promise<SourceAnswer<Sources>>;
-  /** `stillThere`: the service could not be told, and lists cognee until the person removes it there. "dataLeft" is ended too, but the data could not be deleted. */
+  /** `stillThere`: the service could not be told, and lists cognee until the person removes it there. "dataLeft" is ended too, but the data could not be deleted. Whoever may only read in the team can end an account of their own, without `deleteData`. */
   end(sourceId: string, deleteData: boolean): Promise<SourceAnswer<{ sources: Sources; stillThere: boolean }>>;
 
   /** For who runs the server, as the four after it. */

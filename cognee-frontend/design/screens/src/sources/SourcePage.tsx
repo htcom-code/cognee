@@ -15,8 +15,10 @@ interface Props {
   mayAgain: boolean;
   /** An administrator took the service off the page. */
   hidden: boolean;
-  /** Otherwise the page only shows what there is. */
+  /** Otherwise the page shows what there is, and only an own account can be ended. */
   mayWrite: boolean;
+  /** Not the one a team has together. */
+  own: boolean;
   /** The person may not do this any more. */
   onRefused: () => void;
   busy: boolean;
@@ -44,12 +46,12 @@ export function SourcePage(props: Props) {
 const TODO = ["reconnect", "selectionGone", "limitReached"] as const;
 const isTodo = (reason: SyncReason): reason is (typeof TODO)[number] => TODO.some((one) => one === reason);
 
-function Known({ server, source, mayAgain, hidden, mayWrite, onRefused, busy: leaving, problem: notLeft, stillThere, mark, onConnect, onChanged, onEnded }: Props & { source: DataSource }) {
+function Known({ server, source, mayAgain, hidden, mayWrite, own, onRefused, busy: leaving, problem: notLeft, stillThere, mark, onConnect, onChanged, onEnded }: Props & { source: DataSource }) {
   const t = useTranslations("sources"), { Link } = useApp(), facts = useFacts(), day = useDay();
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState<SourceProblem | null>(null), [ending, setEnding] = useState(false);
   const { provider, account, sync, ended, schedule, dataset, chosen } = source, name = provider.name, said = problem ?? notLeft, told = mayWrite || said !== "notAllowed" ? said : null;
-  // Whether somebody who may only read can still end their own account hangs on this alone.
-  const mayEnd = mayWrite;
+  // Whoever may only read can still take back their own account.
+  const mayEnd = !ended && (mayWrite || own);
   async function run(ask: () => Promise<SourceAnswer<Sources>>): Promise<boolean> {
     setBusy(true); setProblem(null);
     const answer = await ask();
@@ -68,7 +70,7 @@ function Known({ server, source, mayAgain, hidden, mayWrite, onRefused, busy: le
         {!ended && mayWrite && <Button variant="primary" busy={busy} disabled={sync.state === "syncing" || schedule.paused || chosen === 0} onClick={() => void run(() => server.sync(source.id))}>{t("syncNow")}</Button>}
       </header>
       {told && <Notice tone="danger">{t(`problems.${told}`)}</Notice>}
-      {!mayWrite && <ReadsOnly>{t(!ended && sync.reason === "readsOnly" ? "readsOnlyStopped" : "readsOnlyAccount")}</ReadsOnly>}
+      {!mayWrite && <ReadsOnly>{t(mayEnd ? "readsOnlyStopped" : "readsOnlyAccount")}</ReadsOnly>}
       {stillThere && <Notice tone="warning">{t("stillThere", { name })}</Notice>}
       {ended ? (
         <>
@@ -84,10 +86,10 @@ function Known({ server, source, mayAgain, hidden, mayWrite, onRefused, busy: le
           {where}
           {mayWrite && <Parts server={server} source={source} onChanged={onChanged} />}
           {mayWrite && <Often source={source} busy={busy} onChange={(wish) => void run(() => server.schedule(source.id, wish))} />}
-          {mayEnd && <Section title={t("end")} note={t("endNote")}><Button className="justify-self-start" onClick={() => setEnding(true)}>{t("end")}…</Button></Section>}
+          {mayEnd && <Section title={t("end")} note={t(mayWrite ? "endNote" : dataset ? "endRead" : "endReadEmpty")}><Button className="justify-self-start" onClick={() => setEnding(true)}>{t("end")}…</Button></Section>}
         </>
       )}
-      {ending && <EndDialog source={source} server={server} onClose={() => setEnding(false)} onEnded={(all, left) => { setEnding(false); onEnded(all, left); }} />}
+      {ending && mayEnd && <EndDialog source={source} server={server} mayDelete={mayWrite} onRefused={onRefused} onClose={() => setEnding(false)} onEnded={(all, left) => { setEnding(false); onEnded(all, left); }} />}
     </>
   );
 }
@@ -123,21 +125,23 @@ function Often({ source: { schedule }, busy, onChange }: { source: DataSource; b
   );
 }
 
-function EndDialog({ source, server, onClose, onEnded }: { source: DataSource; server: SourcesServer; onClose: () => void; onEnded: (all: Sources, stillThere: boolean) => void }) {
+/** Without `mayDelete` there is nothing to choose: what came stays. */
+function EndDialog({ source, server, mayDelete, onRefused, onClose, onEnded }: { source: DataSource; server: SourcesServer; mayDelete: boolean; onRefused: () => void; onClose: () => void; onEnded: (all: Sources, stillThere: boolean) => void }) {
   const t = useTranslations("sources"), [what, setWhat] = useState<"keep" | "delete">("keep"), [busy, setBusy] = useState(false), [problem, setProblem] = useState<SourceProblem | null>(null);
-  const name = source.provider.name, syncing = source.sync.state === "syncing";
+  const name = source.provider.name, syncing = source.sync.state === "syncing", deletes = mayDelete && what === "delete";
   async function go() {
     setBusy(true); setProblem(null);
-    const answer = await server.end(source.id, what === "delete");
+    const answer = await server.end(source.id, deletes);
     if (answer.ok) return onEnded(answer.value.sources, answer.value.stillThere);
     setBusy(false); setProblem(answer.problem);
+    if (answer.problem === "notAllowed") onRefused();
   }
   return (
-    <Dialog title={t("endQuestion", { name })} closeLabel={t("close")} onClose={onClose} footer={<><Button onClick={onClose}>{t("cancel")}</Button><Button variant="danger" busy={busy} disabled={what === "delete" && syncing} onClick={() => void go()}>{t(what === "delete" ? "endDelete" : "end")}</Button></>}>
+    <Dialog title={t("endQuestion", { name })} closeLabel={t("close")} onClose={onClose} footer={<><Button onClick={onClose}>{t("cancel")}</Button><Button variant="danger" busy={busy} disabled={deletes && syncing} onClick={() => void go()}>{t(deletes ? "endDelete" : "end")}</Button></>}>
       <div className="grid gap-4">
         {problem && <Notice tone="danger">{t(`problems.${problem}`)}</Notice>}
-        {source.dataset ? <ChoiceCards aria-label={t("endWhat")} value={what} onChange={setWhat} options={[{ value: "keep", label: t("keep"), note: t("keepNote") }, { value: "delete", label: t("deleteToo"), note: t("deleteTooNote", { name: source.dataset.name }) }]} /> : <p className="text-body">{t("endNote")}</p>}
-        {what === "delete" && syncing && <Notice tone="warning">{t("problems.syncing")}</Notice>}
+        {!mayDelete ? <p className="text-body">{t(source.dataset ? "endRead" : "endReadEmpty")}</p> : source.dataset ? <ChoiceCards aria-label={t("endWhat")} value={what} onChange={setWhat} options={[{ value: "keep", label: t("keep"), note: t("keepNote") }, { value: "delete", label: t("deleteToo"), note: t("deleteTooNote", { name: source.dataset.name }) }]} /> : <p className="text-body">{t("endNote")}</p>}
+        {deletes && syncing && <Notice tone="warning">{t("problems.syncing")}</Notice>}
       </div>
     </Dialog>
   );

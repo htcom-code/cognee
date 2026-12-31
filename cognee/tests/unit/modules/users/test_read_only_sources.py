@@ -5,9 +5,10 @@ The real app, database and syncs. Only the services are fakes.
 
 import importlib
 from datetime import datetime, timezone
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
+from sqlalchemy import select
 
 from cognee.infrastructure.databases.relational import get_relational_engine
 from cognee.modules.data.methods import create_authorized_dataset
@@ -21,18 +22,39 @@ from cognee.modules.integrations.registry import supported_integrations
 from cognee.modules.integrations.scheduled_sync import _sync
 from cognee.modules.integrations.source_apps import load_source_apps
 from cognee.modules.notifications.tools import describe_tool
+from cognee.modules.users.methods import get_user
+from cognee.modules.users.models import AccessEvent, User
+from cognee.modules.users.tenants.methods import select_tenant
 from cognee.tests.unit.modules.integrations.test_mcp_sources import ADDRESS, Wiki
+from cognee.tests.unit.modules.users.test_api_keys import _create, _with_key
 from cognee.tests.unit.modules.users.test_team_access import (
+    MCP,
     _as,
     _isolated_db,
     _limit,
     client,
+    second,
     team,
 )
 
 # The analysis is not started here: this stands in for it.
 _remember = importlib.import_module("cognee.api.v1.remember.remember")
 INTEGRATIONS = "/api/v1/integrations"
+
+
+def _account(owner, provider, metadata, **more):
+    fields = {
+        "id": uuid4(),
+        "user_id": owner.id,
+        "provider": provider,
+        # GitHub's is a number, and that of an MCP server names whose it is.
+        "provider_account_id": str(uuid4().int),
+        "ciphertext": b"x",
+        "nonce": b"x",
+        "status": "active",
+        "provider_metadata": metadata,
+    }
+    return IntegrationCredential(**fields | more)
 
 
 async def _keep(*rows):
@@ -109,15 +131,10 @@ def github(monkeypatch):
 def test_nothing_comes_for_who_only_reads(client, team, request, monkeypatch, kind, brought_before):  # noqa: F811
     provider, metadata, asked = request.getfixturevalue(kind)
     came = datetime(2026, 1, 1, tzinfo=timezone.utc)
-    account = IntegrationCredential(
-        id=uuid4(),
-        user_id=team.member.id,
-        provider=provider,
-        provider_account_id=str(uuid4().int),
-        ciphertext=b"x",
-        nonce=b"x",
-        status="active",
-        provider_metadata=metadata,
+    account = _account(
+        team.member,
+        provider,
+        metadata,
         **({"last_synced_at": came, "sync_status": "ok"} if brought_before else {}),
     )
     client.portal.call(_keep, account)
@@ -150,8 +167,9 @@ def test_nothing_comes_for_who_only_reads(client, team, request, monkeypatch, ki
     for method, path in (
         ("POST", f"/{provider}/sync"),
         ("PUT", f"/sources/{account.id}/schedule"),
-        ("DELETE", f"/{provider}/connection"),
-        ("DELETE", f"/mcp/cards/{uuid4()}/account"),
+        ("POST", f"/{provider}/authorize"),
+        ("POST", f"/mcp/cards/{uuid4()}/account"),
+        ("PUT", f"/mcp/cards/{uuid4()}/account"),
     ):
         refused = member.request(method, INTEGRATIONS + path, json={})
         assert refused.status_code == 403, path
@@ -171,3 +189,126 @@ def test_nothing_comes_for_who_only_reads(client, team, request, monkeypatch, ki
     assert asked or remembered
     if kind != "github":
         assert look()[1]["state"] == "ok"
+
+
+@pytest.fixture
+def told(monkeypatch):
+    """Which accounts a service was told of that they ended."""
+    told = []
+
+    async def revoke(_, credential):
+        told.append(credential.id)
+
+    for kind in (type(supported_integrations["dropbox"]), mcp_integration.McpIntegration):
+        monkeypatch.setattr(kind, "revoke_remote", revoke)
+    return told
+
+
+async def _status(account):
+    async with get_relational_engine().get_async_session() as session:
+        return (await session.get(IntegrationCredential, account.id)).status
+
+
+async def _count_ended(person):
+    async with get_relational_engine().get_async_session() as session:
+        events = select(AccessEvent).where(
+            AccessEvent.action == "mcp_source_disconnected", AccessEvent.actor_id == person.id
+        )
+        return len(list(await session.scalars(events)))
+
+
+@pytest.mark.parametrize("way", ["dropbox", "mcp_source", "card"])
+def test_who_only_reads_ends_their_own_account(client, team, request, told, way):  # noqa: F811
+    provider, metadata, _ = request.getfixturevalue("mcp_source" if way == "card" else way)
+    account = _account(team.member, provider, metadata)
+    if way != "dropbox":
+        account.provider_account_id = str(team.member.id)
+    client.portal.call(_keep, account)
+    dataset = client.portal.call(
+        create_authorized_dataset,
+        supported_integrations[provider].dataset_name(account),
+        team.member,
+    )
+    path = f"{INTEGRATIONS}/{provider}/connection"
+    if way == "card":
+        path = f"{INTEGRATIONS}/mcp/cards/{provider}/account"
+    key = _create(client, team.member)["key"]
+    _limit(client, team, team.owner, team.member, access="read")
+
+    # No key and no AI tool does it for them.
+    assert _with_key(client, key)("DELETE", path).status_code == 403
+    assert _as(client, team.member).delete(path, headers=MCP).status_code == 403
+    if way != "card":
+        # Refused before anything has ended.
+        refused = client.delete(path, params={"delete_data": True})
+        assert refused.status_code == 403
+        assert "read only" in refused.text
+    assert (client.portal.call(_status, account), told) == ("active", [])
+
+    # As the page asks, which names it.
+    ended = client.delete(path, params={"delete_data": False})
+    assert ended.status_code == (204 if way == "card" else 200), ended.text
+    assert (client.portal.call(_status, account), told) == ("revoked", [account.id])
+    assert client.portal.call(_count_ended, team.member) == (0 if way == "dropbox" else 1)
+    # What came stays, and they cannot connect it again.
+    names = [one["id"] for one in client.get("/api/v1/datasets").json()]
+    assert str(dataset.id) in names
+    for method, route in (
+        ("POST", f"/{provider}/authorize"),
+        ("GET", "/dropbox/start"),
+        ("POST", f"/mcp/cards/{provider}/account"),
+    ):
+        again = client.request(method, INTEGRATIONS + route, json={}, follow_redirects=False)
+        assert (again.status_code, "read only" in again.text) == (403, True), route
+
+
+@pytest.mark.parametrize("reads_where", ["they work", "the account belongs"])
+def test_an_administrator_who_only_reads_ends_no_account_of_a_team(
+    client,  # noqa: F811
+    team,  # noqa: F811
+    second,  # noqa: F811
+    mcp_source,
+    told,
+    reads_where,
+):
+    provider, metadata, _ = mcp_source
+    works, belongs = (team, second) if reads_where == "they work" else (second, team)
+
+    async def give_to_team():
+        async with get_relational_engine().get_async_session() as session:
+            source = await session.get(McpSource, UUID(provider))
+            source.wish = source.wish | {"whose": "team", "teamId": str(belongs.id)}
+            await session.commit()
+
+    client.portal.call(give_to_team)
+    account = _account(
+        belongs.owner,
+        provider,
+        metadata,
+        workspace_id=belongs.id,
+        provider_account_id=str(belongs.id),
+    )
+    client.portal.call(_keep, account)
+    administrator = team.member
+    client.portal.call(select_tenant, administrator.id, works.id)
+    _limit(client, team, team.owner, administrator, access="read")
+
+    async def run_the_server():
+        async with get_relational_engine().get_async_session() as session:
+            person = await session.get(User, administrator.id)
+            person.is_superuser = True
+            await session.commit()
+        return await get_user(administrator.id)
+
+    paths = (f"/{provider}/connection", f"/mcp/cards/{provider}/account")
+    signed_in = _as(client, client.portal.call(run_the_server))
+    for path in paths:
+        refused = signed_in.delete(INTEGRATIONS + path)
+        assert (refused.status_code, "read only" in refused.text) == (403, True), refused.text
+    assert (client.portal.call(_status, account), told) == ("active", [])
+
+    # It is the limit, and nothing else, that kept them from it.
+    _limit(client, team, team.owner, administrator, access="write")
+    ended = _as(client, client.portal.call(run_the_server)).delete(INTEGRATIONS + paths[0])
+    assert ended.status_code == 200, ended.text
+    assert client.portal.call(_status, account) == "revoked"
