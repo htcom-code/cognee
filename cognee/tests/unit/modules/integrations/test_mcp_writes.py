@@ -500,8 +500,9 @@ async def _own_account(source, reach="write"):
 
 async def _reaches(source, person=1):
     """What the card says is possible, and with the account."""
-    cards = (await source.act(person, "GET", "/mcp/cards", status=200)).json()["cards"]
-    card = next(one for one in cards if one["id"] == source.id)
+    said = (await source.act(person, "GET", "/mcp/cards", status=200)).json()
+    card = next(one for one in said["cards"] if one["id"] == source.id)
+    assert said["mayWrite"] == (card["reach"] == "write")
     return card["reach"], card["mine"] and card["mine"]["reach"]
 
 

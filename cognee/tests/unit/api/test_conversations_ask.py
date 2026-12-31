@@ -306,3 +306,13 @@ def test_a_write_kept_by_an_earlier_version_is_shown(client, world, owner, datas
     [write] = opened.json()["entries"][0]["writes"]
     assert (write["titleBefore"], write["visibility"]) == (None, None)
     assert write["values"] == [{"name": "publish", "value": "True", "minor": False}]
+    assert write["mayApprove"]
+
+    async def only_reads(_):
+        return False
+
+    # Somebody may lose the right to approve while it waits.
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(conversations, "may_write_in_team", only_reads)
+        opened = owner("GET", f"{URL}/{conversation}").json()
+    assert opened["entries"][0]["writes"][0]["mayApprove"] is False

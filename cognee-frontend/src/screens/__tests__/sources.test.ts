@@ -11,7 +11,7 @@ const source = (id: string, provider: string, more = {}) => ({
   sync: { state: "ok", lastAt: "", reason: null }, schedule: { everyMinutes: null, paused: false, nextAt: null }, ended: null, ...more,
 });
 const LIST = "GET /v1/integrations/sources";
-const all = { services: [{ id: "slack", name: "Slack", on: true, hidden: false, mine: null, askers: [], accounts: null }], administers: false, sources: [source("s1", "slack"), source("g1", "github", { hasParts: false, chosen: null })] };
+const all = { services: [{ id: "slack", name: "Slack", on: true, hidden: false, mine: null, askers: [], accounts: null }], administers: false, mayWrite: true, sources: [source("s1", "slack"), source("g1", "github", { hasParts: false, chosen: null })] };
 const part = (id: string, more = {}) => ({ id, name: `name of ${id}`, description: null, attributes: {}, opens: false, ...more });
 const parts = { resources: [part("c1")], selected: null, allowsAll: true, supportedOptions: [], options: null };
 
@@ -36,6 +36,12 @@ it("lists the accounts without what only the routes need", async () => {
   const answer = await sourcesServer.list();
   expect(answer).toMatchObject({ ok: true, value: { services: all.services, sources: [{ id: "s1" }, { id: "g1" }] } });
   expect(JSON.stringify(answer)).not.toContain("account of");
+});
+
+it("says who may only read, and that nothing comes because of it", async () => {
+  const held = { state: "partly", lastAt: "2026-12-27T02:10:00Z", reason: "readsOnly" };
+  server({ [LIST]: { ...all, mayWrite: false, sources: [source("s1", "slack", { sync: held })] } });
+  expect(await sourcesServer.list()).toMatchObject({ ok: true, value: { mayWrite: false, sources: [{ sync: held }] } });
 });
 
 it("switches a service on and off, and says why its values were refused", async () => {

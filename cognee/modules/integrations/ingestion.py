@@ -363,6 +363,25 @@ async def get_owner(credential: Any) -> Any:
     return owner
 
 
+async def stop_if_only_reads(credential: Any, progress: Any) -> bool:
+    """End a sync before the service is asked when its person may only read in the team.
+
+    The connection keeps the result of its last sync: nothing was tried.
+    """
+    from cognee.modules.users.team_access import is_limited_to_reading
+
+    owner = await get_owner(credential)
+    if not await is_limited_to_reading(owner, owner.tenant_id):
+        return False
+    logger.info(
+        "%s sync of connection %s is left out: its person may only read in the team",
+        credential.provider,
+        credential.id,
+    )
+    await progress.finish("failed", reason="reads_only")
+    return True
+
+
 class _SourceProgress:
     """Bridge cumulative source counters to the sync's reporter on the API loop."""
 
@@ -722,6 +741,8 @@ async def _run_sync_once(provider: str, credential: Any, sync_source: Any) -> No
     try:
         async with track_sync(provider, credential) as progress:
             await progress.report(phase="checking", counts=counts)
+            if await stop_if_only_reads(credential, progress):
+                return
             try:
                 credential = await require_active_credential(credential)
                 status, counts = await sync_source(credential, counts)

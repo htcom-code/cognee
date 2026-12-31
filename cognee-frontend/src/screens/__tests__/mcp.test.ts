@@ -32,8 +32,8 @@ it("shows the pictures under the path of the pages, and sends them back without 
   server(null);
   expect(await mcpAdminServer.save("s1", { ...wish, image: `/cognee${PICTURE}` })).toEqual({ ok: true, value: null });
   expect(sent).toEqual([{ key: "PUT /v1/integrations/mcp/sources/s1", body: wish }]);
-  server({ cards: [{ id: "s1", image: PICTURE }, { id: "s2", image: null }], administers: false });
-  expect(await mcpServer.cards()).toEqual({ ok: true, value: { cards: [{ id: "s1", image: `/cognee${PICTURE}` }, { id: "s2", image: null }], administers: false } });
+  server({ cards: [{ id: "s1", image: PICTURE }, { id: "s2", image: null }], administers: false, mayWrite: false });
+  expect(await mcpServer.cards()).toEqual({ ok: true, value: { cards: [{ id: "s1", image: `/cognee${PICTURE}` }, { id: "s2", image: null }], administers: false, mayWrite: false } });
 });
 
 it("checks an address without leaving when no browser is needed", async () => {

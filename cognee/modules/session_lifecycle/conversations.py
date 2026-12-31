@@ -36,6 +36,7 @@ from cognee.modules.pipelines.operations.run_sessions import rows_of_session
 from cognee.modules.users.methods import get_visible_user_ids
 from cognee.modules.users.models import User
 from cognee.modules.users.permissions.methods import get_permitted_dataset_ids
+from cognee.modules.users.team_access import may_write_in_team
 
 from .delete_session import delete_session
 from .metrics import SessionStatus, get_effective_status_sql, make_title
@@ -314,15 +315,16 @@ async def _list_entries(manager: SessionManager, record: SessionRecord) -> list[
     )
 
 
-async def _add_writes(record: SessionRecord, entries: list[dict]) -> list[dict]:
+async def _add_writes(user: User, record: SessionRecord, entries: list[dict]) -> list[dict]:
     """With each turn what cognee wanted to write for it.
 
     A turn that the session cache has dropped comes back while something waits in it.
     """
     asked = await writes.list_of_session(record.user_id, record.session_id)
+    may_approve = await may_write_in_team(user)
     for entry in entries:
         if rows := asked.pop(entry["id"], None):
-            entry |= writes.describe(rows)
+            entry |= writes.describe(rows, may_approve)
     dropped = [
         {
             "kind": "asked",
@@ -333,7 +335,7 @@ async def _add_writes(record: SessionRecord, entries: list[dict]) -> list[dict]:
             "score": None,
             "feedback": None,
             "found": FoundPassages.model_validate(rows[0].turn["found"]),
-            **writes.describe(rows),
+            **writes.describe(rows, may_approve),
         }
         for turn_id, rows in asked.items()
         if any(row.state == "waiting" for row in rows)
@@ -459,7 +461,7 @@ async def get_conversation(user: User, conversation_id: str, before: str | None 
     rows, readable = await _get_visible(user, conversation_id)
     record = rows[0][0]
     await _find_titles(manager, [record])
-    entries = await _add_writes(record, await _list_entries(manager, record))
+    entries = await _add_writes(user, record, await _list_entries(manager, record))
     end = len(entries)
     if before is not None:
         end = next((at for at, one in enumerate(entries) if one["id"] == before), None)

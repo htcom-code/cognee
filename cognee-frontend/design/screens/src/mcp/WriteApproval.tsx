@@ -1,6 +1,7 @@
 import { Badge, Button, cn, Notice } from "@cognee-ui/core";
 import { ExternalLink } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { ReadsOnly } from "../requests/ReadsOnly";
 import { linkButton } from "../shell/link-button";
 import { Markdown } from "../shell/Markdown";
 import { useAgo } from "../shell/time";
@@ -63,12 +64,12 @@ export const useWriteSays = ({ what, source: { name }, tool }: WriteAsk) => { co
 
 export function WriteHitch({ write, problem }: Pick<WriteProps, "write" | "problem">) {
   const t = useTranslations("mcp");
-  return problem ? <Notice tone="danger">{problem}</Notice> : write.moved && <Notice tone="warning">{t("movedOn", { name: write.source.name })}</Notice>;
+  return <>{problem ? <Notice tone="danger">{problem}</Notice> : write.moved && <Notice tone="warning">{t("movedOn", { name: write.source.name })}</Notice>}{!write.mayApprove && write.state === "waiting" && <ReadsOnly>{t("mayNotApprove")}</ReadsOnly>}</>;
 }
 
 export function WriteButtons({ write, deciding, onDecide }: WriteProps) {
   const t = useTranslations("mcp"), says = useWriteSays(write), writing = deciding === "yes" || write.state === "writing";
-  return <><Button busy={deciding === "no"} disabled={writing} onClick={() => onDecide(false)}>{t("no")}</Button><Button variant="primary" busy={writing} disabled={deciding === "no"} onClick={() => onDecide(true)}>{says.yes}</Button></>;
+  return <><Button busy={deciding === "no"} disabled={writing} onClick={() => onDecide(false)}>{t("no")}</Button>{(write.mayApprove || writing) && <Button variant="primary" busy={writing} disabled={deciding === "no"} onClick={() => onDecide(true)}>{says.yes}</Button>}</>;
 }
 
 /** What came of it stands in the place of the question, and stays in the conversation. */
@@ -77,7 +78,7 @@ export function WriteDecided({ write, deciding, problem, onDecide }: WriteProps)
   // What was not written has the title it had. The other one of the two stands below it.
   const not = state === "rejected" || state === "refused", title = not ? write.titleBefore ?? write.title : write.title;
   const other = write.titleBefore && write.title && t(not ? "titleWanted" : "titleWas", { title: not ? write.title : write.titleBefore });
-  if (state === "refused") return <div className="grid gap-2"><Notice tone="danger" action={<span className="flex flex-wrap gap-2"><Button busy={deciding === "no"} disabled={deciding === "yes"} onClick={() => onDecide(false)}>{t("giveUp")}</Button><Button busy={deciding === "yes"} disabled={deciding === "no"} onClick={() => onDecide(true)}>{t("retry")}</Button></span>}>{title && <span className="block break-words font-semibold">{title}</span>}{other && <span className="block break-words">{other}</span>}{t(reason?.trim() ? "writeFailed" : "writeStopped", { name })}{reason?.trim() && <span className="mt-1 block whitespace-pre-wrap break-words">{t("theirReason", { name, reason: reason.trim() })}</span>}</Notice>{problem && <Notice tone="danger">{problem}</Notice>}</div>;
+  if (state === "refused") return <div className="grid gap-2"><Notice tone="danger" action={<span className="flex flex-wrap gap-2"><Button busy={deciding === "no"} disabled={deciding === "yes"} onClick={() => onDecide(false)}>{t("giveUp")}</Button>{write.mayApprove && <Button busy={deciding === "yes"} disabled={deciding === "no"} onClick={() => onDecide(true)}>{t("retry")}</Button>}</span>}>{title && <span className="block break-words font-semibold">{title}</span>}{other && <span className="block break-words">{other}</span>}{t(reason?.trim() ? "writeFailed" : "writeStopped", { name })}{reason?.trim() && <span className="mt-1 block whitespace-pre-wrap break-words">{t("theirReason", { name, reason: reason.trim() })}</span>}</Notice>{problem && <Notice tone="danger">{problem}</Notice>}{!write.mayApprove && <ReadsOnly>{t("mayNotApprove")}</ReadsOnly>}</div>;
   const kind = state === "done" ? "done" : state === "unknown" ? "unknown" : "rejected";
   return (
     <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card border border-line bg-surface px-4 py-3">

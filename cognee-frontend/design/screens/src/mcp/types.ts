@@ -113,7 +113,8 @@ export interface McpAccount {
 export interface McpCard { id: string; name: string; image: string | null; signIn: SignIn; whose: Whose; team: { id: string; name: string } | null; reach: Reach; brings: boolean; mine: McpAccount | null; /** Null for who does not run the server. */ accounts: number | null }
 
 export interface McpServer {
-  cards(): Promise<McpAnswer<{ cards: McpCard[]; administers: boolean }>>;
+  /** `mayWrite` as in `Sources`. Without it `reach` is "read" on every card. */
+  cards(): Promise<McpAnswer<{ cards: McpCard[]; administers: boolean; mayWrite: boolean }>>;
   /** `reach` is never more than the administrator allows. "browser" leaves, and comes back to `/sources`. The account of a team is connected by an administrator. */
   connect(id: string, reach: Reach, key: string): Promise<McpAnswer<null>>;
   change(id: string, reach: Reach): Promise<McpAnswer<null>>;
@@ -155,6 +156,8 @@ export interface WriteAsk {
 export type WriteState = "waiting" | "writing" | "done" | "rejected" | "refused" | "unknown";
 export interface Write extends WriteAsk {
   state: WriteState;
+  /** False while the person may only read in the team. They can reject it, and approve it once they may write again. */
+  mayApprove: boolean;
   /** It was approved, but what stands there had changed. Nothing was written, and it waits again with what stands there now: `before`, `text` and `titleBefore` are new, of a change of the title alone only the last. */
   moved: boolean;
   /** The thing at the service when it is done. When that is unknown it is where to look, which nobody knows of a new one. */

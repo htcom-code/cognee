@@ -152,6 +152,7 @@ async def test_all_services_are_there_whether_they_are_on_or_not(http, person, a
         ],
         "sources": [],
         "administers": False,
+        "mayWrite": True,
     }
     person.is_superuser = True
     stranger = _person()

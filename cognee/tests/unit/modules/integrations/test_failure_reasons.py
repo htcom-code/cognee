@@ -449,7 +449,7 @@ def test_a_key_cannot_have_two_reasons(monkeypatch):
         failure_reasons._build_reason_by_key()
 
 
-def test_sync_reason_values_are_unchanged():
+def test_sync_reason_values_are_these():
     assert get_args(SyncReason) == (
         "rate_limited",
         "waiting_for_worker",
@@ -461,4 +461,5 @@ def test_sync_reason_values_are_unchanged():
         "connection_changed",
         "incomplete",
         "outbound_http_disabled",
+        "reads_only",
     )
