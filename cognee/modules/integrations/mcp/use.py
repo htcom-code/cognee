@@ -15,10 +15,10 @@ from cognee.modules.call_log.current_call import note_call
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.notifications.tools import describe_tool
 from cognee.modules.users.models import User
-from cognee.modules.users.team_access.levels import require_write_access
+from cognee.modules.users.team_access.levels import may_write_in_team, require_write_access
 from cognee.shared.logging_utils import get_logger
 
-from .accounts import get_reach, list_visible, may_write_in_team
+from .accounts import get_reach, list_visible
 from .errors import McpSourceError
 from .integration import McpIntegration, is_connected, record_source_event
 from .link import McpLink

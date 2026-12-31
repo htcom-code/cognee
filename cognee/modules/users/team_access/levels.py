@@ -171,6 +171,15 @@ async def require_write_access(user: User, tenant_id: UUID | None) -> None:
         raise AccessLimitedError(level)
 
 
+async def may_write_in_team(user: User) -> bool:
+    """Whether this request may write for ``user``, in the team they work in."""
+    try:
+        await require_write_access(user, user.tenant_id)
+    except PermissionDeniedError:
+        return False
+    return True
+
+
 async def require_managing_request(
     requester_id: UUID, tenant_id: UUID, log_level: str = "ERROR"
 ) -> None:

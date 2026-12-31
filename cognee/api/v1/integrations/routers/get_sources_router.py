@@ -52,6 +52,7 @@ from cognee.modules.users.approval.administrators import is_administrator
 from cognee.modules.users.connections.web_user import get_web_user
 from cognee.modules.users.methods import get_authenticated_user
 from cognee.modules.users.models import SourceRequest, User
+from cognee.modules.users.team_access import may_write_in_team
 
 
 class SourceNameDTO(OutDTO):
@@ -184,6 +185,8 @@ class SourcesDTO(OutDTO):
     services: list[SourceServiceDTO]
     sources: list[SourceDTO]
     administers: bool
+    # Whether the caller may write in the team they work in: connect and change accounts, too.
+    may_write: bool
 
 
 class SourceScheduleWish(InDTO):
@@ -324,6 +327,7 @@ async def _all(user: User) -> SourcesDTO:
             await _source(holder, credential) for holder, credential in await _list_accounts(user)
         ],
         administers=administers,
+        may_write=await may_write_in_team(user),
     )
 
 

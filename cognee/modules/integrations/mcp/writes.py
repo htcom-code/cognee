@@ -307,8 +307,8 @@ async def list_of_session(user_id: UUID, session_id: str) -> dict[str, list[McpW
     return turns
 
 
-def describe(rows: list[McpWrite]) -> dict[str, Any]:
-    """The "writes" of a turn, for its page."""
+def describe(rows: list[McpWrite], may_approve: bool) -> dict[str, Any]:
+    """The "writes" of a turn, for its page and who looks at it."""
     return {
         "writes": [
             {
@@ -319,6 +319,7 @@ def describe(rows: list[McpWrite]) -> dict[str, Any]:
                 "moved": row.moved,
                 "reason": row.reason if row.state == "refused" else None,
                 # Where to look when nobody knows how it ended.
+                "may_approve": may_approve,
                 "href": row.shown["where"] if row.state == "unknown" else row.href,
             }
             for row in rows

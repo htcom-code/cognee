@@ -24,10 +24,9 @@ from cognee.modules.integrations.ingestion import dataset_summary
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.notifications.errors import SendingError
 from cognee.modules.users.approval.administrators import is_administrator, require_administrator
-from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.models import Tenant, User
 from cognee.modules.users.models.UserTenant import UserTenant
-from cognee.modules.users.team_access.levels import require_write_access
+from cognee.modules.users.team_access.levels import may_write_in_team
 from cognee.shared.logging_utils import get_logger
 
 from .errors import McpSourceError, UnfinishedSourceError, to_source_error
@@ -86,15 +85,6 @@ def get_reach(integration: McpIntegration, credential: IntegrationCredential) ->
     return "write" if integration.wish.reach == chosen == "write" else "read"
 
 
-async def may_write_in_team(user: User) -> bool:
-    """Whether this request may write for ``user``, in the team they work in."""
-    try:
-        await require_write_access(user, user.tenant_id)
-    except PermissionDeniedError:
-        return False
-    return True
-
-
 async def _describe_account(
     integration: McpIntegration, credential: IntegrationCredential, user: User
 ) -> dict[str, Any]:
@@ -144,7 +134,7 @@ async def list_cards(user: User) -> dict[str, Any]:
             }
         )
     cards.sort(key=lambda card: card["name"].casefold())
-    return {"cards": cards, "administers": is_administrator(user)}
+    return {"cards": cards, "administers": is_administrator(user), "may_write": may_write}
 
 
 async def look_at(address: str, payload: dict[str, Any]) -> dict[str, Any]:

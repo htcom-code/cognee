@@ -151,6 +151,8 @@ class McpCardDTO(OutDTO):
 class McpCardsDTO(OutDTO):
     cards: list[McpCardDTO]
     administers: bool
+    # Whether the caller may write in the team they work in: connect and change accounts, too.
+    may_write: bool
 
 
 class ConnectWish(InDTO):

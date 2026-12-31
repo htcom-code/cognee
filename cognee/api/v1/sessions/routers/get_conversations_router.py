@@ -113,6 +113,8 @@ class WriteDTO(OutDTO):
     # What the service said when it "refused".
     reason: str | None
     href: str | None
+    # False for who may only read in the team they work in. They can still reject it.
+    may_approve: bool
 
 
 class TurnDTO(OutDTO):
