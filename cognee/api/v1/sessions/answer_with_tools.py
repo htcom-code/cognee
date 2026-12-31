@@ -26,6 +26,7 @@ from cognee.modules.integrations.mcp.writes import Prepared, prepare, write_now
 from cognee.modules.integrations.models import McpWrite
 from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.models import User
+from cognee.modules.users.team_access import require_write_access
 from cognee.shared.logging_utils import get_logger
 
 logger = get_logger("answer_with_tools")
@@ -72,6 +73,19 @@ def _name_tools(tools: list[UsableTool]) -> dict[str, UsableTool]:
     """Two sources may have tools of the same name."""
     sources = list(dict.fromkeys(tool.integration.provider for tool in tools))
     return {f"s{sources.index(tool.integration.provider) + 1}.{tool.name}": tool for tool in tools}
+
+
+async def _describe_tools(user: User, tools: dict[str, UsableTool]) -> str:
+    """The tools, and for a person who may not write, why none of them writes."""
+    told = [_describe_tool(name, tool) for name, tool in tools.items()]
+    try:
+        await require_write_access(user, user.tenant_id)
+    except PermissionDeniedError as error:
+        told.append(
+            "\nNothing can be written, created or changed at any service for this person, "
+            f"whatever the service offers. The reason, as it is told to them: {error.message}"
+        )
+    return "\n".join(told)
 
 
 async def _get_history(user: User, session_id: str | None) -> str:
@@ -192,7 +206,7 @@ async def answer_with_tools(
     from cognee.modules.retrieval.agentic_retriever import MAX_TOOL_STEPS, AgentStep
     from cognee.modules.retrieval.utils.completion import generate_completion
 
-    manifest = "\n".join(_describe_tool(name, tool) for name, tool in tools.items())
+    manifest = await _describe_tools(user, tools)
     history = await _get_history(user, session_id)
     if not await _need_tools(question, history, manifest):
         return None
