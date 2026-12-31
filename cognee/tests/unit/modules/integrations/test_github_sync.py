@@ -506,3 +506,42 @@ async def test_api_started_sync_clones_with_the_variable_unset(mocks, monkeypatc
         assert get_operation_origin() == ORIGIN_API  # restored after the clone
 
     assert seen == {"origin": ORIGIN_BACKGROUND, "allowed": True}
+
+
+@pytest.fixture
+def recorded(monkeypatch):
+    record = AsyncMock()
+    monkeypatch.setattr(sync_module, "record_sync_result", record)
+    return record
+
+
+@pytest.mark.asyncio
+async def test_the_result_counts_the_repositories_of_the_sync(mocks, recorded, monkeypatch):
+    changed, same, other = uuid4(), uuid4(), uuid4()
+
+    def stored(content):
+        return {
+            changed: {(changed, content)},
+            same: {(same, "a")},
+            # Of an earlier sync, and maybe not covered any more.
+            other: {(other, "a")},
+        }
+
+    monkeypatch.setattr(
+        sync_module, "read_documents", AsyncMock(side_effect=[stored("a"), stored("b")])
+    )
+    mocks.add.side_effect = [_added([changed]), _added([same])]
+    credential = _credential()
+    await sync_module.sync_repositories(credential)
+    recorded.assert_awaited_once_with(
+        credential, status="ok", counts={"skipped": 0, "failed": 0, "changed": 1, "same": 1}
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_sync_that_cannot_start_is_recorded(mocks, recorded):
+    mocks.mint.side_effect = RuntimeError("no token")
+    with pytest.raises(RuntimeError, match="no token"):
+        await sync_module.sync_repositories(_credential())
+    assert recorded.await_args.kwargs["status"] == "degraded"
+    assert recorded.await_args.kwargs["counts"]["failed"] == 1

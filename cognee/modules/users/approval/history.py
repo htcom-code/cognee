@@ -202,7 +202,9 @@ def record_event(
 
 # Not values to show. Of a secret only that it was changed.
 _LEFT_OUT = frozenset({"changed_by", "changed_at"})
-_SECRETS = frozenset({"password", "secret", "credential", "api_key", "private_key"})
+_SECRETS = frozenset(
+    {"password", "secret", "credential", "api_key", "private_key", "signing_secret"}
+)
 
 
 def _flatten(value: Any, names: dict[str, str], name: str = "") -> dict[str, str | None]:

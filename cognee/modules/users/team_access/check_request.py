@@ -65,6 +65,8 @@ _READ_ROUTES = _ALWAYS | {
     # What the server is asked to use, which is the same in every team.
     ("POST", "/integrations/sources/services/{service}/requests"),
     ("DELETE", "/integrations/sources/requests/{request_id}"),
+    ("POST", "/integrations/sources/wishes"),
+    ("DELETE", "/integrations/sources/wishes/{wish_id}"),
     # A person's connections, in every team they are in.
     ("POST", "/connections/keys"),
     ("PATCH", "/connections/{connection_id}"),

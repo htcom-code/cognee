@@ -60,6 +60,7 @@ _ENGINE_READERS = (
     "cognee.modules.integrations.mcp.integration",
     "cognee.modules.integrations.mcp.sources",
     "cognee.modules.integrations.source_requests",
+    "cognee.modules.integrations.source_wishes",
     "cognee.modules.users.approval.history",
     "cognee.modules.users.permissions.methods.get_effective_capabilities",
     "cognee.modules.users.permissions.methods.get_tenant",
@@ -719,6 +720,7 @@ async def test_only_what_changed_is_read_again(bringing, wiki):
     rows, stats = await bringing()
     assert rows == {"d1": "New"}
     assert (stats["skipped"], stats["synced"]) == (2, 1)
+    assert stats["skipped_unchanged"] == 2
 
 
 @pytest.mark.asyncio

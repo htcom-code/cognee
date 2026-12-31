@@ -1,35 +1,24 @@
-# Slack app manifest for testing the *SDK* Slack integration locally.
+# The manifest of the Slack app for the SDK integration. It is not that of Cognee Cloud.
 #
-# This is NOT the cloud manifest (cognee-saas-backend/slack-app-manifest.yml
-# describes the control plane's app). It is the one manifest for the SDK:
-# members talk to Cognee with @cognee in a channel the app is in or in a direct
-# message to the app (handle_cognee_mention.py), and "Remember this" saves
-# someone else's message. There are no slash commands.
-
-# Create a SEPARATE Slack app for SDK testing — do not point the cloud app at
-# your laptop. Reusing one app means whoever else is testing has their events
-# routed to your ngrok tunnel.
+# Members talk to Cognee with @cognee in a channel the app is in or in a direct message to
+# the app (handle_cognee_mention.py), and "Remember this" saves someone else's message.
+# There are no slash commands.
 #
-# Replace <ngrok> with your tunnel host, e.g. abc123.ngrok-free.app
+# The web UI shows it with the address of the server filled in and without these comments
+# (app_manifest.py). To use it by hand, replace <host> with the host of the server or of your
+# tunnel, e.g. abc123.ngrok-free.app. See Setup in cognee/tasks/ingestion/connectors/slack.md.
 #
-# Tunnel the UI, not the API: run the UI with COGNEE_DEV_API_PROXY=http://localhost:8000,
-# `ngrok http 3000`, and open the UI at https://<ngrok>. The install cookie is set on the
-# host the UI calls and checked on the host the callback arrives on; two hosts end in
-# error_invalid_state. See Setup in cognee/tasks/ingestion/connectors/slack.md.
-#
-# ── First save will fail unless the server is already reachable ────────────
-# Slack POSTs a url_verification challenge to request_url the moment you save
-# event_subscriptions. Start the SDK server AND ngrok first, then create the
-# app from this manifest.
+# Make a SEPARATE app for tests: Slack sends the events of an app to one address, so whoever
+# else uses the app would get none.
 
 display_information:
-  name: Cognee SDK (local)
-  description: Local SDK testing — not the production Cognee app.
+  name: cognee
+  description: Ask your memory, and add to it.
   background_color: "#6510F4"
 
 features:
   bot_user:
-    display_name: cognee-sdk-local
+    display_name: cognee
     always_online: false
   # app_home_opened only fires when the Home tab is enabled. handle_slack_event
   # publishes the view via home.py::publish_home_view on that event.
@@ -54,10 +43,10 @@ features:
 oauth_config:
   redirect_urls:
     # Must byte-match SLACK_REDIRECT_URI in your .env.
-    - https://<ngrok>/api/v1/integrations/slack/callback
+    - https://<host>/api/v1/integrations/slack/callback
     # Sign in with Slack (a member links their own Cognee account); must byte-match
     # SLACK_MEMBER_REDIRECT_URI.
-    - https://<ngrok>/api/v1/integrations/slack_member/callback
+    - https://<host>/api/v1/integrations/slack_member/callback
   scopes:
     bot:
       # Exactly _BOT_SCOPES in cognee/modules/integrations/slack/oauth.py.
@@ -78,12 +67,12 @@ oauth_config:
 
 settings:
   event_subscriptions:
-    request_url: https://<ngrok>/api/v1/slack/events
+    request_url: https://<host>/api/v1/slack/events
     bot_events:
       # The ones the SDK acts on. app_mention and message.im are @cognee in a
       # channel and in a direct message (app_mentions:read, im:history).
       # message.channels / message.groups send every message of every channel the
-      # app is in to your tunnel; the handler reads only message_deleted and an
+      # app is in to the server; the handler reads only message_deleted and an
       # edited message_changed (to forget what "Remember this" saved) and acks the
       # rest. tests/unit/modules/integrations/test_slack_integration_routes.py pins
       # this list.
@@ -96,7 +85,7 @@ settings:
       - tokens_revoked
   interactivity:
     is_enabled: true
-    request_url: https://<ngrok>/api/v1/slack/interactive
+    request_url: https://<host>/api/v1/slack/interactive
   org_deploy_enabled: false
   socket_mode_enabled: false
   token_rotation_enabled: false

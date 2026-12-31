@@ -545,7 +545,9 @@ class _Walker:
                 stream["next_floor"] = new_floor
                 stream["next_at"] = sorted(new_at)
                 if stamp == floor and node["id"] in at_floor:
-                    self.stats["skipped"] += 1
+                    # Told apart from an issue in the trash.
+                    for key in ("skipped", "skipped_unchanged"):
+                        self.stats[key] = self.stats.get(key, 0) + 1
                     continue
                 self.stats["scanned"] += 1
                 yield node

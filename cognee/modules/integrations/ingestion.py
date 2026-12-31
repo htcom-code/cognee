@@ -734,6 +734,7 @@ async def _run_sync_once(provider: str, credential: Any, sync_source: Any) -> No
         record_sync_result,
     )
     from cognee.modules.integrations.outbound import OutboundHttpDisabledError
+    from cognee.modules.integrations.sync_counts import compare_documents, read_documents
     from cognee.modules.integrations.sync_progress import track_sync
 
     counts = {"scanned": 0, "skipped": 0, "failed": 0}
@@ -743,6 +744,7 @@ async def _run_sync_once(provider: str, credential: Any, sync_source: Any) -> No
             await progress.report(phase="checking", counts=counts)
             if await stop_if_only_reads(credential, progress):
                 return
+            before = await read_documents(credential)
             try:
                 credential = await require_active_credential(credential)
                 status, counts = await sync_source(credential, counts)
@@ -762,9 +764,12 @@ async def _run_sync_once(provider: str, credential: Any, sync_source: Any) -> No
                     if counts.get("failed_rate_limit")
                     else "provider_error"
                 )
+                # What came in before the failure stays, so it is counted as well.
+                counts |= compare_documents(before, await read_documents(credential))
                 await progress.finish("failed", counts=counts, reason=reason)
                 await record_sync_result(credential, status="degraded", counts=counts)
                 raise
+            counts |= compare_documents(before, await read_documents(credential))
             await record_sync_result(credential, status=status, counts=counts)
             partial = status == "degraded" or bool(counts.get("failed"))
             await progress.finish(

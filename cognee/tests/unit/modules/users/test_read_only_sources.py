@@ -160,7 +160,7 @@ def test_nothing_comes_for_who_only_reads(client, team, request, monkeypatch, ki
 
     # Refused before the service was asked, so that nothing counts as read or as tried.
     assert asked == []
-    held_back = {"state": "partly", "reason": "readsOnly", "lastAt": before[1]["lastAt"]}
+    held_back = {**before[1], "state": "partly", "reason": "readsOnly"}
     assert look() == (False, held_back)
     member = _as(client, team.member)
     progress = member.get(f"{INTEGRATIONS}/{provider}/sync/progress").json()["latest"]
@@ -343,3 +343,17 @@ def test_an_administrator_who_only_reads_changes_no_account_of_a_team(
     ended = signed_in.delete(INTEGRATIONS + connection)
     assert ended.status_code == 200, ended.text
     assert client.portal.call(_status, account) == "revoked"
+
+
+def test_who_only_reads_sets_no_schedule_and_may_wish(client, team):  # noqa: F811
+    sources, usual = f"{INTEGRATIONS}/sources", {"everyMinutes": 60}
+    assert _as(client, team.member).put(f"{sources}/usual", json=usual).status_code == 200
+    _limit(client, team, team.owner, team.member, access="read")
+    member = _as(client, team.member)
+    assert member.put(f"{sources}/usual", json={"everyMinutes": 15}).status_code == 403
+    assert member.get(sources).json()["usual"] == usual
+    # That says nothing about the data of the team.
+    asked = member.post(f"{sources}/wishes", json={"name": "Harbor Wiki"})
+    assert asked.status_code == 200, asked.text
+    (wish,) = asked.json()["wishes"]
+    assert member.delete(f"{sources}/wishes/{wish['id']}").json()["wishes"] == []

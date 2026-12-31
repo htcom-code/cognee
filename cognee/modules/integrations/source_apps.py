@@ -39,11 +39,14 @@ _LOGIN_CALLBACK = "/api/v1/auth/provider-callback"
 _FIELDS = {
     "client_id": "client_id",
     "secret": "client_secret",
+    "signing_secret": "signing_secret",
     "app_number": "app_id",
     "app_name": "app_slug",
     "private_key": "app_private_key",
 }
-SECRETS = frozenset({"secret", "private_key"})
+SECRETS = frozenset({"secret", "signing_secret", "private_key"})
+# A service is on without them. Slack's says that a message to the app comes from Slack.
+_OPTIONAL = frozenset({"signing_secret"})
 
 # Where an app is made.
 _CONSOLES = {
@@ -99,7 +102,10 @@ def list_services_of_app(app: str) -> dict[str, str]:
 
 def _fields_of(integration: OAuthIntegration) -> list[str]:
     return [
-        name for name, attribute in _FIELDS.items() if attribute in integration.required_settings
+        name
+        for name, attribute in _FIELDS.items()
+        if attribute in integration.required_settings
+        or (name in _OPTIONAL and attribute in integration.settings_cls.model_fields)
     ]
 
 
@@ -137,15 +143,18 @@ def _unlock(app: str, saved: dict[str, Any]) -> dict[str, str]:
     except (InvalidTag, RuntimeError, ValueError):
         # The key was lost or changed. That must not close the other services as well.
         logger.exception("The saved secret of the %s app cannot be decrypted", app)
-        return dict.fromkeys(SECRETS, "")
+        return dict.fromkeys(SECRETS & saved.keys(), "")
 
 
 def _apply(app: str, saved: dict[str, Any]) -> None:
     values = {**saved, **_unlock(app, saved)} if saved["on"] else {}
+    # An app that was saved before a value could be: that one still comes from the environment.
+    unknown = _OPTIONAL - saved.keys() if saved["on"] else frozenset()
     for integration in _users_of(app):
         settings = integration.settings
         for name in _fields_of(integration):
-            setattr(settings, _FIELDS[name], values.get(name, ""))
+            if name not in unknown:
+                setattr(settings, _FIELDS[name], values.get(name) or "")
         # Those the page shows, which are the ones registered in an app that was saved here.
         address = _return_address(integration) or ""
         is_member_link = app == "slack" and not integration.fills_dataset
@@ -172,11 +181,13 @@ async def describe_app(service: str, requester: User) -> dict[str, Any]:
         PermissionDeniedError: If the requester is no server administrator.
         EntityNotFoundError: If there is no such service.
     """
+    from cognee.modules.integrations.slack.app_manifest import write_manifest
+
     await require_administrator(requester)
     integration = get_service(service)
     app = integration.app_key
     stored, _ = await read_server_setting(SOURCE_APPS_SETTING)
-    saved, values = stored.get(app), _read_values(integration)
+    saved, values, address = stored.get(app), _read_values(integration), get_api_address()
     return {
         "return_addresses": _return_addresses(app),
         "console_href": _CONSOLES[app],
@@ -193,6 +204,7 @@ async def describe_app(service: str, requester: User) -> dict[str, Any]:
             }
             for name in _fields_of(integration)
         ],
+        "manifest": write_manifest(address) if app == "slack" and address else None,
         "changed": {"by_email": saved["changed_by"], "at": saved["changed_at"]} if saved else None,
     }
 
@@ -239,13 +251,16 @@ async def save_app(service: str, given: dict[str, str], requester: User) -> None
         )
     values = {**_read_values(integration), **{name: one for name, one in given.items() if one}}
     names = _fields_of(integration)
-    if any(name not in values for name in names):
+    if any(name not in values for name in names if name not in _OPTIONAL):
         raise SourceAppError("incomplete", "A value is missing.")
-    values = {name: values[name] for name in names}
+    values = {name: values[name] for name in names if name in values}
     problem = await check_app(app, values, addresses)
     if problem:
         raise SourceAppError(problem, "The service does not take these values.")
-    kept = {name: lock(one) if name in SECRETS else one for name, one in values.items()}
+    # One that is not set is saved as such, so that the environment does not count for it.
+    kept = {name: None for name in names if name not in values} | {
+        name: lock(one) if name in SECRETS else one for name, one in values.items()
+    }
     await _save(app, {"on": True, **kept}, "source_app_changed", requester)
     await load_source_apps()
     shown = [one for one in list_services_of_app(app) if not is_hidden(one)]

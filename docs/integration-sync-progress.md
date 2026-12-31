@@ -48,6 +48,26 @@ connection's last sync stay as they were. The list of the data sources
 (`GET /api/v1/integrations/sources`) says `readsOnly` for as long as it is so, and stops
 as soon as the person may write.
 
+### In the list of the data sources
+
+`GET /api/v1/integrations/sources` says for each account where its sync is, `sync.progress`
+(`phase`, `completed`, `total`; null while none runs in this process), and what the last one
+did, `sync.counts`:
+
+- `changed`: new documents, and those that are not as they were.
+- `same`: documents that stayed as they were.
+- `gone`: documents that were there before and are not any more.
+- `skipped`: what the service lists and cognee does not keep, without what was only not read
+  again as it had not changed (`skipped_unchanged` in the counts of a connector).
+- `failed`: what could not be read or stored.
+
+The first three come from comparing the stored documents of the connection before and after the
+sync (`cognee/modules/integrations/sync_counts.py`), so they are the same for every service.
+A Slack document is a thread or the messages of one day. GitHub counts repositories, those of
+the sync alone, and has no `gone` (null): a repository that the installation does not cover any
+more stays stored. `sync.counts` is null until a sync has counted, also for an account that was
+last synced by a version that did not.
+
 ## Failure reasons
 
 `reason` in the response is a `SyncReason`: it describes the run. A separate closed

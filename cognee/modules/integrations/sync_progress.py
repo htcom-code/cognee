@@ -100,6 +100,16 @@ _current: ContextVar["SyncProgressReporter | None"] = ContextVar("sync_progress"
 _active: dict[UUID, "SyncProgressReporter"] = {}
 
 
+def get_active_progress(credential_id: UUID) -> SyncProgress | None:
+    """The run of a connection that started last, if one is active in this process."""
+    runs = [
+        one.progress
+        for one in _active.values()
+        if one.progress.credential_id == credential_id and one.progress.state not in TERMINAL_STATES
+    ]
+    return max(runs, key=lambda run: run.started_at, default=None)
+
+
 def get_current_sync_progress() -> "SyncProgressReporter | None":
     return _current.get()
 
