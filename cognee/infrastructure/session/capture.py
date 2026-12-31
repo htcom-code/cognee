@@ -52,7 +52,7 @@ async def remember_capture(
         get_authorized_existing_datasets,
     )
     from cognee.modules.engine.operations.setup import setup
-    from cognee.modules.session_lifecycle.metrics import ensure_and_touch_session
+    from cognee.modules.session_lifecycle.metrics import ensure_and_touch_session, record_rating
     from cognee.modules.session_lifecycle.usage_tracking import track_session_usage
     from cognee.modules.users.exceptions import PermissionDeniedError
 
@@ -226,6 +226,9 @@ async def remember_capture(
                     error_message=entry.error_message,
                 )
 
+            async def after_qa_admitted(_):
+                await record_rating(user_id, session_id, None, entry.feedback_score)
+
             return await store_capture(
                 adapter,
                 tenant_id=getattr(user, "tenant_id", None),
@@ -237,5 +240,7 @@ async def remember_capture(
                 entry=normalized,
                 build_payload=build,
                 index_qa=index,
-                after_admitted=after_trace_admitted if isinstance(entry, TraceEntry) else None,
+                after_admitted=after_trace_admitted
+                if isinstance(entry, TraceEntry)
+                else after_qa_admitted,
             )

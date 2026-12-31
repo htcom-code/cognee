@@ -9,7 +9,7 @@ import heapq
 import re
 from collections.abc import Iterable
 from datetime import datetime, timezone
-from operator import itemgetter
+from operator import attrgetter, itemgetter
 from uuid import UUID, uuid4
 
 from sqlalchemy import select, update
@@ -33,6 +33,7 @@ from cognee.modules.data.models import Dataset
 from cognee.modules.integrations.mcp import writes
 from cognee.modules.pipelines.models import OperationOutcome, PipelineRun
 from cognee.modules.pipelines.operations.run_sessions import rows_of_session
+from cognee.modules.users.approval.administrators import is_administrator
 from cognee.modules.users.methods import get_visible_user_ids
 from cognee.modules.users.models import User
 from cognee.modules.users.permissions.methods import get_permitted_dataset_ids
@@ -40,8 +41,8 @@ from cognee.modules.users.team_access import may_write_in_team
 
 from .delete_session import delete_session
 from .metrics import SessionStatus, get_effective_status_sql, make_title
-from .models import SessionModelUsage, SessionRecord
-from .usage_tracking import has_price
+from .model_costs import get_session_cost, list_model_use
+from .models import SessionRecord
 
 # How the ids of conversations begin that were begun on the search page.
 _SEARCH_PREFIX = "search_"
@@ -62,6 +63,8 @@ _TOOLS = {
 _NAMED_SESSION = re.compile(r"(?!mcp_|unknown_)([a-z0-9][a-z0-9_-]*)_[0-9a-f]{16}")
 # Agents seldom say that they are through, so one that just stopped is no failure.
 _STATES = {SessionStatus.RUNNING.value: "running", SessionStatus.FAILED.value: "failed"}
+# What a conversation may be looked for by, and where its row counts that.
+_SIGNS = {"failed": attrgetter("error_count"), "low": attrgetter("low_rated_count")}
 
 
 class ConversationsOffError(CogneeValidationError):
@@ -214,6 +217,7 @@ async def _describe(rows, readable: set[UUID], tools: dict) -> list[dict]:
             "last_at": _as_utc(record.last_activity_at),
             "state": _STATES.get(state, "done"),
             "waits": waiting.get((record.user_id, record.session_id), 0),
+            **{sign: count(record) for sign, count in _SIGNS.items()},
         }
         for record, state in rows
     ]
@@ -226,11 +230,13 @@ async def list_conversations(
     find: str = "",
     after: str | None = None,
     begun_in_search: bool = False,
+    sign: str | None = None,
 ) -> dict:
-    """A page of conversations, the last used first, and all tools of that time.
+    """A page of conversations, the last used first, with all tools and counts of that time.
 
     ``begun_in_search`` leaves only those that were begun on the search page.
-    ``find`` is looked for in the first question. ``after`` is the last one of the page before.
+    ``find`` is looked for in the first question. ``sign`` leaves those in which a tool
+    ``failed``, or an answer was rated ``low``. ``after`` is the last one of the page before.
     """
     manager = _open_sessions()
     conditions = [] if since is None else [SessionRecord.last_activity_at >= since]
@@ -246,6 +252,7 @@ async def list_conversations(
         for row in rows
         if (tool is None or tools[_make_id(row[0])] == tool)
         and find.casefold() in row[0].title.casefold()
+        and (sign is None or _SIGNS[sign](row[0]))
     ]
     start = 0
     if after is not None:
@@ -258,6 +265,22 @@ async def list_conversations(
         "conversations": await _describe(page, readable, tools),
         "has_more": start + len(page) < len(wanted),
         "tools": sorted({name for name in tools.values() if name}, key=str.casefold),
+        "counts": {
+            "all": len(rows),
+            **{name: sum(count(row[0]) > 0 for row in rows) for name, count in _SIGNS.items()},
+        },
+    }
+
+
+async def get_usage(user: User, since: datetime | None = None) -> dict:
+    """What the models were used for in the conversations that ``list_conversations`` has."""
+    _open_sessions()
+    conditions = [SessionRecord.user_id.in_(await get_visible_user_ids(user.id))]
+    if since is not None:
+        conditions.append(SessionRecord.last_activity_at >= since)
+    return {
+        "models": await list_model_use(*conditions),
+        "may_set_price": is_administrator(user),
     }
 
 
@@ -432,20 +455,6 @@ def make_conversation_id(user: User, session_id: str) -> str:
     return f"{user.id}:{session_id}"
 
 
-async def _get_cost(record: SessionRecord) -> float | None:
-    """None when one of its models has no price here: 0 would say that it was free."""
-    async with get_relational_engine().get_async_session() as session:
-        models = await session.scalars(
-            select(SessionModelUsage.model).where(
-                SessionModelUsage.user_id == record.user_id,
-                SessionModelUsage.session_id == record.session_id,
-            )
-        )
-        if not all(has_price(model) for model in models):
-            return None
-    return record.cost_usd + record.embedding_cost_usd
-
-
 async def _get_learned(record: SessionRecord) -> dict | None:
     """The last time that ``improve()`` took this conversation into a dataset."""
     async with get_relational_engine().get_async_session() as session:
@@ -489,12 +498,13 @@ async def get_conversation(user: User, conversation_id: str, before: str | None 
     [described] = await _describe(rows, readable, await _find_tools(user, [record]))
     return {
         **described,
+        "session_id": record.session_id,
         "started_at": _as_utc(record.started_at),
         "entries": page,
         "has_earlier": start > 0,
         "model": record.last_model,
         "tokens": record.tokens_in + record.tokens_out,
-        "cost": await _get_cost(record),
+        "cost": await get_session_cost(record),
         "learned": await _get_learned(record),
         "may_delete": record.user_id == user.id,
     }

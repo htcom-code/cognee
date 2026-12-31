@@ -2,14 +2,15 @@
 
 The contract: each is named by its first question and found by it; a page follows the one before;
 an entry is there however old it is; what the server does not know is said to be unknown; and only
-the person whose conversation it is deletes it.
+the person whose conversation it is deletes it. What failed and what was rated low is counted, and
+a model without a price has no cost instead of 0.
 """
 
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from cognee.api.v1.recall.recall import _resolve_session_cache_user_id
 from cognee.infrastructure.databases.relational import get_relational_engine
@@ -20,6 +21,8 @@ from cognee.modules.operations import record_operation
 from cognee.modules.session_lifecycle import conversations
 from cognee.modules.session_lifecycle.metrics import accumulate_usage, make_title
 from cognee.modules.session_lifecycle.models import SessionRecord
+from cognee.modules.users.approval.administrators import set_administrator
+from cognee.modules.users.models import AccessEvent
 from cognee.modules.users.team_access import set_member_access
 from cognee.tests.unit.modules.users.test_account_approval import _as, _use_database
 from cognee.tests.unit.modules.users.test_notifications import (
@@ -241,6 +244,228 @@ def test_cost_and_what_was_learned(client, world, owner, say):  # noqa: F811
     assert member("GET", f"{URL}/{world.member.id}:paid").json()["learned"] is None
 
 
+def _counts(person, **wish):
+    return _list(person, **wish)["counts"]
+
+
+def test_what_failed_and_what_was_rated_low(client, world, owner, say):  # noqa: F811
+    whose = {"user_id": str(world.owner.id), "session_id": "cc_rated"}
+    first = say("cc_rated", "First?")
+    second = say("cc_rated", "Second?")
+    say("fine", "Fine?")
+    say("broken", "Broken?")
+
+    async def fail():
+        await get_session_manager().add_agent_trace_step(
+            user_id=str(world.owner.id),
+            session_id="broken",
+            origin_function="search",
+            status="error",
+            generate_feedback_with_llm=False,
+        )
+
+    async def rate(qa_id, score, **more):
+        assert await get_session_manager().add_feedback(
+            **whose, qa_id=qa_id, feedback_score=score, **more
+        )
+
+    async def withdraw(qa_id):
+        assert await get_session_manager().delete_feedback(**whose, qa_id=qa_id)
+
+    def low():
+        return {one["title"]: one["low"] for one in _list(owner)["conversations"]}["First?"]
+
+    client.portal.call(fail)
+    client.portal.call(fail)
+    client.portal.call(rate, first, 1)
+    client.portal.call(rate, second, 2)
+    assert low() == 2
+    # The same again, still low, and only words.
+    client.portal.call(rate, first, 1)
+    client.portal.call(rate, first, 2)
+    client.portal.call(rate, first, None)
+    assert low() == 2
+    client.portal.call(rate, first, 3)
+    assert low() == 1
+    # People rate an answer also when the conversation is over.
+    _change(client, "cc_rated", status="completed")
+    client.portal.call(withdraw, second)
+    client.portal.call(withdraw, second)
+    assert low() == 0
+    client.portal.call(rate, first, 1)
+
+    assert _titles(owner, sign="low") == ["First?"]
+    [broken] = _list(owner, sign="failed")["conversations"]
+    assert (broken["title"], broken["failed"], broken["low"]) == ("Broken?", 2, 0)
+    assert owner("GET", URL, params={"sign": "other"}).status_code in (400, 422)
+    counts = {"all": 3, "failed": 1, "low": 1}
+    for wish in ({}, {"sign": "low"}, {"find": "fine"}, {"tool": "Claude Code"}, {"find": "x"}):
+        assert _counts(owner, **wish) == counts, wish
+
+    # What was said leaves the cache; what it was rated stays.
+    async def drop():
+        await get_session_manager().delete_session(**whose)
+
+    client.portal.call(drop)
+    assert low() == 1
+    now = datetime.now(timezone.utc)
+    _change(client, "cc_rated", last_activity_at=now - timedelta(days=2))
+    assert _counts(owner, range="24h") == {"all": 2, "failed": 1, "low": 0}
+    one = owner("GET", f"{URL}/{world.owner.id}:cc_rated").json()
+    assert (one["sessionId"], one["low"], one["failed"]) == ("cc_rated", 1, 0)
+
+
+def test_an_answer_that_comes_with_its_rating(client, world, owner):  # noqa: F811
+    async def add(score):
+        await get_session_manager().add_qa(
+            user_id=str(world.owner.id),
+            session_id="rated",
+            question="Told later?",
+            context="",
+            answer="Yes.",
+            feedback_score=score,
+        )
+
+    client.portal.call(add, 2)
+    client.portal.call(add, 5)
+    assert _list(owner)["conversations"][0]["low"] == 1
+
+
+def test_a_rating_from_before_they_were_counted(client, world, owner, say):  # noqa: F811
+    whose = {"user_id": str(world.owner.id), "session_id": "old"}
+    old = say("old", "Old?")
+
+    async def rate():
+        await get_session_manager().add_feedback(**whose, qa_id=old, feedback_score=1)
+
+    async def withdraw():
+        await get_session_manager().delete_feedback(**whose, qa_id=old)
+
+    client.portal.call(rate)
+    _change(client, "old", low_rated_count=0)
+    client.portal.call(withdraw)
+    assert _list(owner)["conversations"][0]["low"] == 0
+
+
+USAGE = f"{URL}/usage"
+OWN_MODEL = "ollama/model-of-harbor:9b"
+
+
+@pytest.fixture
+def use(client, world):  # noqa: F811
+    def use(session_id, model, read, wrote, cost=0.0, person=world.owner):
+        async def add():
+            await accumulate_usage(
+                session_id=session_id,
+                user_id=person.id,
+                tokens_in=read,
+                tokens_out=wrote,
+                cost_usd=cost,
+                model=model,
+            )
+
+        client.portal.call(add)
+
+    return use
+
+
+@pytest.fixture
+def administrator(client, world):  # noqa: F811
+    """The owner of the team, who runs the server as well."""
+    client.portal.call(set_administrator, world.owner.id, True, world.administrator)
+    send = _as(client, world.owner)
+    yield send
+    send("PUT", f"{USAGE}/price", json={"model": OWN_MODEL, "price": None})
+
+
+def _usage(person, **wish):
+    answer = person("GET", USAGE, params=wish)
+    assert answer.status_code == 200, answer.text
+    return {one.pop("model"): one for one in answer.json()["models"]}
+
+
+def test_a_price_counts_for_what_was_used_before(client, world, administrator, say, use):  # noqa: F811
+    me = world.owner
+    for name in ("one", "two"):
+        say(name, name)
+        use(name, OWN_MODEL, 1_000_000, 500_000)
+    use("two", "openai/gpt-4o", 100, 10, 0.25)
+    # Used before the server learned its price: 0 was stored for it.
+    use("one", "openai/gpt-4o", 1_000_000, 0)
+    url = f"{URL}/{me.id}"
+    unknown = {"conversations": 2, "read": 2_000_000, "wrote": 1_000_000, "cost": None}
+    known = {"conversations": 2, "read": 1_000_100, "wrote": 10, "cost": 2.75, "price": None}
+    assert _usage(administrator) == {
+        OWN_MODEL: {**unknown, "price": None},
+        "openai/gpt-4o": known,
+    }
+    assert administrator("GET", USAGE).json()["maySetPrice"]
+    assert administrator("GET", f"{url}:one").json()["cost"] is None
+
+    price = {"read": 0.5, "wrote": 2.0}
+    wish = {"model": OWN_MODEL, "price": price}
+    saved = administrator("PUT", f"{USAGE}/price", json=wish, params={"range": "7d"})
+    assert saved.status_code == 200, saved.text
+    assert saved.json() == administrator("GET", USAGE).json()
+    assert _usage(administrator)[OWN_MODEL] == {**unknown, "cost": 3.0, "price": price}
+    assert administrator("GET", f"{url}:one").json()["cost"] == 1.5 + 2.5
+    assert administrator("GET", f"{url}:two").json()["cost"] == 1.5 + 0.25
+
+    # Free is not the same as unknown.
+    wish["price"] = {"read": 0, "wrote": 0}
+    administrator("PUT", f"{USAGE}/price", json=wish)
+    assert _usage(administrator)[OWN_MODEL]["cost"] == 0
+    assert administrator("GET", f"{url}:two").json()["cost"] == 0.25
+    wish["price"] = None
+    administrator("PUT", f"{USAGE}/price", json=wish)
+    assert _usage(administrator)[OWN_MODEL] == {**unknown, "price": None}
+
+    async def changes():
+        async with get_relational_engine().get_async_session() as session:
+            rows = await session.scalars(
+                select(AccessEvent.details)
+                .where(AccessEvent.action == "settings_changed")
+                .order_by(AccessEvent.id)
+            )
+            return [row for row in rows if row["subject"] == OWN_MODEL]
+
+    recorded = client.portal.call(changes)
+    assert len(recorded) == 3
+    assert recorded[0]["changes"][0] == {"name": "read", "before": None, "after": "0.5"}
+
+
+def test_whose_usage_and_of_when(client, world, owner, say, use):  # noqa: F811
+    say("mine", "Mine?")
+    use("mine", OWN_MODEL, 10, 1)
+    say("theirs", "Theirs?", person=world.member)
+    use("theirs", OWN_MODEL, 500, 1, person=world.member)
+    assert _usage(owner)[OWN_MODEL]["read"] == 10
+    _change(client, "mine", last_activity_at=datetime.now(timezone.utc) - timedelta(days=3))
+    assert _usage(owner, range="24h") == {}
+    assert _usage(owner, range="7d")[OWN_MODEL]["conversations"] == 1
+
+
+def test_who_sets_a_price(client, world, administrator, say, use):  # noqa: F811
+    wish = {"model": OWN_MODEL, "price": {"read": 1, "wrote": 1}}
+    member = _as(client, world.member)
+    for person in (_as(client, world.admin), member):
+        assert person("PUT", f"{USAGE}/price", json=wish).status_code == 403
+        assert not person("GET", USAGE).json()["maySetPrice"]
+    known = administrator("PUT", f"{USAGE}/price", json={**wish, "model": "openai/gpt-4o"})
+    assert (known.status_code, known.json()["code"]) == (409, "price_known")
+    for wrong in ({"price": {"read": -1, "wrote": 1}}, {"price": {"read": 1}}, {"model": ""}):
+        answer = administrator("PUT", f"{USAGE}/price", json={**wish, **wrong})
+        assert answer.status_code in (400, 422), wrong
+    assert administrator("PUT", f"{USAGE}/price", json={"model": OWN_MODEL}).status_code != 200
+
+    # One price for the whole server, whoever asks.
+    say("theirs", "Theirs?", person=world.member)
+    use("theirs", OWN_MODEL, 1_000_000, 0, person=world.member)
+    assert _usage(member)[OWN_MODEL]["cost"] is None
+    assert administrator("PUT", f"{USAGE}/price", json=wish).status_code == 200
+    assert _usage(member)[OWN_MODEL]["cost"] == 1.0
+
+
 def test_who_sees_and_who_deletes(client, world, owner, dataset, say):  # noqa: F811
     say("shared", "In the dataset?", dataset=dataset)
     say("own", "Nobody's business?")
@@ -298,5 +523,6 @@ def test_a_server_that_keeps_none(owner, monkeypatch):
         conversations, "get_session_manager", lambda: session_manager.SessionManager(None)
     )
     assert owner("GET", URL).status_code == 409
+    assert owner("GET", USAGE).status_code == 409
     assert owner("GET", f"{URL}/{uuid4()}:x").status_code == 409
     assert owner("DELETE", f"{URL}/{uuid4()}:x").status_code == 409

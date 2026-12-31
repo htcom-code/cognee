@@ -84,7 +84,7 @@ A search that answers gives the model as many of the pieces it found as the mode
 - `words`: `CHUNKS_LEXICAL` with `retriever_specific_config={"every_word": True}` (`EveryWordRetriever`), no model. A chunk matches when every word of the question stands in it, and each part in quotes exactly so, ignoring capitals and line breaks. A word is not found inside a longer one ("port" in "report"), except in Korean, Japanese and Chinese, which are written on without a space. All chunks are compared, `top_k` is not used, and BM25 only puts the matches in order; `results` of the request cuts after that.
 - `code`: the `search` operation of `CODE` over symbols, routes and modules, no model. `code` has the best fifty places and the `total`.
 
-The turn is kept with what was found (`SessionQAEntry.found`), so that `GET /api/v1/conversations/{id}` shows it again; `GET /api/v1/conversations?begunIn=search` lists the conversations begun there.
+The turn is kept with what was found (`SessionQAEntry.found`), so that `GET /api/v1/conversations/{id}` shows it again; `GET /api/v1/conversations?begunIn=search` lists the conversations begun there. A conversation keeps how many answers in it were rated 1 or 2 (`low`), also after its turns have left the session cache.
 
 `GET /api/v1/datasets/{id}/code?file=` lists all that the code graph has of one file. `GET /api/v1/datasets/{id}/questions?after=` gives the questions answered from a dataset since the last request, the person's own and their agents', for a page that asks every few seconds (`cognee/modules/session_lifecycle/asked_questions.py`): while nobody asks it is one relational query for the sessions used since, and neither a session nor the graph is read.
 
