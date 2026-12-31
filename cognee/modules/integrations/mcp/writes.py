@@ -318,8 +318,8 @@ def describe(rows: list[McpWrite], may_approve: bool) -> dict[str, Any]:
                 "state": row.state,
                 "moved": row.moved,
                 "reason": row.reason if row.state == "refused" else None,
-                # Where to look when nobody knows how it ended.
                 "may_approve": may_approve,
+                # Where to look when nobody knows how it ended.
                 "href": row.shown["where"] if row.state == "unknown" else row.href,
             }
             for row in rows

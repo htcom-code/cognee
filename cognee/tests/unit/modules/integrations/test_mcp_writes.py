@@ -30,6 +30,8 @@ from cognee.tests.unit.modules.integrations.test_mcp_sources import (
 )
 
 DATASET = uuid4()
+# The fixture ``model`` puts an answer in its place.
+_need_tools = answering._need_tools
 _levels = importlib.import_module("cognee.modules.users.team_access.levels")
 
 
@@ -602,9 +604,40 @@ async def test_the_model_is_not_told_of_writing_that_is_not_possible(source, wik
     assert "list_documents" in model.contexts[0]
     assert "create_document" not in model.contexts[0]
     assert "no such tool" in model.contexts[1]
-    assert "When none of the listed tools of a service writes" in read_query_prompt(
-        answering._SYSTEM
-    )
+    rules = read_query_prompt(answering._SYSTEM)
+    assert "When none of the listed tools of a service writes" in rules
+    assert "never claim that it lacks the function" in rules
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("level", ["read", "write"])
+async def test_the_model_knows_why_a_person_writes_nowhere(source, let, model, monkeypatch, level):
+    asked = []
+
+    async def decide(**prompt):
+        asked.append(prompt)
+        return answering.ToolsNeeded(needed=True)
+
+    monkeypatch.setattr(answering, "_need_tools", _need_tools)
+    monkeypatch.setattr(answering.LLMGateway, "acreate_structured_output", decide)
+    await let(level)
+    model.steps.append(AgentStep(final_answer="Done."))
+    await _answer_it(source)
+    # Before it is decided whether tools are needed, and in the answer.
+    for told in (asked[0]["text_input"], model.contexts[0]):
+        assert "list_documents" in told
+        for reason in ("Nothing can be written", "read only", "owner and admins can change that"):
+            assert (reason in told) == (level == "read")
+    assert "Also when no tool here can write" in asked[0]["system_prompt"]
+
+
+@pytest.mark.asyncio
+async def test_an_account_that_only_reads_is_not_the_limit_of_the_person(source, model):
+    await source.act(0, "PUT", f"/mcp/cards/{source.id}/account", {"reach": "read"}, 204)
+    model.steps.append(AgentStep(final_answer="Not allowed there."))
+    await _answer_it(source)
+    assert "create_document" not in model.contexts[0]
+    assert "Nothing can be written" not in model.contexts[0]
 
 
 # --- Answering --------------------------------------------------------------------------------------
