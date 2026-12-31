@@ -20,6 +20,7 @@ from cognee.api.client import exception_handler as render_cognee_error
 from cognee.api.v1.integrations.routers.get_integrations_router import get_integrations_router
 from cognee.exceptions import CogneeApiError
 from cognee.modules.call_log.models import CallLog
+from cognee.modules.data.models import Dataset
 from cognee.modules.integrations.credentials import decrypt_token_payload
 from cognee.modules.integrations.mcp import accounts, integration, link, reading, sync
 from cognee.modules.integrations.mcp.integration import McpIntegration, get_mcp_integration
@@ -153,6 +154,7 @@ async def world(database, wiki, monkeypatch):
     tables = (
         AccessEvent,
         CallLog,
+        Dataset,
         McpImage,
         McpLogin,
         McpSource,
@@ -364,6 +366,30 @@ async def test_another_team_goes_on_with_the_same_account(world):
     await world.act(0, "PUT", f"/mcp/sources/{source_id}", wish, 204)
     states = {one.workspace_id: one.status for one in await _rows(world, IntegrationCredential)}
     assert states == {world.team.id: "revoked", other.id: "active"}
+
+
+@pytest.mark.asyncio
+async def test_a_dataset_is_named_after_the_source_and_the_team(world):
+    owner_id = world.people[1].id
+    async with world.database.get_async_session() as session:
+        session.add(Dataset(id=uuid4(), name="Wiki_Writers", owner_id=owner_id))
+        # Of somebody else, and so in nobody's way.
+        session.add(Dataset(id=uuid4(), name="사내_위키_Writers", owner_id=world.people[2].id))
+        await session.commit()
+
+    async def names():
+        rows = await _rows(world, IntegrationCredential)
+        return sorted(one.provider_metadata["dataset_name"] for one in rows)
+
+    await _register(world)
+    source_id = await _register(world)
+    await _register(world, name="사내 위키")
+    expected = ["Wiki_Writers_2", "Wiki_Writers_3", "사내_위키_Writers"]
+    assert await names() == expected
+    # Connected again, it goes on with the same one.
+    path = f"/mcp/cards/{source_id}/account"
+    await world.act(0, "POST", path, {"reach": "read", "key": "good"}, 200)
+    assert await names() == expected
 
 
 @pytest.mark.asyncio

@@ -2,6 +2,7 @@
 
 import re
 from datetime import datetime, timezone
+from itertools import chain, count
 from typing import Any
 from uuid import UUID
 
@@ -9,6 +10,7 @@ from sqlalchemy import select
 
 from cognee.infrastructure.databases.exceptions import EntityNotFoundError
 from cognee.infrastructure.databases.relational import get_relational_engine
+from cognee.modules.data.models import Dataset
 from cognee.modules.integrations.background import spawn_background
 from cognee.modules.integrations.credentials import (
     REVOKED_BY_OWNER,
@@ -18,7 +20,7 @@ from cognee.modules.integrations.credentials import (
     update_provider_metadata,
     upsert_credential,
 )
-from cognee.modules.integrations.ingestion import dataset_name_for_account, dataset_summary
+from cognee.modules.integrations.ingestion import dataset_summary
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.notifications.errors import SendingError
 from cognee.modules.users.approval.administrators import is_administrator, require_administrator
@@ -161,9 +163,23 @@ async def _get_team_owner(team_id: str) -> UUID:
     return team.owner_id
 
 
-def _dataset_name(wish: McpWish, holder: str, source_id: UUID) -> str:
-    prefix = re.sub(r"[^a-z0-9]+", "_", wish.name.lower()).strip("_") or "mcp"
-    return dataset_name_for_account(prefix, holder, str(source_id))
+async def _find_dataset_name(wish: McpWish, holder: str, owner_id: UUID) -> str:
+    """``Outline_Harbor``, with a number when another dataset of the owner has that name.
+
+    One that another account will fill counts too: it exists only after the first sync.
+    """
+    # A dataset name may hold neither spaces nor dots.
+    name = "_".join(re.sub(r"\W+", "_", part).strip("_") for part in (wish.name, holder))
+    async with get_relational_engine().get_async_session() as session:
+        taken = set(await session.scalars(select(Dataset.name).where(Dataset.owner_id == owner_id)))
+        others = await session.scalars(
+            select(IntegrationCredential.provider_metadata).where(
+                IntegrationCredential.user_id == owner_id
+            )
+        )
+        taken |= {(kept or {}).get("dataset_name") for kept in others}
+    numbered = (f"{name}_{number}" for number in count(2))
+    return next(one for one in chain([name], numbered) if one not in taken)
 
 
 async def keep_account(
@@ -192,7 +208,7 @@ async def keep_account(
         "connected_by": user.email,
         "connected_at": datetime.now(timezone.utc).isoformat(),
         "dataset_name": kept.get("dataset_name")
-        or _dataset_name(wish, holder, integration.source_id),
+        or await _find_dataset_name(wish, holder, owner_id),
     }
     if SELECTION_KEY not in kept:
         metadata[SELECTION_KEY] = []

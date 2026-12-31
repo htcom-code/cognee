@@ -1370,7 +1370,9 @@ def _to_safe_ident(s: str) -> str:
     s = re.sub(r"[^A-Za-z0-9_]+", "_", s).strip("_").lower()
     s = "".join(_SAFE_IDENT_CHARS.get(ch, "_") for ch in s)
     if not s:
-        raise InvalidDLTArgumentError(message="Invalid dataset name given for dlt ingestion.")
+        # No Latin letter or digit in it, as in Korean. Every dataset has a staging
+        # database of its own, so the name need not tell datasets apart.
+        s = "dataset"
     # dlt uses this name as its staging dataset, which on Postgres is a schema,
     # and Postgres reserves the ``pg_`` prefix for system schemas. A merge load
     # also writes to a ``<name>_staging`` schema, so the bare name ``pg`` is
