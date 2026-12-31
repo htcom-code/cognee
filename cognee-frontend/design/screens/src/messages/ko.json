@@ -2795,7 +2795,8 @@
     "name": "이름",
     "nameNote": "모두에게 이 이름으로 보입니다. 예: Outline",
     "image": "이미지",
-    "imageNote": "정사각형 PNG, JPG, WebP, 1MB까지. 없으면 이름의 첫 글자가 나옵니다.",
+    "imageNote": "정사각형 PNG, JPG, WebP, 1MB까지. 올리지 않으면 연결을 확인할 때 그 서비스의 이미지를 찾아 넣습니다. 찾지 못하면 이름의 첫 글자가 나옵니다.",
+    "imageNoteRemoved": "정사각형 PNG, JPG, WebP, 1MB까지. 이미지를 뺐으므로 찾아 넣지 않고 이름의 첫 글자를 보입니다.",
     "imageAdd": "올리기",
     "imageChange": "바꾸기",
     "imageRemove": "빼기",
@@ -2870,6 +2871,8 @@
       "writesRead": "「읽기와 쓰기」일 때 고를 수 있습니다.",
       "writesWrite": "서버가 읽기 전용이 아니라고 표시했습니다."
     },
+    "deletes": "지우는 도구",
+    "deletesNote": "지우는 도구는 저절로 고르지 않습니다. 필요하면 직접 고르세요.",
     "say": "읽기만 한다고 정하기",
     "sayNamed": "{tool} 도구는 읽기만 한다고 정하기",
     "saidByYou": "관리자가 정함: 읽기만",

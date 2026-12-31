@@ -24,7 +24,7 @@ export function PartBox({ part, children, plain }: { part: Part; children: React
 export const Group = ({ label, note, children }: { label: string; note?: string; children: ReactNode }) => <div role="group" aria-label={label} className="grid min-w-0 content-start gap-2"><div><p className="text-control font-semibold">{label}</p>{note && <p className="max-w-prose text-caption text-muted">{note}</p>}</div>{children}</div>;
 
 const MOST = 1_048_576;
-function ImageField({ form: { wish, set } }: { form: McpForm }) {
+function ImageField({ form: { wish, imageRemoved, setImage } }: { form: McpForm }) {
   const t = useTranslations("mcp"), field = useRef<HTMLInputElement>(null), [wrong, setWrong] = useState(false);
   function take(file: File | undefined) {
     if (!file) return;
@@ -32,16 +32,16 @@ function ImageField({ form: { wish, set } }: { form: McpForm }) {
     setWrong(!fits);
     if (!fits) return;
     const reader = new FileReader();
-    reader.onload = () => set({ image: String(reader.result) });
+    reader.onload = () => setImage(String(reader.result));
     reader.readAsDataURL(file);
   }
   return (
-    <Group label={t("image")} note={t("imageNote")}>
+    <Group label={t("image")} note={t(imageRemoved ? "imageNoteRemoved" : "imageNote")}>
       <div className="flex flex-wrap items-center gap-3">
         <McpMark of={wish} large />
         <input ref={field} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" aria-label={t("image")} onChange={(event) => { take(event.target.files?.[0]); event.target.value = ""; }} />
         <Button onClick={() => field.current?.click()}>{t(wish.image ? "imageChange" : "imageAdd")}</Button>
-        {wish.image && <Button variant="ghost" onClick={() => set({ image: null })}>{t("imageRemove")}</Button>}
+        {wish.image && <Button variant="ghost" onClick={() => setImage(null)}>{t("imageRemove")}</Button>}
       </div>
       {wrong && <Notice tone="danger">{t("imageWrong")}</Notice>}
     </Group>
@@ -96,7 +96,7 @@ function ToolLine({ tool, form }: { tool: McpTool; form: McpForm }) {
   return (
     <li className="grid px-4 py-2">
       <div className="flex flex-wrap items-center justify-end gap-x-3">
-        <label className={cn("flex min-h-11 min-w-0 flex-1 basis-44 items-center gap-3 xl:min-h-9", allowed ? "cursor-pointer" : "text-muted")}><Checkbox checked={allowed && wish.tools.includes(tool.name)} disabled={!allowed} onCheckedChange={(on) => setTool(tool.name, on === true)} /><span className="min-w-0 break-words font-mono text-control font-medium">{tool.name}</span></label>
+        <label className={cn("flex min-h-11 min-w-0 flex-1 basis-44 items-center gap-3 xl:min-h-9", allowed ? "cursor-pointer" : "text-muted")}><Checkbox checked={allowed && wish.tools.includes(tool.name)} disabled={!allowed} onCheckedChange={(on) => setTool(tool.name, on === true)} /><span className="min-w-0 break-words font-mono text-control font-medium">{tool.name}</span>{tool.deletes && <Badge tone="warning">{t("deletes")}</Badge>}</label>
         {tool.reads === null && (said ? <span className="flex flex-wrap items-center justify-end gap-x-2"><Badge tone="selected">{t("saidByYou")}</Badge><Button variant="ghost" aria-label={t("unsayNamed", { tool: tool.name })} onClick={() => sayReads(tool.name, false)}>{t("unsay")}</Button></span> : <Button aria-label={t("sayNamed", { tool: tool.name })} onClick={() => sayReads(tool.name, true)}>{t("say")}</Button>)}
       </div>
       {tool.about && <p className="break-words pl-8 text-caption text-muted">{tool.about}</p>}
@@ -117,6 +117,7 @@ export function ToolsPart({ form }: { form: McpForm }) {
       {none && wish.reach === "read" && <Notice tone="info">{t("noReader")}</Notice>}
       {kinds.map(({ id, all }) => (
         <Group key={id} label={t(`kinds.${id}`, { count: all.length })} note={t(id === "reads" ? "kindNotes.reads" : id === "silent" ? wish.reach === "read" ? "kindNotes.silentRead" : "kindNotes.silentWrite" : wish.reach === "read" ? "kindNotes.writesRead" : "kindNotes.writesWrite")}>
+          {wish.reach === "write" && all.some(({ deletes }) => deletes) && <p className="max-w-prose text-caption text-muted">{t("deletesNote")}</p>}
           <ul aria-label={t(`kinds.${id}`, { count: all.length })} className="divide-y divide-line rounded-card border border-line bg-surface">{all.map((one) => <ToolLine key={one.name} tool={one} form={form} />)}</ul>
         </Group>
       ))}

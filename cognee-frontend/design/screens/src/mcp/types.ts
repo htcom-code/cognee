@@ -6,8 +6,8 @@ export type SignIn = "browser" | "key" | "none";
 export type Whose = "team" | "each";
 export type Reach = "read" | "write";
 
-/** `reads` is what the server says of the tool: true for read-only, false for one that changes something, null when it says nothing. */
-export interface McpTool { name: string; about: string | null; reads: boolean | null; params: { name: string; required: boolean }[] }
+/** `reads` is what the server says of the tool: true for read-only, false for one that changes something, null when it says nothing. `deletes`: its name says that it deletes, and the server does not say otherwise. It is never chosen by itself. */
+export interface McpTool { name: string; about: string | null; reads: boolean | null; deletes: boolean; params: { name: string; required: boolean }[] }
 
 /** How the rest of a long list comes. Without a way nobody knows whether a list is whole, and then nothing is taken for deleted. */
 export type More = { how: "skip"; skipParam: string; sizeParam: string | null; size: number } | { how: "mark"; markParam: string; markAt: string } | { how: "none" };
@@ -79,9 +79,10 @@ export interface McpAdminServer {
   /**
    * Keeps what is written, with the key, and then looks what stands at the address: a new one as "draft", one in use as `pending`. `id` is null for a new one.
    * "browser" leaves for the service and comes back to `/settings/sources/<id>`, so that it answers only when it cannot leave. An empty `key` keeps the one that is set, and only while the address is the same.
+   * Without a picture the server looks for one of the service, unless `imageRemoved` says that somebody took it away here. `image` is the one there is now, null when none was found. One that was found for another address goes.
    * With a problem as the answer nothing of this is kept: no new "draft", and `pending` stays as it was.
    */
-  check(id: string | null, wish: McpWish, key: string): Promise<McpAnswer<{ id: string; checked: Checked }>>;
+  check(id: string | null, wish: McpWish, key: string, imageRemoved: boolean): Promise<McpAnswer<{ id: string; checked: Checked; image: string | null }>>;
   /** Runs one tool with the sign-in of the check. Never one the server marks as writing. */
   call(id: string, tool: string, values: Record<string, string>): Promise<McpAnswer<Called>>;
   /** Brings the first few documents and keeps none. */

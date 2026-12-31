@@ -41,10 +41,10 @@ export const mcpAdminServer: McpAdminServer = {
     return { ok: true, value: { ...answer.value, sources } };
   },
   tools: (id) => send<Checked | null>("GET", `${sourceRoute(id)}/tools`),
-  async check(id, wish, key) {
-    const answer = await send<{ id: string; leave: string | null; checked: Checked }>("POST", "/sources/check", { id, wish: toWish(wish), key });
+  async check(id, wish, key, imageRemoved) {
+    const answer = await send<{ id: string; leave: string | null; image: string | null; checked: Checked }>("POST", "/sources/check", { id, wish: toWish(wish), key, imageRemoved });
     if (!answer.ok) return answer;
-    return answer.value.leave ? leave(answer.value.leave) : { ok: true, value: { id: answer.value.id, checked: answer.value.checked } };
+    return answer.value.leave ? leave(answer.value.leave) : { ok: true, value: withPicture({ id: answer.value.id, image: answer.value.image, checked: answer.value.checked }) };
   },
   call: (id, tool, values) => send<Called>("POST", `${sourceRoute(id)}/call`, { tool, values }),
   tryOut: (id, bring) => send<Tried[]>("POST", `${sourceRoute(id)}/try`, bring),
