@@ -22,6 +22,7 @@ from cognee.modules.call_log.methods import record_call
 from cognee.modules.integrations.models.McpSource import McpWrite
 from cognee.modules.notifications.tools import describe_tool, get_field
 from cognee.modules.users.models import User
+from cognee.modules.users.team_access.levels import require_write_access
 from cognee.shared.logging_utils import get_logger
 
 from .accounts import get_reach
@@ -234,7 +235,13 @@ async def _in_the_activity_log(name: str, user: User) -> AsyncIterator[None]:
 
 
 async def write_now(prepared: Prepared, link: McpLink, user: User) -> Prepared:
-    """Where the administrator has cognee write without asking."""
+    """Where the administrator has cognee write without asking.
+
+    Raises:
+        PermissionDeniedError: If the user may only read in the team.
+        McpSourceError: If the service refuses it, or cannot be reached.
+    """
+    await require_write_access(user, user.tenant_id)
     name = prepared.tool.integration.wish.name
     try:
         async with _in_the_activity_log(name, user):
@@ -385,8 +392,11 @@ async def approve(row: McpWrite, user: User) -> bool:
     """Send it. False when it was decided already, and then nothing is done.
 
     Raises:
+        PermissionDeniedError: If the user may only read in the team now. It waits on, to be
+            rejected, or approved once they may write.
         Exception: If a text could not be made anew for what stands there now. It waits again.
     """
+    await require_write_access(user, user.tenant_id)
     if not await _claim(row, "writing"):
         return False
     sent = False

@@ -7,25 +7,30 @@ from uuid import UUID, uuid4
 import pytest
 import pytest_asyncio
 from openai import OpenAIError
+from sqlalchemy import update
 
 from cognee.api.v1.sessions import answer_with_tools as answering
 from cognee.infrastructure.databases.cache.models import FoundPassage, FoundPassages
+from cognee.infrastructure.llm.prompts import read_query_prompt
 from cognee.modules.call_log.models import CallLog
 from cognee.modules.integrations.mcp import use, writes
 from cognee.modules.notifications.errors import SendingError
 from cognee.modules.retrieval.agentic_retriever import AgentStep, ToolCall
 from cognee.modules.users.connections.credential import Credential, current_credential
-from cognee.modules.users.models import AccessEvent
+from cognee.modules.users.exceptions import PermissionDeniedError
+from cognee.modules.users.models import AccessEvent, PrincipalCapability, Tenant, UserTenant
 from cognee.tests.unit.modules.integrations.test_mcp_sources import (
     Wiki,
     _register,
     _rows,
     _tool,
+    _wish,
     link,
     world,
 )
 
 DATASET = uuid4()
+_levels = importlib.import_module("cognee.modules.users.team_access.levels")
 
 
 class WritingWiki(Wiki):
@@ -421,11 +426,10 @@ async def test_what_was_being_sent_when_the_server_stopped_is_unknown(source):
 @pytest.mark.asyncio
 async def test_an_ai_tool_writes_only_when_its_connection_may(source, wiki, monkeypatch):
     asked = {"sourceId": source.id, "tool": "create_document", "arguments": {"title": "Plan"}}
-    monkeypatch.setattr(use, "_may_write_from_here", _answer(False))
+    monkeypatch.setattr(use, "may_write_in_team", _answer(False))
     listed = await source.act(1, "GET", "/mcp/tools", status=200)
     assert [one["name"] for one in listed.json()] == ["list_documents"]
-    await source.act(1, "POST", "/mcp/tools/write", asked, 404)
-    monkeypatch.setattr(use, "_may_write_from_here", _answer(True))
+    monkeypatch.setattr(use, "may_write_in_team", _answer(True))
     # It does not write when the person was told that it reads.
     await source.act(1, "POST", "/mcp/tools/read", asked, 409)
     assert wiki.written() == []
@@ -447,17 +451,159 @@ def _answer(value):
 
 @pytest.mark.asyncio
 async def test_a_key_that_only_reads_does_not_write(monkeypatch, source):
-    monkeypatch.setattr(
-        importlib.import_module("cognee.modules.users.team_access.levels"),
-        "get_content_level",
-        _answer("read"),
-    )
-    assert await use._may_write_from_here(source.member)
+    source.member.tenant_id = source.team.id
+    monkeypatch.setattr(_levels, "get_relational_engine", lambda: source.database)
+    assert await use.may_write_in_team(source.member)
     token = current_credential.set(Credential(uuid4(), source.member.id, access="read"))
     try:
-        assert not await use._may_write_from_here(source.member)
+        assert not await use.may_write_in_team(source.member)
     finally:
         current_credential.reset(token)
+
+
+# --- Who may only read in the team ------------------------------------------------------------------
+
+
+@pytest_asyncio.fixture
+async def let(source, monkeypatch):
+    """Sets what the member may do in the team they work in, which belongs to somebody else."""
+    for name in ("get_effective_capabilities", "get_tenant"):
+        module = importlib.import_module(f"cognee.modules.users.permissions.methods.{name}")
+        monkeypatch.setattr(module, "get_relational_engine", lambda: source.database)
+    monkeypatch.setattr(_levels, "get_relational_engine", lambda: source.database)
+    async with source.database.engine.begin() as connection:
+        await connection.run_sync(PrincipalCapability.__table__.create)
+    source.member.tenant_id = source.team.id
+
+    async def let(access, owner=0):
+        async with source.database.get_async_session() as session:
+            await session.execute(update(Tenant).values(owner_id=source.people[owner].id))
+            await session.execute(update(UserTenant).values(access=access))
+            await session.commit()
+
+    await let("write")
+    return let
+
+
+async def _own_account(source, reach="write"):
+    """Everybody connects their own from now on, and the member did."""
+    wish = _wish(source, whose="each", teamId=None, tools=["create_document", "list_documents"])
+    source.id = (
+        await source.act(
+            0, "POST", "/mcp/sources/check", {"id": None, "wish": wish, "key": "good"}, 200
+        )
+    ).json()["id"]
+    await source.act(0, "PUT", f"/mcp/sources/{source.id}", wish, 204)
+    path = f"/mcp/cards/{source.id}/account"
+    await source.act(1, "POST", path, {"reach": reach, "key": "good"}, 200)
+
+
+async def _reaches(source, person=1):
+    """What the card says is possible, and with the account."""
+    cards = (await source.act(person, "GET", "/mcp/cards", status=200)).json()["cards"]
+    card = next(one for one in cards if one["id"] == source.id)
+    return card["reach"], card["mine"] and card["mine"]["reach"]
+
+
+async def _offered(source):
+    tools = (await source.act(1, "GET", "/mcp/tools", status=200)).json()
+    return sorted(one["name"] for one in tools if one["sourceId"] == source.id)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("own", [False, True])
+async def test_who_only_reads_in_the_team_is_offered_no_writing(source, wiki, let, own):
+    if own:
+        await _own_account(source)
+    everything = await _offered(source)
+    assert "create_document" in everything
+    assert await _reaches(source) == ("write", "write")
+    asked = {"sourceId": source.id, "tool": "create_document", "arguments": {"title": "Plan"}}
+
+    await let("read")
+    assert await _offered(source) == ["list_documents"]
+    assert await _reaches(source) == ("read", "read")
+    refused = await source.act(1, "POST", "/mcp/tools/write", asked, 403)
+    assert "read only" in refused.text
+    listing = {**asked, "tool": "list_documents", "arguments": {}}
+    await source.act(1, "POST", "/mcp/tools/read", listing, 200)
+    assert wiki.written() == []
+    # The administrator sees what is set.
+    sources = (await source.act(0, "GET", "/mcp/sources", status=200)).json()["sources"]
+    assert {one["reach"] for one in sources} == {"write"}
+
+    # What was chosen for the account is still there.
+    await let("write")
+    assert await _offered(source) == everything
+    assert await _reaches(source) == ("write", "write")
+    await source.act(1, "POST", "/mcp/tools/write", asked, 200)
+    assert len(wiki.written()) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_limit_does_not_count_for_the_owner_of_the_team(source, let):
+    await let("read", owner=1)
+    assert "create_document" in await _offered(source)
+    assert await _reaches(source) == ("write", "write")
+
+
+@pytest.mark.asyncio
+async def test_the_team_that_counts_is_the_one_worked_in(source, let):
+    await let("read")
+    source.member.tenant_id = None
+    assert "create_document" in await _offered(source)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("own", [False, True])
+async def test_what_waits_does_not_go_out_once_somebody_only_reads(source, wiki, let, own):
+    if own:
+        await _own_account(source)
+    first, second = [
+        await _ask(source, "create_document", {"title": title, "text": "x"}) for title in "ab"
+    ]
+    await let("read")
+    with pytest.raises(PermissionDeniedError) as refused:
+        await writes.approve(first, source.member)
+    assert refused.value.status_code == 403
+    assert (await _state(source, first)).state == "waiting"
+    assert wiki.written() == []
+    assert await writes.reject(second, source.member)
+    assert (await _state(source, second)).state == "rejected"
+
+    await let("write")
+    assert await writes.approve(first, source.member)
+    assert [one["title"] for one in wiki.written()] == ["a"]
+
+
+@pytest.mark.asyncio
+async def test_without_asking_nothing_is_written_either(source, wiki, let, model):
+    await source.act(0, "PUT", f"/mcp/sources/{source.id}", _wish(source, asks=False), 204)
+    tools = answering._name_tools(await use.list_tools(source.member))
+    await let("read")
+    # Lowered while the model was answering.
+    said = await answering._run(
+        tools["s1.create_document"], {"title": "P", "text": "x"}, source.member, True, []
+    )
+    assert said.startswith("ERROR: Your access to this team is read only.")
+    assert wiki.written() == []
+
+
+@pytest.mark.asyncio
+async def test_the_model_is_not_told_of_writing_that_is_not_possible(source, wiki, let, model):
+    await let("read")
+    model.steps += [
+        _call("s1.create_document", title="Plan", text="x"),
+        AgentStep(final_answer="I cannot write there."),
+    ]
+    _, prepared = await _answer_it(source)
+    assert (prepared, wiki.written()) == ([], [])
+    assert "list_documents" in model.contexts[0]
+    assert "create_document" not in model.contexts[0]
+    assert "no such tool" in model.contexts[1]
+    assert "When none of the listed tools of a service writes" in read_query_prompt(
+        answering._SYSTEM
+    )
 
 
 # --- Answering --------------------------------------------------------------------------------------
@@ -522,8 +668,6 @@ async def test_without_a_conversation_nothing_can_wait(source, model):
 
 @pytest.mark.asyncio
 async def test_where_the_administrator_does_not_ask_it_is_written(source, wiki, model):
-    from cognee.tests.unit.modules.integrations.test_mcp_sources import _wish
-
     wish = _wish(source, asks=False)
     await source.act(0, "PUT", f"/mcp/sources/{source.id}", wish, 204)
     model.steps += [_call("s1.create_document", title="P", text="x"), OpenAIError("off")]
@@ -538,8 +682,6 @@ async def test_where_the_administrator_does_not_ask_it_is_written(source, wiki, 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("asks", [True, False])
 async def test_a_model_that_repeats_itself_writes_once(source, wiki, model, asks):
-    from cognee.tests.unit.modules.integrations.test_mcp_sources import _wish
-
     await source.act(0, "PUT", f"/mcp/sources/{source.id}", _wish(source, asks=asks), 204)
     model.steps += [
         _call("s1.create_document", title="Plan", text="x"),

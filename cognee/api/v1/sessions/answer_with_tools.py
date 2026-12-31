@@ -24,6 +24,7 @@ from cognee.modules.integrations.mcp.errors import McpSourceError
 from cognee.modules.integrations.mcp.use import UsableTool, list_tools
 from cognee.modules.integrations.mcp.writes import Prepared, prepare, write_now
 from cognee.modules.integrations.models import McpWrite
+from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.models import User
 from cognee.shared.logging_utils import get_logger
 
@@ -170,7 +171,7 @@ async def _run(
             if done.state == "done":
                 return f"Written. {done.answer}"
             return "ERROR: It was sent and no answer came. Do not send it again."
-    except McpSourceError as error:
+    except (McpSourceError, PermissionDeniedError) as error:
         return f"ERROR: {error.message}"
 
 
