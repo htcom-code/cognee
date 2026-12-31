@@ -83,6 +83,15 @@ it("opens one, also with what was asked in it elsewhere", async () => {
   expect(sent()).toBe("GET /v1/conversations/me%3Asearch_1");
 });
 
+it("knows after a refusal that the person may not approve any more", async () => {
+  server(refusal(403));
+  expect(await searchServer.decide("w1", true)).toEqual({ ok: false, problem: "notAllowed" });
+  const write = { id: "w1", state: "waits", mayApprove: false, source: { id: "s1", name: "Wiki", image: null } };
+  const { id, question: asked, at } = turn;
+  server({ dataset: null, hasEarlier: false, entries: [{ kind: "asked", id, question: asked, at, answer: "In 1904.", found, writes: [write] }] });
+  expect(await searchServer.open("me:search_1")).toMatchObject({ ok: true, value: { turns: [{ writes: [write] }] } });
+});
+
 it("approves a write, and shows what waits", async () => {
   const write = { id: "w1", state: "done", source: { id: "s1", name: "Wiki", image: "/api/v1/integrations/mcp/images/i1" } };
   server({ ...turn, writes: [write] });

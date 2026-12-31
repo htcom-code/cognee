@@ -2,10 +2,11 @@ import { Button, ChoiceCards, Dialog, Loading, Notice, Select } from "@cognee-ui
 import { ArrowLeft } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "use-intl";
+import { ReadsOnly } from "../requests/ReadsOnly";
 import { useAnswer, useApp } from "../shell/context";
 import { ChooseParts } from "./ChooseParts";
 import { SourceMark, SourceState, useDay, useEvery, useFacts } from "./parts";
-import { SYNC_EVERY, type DataSource, type SourceAnswer, type SourceProblem, type Sources, type SourcesServer } from "./types";
+import { SYNC_EVERY, type DataSource, type SourceAnswer, type SourceProblem, type Sources, type SourcesServer, type SyncReason } from "./types";
 
 interface Props {
   server: SourcesServer;
@@ -14,6 +15,10 @@ interface Props {
   mayAgain: boolean;
   /** An administrator took the service off the page. */
   hidden: boolean;
+  /** Otherwise the page only shows what there is. */
+  mayWrite: boolean;
+  /** The person may not do this any more. */
+  onRefused: () => void;
   busy: boolean;
   problem: SourceProblem | null;
   stillThere: boolean;
@@ -35,15 +40,22 @@ export function SourcePage(props: Props) {
   );
 }
 
-function Known({ server, source, mayAgain, hidden, busy: leaving, problem: notLeft, stillThere, mark, onConnect, onChanged, onEnded }: Props & { source: DataSource }) {
+/** Reasons whose text says what to do on this page. */
+const TODO = ["reconnect", "selectionGone", "limitReached"] as const;
+const isTodo = (reason: SyncReason): reason is (typeof TODO)[number] => TODO.some((one) => one === reason);
+
+function Known({ server, source, mayAgain, hidden, mayWrite, onRefused, busy: leaving, problem: notLeft, stillThere, mark, onConnect, onChanged, onEnded }: Props & { source: DataSource }) {
   const t = useTranslations("sources"), { Link } = useApp(), facts = useFacts(), day = useDay();
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState<SourceProblem | null>(null), [ending, setEnding] = useState(false);
-  const { provider, account, sync, ended, schedule, dataset, chosen } = source, name = provider.name, told = problem ?? notLeft;
+  const { provider, account, sync, ended, schedule, dataset, chosen } = source, name = provider.name, said = problem ?? notLeft, told = mayWrite || said !== "notAllowed" ? said : null;
+  // Whether somebody who may only read can still end their own account hangs on this alone.
+  const mayEnd = mayWrite;
   async function run(ask: () => Promise<SourceAnswer<Sources>>): Promise<boolean> {
     setBusy(true); setProblem(null);
     const answer = await ask();
     setBusy(false);
     if (answer.ok) onChanged(answer.value); else setProblem(answer.problem);
+    if (!answer.ok && answer.problem === "notAllowed") onRefused();
     return answer.ok;
   }
   const again = mayAgain && <Button busy={leaving} onClick={() => onConnect(provider.id)}>{t("again")}</Button>;
@@ -53,25 +65,26 @@ function Known({ server, source, mayAgain, hidden, busy: leaving, problem: notLe
       <header className="flex flex-wrap items-start gap-3">
         {mark ?? <SourceMark provider={provider} />}
         <div className="min-w-0 flex-1 basis-60"><h1 className="break-words text-title">{name}</h1><p className="break-words text-control text-muted">{account ?? t("noAccount")}</p><p className="mt-2 flex flex-wrap items-center gap-2 text-control text-muted"><SourceState source={source} />{facts(source).join(" · ")}</p></div>
-        {!ended && <Button variant="primary" busy={busy} disabled={sync.state === "syncing" || schedule.paused || chosen === 0} onClick={() => void run(() => server.sync(source.id))}>{t("syncNow")}</Button>}
+        {!ended && mayWrite && <Button variant="primary" busy={busy} disabled={sync.state === "syncing" || schedule.paused || chosen === 0} onClick={() => void run(() => server.sync(source.id))}>{t("syncNow")}</Button>}
       </header>
       {told && <Notice tone="danger">{t(`problems.${told}`)}</Notice>}
+      {!mayWrite && <ReadsOnly>{t(!ended && sync.reason === "readsOnly" ? "readsOnlyStopped" : "readsOnlyAccount")}</ReadsOnly>}
       {stillThere && <Notice tone="warning">{t("stillThere", { name })}</Notice>}
       {ended ? (
         <>
           <Notice tone="warning" action={again}>{t(`ended.${ended.by ?? "unknown"}`, { name })}</Notice>
-          {hidden && !mayAgain && <p className="text-control">{t("hiddenAgain")}</p>}
+          {hidden && mayWrite && !mayAgain && <p className="text-control">{t("hiddenAgain")}</p>}
           {ended.dataDeletedAt ? <p className="text-control">{t("dataDeleted", { name, day: day(ended.dataDeletedAt) })}</p> : ended.dataDeletedAfter ? <p className="text-control">{t("dataWillBeDeleted", { name, day: day(ended.dataDeletedAfter) })}</p> : dataset && <p className="text-control">{t("dataStays")}</p>}
           {!ended.dataDeletedAt && where}
         </>
       ) : (
         <>
-          {schedule.paused ? <Notice tone="info" action={<Button busy={busy} onClick={() => void run(() => server.schedule(source.id, { everyMinutes: schedule.everyMinutes, paused: false }))}>{t("resume")}</Button>}>{t("pausedNote")}</Notice>
-            : sync.state === "partly" && sync.reason && <Notice tone={sync.reason === "catchingUp" ? "info" : "warning"} action={sync.reason === "reconnect" && again}>{t(`reasons.${sync.reason}`, { name })}</Notice>}
+          {schedule.paused ? <Notice tone="info" action={mayWrite && <Button busy={busy} onClick={() => void run(() => server.schedule(source.id, { everyMinutes: schedule.everyMinutes, paused: false }))}>{t("resume")}</Button>}>{t("pausedNote")}</Notice>
+            : sync.state === "partly" && sync.reason && (mayWrite || sync.reason !== "readsOnly") && <Notice tone={sync.reason === "catchingUp" ? "info" : "warning"} action={sync.reason === "reconnect" && again}>{t(!mayWrite && isTodo(sync.reason) ? `reasonsRead.${sync.reason}` : `reasons.${sync.reason}`, { name })}</Notice>}
           {where}
-          <Parts server={server} source={source} onChanged={onChanged} />
-          <Often source={source} busy={busy} onChange={(wish) => void run(() => server.schedule(source.id, wish))} />
-          <Section title={t("end")} note={t("endNote")}><Button className="justify-self-start" onClick={() => setEnding(true)}>{t("end")}…</Button></Section>
+          {mayWrite && <Parts server={server} source={source} onChanged={onChanged} />}
+          {mayWrite && <Often source={source} busy={busy} onChange={(wish) => void run(() => server.schedule(source.id, wish))} />}
+          {mayEnd && <Section title={t("end")} note={t("endNote")}><Button className="justify-self-start" onClick={() => setEnding(true)}>{t("end")}…</Button></Section>}
         </>
       )}
       {ending && <EndDialog source={source} server={server} onClose={() => setEnding(false)} onEnded={(all, left) => { setEnding(false); onEnded(all, left); }} />}

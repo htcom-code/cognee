@@ -42,6 +42,12 @@ one file. Source `scanned` counts measure extraction, not successfully indexed
 documents. Skips and failures remain visible even when every selected scope has
 been attempted. Partial completion is not success.
 
+A sync of a person who may only read in their team is a failed run with the reason
+`reads_only`. It ends before the service is asked, so the result and the time of the
+connection's last sync stay as they were. The list of the data sources
+(`GET /api/v1/integrations/sources`) says `readsOnly` for as long as it is so, and stops
+as soon as the person may write.
+
 ## Failure reasons
 
 `reason` in the response is a `SyncReason`: it describes the run. A separate closed

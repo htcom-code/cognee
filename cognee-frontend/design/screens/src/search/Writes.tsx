@@ -18,7 +18,10 @@ export function useWrites({ server, talkId, turns, onTurn, onAnswer }: { server:
     setDeciding((all) => ({ ...all, [id]: yes ? "yes" : "no" })); setProblems((all) => without(all, id)); setDecided(null);
     const said = await server.decide(id, yes);
     if (said.ok) onAnswer();
+    // The person may only read in the team now, and the card has to know.
+    const again = !said.ok && said.problem === "notAllowed" && talkId ? await server.open(talkId) : null;
     if (!here.current) return;
+    if (again?.ok) for (const turn of again.value.turns) if (turn.writes) latest.current(turn);
     setDeciding((all) => without(all, id));
     if (said.ok) latest.current(said.value); else setProblems((all) => ({ ...all, [id]: said.problem }));
     setDecided(id);
@@ -40,11 +43,11 @@ export function useWrites({ server, talkId, turns, onTurn, onAnswer }: { server:
 /** What cognee wants to write for one answer. What came of it stands on each of them, and a model says nothing about it: it may tell it wrong. */
 export function Writes({ turn: { writes = [] }, Approval, deciding, problems, decide, place }: Deciding & { turn: SearchTurn; Approval: ComponentType<WriteProps> }) {
   const t = useTranslations("search"), waits = writes.some(({ id, state }) => state === "waiting" && deciding[id] !== "yes"), open = waits || writes.some(({ state }) => state === "waiting" || state === "writing" || state === "refused"), writing = writes.some(({ id, state }) => state === "writing" || deciding[id] === "yes");
-  const why = (problem: SearchProblem | undefined) => !problem ? null : problem === "notAllowed" || problem === "gone" ? t(`writes.${problem}`) : t("writes.notSaid");
+  const why = (problem: SearchProblem | undefined, mayApprove: boolean) => !problem || (problem === "notAllowed" && !mayApprove) ? null : problem === "notAllowed" || problem === "gone" ? t(`writes.${problem}`) : t("writes.notSaid");
   return (
     <>
       {writes.length > 1 && open && <p className="text-control text-muted">{t("writes.several", { count: writes.length })}</p>}
-      {writes.map((write) => <div key={write.id} ref={place(write.id)} tabIndex={-1} className="min-w-0 scroll-mt-20 rounded-card"><Approval write={write} deciding={deciding[write.id] ?? null} problem={why(problems[write.id])} onDecide={(yes) => decide(write.id, yes)} /></div>)}
+      {writes.map((write) => <div key={write.id} ref={place(write.id)} tabIndex={-1} className="min-w-0 scroll-mt-20 rounded-card"><Approval write={write} deciding={deciding[write.id] ?? null} problem={why(problems[write.id], write.mayApprove)} onDecide={(yes) => decide(write.id, yes)} /></div>)}
       {writing && <Loading>{t("writes.writing")}</Loading>}
       {waits && <p className="text-caption text-muted">{t("writes.note")}</p>}
     </>

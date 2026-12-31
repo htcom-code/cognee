@@ -43,6 +43,7 @@ SyncReason = Literal[
     "connection_changed",
     "incomplete",
     "outbound_http_disabled",
+    "reads_only",
 ]
 SyncUnit = Literal["items", "files", "bytes", "documents", "channels", "repositories", "scopes"]
 TERMINAL_STATES = frozenset({"succeeded", "partial", "failed", "cancelled", "blocked"})

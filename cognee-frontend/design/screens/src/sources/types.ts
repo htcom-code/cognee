@@ -36,8 +36,8 @@ export interface SourceApp {
   changed: Changed | null;
 }
 
-/** Why the last time did not bring everything. The first that fits, in this order. */
-export const SYNC_REASONS = ["reconnect", "accessBlocked", "selectionGone", "limitReached", "itemUnreadable", "providerUnavailable", "rateLimited", "catchingUp", "internal"] as const;
+/** Why the last time did not bring everything. The first that fits, in this order. "readsOnly": whose account it is may only read in the team, so nothing is brought, and `lastAt` stays as it was. */
+export const SYNC_REASONS = ["readsOnly", "reconnect", "accessBlocked", "selectionGone", "limitReached", "itemUnreadable", "providerUnavailable", "rateLimited", "catchingUp", "internal"] as const;
 export type SyncReason = (typeof SYNC_REASONS)[number];
 
 /** An account whose files and messages come into a dataset by themselves. It belongs to the person who connected it. */
@@ -59,7 +59,7 @@ export interface DataSource {
   ended: { at: string; by: "person" | "service" | "server" | null; /** The service demands that what it gave is deleted then. */ dataDeletedAfter: string | null; dataDeletedAt: string | null } | null;
 }
 
-export interface Sources { /** All the server knows, also those it does not use. */ services: SourceService[]; sources: DataSource[]; /** The person runs the server. */ administers: boolean }
+export interface Sources { /** All the server knows, also those it does not use. */ services: SourceService[]; sources: DataSource[]; /** The person runs the server. */ administers: boolean; /** False for who may only read in the team they work in, also when they run the server. Then nothing is connected, changed or brought. */ mayWrite: boolean }
 
 export interface SourcePart { id: string; name: string; note: string | null; /** Has others in it, which `parts` gives. */ opens: boolean; /** Chosen before, and not at the service any more. */ gone: boolean }
 export interface SourceParts {

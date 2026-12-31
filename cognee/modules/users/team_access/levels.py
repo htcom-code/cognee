@@ -124,6 +124,19 @@ async def _get_level(user: User, tenant_id: UUID | None, mcp: bool) -> AccessLev
     return min(level, await _get_mcp_scope(tenant_id, mcp_scope, mcp_admin), key=_ORDER.index)
 
 
+async def is_limited_to_reading(user: User, tenant_id: UUID | None) -> bool:
+    """Whether the team lets the person only read, whatever the current request may do."""
+    if tenant_id is None:
+        return False
+    person_id, access, _, _ = await _get_limits(user, tenant_id)
+    return await _only_reads(user, person_id, tenant_id, access)
+
+
+async def _only_reads(user: User, person_id: UUID, tenant_id: UUID, access: str | None) -> bool:
+    # A limit set before somebody became an admin does not count while they are one.
+    return access == "read" and (is_system(user) or not await is_team_manager(person_id, tenant_id))
+
+
 async def get_content_level(user: User, tenant_id: UUID | None) -> AccessLevel:
     """What the current request may do for ``user`` with the team's content: up to "write".
 
@@ -134,7 +147,7 @@ async def get_content_level(user: User, tenant_id: UUID | None) -> AccessLevel:
         return "write"
     person_id, access, mcp_scope, mcp_admin = await _get_limits(user, tenant_id)
     level: AccessLevel = "write"
-    if access == "read" and (is_system(user) or not await is_team_manager(person_id, tenant_id)):
+    if await _only_reads(user, person_id, tenant_id, access):
         level = "read"
     credential = current_credential.get()
     if credential is not None and credential.access == "read":

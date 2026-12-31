@@ -22,7 +22,7 @@ export function SourceState({ source }: { source: DataSource }) {
   if (schedule.paused) return <Badge>{t("states.paused")}</Badge>;
   if (sync.state === "syncing") return <Badge tone="selected">{t("states.syncing")}</Badge>;
   if (chosen === 0) return <Badge tone="warning">{t("states.nothing")}</Badge>;
-  return sync.state === "partly" ? <Badge tone={sync.reason === "catchingUp" ? "selected" : "warning"}>{t(sync.reason === "catchingUp" ? "states.catchingUp" : "states.partly")}</Badge> : null;
+  return sync.state === "partly" ? <Badge tone={sync.reason === "catchingUp" ? "selected" : "warning"}>{t(sync.reason === "catchingUp" ? "states.catchingUp" : sync.reason === "readsOnly" ? "states.readsOnly" : "states.partly")}</Badge> : null;
 }
 
 /** When it last came, how many there are, and how often it comes. While the first time still runs, or was stopped in between, there are some already although no time is known. */

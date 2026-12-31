@@ -10,6 +10,8 @@ export interface ServiceCardProps {
   service: SourceService;
   sources: DataSource[];
   administers: boolean;
+  /** Otherwise nothing is offered that the server would refuse. */
+  mayWrite: boolean;
   /** The service something is done with now. */
   busy: string | null;
   onConnect: () => void;
@@ -21,17 +23,17 @@ export interface ServiceCardProps {
 }
 
 /** A service with the next thing to do, whoever looks and whatever the server has. */
-export function ServiceCard({ service, sources, administers, busy, onConnect, onManage, onAsk, onForget, onReject }: ServiceCardProps) {
+export function ServiceCard({ service, sources, administers, mayWrite, busy, onConnect, onManage, onAsk, onForget, onReject }: ServiceCardProps) {
   const t = useTranslations("sources"), brings = useBrings(), [asking, setAsking] = useState(false), { id, name, on, hidden, mine, askers, accounts } = service, working = busy === id;
   return (
     <section aria-label={name} className="overflow-hidden rounded-card border border-line bg-surface">
       <div className="flex items-center gap-3 px-4 py-3">
         <SourceMark provider={service} /><div className="min-w-0 flex-1"><h2 className="text-heading">{name}</h2><p className="text-caption text-muted">{brings(id)}</p></div>
-        {hidden ? null : on || administers ? <ConnectButton provider={service} again={on && sources.some(({ ended }) => !ended)} busy={busy} onConnect={onConnect} />
+        {hidden || (!mayWrite && (on || !administers)) ? null : !mayWrite ? <Button className="shrink-0" aria-label={t("app.prepareNamed", { name })} disabled={busy !== null} onClick={onConnect}>{t("app.prepare")}</Button> : on || administers ? <ConnectButton provider={service} again={on && sources.some(({ ended }) => !ended)} busy={busy} onConnect={onConnect} />
           : !mine && !asking && <Button className="shrink-0" aria-label={t("use.askNamed", { name })} disabled={busy !== null} onClick={() => setAsking(true)}>{t("use.ask")}</Button>}
       </div>
       {hidden && <p className="border-t border-line px-4 py-3 text-control text-muted">{t("hiddenCard")}</p>}
-      {!on && !hidden && asking && !mine && <Asking busy={working} onClose={() => setAsking(false)} onSend={async (message) => { if (await onAsk(message)) setAsking(false); }} />}
+      {!on && !hidden && mayWrite && asking && !mine && <Asking busy={working} onClose={() => setAsking(false)} onSend={async (message) => { if (await onAsk(message)) setAsking(false); }} />}
       {!on && mine && <Mine request={mine} name={name} busy={working} onForget={() => void onForget(mine.id)} />}
       {!on && askers.length > 0 && <ul className="divide-y divide-line border-t border-line">{askers.map((one) => <li key={one.id}><Asker asker={one} name={name} busy={working} onReject={(reason) => onReject(one.id, reason)} /></li>)}</ul>}
       {sources.length > 0 && <ul className="divide-y divide-line border-t border-line">{sources.map((source) => <li key={source.id}><SourceRow named source={source} /></li>)}</ul>}

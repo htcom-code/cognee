@@ -34,6 +34,7 @@ from cognee.modules.integrations.github.app_auth import (
     _api_headers,
     mint_installation_token,
 )
+from cognee.modules.integrations.ingestion import stop_if_only_reads
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.integrations.outbound import client_session
 from cognee.modules.integrations.sync_progress import report_sync_progress, track_sync
@@ -203,6 +204,8 @@ async def sync_repositories(
     from cognee.modules.users.methods import get_user
 
     async with track_sync("github", credential) as reporter:
+        if await stop_if_only_reads(credential, reporter):
+            return
         installation_id = int(credential.provider_account_id)
         token, expires_at = await mint_installation_token(installation_id)
 

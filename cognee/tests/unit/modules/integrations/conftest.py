@@ -12,6 +12,8 @@ from sqlalchemy import event
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from cognee.modules.integrations import credentials as store
+from cognee.modules.integrations import ingestion
+from cognee.modules.integrations.github import sync as github_sync
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.integrations.sync_policy.models import IntegrationSyncPolicy
 from cognee.modules.users.models import Tenant, User
@@ -34,6 +36,18 @@ def credentials_key(monkeypatch):
     about a missing key remove it themselves."""
     monkeypatch.setenv("INTEGRATION_CREDENTIALS_KEY", base64.b64encode(b"0" * 32).decode())
     monkeypatch.delenv("INTEGRATION_CREDENTIALS_KEYS", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def everybody_may_write(monkeypatch):
+    """The connections here belong to nobody who is in a database. What a sync does for somebody
+    who may only read is tested in ``modules/users/test_read_only_sources.py``."""
+
+    async def go_on(*_):
+        return False
+
+    for module in (ingestion, github_sync):
+        monkeypatch.setattr(module, "stop_if_only_reads", go_on)
 
 
 @pytest_asyncio.fixture

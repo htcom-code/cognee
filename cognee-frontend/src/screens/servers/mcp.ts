@@ -56,7 +56,7 @@ export const mcpAdminServer: McpAdminServer = {
 
 export const mcpServer: McpServer = {
   async cards() {
-    const answer = await send<{ cards: McpCard[]; administers: boolean }>("GET", "/cards");
+    const answer = await send<{ cards: McpCard[]; administers: boolean; mayWrite: boolean }>("GET", "/cards");
     return answer.ok ? { ok: true, value: { ...answer.value, cards: answer.value.cards.map(withPicture) } } : answer;
   },
   async connect(id, reach, key) {

@@ -335,7 +335,7 @@
     "goSearch": "Go to search",
     "canAsk": "What you can ask for",
     "askLevel": "Create and edit datasets",
-    "askLevelNote": "Create your own, and change those shared with you to edit.",
+    "askLevelNote": "Create your own, change those shared with you to edit, and connect data sources.",
     "askDataset": "Get a dataset you need",
     "askDatasetNote": "Say what it is about. You do not have to know its name.",
     "ask": "Ask for access",
@@ -2260,6 +2260,7 @@
       "paused": "Paused",
       "syncing": "Bringing",
       "nothing": "Nothing chosen",
+      "readsOnly": "Nothing new came",
       "catchingUp": "Still coming",
       "partly": "Not everything came"
     },
@@ -2318,6 +2319,7 @@
     "dataWillBeDeleted": "As {name} demands, what came is deleted on {day}.",
     "dataDeleted": "As {name} demands, what came was deleted on {day}.",
     "reasons": {
+      "readsOnly": "Nothing came while you could only read in this team. You may write now, so it goes on next time.",
       "reconnect": "The sign-in at {name} ran out, or allows too little. Connect it again.",
       "accessBlocked": "{name} does not let cognee see some of what you chose. Check there whether you can see it.",
       "selectionGone": "Some of what you chose is not at {name} any more. Choose again below.",
@@ -2337,6 +2339,15 @@
       "linear": "Issues of teams",
       "notion": "Pages and databases",
       "slack": "Messages of channels"
+    },
+    "readsOnly": "You may only read in this team, so you cannot connect accounts or change them. The owner and the admins of the team can let you write.",
+    "readsOnlyAll": "You may only read in this team, so you cannot connect accounts or change them, and nothing new comes from those that are connected. The owner and the admins of the team can let you write.",
+    "readsOnlyStopped": "You may only read in this team, so nothing new comes, and there is nothing you can change here. The owner and the admins of the team can let you write.",
+    "readsOnlyAccount": "You may only read in this team, so there is nothing you can change here. The owner and the admins of the team can let you write.",
+    "reasonsRead": {
+      "reconnect": "The sign-in at {name} ran out, or allows too little, so nothing new comes.",
+      "selectionGone": "Some of what was chosen is not at {name} any more.",
+      "limitReached": "There was more than can come at once, so only a part came."
     },
     "nothingShown": "There is no service to connect now.",
     "hiddenCount": "{count, plural, one {# service is hidden.} other {# services are hidden.}}",
@@ -2435,6 +2446,8 @@
         "cannotKeep": "This server is not ready to store secret values safely. Nothing was saved. Tell whoever installed it."
       },
       "manage": "Manage app",
+      "prepare": "Set up the app",
+      "prepareNamed": "Set up the app of {name}",
       "manageNamed": "Manage the app of {name}",
       "title": "App of {name}",
       "note": "Everybody on this server connects {name} accounts through this app.",
@@ -3051,6 +3064,8 @@
     "onlyRead": "cognee only reads at {name}. The administrator has set this for everybody.",
     "endTeamNote": "Nothing new comes for the whole team. What was brought stays.",
     "endOwnNote": "Nothing new comes. What was brought stays.",
+    "endedOwnRead": "The sign-in at {name} has ended, and nothing new comes.",
+    "mayNotApprove": "You may only read in this team, so you cannot approve this. Unless you reject it, it stays here, and you can approve it once you may write.",
     "endedOwn": "The sign-in at {name} has ended. Connect again.",
     "endedTeam": "The sign-in at {name} has ended, and nothing new comes. An administrator has to connect it again.",
     "endedTeamAdmin": "The sign-in at {name} has ended, and nothing new comes for the team. Connect again.",

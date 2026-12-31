@@ -52,7 +52,7 @@ from cognee.modules.users.approval.administrators import is_administrator
 from cognee.modules.users.connections.web_user import get_web_user
 from cognee.modules.users.methods import get_authenticated_user
 from cognee.modules.users.models import SourceRequest, User
-from cognee.modules.users.team_access import may_write_in_team
+from cognee.modules.users.team_access import is_limited_to_reading, may_write_in_team
 
 
 class SourceNameDTO(OutDTO):
@@ -139,7 +139,8 @@ class UseRejection(InDTO):
 class SourceSyncDTO(OutDTO):
     state: Literal["never", "syncing", "ok", "partly"]
     last_at: datetime | None
-    # Why the last sync did not bring everything, one of ``FailureReason`` in camelCase.
+    # Why the last sync did not bring everything, one of ``FailureReason`` in camelCase. Or
+    # "readsOnly" for as long as its person may only read in the team: nothing comes then.
     reason: str | None
 
 
@@ -200,7 +201,7 @@ class SourceScheduleWish(InDTO):
     )
 
 
-def _sync(credential: IntegrationCredential) -> SourceSyncDTO:
+def _sync(credential: IntegrationCredential, held_back: bool) -> SourceSyncDTO:
     from cognee.modules.integrations.ingestion import sync_is_running
 
     counts = (credential.provider_metadata or {}).get("last_sync_counts") or {}
@@ -209,6 +210,8 @@ def _sync(credential: IntegrationCredential) -> SourceSyncDTO:
         state, reason = "partly", failure_reason(counts)
     elif credential.sync_status is not None:
         state = "ok"
+    if held_back:
+        state, reason = "partly", "reads_only"
     if sync_is_running(credential.provider, credential.provider_account_id):
         state = "syncing"
     return SourceSyncDTO(
@@ -250,7 +253,9 @@ async def _source(user: User, credential: IntegrationCredential) -> SourceDTO:
         connected_at=as_utc(credential.created_at),
         dataset=SourceNameDTO(id=dataset_id, name=name) if dataset_id else None,
         items=items if dataset_id else None,
-        sync=_sync(credential),
+        sync=_sync(
+            credential, held_back=active and await is_limited_to_reading(user, user.tenant_id)
+        ),
         has_parts=key is not None,
         chosen=None if chosen is None else len(chosen),
         schedule=await _schedule(user, credential) if active else SourceScheduleDTO(),
