@@ -159,6 +159,7 @@ PUT /api/v1/mail
 POST /api/v1/mail/test
 GET /api/v1/contact
 PUT /api/v1/contact
+GET /api/v1/news
 GET /api/v1/notifications
 PUT /api/v1/notifications/events/{event}
 POST /api/v1/notifications/failures/{failure_id}/retry

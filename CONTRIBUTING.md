@@ -189,6 +189,8 @@ Use `type: Summary` for your PR title. The [PR title check](.github/workflows/pr
 
 This repository has no `CHANGELOG.md`. Release notes are compiled from merged PR titles when a release is cut (see `.github/docs/release.md`), so your PR title *is* the changelog entry: use the conventional `type: Summary` form described above and make it understandable on its own.
 
+The people who use this fork read what is new in the web UI. Those texts are written by hand, one entry in `cognee/modules/news/releases.json` for each tag; [how to make a release](.github/docs/release.md#release-of-this-fork) says how.
+
 > **Reviewers are auto-routed.** Cognee uses a [`CODEOWNERS`](.github/CODEOWNERS) file to request reviews automatically based on the directories your PR touches. No manual ping required — the right person will get notified when you open the PR.
 
 ## 5. 📜 Developer Certificate of Origin (DCO)
