@@ -71,6 +71,8 @@ class McpSession:
         self._ids = count(1)
         self.headers: dict[str, str] = {}
         self._tools: list[dict[str, Any]] | None = None
+        # What the server says of its icons, as it says it.
+        self.icons: Any = None
 
     async def _post(self, message: dict[str, Any], answer_to: int | None) -> dict[str, Any]:
         async with self._client.stream(
@@ -122,6 +124,7 @@ class McpSession:
             },
         )
         self.headers["MCP-Protocol-Version"] = result["protocolVersion"]
+        self.icons = (result.get("serverInfo") or {}).get("icons")
         await self._post({"jsonrpc": "2.0", "method": "notifications/initialized"}, None)
 
     async def end(self) -> None:

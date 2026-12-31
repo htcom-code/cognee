@@ -24,7 +24,7 @@ from cognee.modules.integrations.credentials import (
 from cognee.modules.integrations.models.McpSource import McpSource
 from cognee.modules.integrations.outbound import OutboundHttpDisabledError
 from cognee.modules.notifications.secret_box import lock, unlock
-from cognee.modules.notifications.tools import find_fields
+from cognee.modules.notifications.tools import find_fields, sounds_deleting
 from cognee.modules.users.approval.administrators import require_administrator
 from cognee.modules.users.approval.history import Action, record_event, record_setting
 from cognee.modules.users.models import User
@@ -32,6 +32,7 @@ from cognee.modules.users.server_settings import SettingEvent
 
 from .accounts import keep_account, list_teams, look_at, tell_service
 from .errors import McpSourceError, UnfinishedSourceError, to_source_error
+from .icons import find_icon
 from .images import forget_other_images, keep_image
 from .integration import (
     McpIntegration,
@@ -111,7 +112,12 @@ def _to_checked(found: dict[str, Any] | None) -> dict[str, Any] | None:
     if found is None:
         return None
     guess = suggest(found["tools"])
-    return {**found, "suggest": guess and guess.model_dump()}
+    # What was looked at before "deletes" was kept does not have it.
+    tools = [
+        {"deletes": not one["reads"] and sounds_deleting(one["name"]), **one}
+        for one in found["tools"]
+    ]
+    return {**found, "tools": tools, "suggest": guess and guess.model_dump()}
 
 
 async def get_checked(source_id: UUID, requester: User) -> dict[str, Any] | None:
@@ -139,10 +145,28 @@ def _is_same_service(one: McpWish, other: McpWish) -> bool:
     return (one.address, one.sign_in) == (other.address, other.sign_in)
 
 
+async def _look(
+    address: str, payload: dict[str, Any], *, wants_icon: bool
+) -> tuple[dict[str, Any], str | None]:
+    """What is offered there, and a picture for it if one is wanted and found."""
+    found = await look_at(address, payload)
+    named = found.pop("icons")
+    return found, await find_icon(address, named) if wants_icon else None
+
+
 async def _keep(
-    source_id: UUID, wish: McpWish, requester: User, *, is_new: bool, **parts: Any
-) -> None:
-    """Keep what is written as not saved, with ``parts`` of ``McpSource.pending``."""
+    source_id: UUID,
+    wish: McpWish,
+    requester: User,
+    *,
+    is_new: bool,
+    icon: str | None = None,
+    **parts: Any,
+) -> str | None:
+    """Keep what is written as not saved, with ``parts`` of ``McpSource.pending``.
+
+    ``icon`` is a picture that was found. Returns the address of the picture there is now.
+    """
     async with get_relational_engine().get_async_session() as session:
         if is_new:
             row = McpSource(id=source_id, state="draft", changed_by=requester.email)
@@ -150,21 +174,31 @@ async def _keep(
             await session.flush()
         else:
             row = await _get(session, source_id, for_update=True)
-        image = await keep_image(session, row.id, wish.image)
+        image = await keep_image(session, row.id, icon or wish.image)
+        if icon:
+            parts["found_image"] = image
         row.pending = {"wish": wish.model_copy(update={"image": image}).to_json(), **parts}
         if row.state == "draft":
             row.changed_by, row.changed_at = requester.email, datetime.now(timezone.utc)
         await session.commit()
+    return image
 
 
 async def check(
-    source_id: UUID | None, wish: McpWish, key: str, requester: User, session_id: str
+    source_id: UUID | None,
+    wish: McpWish,
+    key: str,
+    requester: User,
+    session_id: str,
+    *,
+    image_removed: bool = False,
 ) -> dict[str, Any]:
     """Look what stands at the address, and keep what is written.
 
-    Returns the "id", and "checked", or else "leave", the page of the service to go to first.
-    What stands there is looked at when the browser comes back (``finish_check``). An empty
-    ``key`` is the one there is, while the address is the same.
+    Returns the "id", the "image" there is now, and "checked", or else "leave", the page of the
+    service to go to first. What stands there is looked at when the browser comes back
+    (``finish_check``). An empty ``key`` is the one there is, while the address is the same.
+    Without a picture one is looked for, unless the administrator removed it (``image_removed``).
 
     Raises:
         PermissionDeniedError: If the requester is no server administrator.
@@ -174,7 +208,19 @@ async def check(
     row = await _read(source_id, requester) if source_id else None
     is_new, source_id = row is None, source_id or uuid4()
     is_same = row is not None and _is_same_service(_written(row), wish)
-    pending = (row.pending or {}) if is_same else {}
+    before = (row.pending or {}) if row else {}
+    pending = before if is_same else {}
+    # What was found, and said of the picture, before the browser left and came back.
+    kept = {one: before[one] for one in ("found_image", "image_removed") if one in before}
+    if image_removed:
+        kept["image_removed"] = True
+    if (
+        wish.image
+        and wish.image == kept.get("found_image")
+        and wish.address != _written(row).address
+    ):
+        # It was found for another service.
+        wish = wish.model_copy(update={"image": None})
     try:
         if wish.sign_in == "browser":
             from .login import Login, start_login
@@ -186,8 +232,8 @@ async def check(
             )
             # Until the browser is back, what was there before still counts.
             parts = {one: pending[one] for one in ("login", "checked") if one in pending}
-            await _keep(source_id, wish, requester, is_new=is_new, **parts)
-            return {"id": source_id, "leave": leave, "checked": None}
+            image = await _keep(source_id, wish, requester, is_new=is_new, **kept, **parts)
+            return {"id": source_id, "leave": leave, "image": image, "checked": None}
         payload: dict[str, Any] | None = {}
         if wish.sign_in == "key":
             payload = {"key": key} if key else None
@@ -196,30 +242,44 @@ async def check(
             if payload is None:
                 raise McpSourceError("wrong_key", "A key is missing.")
         parts = {"key": lock(payload["key"])} if payload else {}
-        found = await look_at(wish.address, payload)
+        found, icon = await _look(wish.address, payload, wants_icon=_wants_icon(wish, kept))
     except OutboundHttpDisabledError:
         raise
     except CogneeConfigurationError as error:
         raise to_source_error(error) from error
-    await _keep(source_id, wish, requester, is_new=is_new, checked=found, **parts)
-    return {"id": source_id, "leave": None, "checked": _to_checked(found)}
+    parts = {**kept, **parts, "checked": found}
+    image = await _keep(source_id, wish, requester, is_new=is_new, icon=icon, **parts)
+    return {"id": source_id, "leave": None, "image": image, "checked": _to_checked(found)}
 
 
-async def _keep_login(source_id: UUID, login: dict[str, str], found: dict[str, Any]) -> None:
+def _wants_icon(wish: McpWish, pending: dict[str, Any]) -> bool:
+    return not wish.image and not pending.get("image_removed")
+
+
+async def _keep_login(
+    source_id: UUID, login: dict[str, str], found: dict[str, Any], icon: str | None
+) -> None:
     async with get_relational_engine().get_async_session() as session:
         row = await _get(session, source_id, for_update=True)
         if row.pending is None or row.pending["wish"]["address"] != login["address"]:
             raise EntityNotFoundError(message="These changes were dropped meanwhile.")
-        row.pending = {**row.pending, "login": login, "checked": found}
+        pending = {**row.pending, "login": login, "checked": found}
+        if icon and _wants_icon(_written(row), pending):
+            image = await keep_image(session, row.id, icon)
+            pending["found_image"] = image
+            pending["wish"] = {**pending["wish"], "image": image}
+        row.pending = pending
         await session.commit()
 
 
 async def finish_check(source_id: UUID, login: dict[str, str], requester: User) -> None:
     """The second half of ``check``, back from the page of the service."""
     row = await _read(source_id, requester)
-    found = await look_at(login["address"], {"login": login})
-    before = (row.pending or {}).get("login")
-    await _keep_login(row.id, login, found)
+    pending = row.pending or {}
+    wants_icon = _wants_icon(_written(row), pending)
+    found, icon = await _look(login["address"], {"login": login}, wants_icon=wants_icon)
+    before = pending.get("login")
+    await _keep_login(row.id, login, found, icon)
     if before:
         await _end_login(before)
 

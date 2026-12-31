@@ -1,4 +1,4 @@
-"""The pictures of data sources, which administrators upload."""
+"""The pictures of data sources: uploaded by administrators, or found (``icons.py``)."""
 
 import base64
 import binascii
@@ -14,10 +14,10 @@ from cognee.modules.integrations.models.McpSource import McpImage
 from .errors import UnfinishedSourceError
 
 IMAGE_PATH = "/api/v1/integrations/mcp/images"
-_MOST_BYTES = 1_000_000
+MOST_BYTES = 1_000_000
 
 
-def _media_type(data: bytes) -> str | None:
+def media_type(data: bytes) -> str | None:
     """By what it is, whatever its name says. No SVG, which can carry a script."""
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "image/png"
@@ -45,10 +45,10 @@ async def keep_image(session: AsyncSession, source_id: UUID, image: str | None) 
         data = base64.b64decode(image.partition(",")[2], validate=True)
     except binascii.Error:
         data = b""
-    media_type = _media_type(data)
-    if media_type is None or len(data) > _MOST_BYTES:
+    kind = media_type(data)
+    if kind is None or len(data) > MOST_BYTES:
         raise UnfinishedSourceError("The picture has to be a PNG, JPEG or WebP of up to 1 MB.")
-    row = McpImage(source_id=source_id, media_type=media_type, data=data)
+    row = McpImage(source_id=source_id, media_type=kind, data=data)
     session.add(row)
     await session.flush()
     return f"{IMAGE_PATH}/{row.id}"

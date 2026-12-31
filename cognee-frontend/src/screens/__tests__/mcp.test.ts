@@ -38,9 +38,11 @@ it("shows the pictures under the path of the pages, and sends them back without 
 
 it("checks an address without leaving when no browser is needed", async () => {
   const checked = { tools: [], known: null, suggest: null, account: null };
-  server({ id: "s1", leave: null, checked });
-  expect(await mcpAdminServer.check(null, { ...wish, image: `/cognee${PICTURE}` }, "secret")).toEqual({ ok: true, value: { id: "s1", checked } });
-  expect(sent).toEqual([{ key: "POST /v1/integrations/mcp/sources/check", body: { id: null, wish, key: "secret" } }]);
+  server({ id: "s1", leave: null, image: PICTURE, checked });
+  expect(await mcpAdminServer.check(null, { ...wish, image: `/cognee${PICTURE}` }, "secret", false)).toEqual({ ok: true, value: { id: "s1", image: `/cognee${PICTURE}`, checked } });
+  expect(sent).toEqual([{ key: "POST /v1/integrations/mcp/sources/check", body: { id: null, wish, key: "secret", imageRemoved: false } }]);
+  server({ id: "s1", leave: null, image: null, checked });
+  expect(await mcpAdminServer.check("s1", { ...wish, image: null }, "", true)).toEqual({ ok: true, value: { id: "s1", image: null, checked } });
 });
 
 it.each([
@@ -48,7 +50,7 @@ it.each([
   [409, "tool_fails", "toolFails"], [409, "cannot_keep", "cannotKeep"], [403, undefined, "notAllowed"], [404, undefined, "gone"], [500, undefined, "unknown"],
 ])("names the problem of a %d %s", async (status, code, problem) => {
   server(refusal(status, code));
-  expect(await mcpAdminServer.check(null, wish, "")).toEqual({ ok: false, problem });
+  expect(await mcpAdminServer.check(null, wish, "", false)).toEqual({ ok: false, problem });
   expect(await mcpServer.connect("s1", "read", "")).toEqual({ ok: false, problem });
 });
 

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useApp } from "../shell/context";
 import type { Bring, Called, Checked, McpAdminServer, McpAnswer, McpProblem, McpSource, McpTool, McpWish, Tried } from "./types";
 
@@ -18,8 +18,8 @@ export function isWhole(bring: Bring): boolean {
 const toolsOf = (bring: Bring | null) => bring ? [bring.list.tool, bring.read.tool, bring.pick?.tool].filter((one): one is string => !!one) : [];
 
 const wishOf = ({ name, image, address, signIn, whose, teamId, reach, asks, tools, saidReads, bring }: McpWish): McpWish => ({ name, image, address, signIn, whose, teamId, reach, asks, tools, saidReads, bring });
-/** What the owner of the tools most likely wants, as long as nothing was chosen: all that may be used, and the suggestion where its tools only read. */
-const begin = (wish: McpWish, { tools, suggest }: Checked): McpWish => wish.tools.length ? wish : { ...wish, tools: tools.filter((one) => isAllowed(one, wish)).map(({ name }) => name), bring: suggest && toolsOf(suggest).every((name) => tools.find((one) => one.name === name)?.reads) ? suggest : null };
+/** What the owner of the tools most likely wants, as long as nothing was chosen: all that may be used and delete nothing, and the suggestion where its tools only read. */
+const begin = (wish: McpWish, { tools, suggest }: Checked): McpWish => wish.tools.length ? wish : { ...wish, tools: tools.filter((one) => isAllowed(one, wish) && !one.deletes).map(({ name }) => name), bring: suggest && toolsOf(suggest).every((name) => tools.find((one) => one.name === name)?.reads) ? suggest : null };
 
 /** What is written for one data source and not saved yet. `before` is what was offered there the last time, and `returned` what came of a sign-in somebody left for. */
 export function useMcpForm({ server, source, before, returned, onSaved }: { server: McpAdminServer; source: McpSource | null; before: Checked | null; returned: McpProblem | null; onSaved: (name: string) => void }) {
@@ -32,6 +32,7 @@ export function useMcpForm({ server, source, before, returned, onSaved }: { serv
   const [id, setId] = useState(source?.id ?? null), [kept, setKept] = useState(source !== null && source.pending !== null);
   const [key, setKey] = useState(""), [checked, setChecked] = useState(before), [tried, setTried] = useState<Tried[] | null>(null), [needsTry, setNeedsTry] = useState(source === null || source.state === "draft" || source.pending !== null);
   const [busy, setBusy] = useState<"check" | "try" | "save" | null>(null), [problem, setProblem] = useState<{ at: "check" | "try" | "save"; problem: McpProblem } | null>(returned && { at: "check", problem: returned });
+  const [imageRemoved, setImageRemoved] = useState(false), /** Counts how often somebody has changed the picture here. */ images = useRef(0), /** What was chosen for writing, while only reading is allowed. */ forWriting = useRef<string[] | null>(null);
   const set = (change: Partial<McpWish>) => setWish((now) => ({ ...now, ...change }));
   /** Somewhere else, or as somebody else: what was seen there says nothing any more. */
   const moved = (change: Partial<McpWish>) => { set(change); setChecked(null); setTried(null); setProblem(null); };
@@ -47,21 +48,26 @@ export function useMcpForm({ server, source, before, returned, onSaved }: { serv
   const bring = (next: Bring | null) => { set({ bring: next }); setTried(null); setProblem(null); setNeedsTry(true); };
   async function check(): Promise<boolean> {
     setBusy("check"); setProblem(null);
-    const said = await server.check(id, wish, key);
+    const before = images.current, said = await server.check(id, wish, key, imageRemoved);
     setBusy(null);
     if (!said.ok) { setProblem({ at: "check", problem: said.problem }); return false; }
-    const { checked: now } = said.value;
-    setId(said.value.id); setKept(true); setChecked(now); setWish((old) => begin(old, now));
+    const { checked: now, image } = said.value;
+    setId(said.value.id); setKept(true); setChecked(now); setWish((old) => begin(images.current === before ? { ...old, image } : old, now));
     // Another address or another account may show something else, so what was tried before proves nothing.
     setTried(null); setNeedsTry(true);
     return true;
   }
   return {
     wish, id, key, checked, tried, busy, problem, tools, gone, used, readers, works, source, bring,
-    set, moved, check, setKey: (value: string) => { setKey(value); setChecked(null); setProblem(null); },
+    set, moved, check, imageRemoved, setImage: (image: string | null) => { images.current++; setImageRemoved(image === null); set({ image }); }, setKey: (value: string) => { setKey(value); setChecked(null); setProblem(null); },
     ready: PARTS.every((one) => works[one]) && gone.length === 0,
-    /** To write there or not decides which tools can be used. */
-    setReach: (reach: McpWish["reach"]) => setWish((now) => { const next = { ...now, reach }; return { ...next, tools: reach === "write" ? tools.map(({ name }) => name) : now.tools.filter((name) => { const one = tools.find((other) => other.name === name); return !one || isAllowed(one, next); }) }; }),
+    /** To write there or not decides which tools can be used. Those that were chosen for writing come back with it. The first time it is all that delete nothing. */
+    setReach(reach: McpWish["reach"]) {
+      if (reach === wish.reach) return;
+      const reading = { ...wish, reach: "read" as const }, more = tools.filter((one) => !isAllowed(one, reading)).map(({ name }) => name);
+      if (reach === "read") { forWriting.current = wish.tools.filter((name) => more.includes(name)); set({ reach, tools: wish.tools.filter((name) => !more.includes(name)) }); }
+      else set({ reach, tools: [...new Set([...wish.tools, ...more.filter((name) => forWriting.current ? forWriting.current.includes(name) : !tools.find((one) => one.name === name)?.deletes)])] });
+    },
     setTool: (name: string, on: boolean) => set({ tools: on ? [...wish.tools, name] : wish.tools.filter((one) => one !== name) }),
     sayReads: (name: string, on: boolean) => set({ saidReads: on ? [...wish.saidReads, name] : wish.saidReads.filter((one) => one !== name), tools: on ? [...new Set([...wish.tools, name])] : wish.reach === "read" ? wish.tools.filter((one) => one !== name) : wish.tools }),
     /** One in use whose accounts will not fit any more. */

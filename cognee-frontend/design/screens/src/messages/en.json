@@ -2795,7 +2795,8 @@
     "name": "Name",
     "nameNote": "As everybody sees it, for example Outline.",
     "image": "Image",
-    "imageNote": "Square, as PNG, JPG or WebP up to 1 MB. Without one the first letter of the name stands there.",
+    "imageNote": "Square, as PNG, JPG or WebP up to 1 MB. If you upload none, the check looks for the image of the service. When none is found, the first letter of the name stands there.",
+    "imageNoteRemoved": "Square, as PNG, JPG or WebP up to 1 MB. You removed the image, so none is looked for and the first letter of the name stands there.",
     "imageAdd": "Upload",
     "imageChange": "Change",
     "imageRemove": "Remove",
@@ -2870,6 +2871,8 @@
       "writesRead": "They can be chosen with “Read and write”.",
       "writesWrite": "The server says that they are not read-only."
     },
+    "deletes": "Deletes",
+    "deletesNote": "Tools that delete are not chosen for you. Choose them yourself if you need them.",
     "say": "It only reads",
     "sayNamed": "Say that {tool} only reads",
     "saidByYou": "Said by an administrator: only reads",

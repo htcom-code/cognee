@@ -134,7 +134,7 @@ async def list_cards(user: User) -> dict[str, Any]:
 
 async def look_at(address: str, payload: dict[str, Any]) -> dict[str, Any]:
     """What is offered at an address to an account: "tools", as they describe themselves,
-    "known" and "account".
+    "known", "account", and "icons" as the server names them.
 
     Raises:
         McpSourceError: If it does not answer, takes the account not, or offers nothing.
@@ -152,7 +152,8 @@ async def look_at(address: str, payload: dict[str, Any]) -> dict[str, Any]:
             raise McpSourceError("no_tools", "The MCP server offers this account no tools.")
         known = know(tools)
         account = await find_account(link, known) if payload else None
-    return {"tools": tools, "known": known, "account": account}
+        icons = link.icons
+    return {"tools": tools, "known": known, "account": account, "icons": icons}
 
 
 async def _get_team_owner(team_id: str) -> UUID:

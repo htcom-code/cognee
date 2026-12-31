@@ -97,6 +97,11 @@ class McpLink:
         """As the server describes them."""
         return await self._do(lambda: self._session.list_tools())
 
+    @property
+    def icons(self) -> Any:
+        """What the server says of its icons, see ``icons.py``."""
+        return self._session.icons
+
     async def call(self, tool: str, arguments: dict[str, Any]) -> Any:
         """What the tool gave back, see ``McpSession.call_tool``."""
         return await self._do(lambda: self._session.call_tool(tool, arguments))
