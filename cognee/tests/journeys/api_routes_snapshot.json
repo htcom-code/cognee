@@ -114,6 +114,7 @@
   "GET /api/v1/integrations/{provider}/sync/progress",
   "GET /api/v1/login-settings",
   "GET /api/v1/mail",
+  "GET /api/v1/news",
   "GET /api/v1/notifications",
   "GET /api/v1/ontologies",
   "GET /api/v1/ontologies/{ontology_key}/export",

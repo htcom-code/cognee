@@ -55,6 +55,7 @@ from cognee.api.v1.integrations.routers import get_integrations_router
 from cognee.api.v1.llm.routers import get_llm_router
 from cognee.api.v1.login_settings.get_login_settings_router import get_login_settings_router
 from cognee.api.v1.memify.routers import get_memify_router
+from cognee.api.v1.news.routers import get_news_router
 from cognee.api.v1.notifications.routers import get_mail_router, get_notifications_router
 from cognee.api.v1.omp.routers import get_omp_router
 from cognee.api.v1.ontologies.routers.get_ontology_router import get_ontology_router
@@ -538,6 +539,7 @@ app.include_router(get_backups_router(), prefix="/api/v1/backups", tags=["backup
 
 app.include_router(get_mail_router(), prefix="/api/v1/mail", tags=["notifications"])
 app.include_router(get_contact_router(), prefix="/api/v1/contact", tags=["contact"])
+app.include_router(get_news_router(), prefix="/api/v1/news", tags=["news"])
 
 app.include_router(get_add_router(), prefix="/api/v1/add", tags=["add"])
 

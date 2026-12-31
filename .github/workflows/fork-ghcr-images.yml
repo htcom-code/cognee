@@ -103,7 +103,11 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
           # The path the UI is served under is fixed at build time. It is the repository
           # variable UI_BASE_PATH; unset, the UI is built for the root of a host.
-          build-args: ${{ matrix.name == 'ui' && format('NEXT_PUBLIC_BASE_PATH={0}', vars.UI_BASE_PATH) || '' }}
+          # The API image is told its tag, which is the version it says it is. A run by hand has
+          # none and builds an image that calls itself "-local".
+          build-args: |
+            ${{ matrix.name == 'ui' && format('NEXT_PUBLIC_BASE_PATH={0}', vars.UI_BASE_PATH) || '' }}
+            ${{ matrix.name == 'api' && github.event_name == 'push' && format('COGNEE_RELEASE={0}', github.ref_name) || '' }}
           cache-from: type=gha,scope=fork-ghcr-${{ matrix.name }}
           cache-to: type=gha,mode=max,scope=fork-ghcr-${{ matrix.name }}
 

@@ -14,26 +14,9 @@ from typing import Any
 
 import structlog
 
+from cognee.version import get_cognee_version
 
-def _get_cognee_version() -> str:
-    """Get version without importing cognee (avoids triggering __init__.py)."""
-    import importlib.metadata as _meta
-    from contextlib import suppress
-
-    with suppress(FileNotFoundError, StopIteration):
-        _pyproject = Path(__file__).parent.parent.parent / "pyproject.toml"
-        with open(_pyproject, encoding="utf-8") as f:
-            _ver = (
-                next(line for line in f if line.startswith("version")).split("=")[1].strip("'\"\n ")
-            )
-            return f"{_ver}-local"
-    try:
-        return _meta.version("cognee")
-    except _meta.PackageNotFoundError:
-        return "unknown"
-
-
-cognee_version = _get_cognee_version()
+cognee_version = get_cognee_version()
 
 # Which row of the call log the lines written now belong to.
 current_call_id: ContextVar[str | None] = ContextVar("cognee_current_call_id", default=None)
