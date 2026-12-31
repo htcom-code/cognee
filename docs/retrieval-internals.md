@@ -77,7 +77,7 @@ A search that answers gives the model as many of the pieces it found as the mode
 
 ## Asking in a conversation
 
-`POST /api/v1/conversations/ask` is what the search page uses: one dataset, `way: "answer"` or `"passages"` (`only_context`, no model), and the text the answer is from with its documents, in the order above. The turn is kept with what was found (`SessionQAEntry.found`), so that `GET /api/v1/conversations/{id}` shows it again; `GET /api/v1/conversations?begunIn=search` lists the conversations begun there.
+`POST /api/v1/conversations/ask` is what the search page uses: one dataset, `way: "answer"` or `"passages"` (`only_context`, no model), and the text the answer is from with its documents, in the order above. The turn is kept with what was found (`SessionQAEntry.found`), so that `GET /api/v1/conversations/{id}` shows it again; `GET /api/v1/conversations?begunIn=search` lists the conversations begun there. A conversation keeps how many answers in it were rated 1 or 2 (`low`), also after its turns have left the session cache.
 
 ## only_context
 

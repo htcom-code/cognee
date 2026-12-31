@@ -8,8 +8,10 @@ All public functions are async and idempotent where possible:
   and, when a model is named, updates the ``session_model_usage``
   table so ``cost-by-model`` attributes mixed-model sessions correctly.
 * ``mark_ended`` transitions to a terminal status.
+* ``record_rating`` keeps count of the answers that were rated low, also in
+  a session that has ended: people rate an answer when they have read it.
 
-Writes to ``running`` sessions only — terminal sessions (completed /
+All other writes go to ``running`` sessions only — terminal sessions (completed /
 failed) stay frozen so late tool-calls don't resurrect or distort them.
 
 The ``abandoned`` transition is never written — it's computed at read
@@ -358,6 +360,42 @@ async def mark_ended(
         )
         await session.execute(stmt)
         await session.commit()
+
+
+# Of 1 to 5.
+_HIGHEST_LOW_SCORE = 2
+
+
+def _is_low(score: int | None) -> bool:
+    return score is not None and score <= _HIGHEST_LOW_SCORE
+
+
+async def record_rating(
+    user_id: str, session_id: str, before: int | None, after: int | None
+) -> None:
+    """Correct the session's count of low-rated answers when the score of one changes.
+
+    None is no score. Failures are logged and swallowed, as in ``record_session_activity``.
+    """
+    change = _is_low(after) - _is_low(before)
+    if not change:
+        return
+    try:
+        owner = UUIDType(str(user_id))
+    except ValueError:
+        return
+    count = SessionRecord.low_rated_count + change
+    try:
+        async with get_relational_engine().get_async_session() as session:
+            await session.execute(
+                update(SessionRecord)
+                .where(SessionRecord.session_id == session_id, SessionRecord.user_id == owner)
+                # A rating from before they were counted can be taken back, too.
+                .values(low_rated_count=case((count < 0, 0), else_=count))
+            )
+            await session.commit()
+    except Exception as exc:
+        logger.warning("Could not count a rating of a session (%s)", exc, exc_info=True)
 
 
 def get_effective_status_sql():

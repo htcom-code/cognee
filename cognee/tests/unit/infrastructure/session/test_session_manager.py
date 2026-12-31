@@ -935,7 +935,8 @@ class TestSessionManager:
         )
 
         assert ok is True
-        mock_cache.get_qa_entries_by_ids.assert_not_awaited()
+        # Only for the score it had before, to correct the count of low ratings.
+        mock_cache.get_qa_entries_by_ids.assert_awaited_once_with("u1", "s1", ["q1"])
         session_vector_mocks["delete_qa"].assert_not_awaited()
         session_vector_mocks["index"].assert_not_awaited()
 

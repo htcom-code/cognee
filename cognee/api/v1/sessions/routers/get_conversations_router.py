@@ -13,8 +13,10 @@ from cognee.modules.data.methods.get_authorized_dataset import get_authorized_da
 from cognee.modules.session_lifecycle.conversations import (
     delete_conversation,
     get_conversation,
+    get_usage,
     list_conversations,
 )
+from cognee.modules.session_lifecycle.model_costs import set_price
 from cognee.modules.users.connections.web_user import get_web_user
 from cognee.modules.users.methods import get_authenticated_user
 from cognee.modules.users.models import User
@@ -40,6 +42,16 @@ class ConversationDTO(OutDTO):
     state: Literal["running", "done", "failed"]
     # How many writes at other services wait in it for the person's yes.
     waits: int
+    # How many uses of a tool failed in it.
+    failed: int
+    # How many answers were rated 1 or 2 of 5.
+    low: int
+
+
+class ConversationCountsDTO(OutDTO):
+    all: int
+    failed: int
+    low: int
 
 
 class ConversationPageDTO(OutDTO):
@@ -47,6 +59,38 @@ class ConversationPageDTO(OutDTO):
     has_more: bool
     # All of that time, whichever was asked for.
     tools: list[str]
+    # Conversations of that time, whichever tool, words or sign were asked for.
+    counts: ConversationCountsDTO
+
+
+class PriceDTO(InDTO):
+    """In US dollars for a million tokens."""
+
+    read: float = Field(ge=0, allow_inf_nan=False)
+    wrote: float = Field(ge=0, allow_inf_nan=False)
+
+
+class ModelUseDTO(OutDTO):
+    model: str
+    conversations: int
+    # In tokens.
+    read: int
+    wrote: int
+    # In US dollars. None when there is no price for the model.
+    cost: float | None
+    # The one set by hand. None when there is none, also for a model the server knows.
+    price: PriceDTO | None
+
+
+class UsageDTO(OutDTO):
+    # The most used first.
+    models: list[ModelUseDTO]
+    may_set_price: bool
+
+
+class ModelPriceDTO(InDTO):
+    model: str = Field(min_length=1)
+    price: PriceDTO | None = Field(description="Null takes it away.")
 
 
 class FoundDocumentDTO(OutDTO):
@@ -179,13 +223,15 @@ class LearnedDTO(OutDTO):
 
 
 class ConversationDetailsDTO(ConversationDTO):
+    # As AI tools know it, to go on with it there.
+    session_id: str
     started_at: datetime
     # The oldest first.
     entries: list[TurnDTO | StepDTO]
     has_earlier: bool
     model: str | None
     tokens: int
-    # In US dollars. None when the server has no price for a model that was used.
+    # In US dollars. None when there is no price for a model that was used.
     cost: float | None
     # When it was last taken into its dataset by improve().
     learned: LearnedDTO | None
@@ -200,6 +246,9 @@ def get_conversations_router() -> APIRouter:
         range: RangeLiteral = Query("30d", description="When it was last used."),
         tool: str | None = Query(None, description="Only those held in this program."),
         find: str = Query("", description="Words of the first question."),
+        sign: Literal["failed", "low"] | None = Query(
+            None, description="Only those where a tool failed, or an answer was rated low."
+        ),
         after: str | None = Query(None, description="The last one of the page before."),
         begun_in: Literal["search"] | None = Query(
             None, alias="begunIn", description="Only the caller's own from the search page."
@@ -215,16 +264,71 @@ def get_conversations_router() -> APIRouter:
         - **range** (str): 24h, 7d, 30d or all. Defaults to 30d.
         - **tool** (Optional[str]): One of `tools` in the answer.
         - **find** (str): Words of the first question.
+        - **sign** (Optional[str]): `failed` for those in which a tool failed, `low` for those
+          with an answer rated 1 or 2.
         - **after** (Optional[str]): The id of the last conversation of the page before.
         - **begunIn** (Optional[str]): `search` for those the caller began on the search page.
+
+        ## Response
+        `counts` has the number of conversations of that time, of those in which a tool failed
+        and of those with an answer rated low, whatever `tool`, `find` and `sign` are.
 
         ## Error Codes
         - **404 Not Found**: `after` is not in the list any more
         - **409 Conflict**: This server keeps no conversations
         """
         return await list_conversations(
-            user, range_since(range), tool, find.strip(), after, begun_in == "search"
+            user, range_since(range), tool, find.strip(), after, begun_in == "search", sign
         )
+
+    @router.get("/usage", response_model=UsageDTO)
+    async def get_usage_endpoint(
+        range: RangeLiteral = Query("30d", description="When the conversations were last used."),
+        user: User = Depends(get_authenticated_user),
+    ):
+        """
+        What each model was used for in the conversations of `GET /conversations`, and its cost.
+
+        A conversation counts whole when it was last used in that time.
+
+        ## Query Parameters
+        - **range** (str): 24h, 7d, 30d or all. Defaults to 30d.
+
+        ## Response
+        `cost` is in US dollars and null when there is no price for the model; 0 is free.
+        `price` is the one that was set by hand, for a million tokens.
+
+        ## Error Codes
+        - **409 Conflict**: This server keeps no conversations
+        """
+        return await get_usage(user, range_since(range))
+
+    @router.put("/usage/price", response_model=UsageDTO)
+    async def set_price_endpoint(
+        wish: ModelPriceDTO,
+        range: RangeLiteral = Query("30d", description="Of the usage in the answer."),
+        user: User = Depends(get_web_user),
+    ):
+        """
+        Set the price of a model the server has none for, or take it away again.
+
+        For server administrators, in the web UI. It counts for everybody on the server, also
+        for what was used before.
+
+        ## Request Parameters
+        - **model** (str): As `GET /conversations/usage` names it.
+        - **price** (Optional[object]): `{"read", "wrote"}` in US dollars for a million tokens.
+          Null takes it away.
+
+        ## Response
+        The usage of `range`, as it is now.
+
+        ## Error Codes
+        - **403 Forbidden**: The caller is no server administrator
+        - **409 Conflict** (`price_known`): The server has a price for the model
+        """
+        await set_price(wish.model, wish.price and wish.price.model_dump(), user)
+        return await get_usage(user, range_since(range))
 
     @router.post("/ask", response_model=AskedDTO)
     async def ask_endpoint(question: AskDTO, user: User = Depends(get_authenticated_user)):
