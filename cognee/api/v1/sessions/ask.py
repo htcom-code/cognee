@@ -175,7 +175,7 @@ async def ask(
         kept = {"question": question, "at": at.isoformat(), "found": found.model_dump()}
         await writes.keep(user, session_id, turn_id, dataset_id, kept, prepared)
         rows = (await writes.list_of_session(user.id, session_id))[turn_id]
-        turn |= writes.describe(rows, await may_write_in_team(user))
+        turn |= writes.describe(rows, user, await may_write_in_team(user))
     return {
         "conversation_id": None if session_id is None else conversation_id,
         "turn": turn,
@@ -206,5 +206,5 @@ async def decide(user: User, write_id: UUID, yes: bool) -> dict:
         "question": row.turn["question"],
         "at": datetime.fromisoformat(row.turn["at"]),
         "found": found,
-        **writes.describe(rows, await may_write_in_team(user)),
+        **writes.describe(rows, user, await may_write_in_team(user)),
     }

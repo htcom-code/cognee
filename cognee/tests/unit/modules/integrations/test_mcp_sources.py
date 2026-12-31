@@ -41,6 +41,7 @@ from cognee.modules.users.connections.web_user import get_web_user
 from cognee.modules.users.methods import get_authenticated_user
 from cognee.modules.users.models import (
     AccessEvent,
+    PrincipalCapability,
     Role,
     ServerSetting,
     SourceRequest,
@@ -60,7 +61,10 @@ _ENGINE_READERS = (
     "cognee.modules.integrations.mcp.sources",
     "cognee.modules.integrations.source_requests",
     "cognee.modules.users.approval.history",
+    "cognee.modules.users.permissions.methods.get_effective_capabilities",
+    "cognee.modules.users.permissions.methods.get_tenant",
     "cognee.modules.users.server_settings",
+    "cognee.modules.users.team_access.levels",
 )
 
 
@@ -154,7 +158,7 @@ def _person(**values):
 
 @pytest_asyncio.fixture
 async def world(database, wiki, monkeypatch):
-    """Person 0 runs the server, 1 is in the team, 2 is in none. The team belongs to 1."""
+    """Person 0 runs the server, 1 works in the team, 2 is in none. The team belongs to 1."""
     looked_for = []
 
     async def find_icon(address, named):
@@ -170,6 +174,7 @@ async def world(database, wiki, monkeypatch):
         McpLogin,
         McpSource,
         McpWrite,
+        PrincipalCapability,
         Role,
         ServerSetting,
         SourceRequest,
@@ -205,6 +210,7 @@ async def world(database, wiki, monkeypatch):
         session.add_all([*people, team])
         await session.flush()
         session.add(UserTenant(user_id=people[1].id, tenant_id=team.id))
+        people[1].tenant_id = team.id
         await session.commit()
 
     app, caller = FastAPI(), {}
@@ -437,6 +443,10 @@ async def test_who_sees_a_card(world):
     assert [await names(one) for one in range(3)] == [["Wiki"], ["Wiki"], []]
     card = (await world.act(1, "GET", "/mcp/cards")).json()["cards"][0]
     assert (card["mine"]["account"], card["accounts"]) == ("robot@wiki.example", None)
+    # While they work in another team it is not there, except for who runs the server.
+    world.people[1].tenant_id = None
+    assert [await names(one) for one in range(2)] == [["Wiki"], []]
+    world.people[1].tenant_id = world.team.id
     # The account of the team is not the member's to change, even if the team is theirs.
     await world.act(1, "DELETE", f"/mcp/cards/{source_id}/account", status=403)
     await world.act(0, "PUT", f"/mcp/sources/{source_id}/on", {"on": False}, 204)

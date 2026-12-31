@@ -483,7 +483,9 @@ def put_resources(client, integration, body, *, allows_all, monkeypatch):
         "get_active_credential_for_user",
         AsyncMock(
             return_value=type(
-                "Cred", (), {"provider_account_id": "ACC1", "provider_metadata": {}}
+                "Cred",
+                (),
+                {"workspace_id": None, "provider_account_id": "ACC1", "provider_metadata": {}},
             )()
         ),
     )
@@ -1339,10 +1341,22 @@ def save_selection(client, monkeypatch, *, stored, body):
     """PUT ``body`` over a connection whose stored selection is ``stored``."""
     integration = supported_integrations["fake"]
     credential = type(
-        "Cred", (), {"provider_account_id": "ACC1", "provider_metadata": {"picked": stored}}
+        "Cred",
+        (),
+        {
+            "workspace_id": None,
+            "provider_account_id": "ACC1",
+            "provider_metadata": {"picked": stored},
+        },
     )()
     updated = type(
-        "Cred", (), {"provider_account_id": "ACC1", "provider_metadata": {"picked": body}}
+        "Cred",
+        (),
+        {
+            "workspace_id": None,
+            "provider_account_id": "ACC1",
+            "provider_metadata": {"picked": body},
+        },
     )()
     sync_now = AsyncMock()
     monkeypatch.setattr(integration, "resource_selection_key", "picked")
@@ -1480,10 +1494,22 @@ def test_a_selection_is_compared_with_what_is_stored_when_it_is_written(client, 
     started may already have read Y. The comparison is made under the connection's lock."""
     integration = supported_integrations["fake"]
     stale = type(
-        "Cred", (), {"provider_account_id": "ACC1", "provider_metadata": {"picked": ["x"]}}
+        "Cred",
+        (),
+        {
+            "workspace_id": None,
+            "provider_account_id": "ACC1",
+            "provider_metadata": {"picked": ["x"]},
+        },
     )()
     updated = type(
-        "Cred", (), {"provider_account_id": "ACC1", "provider_metadata": {"picked": ["x"]}}
+        "Cred",
+        (),
+        {
+            "workspace_id": None,
+            "provider_account_id": "ACC1",
+            "provider_metadata": {"picked": ["x"]},
+        },
     )()
 
     async def change_provider_metadata(provider, account_id, change):
@@ -1514,12 +1540,19 @@ def test_options_are_compared_with_what_is_stored_when_they_are_written(client, 
         "Cred",
         (),
         {
+            "workspace_id": None,
             "provider_account_id": "ACC1",
             "provider_metadata": {"picked": ["x"], "sync_options": {"days": 30}},
         },
     )()
     updated = type(
-        "Cred", (), {"provider_account_id": "ACC1", "provider_metadata": {"picked": ["x"]}}
+        "Cred",
+        (),
+        {
+            "workspace_id": None,
+            "provider_account_id": "ACC1",
+            "provider_metadata": {"picked": ["x"]},
+        },
     )()
 
     async def change_provider_metadata(provider, account_id, change):
@@ -1709,7 +1742,9 @@ def put_options(client, monkeypatch, body, *, model=_Options):
         "get_active_credential_for_user",
         AsyncMock(
             return_value=type(
-                "Cred", (), {"provider_account_id": "ACC1", "provider_metadata": {}}
+                "Cred",
+                (),
+                {"workspace_id": None, "provider_account_id": "ACC1", "provider_metadata": {}},
             )()
         ),
     )
@@ -1717,7 +1752,11 @@ def put_options(client, monkeypatch, body, *, model=_Options):
     async def change_provider_metadata(provider, account_id, change):
         patch_ = change({})
         patches.append(patch_)
-        return type("Cred", (), {"provider_account_id": "ACC1", "provider_metadata": patch_})()
+        return type(
+            "Cred",
+            (),
+            {"workspace_id": None, "provider_account_id": "ACC1", "provider_metadata": patch_},
+        )()
 
     monkeypatch.setattr(_router_module, "change_provider_metadata", change_provider_metadata)
     monkeypatch.setattr(integration, "sync_now", AsyncMock())
@@ -1920,8 +1959,20 @@ def test_the_resource_listing_returns_the_stored_options(client, monkeypatch):
         "get_active_credential_for_user",
         AsyncMock(
             side_effect=[
-                type("Cred", (), {"provider_account_id": "ACC1", "provider_metadata": stored})(),
-                type("Cred", (), {"provider_account_id": "ACC1", "provider_metadata": {}})(),
+                type(
+                    "Cred",
+                    (),
+                    {
+                        "workspace_id": None,
+                        "provider_account_id": "ACC1",
+                        "provider_metadata": stored,
+                    },
+                )(),
+                type(
+                    "Cred",
+                    (),
+                    {"workspace_id": None, "provider_account_id": "ACC1", "provider_metadata": {}},
+                )(),
             ]
         ),
     )
