@@ -1,5 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 import type { GraphLook } from "../graph/types";
+import type { NewsServer } from "../news/types";
+import type { StartServer } from "../start/types";
 import type { NamedTeam } from "./team-names";
 
 export type Theme = "light" | "dark" | "system";
@@ -17,7 +19,15 @@ export interface LinkProps {
 
 /** In the order in which they are shown. The addresses are up to whoever runs the server. */
 export interface HelpLink { kind: "docs" | "contact" | "report" | "releases"; href: string }
-export interface Help { links: HelpLink[]; /** Of the server. Null when it does not say. */ version: string | null }
+export interface Help {
+  links: HelpLink[];
+  /** Of the server. Null when it does not say. */
+  version: string | null;
+  /** What has changed, in the menu and at /news. Left out, the menu says nothing about it. */
+  news?: NewsServer;
+  /** To see the first steps again. Left out, there is no line for it. */
+  steps?: Pick<StartServer, "home">;
+}
 
 /** What the app around the screens gives them, whatever it is built with. */
 export interface AppContext {

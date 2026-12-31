@@ -1,4 +1,4 @@
-import type { AppProblem, DataSource, SourceAnswer, SourceApp, SourcePart, SourceProblem, Sources, SourcesServer } from "@cognee-ui/screens";
+import type { AppProblem, DataSource, SlackState, SourceAnswer, SourceApp, SourcePart, SourceProblem, Sources, SourcesServer } from "@cognee-ui/screens";
 import { ask, problemOf, type Asked } from "./ask";
 
 /** What the other routes need to find an account, which the screen has no use for. */
@@ -23,12 +23,31 @@ const APP_PROBLEMS: Record<string, AppProblem> = {
 };
 const serviceRoute = (serviceId: string, route: "app" | "hidden" | "requests") => `/v1/integrations/sources/services/${encodeURIComponent(serviceId)}/${route}`;
 
+/** Not a source: it says who a person is in Slack. */
+const SLACK_MEMBER = "slack_member";
+
 const requestRoute = (requestId: string) => `/v1/integrations/sources/requests/${encodeURIComponent(requestId)}`;
 
 /** A change that the server answers with everything as it is now. */
 async function changed(method: string, path: string, body?: unknown): Promise<SourceAnswer<Sources>> {
   const answer = await ask<SourcesBody>(method, path, body);
   return answer.ok ? { ok: true, value: toSources(answer.body) } : failed(answer);
+}
+
+/** Slots of a schedule are in the time of the person. */
+const timezone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+/** Leaves for the service. Answers only when it cannot. */
+async function leaveFor(providerId: string): Promise<{ ok: false; problem: SourceProblem }> {
+  const answer = await ask<{ authorizeUrl: string }>("POST", `/v1/integrations/${encodeURIComponent(providerId)}/authorize`);
+  if (!answer.ok) return failed(answer);
+  window.location.assign(answer.body.authorizeUrl);
+  return new Promise(() => {});
+}
+
+async function slack(): Promise<SourceAnswer<SlackState>> {
+  const answer = await ask<SlackState>("GET", "/v1/integrations/sources/slack");
+  return answer.ok ? { ok: true, value: answer.body } : failed(answer);
 }
 
 const accounts = new Map<string, Account>();
@@ -75,12 +94,7 @@ export function dayBefore(days: number, now = new Date()): string {
 
 export const sourcesServer: SourcesServer = {
   list,
-  async connect(providerId) {
-    const answer = await ask<{ authorizeUrl: string }>("POST", `/v1/integrations/${encodeURIComponent(providerId)}/authorize`);
-    if (!answer.ok) return failed(answer);
-    window.location.assign(answer.body.authorizeUrl);
-    return new Promise(() => {});
-  },
+  connect: leaveFor,
   async parts(sourceId, inside) {
     const account = await accountOf(sourceId);
     if (!account.ok) return account;
@@ -111,9 +125,16 @@ export const sourcesServer: SourcesServer = {
     const answer = await ask("POST", routeOf(account.value, "sync"));
     return answer.ok ? started(sourceId) : failed(answer);
   },
-  async schedule(sourceId, wish) {
-    const { timeZone } = new Intl.DateTimeFormat().resolvedOptions();
-    return changed("PUT", `/v1/integrations/sources/${encodeURIComponent(sourceId)}/schedule`, { ...wish, timezone: timeZone });
+  schedule: (sourceId, wish) => changed("PUT", `/v1/integrations/sources/${encodeURIComponent(sourceId)}/schedule`, { ...wish, timezone: timezone() }),
+  setUsual: (everyMinutes) => changed("PUT", "/v1/integrations/sources/usual", { everyMinutes, timezone: timezone() }),
+  wish: (name, message) => changed("POST", "/v1/integrations/sources/wishes", { name, message }),
+  endWish: (wishId) => changed("DELETE", `/v1/integrations/sources/wishes/${encodeURIComponent(wishId)}`),
+  slack,
+  linkSlack: () => leaveFor(SLACK_MEMBER),
+  async unlinkSlack() {
+    const answer = await ask("DELETE", `/v1/integrations/${SLACK_MEMBER}/connection`);
+    // It was ended in another window: the state says so.
+    return answer.ok || answer.status === 404 ? slack() : failed(answer);
   },
   async end(sourceId, deleteData) {
     const account = await accountOf(sourceId);

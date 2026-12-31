@@ -41,7 +41,7 @@ function strongest(permissions: readonly string[]): DatasetLevel {
 const toDataset = (one: OverviewBody["datasets"][number]): Dataset => ({
   id: one.id, name: one.name, owner: { email: one.owner, isYou: one.is_yours }, level: strongest(one.permissions), mayShare: one.shared !== null,
   shared: one.shared && { team: teamLevelOf(one.shared.team_permissions), others: one.shared.others },
-  documentCount: one.document_count, hasGraph: one.has_graph, state: one.state, updatedAt: one.updated_at,
+  documentCount: one.document_count, hasGraph: one.has_graph, hasCode: one.has_code, state: one.state, updatedAt: one.updated_at,
 });
 
 type Listed = { ok: true; value: { datasets: Dataset[]; mayCreate: boolean; teamId: string | null } } | { ok: false; problem: "notAllowed" | "offline" | "unknown" };

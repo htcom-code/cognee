@@ -1,4 +1,4 @@
-import type { AllOfGraph, Build, GraphServer, GraphView, PathStep, Thing, ThingDetails } from "@cognee-ui/screens";
+import type { AllOfGraph, AskedNow, Build, GraphServer, GraphView, PathStep, Thing, ThingDetails } from "@cognee-ui/screens";
 import { ask, problemOf, type Asked } from "./ask";
 import { stateOf } from "./datasets";
 
@@ -15,8 +15,8 @@ const pathOf = ([datasetId, ...others]: string[], rest: string, which: Record<st
 };
 
 export const graphServer: GraphServer = {
-  async view(datasetIds, { most, type, shared }) {
-    const answer = await ask<ViewBody>("GET", pathOf(datasetIds, "", { most: String(most), type, shared: shared ? "true" : null }));
+  async view(datasetIds, { most, type, shared, code }) {
+    const answer = await ask<ViewBody>("GET", pathOf(datasetIds, "", { most: String(most), type, shared: shared ? "true" : null, code: code === null ? null : String(code) }));
     if (!answer.ok) return failed(answer, datasetIds);
     const state = await stateOf(datasetIds, answer.body.state);
     if (!state.ok) return failed(state, datasetIds);
@@ -33,6 +33,10 @@ export const graphServer: GraphServer = {
   async thing(datasetIds, thingId, after) {
     const answer = await ask<ThingDetails>("GET", pathOf(datasetIds, `/${encodeURIComponent(thingId)}`, { after }));
     return answer.ok ? { ok: true, value: answer.body } : failed(answer, datasetIds);
+  },
+  async asked(datasetId, after) {
+    const answer = await ask<{ questions: AskedNow[]; now: string }>("GET", `/v1/datasets/${datasetId}/questions${after === null ? "" : `?${new URLSearchParams({ after })}`}`);
+    return answer.ok ? { ok: true, value: answer.body } : failed(answer, [datasetId]);
   },
   async path(datasetIds, from, to) {
     const answer = await ask<PathStep[][]>("GET", pathOf(datasetIds, `/${encodeURIComponent(from)}/paths`, { to }));

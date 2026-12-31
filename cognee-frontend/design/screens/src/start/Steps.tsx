@@ -3,11 +3,11 @@ import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 
-interface Step { id: string; title: string; note?: string; is: "done" | "now" | "next"; body?: ReactNode }
+export interface Step { id: string; title: string; note?: string; is: "done" | "now" | "next"; body?: ReactNode }
 
 /** The whole way in one list: what is done, what it stands at, what follows. */
-export function Steps({ steps }: { steps: Step[] }) {
-  const t = useTranslations("start");
+export function Steps({ steps, inWindow = false }: { steps: Step[]; /** Below the title of a window. */ inWindow?: boolean }) {
+  const t = useTranslations("start"), Title = inWindow ? "h3" : "h2";
   return (
     <ol className="grid">
       {steps.map(({ id, title, note, is, body }, index) => (
@@ -19,7 +19,7 @@ export function Steps({ steps }: { steps: Step[] }) {
             {index < steps.length - 1 && <span aria-hidden className={cn("w-0.5 flex-1", is === "done" ? "bg-success" : "bg-line")} />}
           </span>
           <div className={cn("min-w-0 pb-7 pt-1.5", is === "now" && "pb-9")}>
-            <h2 className={cn("text-heading", is === "next" && "text-muted")}>{title} <span className="sr-only">({t(`step.${is}`)})</span></h2>
+            <Title className={cn("text-heading", is === "next" && "text-muted")}>{title} <span className="sr-only">({t(`step.${is}`)})</span></Title>
             {note && <p className="mt-0.5 max-w-prose text-body text-muted">{note}</p>}
             {body && <div className="mt-4">{body}</div>}
           </div>

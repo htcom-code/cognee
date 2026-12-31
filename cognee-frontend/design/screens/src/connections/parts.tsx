@@ -1,4 +1,4 @@
-import { Badge, Button, ChoiceCards, Dialog, Input, Loading, Notice, Select, Textarea } from "@cognee-ui/core";
+import { Badge, Button, ChoiceCards, cn, Dialog, Input, Loading, Notice, Select, Textarea } from "@cognee-ui/core";
 import { Check, Copy } from "lucide-react";
 import { useId, useState, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "use-intl";
@@ -94,6 +94,23 @@ export function CopyField({ value, label, onCopied }: { value: string; label: st
         <Button onClick={() => void copy()}>{told === "copied" ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}{t("copy")}</Button>
       </div>
       <p role="status" className="min-h-5 text-caption text-muted">{told && t(told)}</p>
+    </div>
+  );
+}
+
+/** Text to take along as it is, over as many lines as it needs. */
+export function CopyText({ label, value, code, long }: { label: string; value: string; /** Settings, where the indents count. */ code?: boolean; /** Only its beginning is in sight, and the rest is reached by scrolling. */ long?: boolean }) {
+  const t = useTranslations("connections"), [told, setTold] = useState<"copied" | "notCopied" | null>(null);
+  async function copy() {
+    try { await navigator.clipboard.writeText(value); setTold("copied"); } catch { setTold("notCopied"); }
+  }
+  return (
+    <div role="group" aria-label={label} className="grid grid-cols-1 gap-1.5">
+      <div className="flex flex-wrap items-start gap-2 rounded-control bg-sunken p-2 sm:flex-nowrap">
+        <pre tabIndex={long ? 0 : undefined} className={cn("min-w-0 flex-1 basis-full whitespace-pre-wrap wrap-anywhere p-1.5 text-control sm:basis-0", code && "font-code", long && "max-h-60 overflow-y-auto")}>{value}</pre>
+        <Button className="ml-auto shrink-0" aria-label={t("copyNamed", { what: label })} onClick={() => void copy()}>{told === "copied" ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}{t("copy")}</Button>
+      </div>
+      <p role="status" className={told ? "text-caption text-muted" : "sr-only"}>{told && t(told)}</p>
     </div>
   );
 }

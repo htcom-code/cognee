@@ -89,6 +89,34 @@ it("calls nothing gone that may be inside another part, and leaves out a choice 
   expect(sent.at(-1)?.query).toMatchObject({ parent: "f1" });
 });
 
+it("sets the usual schedule, and gives up the one of an account for it", async () => {
+  const usual = "/v1/integrations/sources/usual", own = "/v1/integrations/sources/s1/schedule";
+  server({ [`PUT ${usual}`]: { ...all, usual: { everyMinutes: 60 } }, [`PUT ${own}`]: all });
+  expect(await sourcesServer.setUsual(60)).toMatchObject({ ok: true, value: { usual: { everyMinutes: 60 } } });
+  expect(sent.at(-1)?.body).toEqual({ everyMinutes: 60, timezone: expect.any(String) });
+  await sourcesServer.schedule("s1", { everyMinutes: null, paused: false, asUsual: true });
+  expect(sent.at(-1)?.body).toMatchObject({ asUsual: true, paused: false });
+});
+
+it("wishes for a service that is missing, and takes it back", async () => {
+  const wishes = "/v1/integrations/sources/wishes";
+  server({ [`POST ${wishes}`]: all, [`DELETE ${wishes}/w1`]: all });
+  expect(await sourcesServer.wish("Harbor Wiki", null)).toMatchObject({ ok: true });
+  expect(sent.at(-1)?.body).toEqual({ name: "Harbor Wiki", message: null });
+  expect(await sourcesServer.endWish("w1")).toMatchObject({ ok: true });
+});
+
+it("says how it stands with Slack, and ends the link of the person", async () => {
+  const state = "/v1/integrations/sources/slack", link = "/v1/integrations/slack_member";
+  server({ [`GET ${state}`]: { hears: true, linked: false }, [`DELETE ${link}/connection`]: 404, [`POST ${link}/authorize`]: 503 });
+  expect(await sourcesServer.slack()).toEqual({ ok: true, value: { hears: true, linked: false } });
+  expect(await sourcesServer.linkSlack()).toEqual({ ok: false, problem: "notReady" });
+  // It was ended in another window already.
+  expect(await sourcesServer.unlinkSlack()).toEqual({ ok: true, value: { hears: true, linked: false } });
+  server({ [`GET ${state}`]: 404 });
+  expect(await sourcesServer.slack()).toEqual({ ok: false, problem: "gone" });
+});
+
 it("saves a choice, with a day only when it was changed, and shows that it comes", async () => {
   server({ "PUT /v1/integrations/slack/resources": {} });
   const saved = () => sent.filter(({ key }) => key.startsWith("PUT")).at(-1)?.body;

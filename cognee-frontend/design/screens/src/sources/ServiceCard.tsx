@@ -2,8 +2,10 @@ import { Badge, Button, Textarea } from "@cognee-ui/core";
 import { useId, useState } from "react";
 import { useTranslations } from "use-intl";
 import { AskForm } from "../requests/parts";
+import { useApp } from "../shell/context";
 import { useAgo } from "../shell/time";
 import { ConnectButton, SourceMark, SourceRow, useBrings } from "./parts";
+import { SLACK_GUIDE } from "./SlackGuide";
 import type { DataSource, SourceService, UseAsker, UseRequest } from "./types";
 
 export interface ServiceCardProps {
@@ -24,7 +26,7 @@ export interface ServiceCardProps {
 
 /** A service with the next thing to do, whoever looks and whatever the server has. */
 export function ServiceCard({ service, sources, administers, mayWrite, busy, onConnect, onManage, onAsk, onForget, onReject }: ServiceCardProps) {
-  const t = useTranslations("sources"), brings = useBrings(), [asking, setAsking] = useState(false), { id, name, on, hidden, mine, askers, accounts } = service, working = busy === id;
+  const t = useTranslations("sources"), { Link } = useApp(), brings = useBrings(), [asking, setAsking] = useState(false), { id, name, on, hidden, mine, askers, accounts } = service, working = busy === id;
   return (
     <section aria-label={name} className="overflow-hidden rounded-card border border-line bg-surface">
       <div className="flex items-center gap-3 px-4 py-3">
@@ -37,6 +39,7 @@ export function ServiceCard({ service, sources, administers, mayWrite, busy, onC
       {!on && mine && <Mine request={mine} name={name} busy={working} onForget={() => void onForget(mine.id)} />}
       {!on && askers.length > 0 && <ul className="divide-y divide-line border-t border-line">{askers.map((one) => <li key={one.id}><Asker asker={one} name={name} busy={working} onReject={(reason) => onReject(one.id, reason)} /></li>)}</ul>}
       {sources.length > 0 && <ul className="divide-y divide-line border-t border-line">{sources.map((source) => <li key={source.id}><SourceRow named source={source} /></li>)}</ul>}
+      {id === "slack" && on && !hidden && <Link href={SLACK_GUIDE} className="flex min-h-11 items-center border-t border-line px-4 text-control font-semibold underline underline-offset-4">{t("slack.title")}</Link>}
       {on && administers && <div className="flex items-center gap-3 border-t border-line py-1 pl-4 pr-1"><span className="min-w-0 flex-1 text-caption text-muted">{t("app.accounts", { count: accounts ?? 0 })}</span><Button variant="ghost" aria-label={t("app.manageNamed", { name })} onClick={onManage}>{t("app.manage")}</Button></div>}
     </section>
   );

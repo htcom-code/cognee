@@ -7,9 +7,9 @@ import { useFresh } from "../shell/time";
 import type { Home, Standing, StartAnswer, StartProblem, StartServer } from "./types";
 
 export interface WaitingProps { server: StartServer }
-export interface HomeProps { server: StartServer; teamId: string }
+export interface HomeProps { server: Pick<StartServer, "home">; teamId: string }
 
-const loadProblem = (problem: StartProblem) => (problem === "alreadyAsked" ? "unknown" : problem);
+export const loadProblem = (problem: StartProblem) => (problem === "alreadyAsked" ? "unknown" : problem);
 
 export function useStanding(server: StartServer) {
   const { answer, retry, look, show } = useAnswer(() => server.standing(), "standing");
@@ -69,7 +69,7 @@ export function FirstTeam({ state, standing }: { state: StandingState; standing:
         <Problem state={state} />
         <Button type="submit" variant="primary" busy={state.busy} disabled={!name.trim()} className="justify-self-start">{t("createTeam")}</Button>
       </form>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3"><p className="min-w-0 flex-1 basis-60 text-control text-muted">{t("accountsNote")}</p><Link href="/settings/accounts" className={linkButton(false)}>{t("toAccounts")}</Link></div>
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3"><p className="min-w-0 flex-1 basis-60 text-control text-muted">{t("accountsNote")}</p><div className="flex flex-wrap gap-2"><Link href="/settings/accounts" className={linkButton(false)}>{t("toAccounts")}</Link><Link href="/connections/everybody" className={linkButton(false)}>{t("toConnections")}</Link></div></div>
       {standing.openTeams.length > 0 && <div className="grid gap-3"><p className="text-control font-semibold">{t("orJoin")}</p><JoinTeams state={{ ...state, problem: null }} standing={standing} /></div>}
     </div>
   );

@@ -22,7 +22,7 @@ export interface OverviewBody {
   datasets: {
     id: string; name: string; owner: string; is_yours: boolean; permissions: string[];
     shared: { team_permissions: string[]; others: number } | null;
-    document_count: number; has_graph: boolean; state: Exclude<BuildState, "outdated">; updated_at: string;
+    document_count: number; has_graph: boolean; has_code: boolean; state: Exclude<BuildState, "outdated">; updated_at: string;
   }[];
 }
 

@@ -10,8 +10,10 @@ import { useFresh } from "../shell/time";
 import { AppEditor, makerOf, Problem, WithApp } from "./AppParts";
 import { FirstPage } from "./FirstPage";
 import { ServiceCard } from "./ServiceCard";
+import { SlackGuide } from "./SlackGuide";
 import { SourcePage } from "./SourcePage";
 import type { DataSource, Returned, SourceAnswer, SourceApp, SourceProblem, Sources, SourceService, SourcesServer } from "./types";
+import { Wishes } from "./Wishes";
 
 /** How accounts and services are put in order. `renderCard` gives the card of a service with these accounts in it. */
 export interface SourceListProps { services: SourceService[]; sources: DataSource[]; renderCard: (service: SourceService, sources: DataSource[]) => ReactNode; /** Those an administrator has registered. */ cards: McpCard[]; renderMcp: (card: McpCard, whoseToo?: boolean) => ReactNode }
@@ -21,7 +23,7 @@ export interface SourcesPageProps {
   mcp?: McpServer;
   /** From the address, `/sources/<service>`: where an administrator connects a service the server does not use yet. Null elsewhere. */
   serviceId: string | null;
-  /** From the address, `/sources/<service>/<sourceId>`. Null for the list. */
+  /** From the address, `/sources/<service>/<sourceId>`. Null for the list. `/sources/slack/guide` is how to ask in Slack. */
   sourceId: string | null;
   /** From the address, after somebody came back from a service without being connected. */
   returned: Returned | null;
@@ -74,11 +76,13 @@ export function SourcesPage({ server, mcp, serviceId, sourceId, returned, List =
   }
   /** Of a hidden service only an account that is there can be signed in to again. */
   const mayAgain = (service: SourceService, { ended }: DataSource) => service.hidden ? service.on && (ended === null || ended.by === "service") : service.on || now?.administers === true;
+  const backName = returned && (find(returned.provider)?.name ?? registered.find(({ id }) => id === returned.provider)?.name ?? returned.provider);
+  if (now && serviceId === "slack" && sourceId === "guide") return <SlackGuide server={server} all={now} mayWrite={mayWrite} onChanged={shown} outcome={returned?.outcome ?? null} />;
   if (now && sourceId) {
     const source = now.sources.find(({ id }) => id === sourceId), service = find(source?.provider.id), card = registered.find(({ id }) => id === source?.provider.id);
-    return <SourcePage key={sourceId} server={server} source={source ?? null} mark={card && <McpMark of={card} />} hidden={service?.hidden ?? false} mayWrite={mayWrite} own={card ? card.whose === "each" : service !== null} onRefused={lookAll} mayAgain={!mayWrite ? false : card ? card.whose === "each" || now.administers : source !== undefined && service !== null && mayAgain(service, source)} busy={busy !== null} problem={problem} onConnect={connect} onChanged={shown} stillThere={stillThere !== null} onEnded={(value, left) => { setStillThere(left ? sourceId : null); shown(value); cards.look(); }} />;
+    return <SourcePage key={sourceId} server={server} source={source ?? null} mark={card && <McpMark of={card} />} hidden={service?.hidden ?? false} mayWrite={mayWrite} usual={now.usual} followers={now.sources.filter(({ id, ended, schedule }) => id !== sourceId && !ended && schedule.asUsual).length} own={card ? card.whose === "each" : service !== null} onRefused={lookAll} mayAgain={!mayWrite ? false : card ? card.whose === "each" || now.administers : source !== undefined && service !== null && mayAgain(service, source)} busy={busy !== null} problem={problem} onConnect={connect} onChanged={shown} stillThere={stillThere !== null} onEnded={(value, left) => { setStillThere(left ? sourceId : null); shown(value); cards.look(); }} />;
   }
-  const opened = find(serviceId), managed = find(managing), back = returned && find(returned.provider), backName = returned && (back?.name ?? registered.find(({ id }) => id === returned.provider)?.name ?? returned.provider);
+  const opened = find(serviceId), managed = find(managing), back = returned && find(returned.provider);
   if (opened && !opened.hidden && now?.administers && (!opened.on || leaving === opened.id)) return <FirstPage key={opened.id} server={server} service={opened} maySignIn={mayWrite} onLeaving={(value) => { setLeaving(opened.id); shown(value); }} onSaved={(value, names) => { shown(value); setTold({ tone: "success", text: t("app.savedOnly", { name: names }) }); go("/sources"); }} />;
   const accounts = (id: string, { sharedWith }: SourceApp) => [id, ...sharedWith.map((one) => one.id)].reduce((sum, one) => sum + (find(one)?.accounts ?? 0), 0);
   const visible = now?.services.filter(({ id, hidden }) => !hidden || now.sources.some(({ provider }) => provider.id === id)) ?? [], hiddenCount = now?.services.filter(({ hidden }) => hidden).length ?? 0;
@@ -100,6 +104,7 @@ export function SourcesPage({ server, mcp, serviceId, sourceId, returned, List =
         )} />}
       {now && cards.answer && visible.length === 0 && registered.length === 0 && <p className="rounded-card border border-line bg-surface px-6 py-10 text-center text-body text-muted">{t("nothingShown")}</p>}
       {now?.administers && hiddenCount > 0 && <p className="flex flex-wrap items-center gap-x-3 text-control text-muted">{t("hiddenCount", { count: hiddenCount })}<Link href="/settings/sources" className="inline-flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4 xl:min-h-0">{t("builtIn.choose")}</Link></p>}
+      {now && cards.answer && <Wishes server={server} all={now} registerHref={mcp ? "/settings/sources/new" : null} mayWrite={mayWrite} onChanged={shown} />}
       {managed && (
         <Dialog title={t("app.title", { name: makerOf(managed) })} closeLabel={t("close")} onClose={() => setManaging(null)}>
           <WithApp server={server} service={managed}>{(app) => <AppEditor server={server} service={managed} app={app} accounts={(one) => accounts(managed.id, one)} onSaved={(value) => done(value, "success", t("app.saved"))} onStopped={(value, names) => done(value, "info", t("app.stopped", { name: names }))} />}</WithApp>

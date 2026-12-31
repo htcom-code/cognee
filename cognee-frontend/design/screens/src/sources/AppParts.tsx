@@ -32,6 +32,10 @@ export function WithApp({ server, service, children }: { server: SourcesServer; 
 
 const BLAMED: Partial<Record<AppProblem, AppValue[]>> = { wrongClient: ["clientId"], wrongSecret: ["secret"], wrongValues: ["clientId", "secret"], wrongKey: ["appNumber", "appName", "privateKey"] };
 
+/** The app works without them. */
+const OPTIONAL: AppValue[] = ["signingSecret"];
+const HIDDEN: AppValue[] = ["secret", "signingSecret"];
+
 /** What is written for the app and not saved yet. A failed save keeps it. */
 export function useAppForm(server: SourcesServer, service: SourceService, app: SourceApp) {
   const start = Object.fromEntries(app.fields.map(({ id, value }) => [id, value ?? ""])) as Partial<Record<AppValue, string>>;
@@ -41,7 +45,7 @@ export function useAppForm(server: SourcesServer, service: SourceService, app: S
     fields: app.fields, values, busy, problem, blamed: (problem && BLAMED[problem]) ?? [],
     write: (id: AppValue, value: string) => { setProblem(null); setValues((all) => ({ ...all, [id]: value })); },
     isChanged: Object.keys(change).length > 0,
-    isComplete: app.returnAddresses.length > 0 && app.fields.every(({ id, value, isSet }) => values[id]?.trim() || (value === null && isSet)),
+    isComplete: app.returnAddresses.length > 0 && app.fields.every(({ id, value, isSet }) => OPTIONAL.includes(id) || values[id]?.trim() || (value === null && isSet)),
     async save(done: (now: Sources) => void) {
       setBusy(true); setProblem(null);
       const said = await server.saveApp(service.id, change);
@@ -56,10 +60,10 @@ function ValueInput({ field: { id, isSet }, form, name }: { field: AppField; for
   const t = useTranslations("sources.app"), note = id === "clientId" || id === "secret" ? undefined : t(`fieldNotes.${id}`);
   const rest = { value: form.values[id] ?? "", "aria-invalid": form.blamed.includes(id), autoComplete: "off", spellCheck: false };
   return (
-    <div className={cn(id === "privateKey" && "sm:col-span-2")}>
+    <div className={cn((id === "privateKey" || id === "signingSecret") && "sm:col-span-2")}>
       <Field label={t(`fields.${id}`)} note={note}>
         {(own) => id === "privateKey" ? <Textarea id={own} className="font-mono" placeholder={isSet ? t("kept") : "-----BEGIN RSA PRIVATE KEY-----"} {...rest} onChange={(event) => form.write(id, event.target.value)} />
-          : <Input id={own} name={`${name} ${id}`} inputMode={id === "appNumber" ? "numeric" : undefined} type={id === "secret" ? "password" : "text"} placeholder={id === "secret" && isSet ? t("kept") : undefined} {...rest} autoComplete={id === "secret" ? "new-password" : "off"} onChange={(event) => form.write(id, event.target.value)} />}
+          : <Input id={own} name={`${name} ${id}`} inputMode={id === "appNumber" ? "numeric" : undefined} type={HIDDEN.includes(id) ? "password" : "text"} placeholder={HIDDEN.includes(id) && isSet ? t("kept") : undefined} {...rest} autoComplete={HIDDEN.includes(id) ? "new-password" : "off"} onChange={(event) => form.write(id, event.target.value)} />}
       </Field>
     </div>
   );

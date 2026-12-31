@@ -13,6 +13,8 @@ export interface Dataset {
   documentCount: number;
   /** At least one of its documents went into the graph. It can still be that nothing was found in them. */
   hasGraph?: boolean;
+  /** The code of a repository is in it, so that it can be searched. */
+  hasCode?: boolean;
   /** What its graph is doing, the same as when it is open. Without it the list has nothing to sort out by state. */
   state?: BuildState;
   /** When its newest document came, or when it was made. Sharing does not change it. */

@@ -61,6 +61,15 @@ it.each([
   expect(await searchServer.ask(question, never, () => {})).toEqual({ ok: false, problem });
 });
 
+it("lists what is known of a file whose path has any characters in it", async () => {
+  const place = { id: "a", kind: "function", name: "run", file: "a b/c.py", line: 1, about: null };
+  server([place]);
+  expect(await searchServer.codeOf("d1", "a b/c.py")).toEqual({ ok: true, value: [place] });
+  expect(sent()).toBe("GET /v1/datasets/d1/code?file=a+b%2Fc.py");
+  server(refusal(403));
+  expect(await searchServer.codeOf("d1", "c.py")).toEqual({ ok: false, problem: "notAllowed" });
+});
+
 it("lists only what was begun on this screen", async () => {
   server({ conversations: [{ id: "me:search_1", title: "Ida", tool: null, dataset: null, lastAt: turn.at, state: "kept" }], hasMore: false, tools: [] });
   expect(await searchServer.talks("me:search_2")).toEqual({ ok: true, value: { talks: [{ id: "me:search_1", title: "Ida", lastAt: turn.at }], hasMore: false } });

@@ -42,6 +42,39 @@
         "contact": "로그인, 권한, 이 서버의 설정에 대해",
         "report": "잘못 동작하는 것이 있을 때. 버전을 함께 적어 주세요.",
         "releases": "버전마다 더해지고 고쳐진 것"
+      },
+      "shortcuts": {
+        "title": "키보드 단축키",
+        "note": "글을 적는 동안에는 이 목록을 여는 단축키가 동작하지 않습니다.",
+        "everywhere": "모든 화면",
+        "graphNote": "「{map}」, 「{groups}」, 「{filter}」에서 그림을 한 번 누른 뒤에 쓸 수 있습니다.",
+        "does": {
+          "list": "이 목록 열고 닫기",
+          "close": "열린 창이나 메뉴 닫기",
+          "ask": "질문 보내기",
+          "line": "줄 바꾸기",
+          "move": "그림 움직이기",
+          "size": "크게, 작게 보기",
+          "whole": "전체 보기",
+          "release": "고른 것 놓기"
+        },
+        "keys": {
+          "command": "커맨드",
+          "control": "컨트롤",
+          "slash": "슬래시",
+          "escape": "이스케이프",
+          "enter": "엔터",
+          "shift": "시프트",
+          "left": "왼쪽 화살표",
+          "right": "오른쪽 화살표",
+          "up": "위쪽 화살표",
+          "down": "아래쪽 화살표",
+          "plus": "더하기",
+          "minus": "빼기",
+          "zero": "숫자 0"
+        },
+        "writing": "질문을 적을 때",
+        "writingNote": "검색과 지식 그래프의 질문 칸에서 쓸 수 있습니다."
       }
     },
     "leaving": {
@@ -496,13 +529,20 @@
     "teamName": "팀 이름",
     "teamNameExample": "예: 연구 1팀",
     "createTeam": "팀 만들기",
-    "accountsNote": "승인을 기다리는 사람은 팀이 없어도 지금 볼 수 있습니다.",
+    "accountsNote": "계정을 승인하고 이 서버의 연결을 관리하는 일은 팀이 없어도 지금 할 수 있습니다.",
     "toAccounts": "계정 보기",
+    "toConnections": "연결 보기",
     "orJoin": "이미 있는 팀에 들어가기",
     "backToStart": "시작 화면으로",
     "withdraw": "요청 취소",
     "withdrawNamed": "{team} 팀 가입 요청 취소",
-    "teamOnly": "데이터셋은 팀에 있습니다."
+    "teamOnly": "데이터셋은 팀에 있습니다.",
+    "again": {
+      "open": "처음 단계 다시 보기",
+      "title": "처음 단계",
+      "note": "끝난 단계도 다시 열 수 있습니다.",
+      "toDatasets": "데이터셋 보기"
+    }
   },
   "accounts": {
     "systemAccounts": "시스템 계정",
@@ -792,7 +832,24 @@
     "unnamed": "이름 없음",
     "noAddress": "도구가 연결할 주소가 아직 정해지지 않았습니다. 서버 관리자에게 알려 주세요.",
     "onlySooner": "만료를 앞당길 수만 있습니다. 더 오래 쓰려면 새로 연결하고 승인을 받으세요.",
-    "followsTeam": "팀이 정해지지 않은 키입니다. 지금 일하는 팀에서 쓰입니다."
+    "followsTeam": "팀이 정해지지 않은 키입니다. 지금 일하는 팀에서 쓰입니다.",
+    "copyNamed": "복사: {what}",
+    "how": {
+      "title": "AI 도구를 연결하는 방법",
+      "note": "MCP를 쓰는 도구라면 방법이 모두 같습니다. 어디에 넣는지는 그 도구의 도움말에 있습니다.",
+      "way": "로그인 방법",
+      "replaceKey": "「{add}」에서 키를 만들어, 꺾쇠괄호로 묶인 자리에 넣으세요. 키는 한 번만 보입니다.",
+      "yourKey": "내 cognee API 키",
+      "noWay": "이 서버에서는 새로 연결할 수 없습니다.",
+      "addServer": "쓰는 도구에서 MCP 서버를 추가하고 이 주소를 넣으세요.",
+      "askTitle": "도구에게 맡기기",
+      "askNote": "말로 부탁하면 직접 설정하는 도구가 많습니다.",
+      "askText": "cognee라는 이름으로 이 주소의 MCP 서버를 HTTP 방식으로 추가해 줘: {address}",
+      "askWithKey": "cognee라는 이름으로 이 주소의 MCP 서버를 HTTP 방식으로 추가해 줘: {address} Authorization 헤더에 Bearer와 API 키가 필요해. 키 자리는 비워 둬, 내가 직접 넣을게.",
+      "fileTitle": "설정에 직접 쓰기",
+      "fileNote": "이 모양을 파일에서 읽는 도구가 많습니다. 파일의 이름과 자리는 도구마다 다릅니다.",
+      "settings": "설정"
+    }
   },
   "consent": {
     "title": "{tool} 도구가 내 데이터셋을 쓰게 할까요?",
@@ -2127,7 +2184,8 @@
       "pick": "여러 개 고르기…",
       "again": "다시 고르기",
       "gone": "고른 데이터셋 가운데 지워졌거나 더는 공유되지 않는 것이 있습니다. 다시 고르세요.",
-      "sameName": "이름이 같은 것은 한 가지로 봅니다. 실제로는 다른 것일 수 있습니다."
+      "sameName": "이름이 같은 것은 한 가지로 봅니다. 실제로는 다른 것일 수 있습니다.",
+      "ringCode": "속이 찬 모양에 테두리가 있으면 여러 데이터셋에 있습니다. 코드는 목록에 적혀 있습니다."
     },
     "looks": {
       "title": "보기",
@@ -2170,6 +2228,97 @@
       "steps": "{count}단계",
       "changed": "이 지도를 불러온 뒤에 그래프가 바뀌었습니다.",
       "again": "새로 불러오기"
+    },
+    "tour": {
+      "start": "둘러보기",
+      "title": "둘러보기",
+      "step": "{count}곳 가운데 {at}번째",
+      "back": "이전",
+      "next": "다음",
+      "end": "그만 보기",
+      "openIt": "이것부터 열어 보기",
+      "reads": "{from} → {label} → {to}",
+      "titles": {
+        "all": "전체",
+        "most": "가장 많이 연결된 것: {name}",
+        "link": "선 하나가 관계 하나",
+        "type": "가장 많은 종류: {type}",
+        "documents": "모두 문서에서 나왔습니다",
+        "documentsInCode": "모두 코드에서 나왔습니다"
+      },
+      "notes": {
+        "all": "찾아낸 것이 {things, number}개, 그 사이의 연결이 {links, number}개입니다. 그림에는 가장 많이 연결된 {shown}개가 있습니다. 점이 클수록 연결이 많습니다.",
+        "allShown": "찾아낸 것이 {things, number}개, 그 사이의 연결이 {links, number}개입니다. 모두 그림에 있습니다. 점이 클수록 연결이 많습니다.",
+        "most": "연결이 {links}개입니다. 밝은 점이 이것과 이어진 것입니다. 무엇부터 볼지 모르겠으면 여기에서 시작하세요.",
+        "link": "문서에 적힌 관계입니다. 화살표를 따라 이렇게 읽습니다.",
+        "linkInCode": "코드에 적힌 관계입니다. 화살표를 따라 이렇게 읽습니다.",
+        "type": "전체에 {count, number}개가 있습니다. 모양과 색이 종류를 나타냅니다. 목록 위의 단추를 누르면 한 종류만 남습니다.",
+        "documents": "아래는 {name} 이야기가 있는 문서입니다. 누르면 문서가 열립니다.",
+        "documentsInCode": "{name} 코드를 읽어 온 곳입니다. 누르면 열립니다."
+      }
+    },
+    "used": {
+      "title": "답에 쓴 것 {count}개",
+      "outside": "그 가운데 {count}개는 그림에 없습니다.",
+      "all": "모두 보기"
+    },
+    "asked": {
+      "just": "방금 이 그래프에서 답한 질문",
+      "before": "이 그래프에서 답한 질문",
+      "again": "다시 보기",
+      "show": "그림에서 보기",
+      "read": "답 읽기",
+      "close": "닫기"
+    },
+    "code": {
+      "title": "코드",
+      "only": "코드만 보기",
+      "count": "코드 {count, number}개",
+      "hollow": "속이 빈 모양이 코드입니다.",
+      "whole": "전체 이름",
+      "place": "있는 곳",
+      "line": "{file}, {line}번째 줄",
+      "kinds": {
+        "file": "파일 또는 모듈",
+        "symbol": "함수, 클래스 등",
+        "route": "API 주소",
+        "outside": "밖에서 가져온 것"
+      },
+      "types": {
+        "function": "함수",
+        "class": "클래스",
+        "method": "메서드",
+        "file": "파일 또는 모듈",
+        "route": "API 주소",
+        "package": "밖에서 가져온 것",
+        "variable": "변수",
+        "constant": "상수",
+        "section": "글의 제목"
+      },
+      "named": "적혀 있는 파일",
+      "from": "읽어 온 곳"
+    },
+    "ask": {
+      "field": "이 그래프에 묻기",
+      "answer": "답",
+      "toList": "목록으로",
+      "toAnswer": "답으로",
+      "goOn": "검색에서 이어 묻기",
+      "noAnswer": "언어 모델이 답하지 못했습니다. 잠시 뒤에 다시 물어보세요.",
+      "wantsToWrite": "이 답에 따라 cognee가 다른 서비스에 쓰려는 것이 있습니다. 검색에서 승인하거나 거절하세요.",
+      "nothingNote": "다른 말로 묻거나, 위에서 다른 데이터셋을 골라 보세요."
+    },
+    "people": {
+      "button": "사람과 권한",
+      "title": "이 그래프를 볼 수 있는 대상",
+      "change": "데이터셋에서 바꾸기",
+      "onlyOwner": "나머지는 이 데이터셋을 공유할 수 있는 사람에게만 보입니다.",
+      "problems": {
+        "notAllowed": "누가 볼 수 있는지 볼 권한이 없습니다.",
+        "gone": "이 데이터셋은 지워졌거나 더는 공유되지 않습니다.",
+        "offline": "서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.",
+        "unknown": "누가 볼 수 있는지 불러오지 못했습니다."
+      }
     }
   },
   "skills": {
@@ -2426,12 +2575,14 @@
         "secret": "클라이언트 비밀값",
         "appNumber": "앱 번호",
         "appName": "주소에 있는 앱 이름",
-        "privateKey": "개인 키"
+        "privateKey": "개인 키",
+        "signingSecret": "서명 비밀값 (선택)"
       },
       "fieldNotes": {
         "appNumber": "앱 화면에 App ID로 나오는 숫자입니다.",
         "appName": "github.com/apps/ 뒤에 오는 부분입니다.",
-        "privateKey": ".pem 파일의 내용을 모두 넣으세요."
+        "privateKey": ".pem 파일의 내용을 모두 넣으세요.",
+        "signingSecret": "Slack 안에서 cognee에게 물을 때만 있으면 됩니다. Slack의 앱 화면에서 Basic Information, App Credentials, Signing Secret에 있습니다."
       },
       "kept": "저장돼 있음. 비우면 그대로 둡니다",
       "saveOnly": "저장만 하기",
@@ -2468,7 +2619,114 @@
       "keepOn": "계속 쓰기",
       "stopped": "이제 이 서버에서 {name} 연결을 쓰지 않습니다."
     },
-    "onlyAll": "이 계정으로 볼 수 있는 것을 모두 가져옵니다. 고를 수 있는 묶음은 없습니다."
+    "onlyAll": "이 계정으로 볼 수 있는 것을 모두 가져옵니다. 고를 수 있는 묶음은 없습니다.",
+    "missing": {
+      "title": "찾는 서비스가 없습니까?",
+      "adminNote": "그 서비스에 MCP 서버가 있으면 데이터 소스로 등록할 수 있습니다.",
+      "note": "필요한 서비스를 서버를 관리하는 사람에게 알립니다. 연결할 수 있는지는 관리자가 살펴봅니다.",
+      "register": "MCP 서버 등록",
+      "tell": "필요한 서비스 알리기",
+      "name": "서비스 이름",
+      "needs": "{email} 님이 {name} 연결이 필요하다고 합니다",
+      "read": "확인",
+      "readNamed": "확인: {email} 님의 {name}",
+      "sent": "알렸음"
+    },
+    "counts": {
+      "title": "마지막에 가져온 것",
+      "now": "지금 하는 일",
+      "nowNote": "숫자는 이 단계만의 것입니다. 모두 끝날 때까지 얼마나 걸리는지는 알 수 없습니다.",
+      "of": "{total, number}개 가운데 {completed, number}개",
+      "soFar": "지금까지 {count, number}개",
+      "nothingNew": "지난번에 새로 온 것 없음",
+      "number": "{count, number}개",
+      "notCounted": "{name}에서 서버가 세지 않는 것: {kinds}.",
+      "phases": {
+        "queued": "차례를 기다리는 중",
+        "checking": "새로 온 것이 있는지 보는 중",
+        "downloading": "받는 중",
+        "discovering": "무엇이 있는지 살피는 중",
+        "processing": "읽는 중",
+        "indexing": "데이터셋에 넣는 중",
+        "finalizing": "마무리하는 중"
+      },
+      "kinds": {
+        "changed": "새것과 바뀐 것",
+        "same": "그대로인 것",
+        "gone": "없어진 것",
+        "skipped": "뺀 것",
+        "failed": "실패한 것"
+      },
+      "means": {
+        "changed": "데이터셋에 들어왔습니다.",
+        "same": "전에 가져왔고 바뀌지 않았습니다.",
+        "gone": "서비스에서 없어져 데이터셋에서도 지웠습니다.",
+        "skipped": "가져오지 않고 넘어갔습니다. 비었거나 너무 큰 것처럼, 까닭은 서비스마다 다릅니다.",
+        "failed": "읽지 못했습니다."
+      },
+      "repositories": "저장소 {count, number}개",
+      "ofRepositories": "저장소 {total, number}개 가운데 {completed, number}개"
+    },
+    "usual": {
+      "note": "「평소대로」는 따로 정하지 않은 내 계정 모두와 새로 연결하는 계정에 쓰입니다.",
+      "as": "평소대로 ({every})",
+      "onlyHere": "이 계정에만 쓰입니다. 평소에는 {every} 가져옵니다.",
+      "make": "평소에도 이렇게",
+      "others": "「평소에도 이렇게」를 누르면 따로 정하지 않은 다른 계정 {count}개도 함께 바뀝니다."
+    },
+    "slack": {
+      "title": "Slack에서 cognee에게 묻기",
+      "note": "Slack 안에서 바로 cognee에게 묻고, 기억하게 할 수 있습니다.",
+      "notReady": "아직 준비 안 됨",
+      "deaf": "이 서버는 아직 Slack에서 온 질문을 받지 못합니다. 정말 Slack에서 온 글인지 확인하려면 앱의 서명 비밀값(Signing Secret)이 있어야 합니다.",
+      "deafMember": "이 서버는 아직 Slack에서 온 질문을 받지 못해서, 거기에 쓴 글을 듣지 못합니다. 관리자가 앱의 서명 비밀값을 넣어야 합니다.",
+      "hears": "서명 비밀값이 있습니다. 서버가 Slack에서 온 글을 받습니다.",
+      "own": "나의 Slack 계정",
+      "linked": "이어짐",
+      "notLinked": "이어지지 않음",
+      "linkedNote": "cognee가 Slack에서 나를 알아보고, 내가 볼 수 있는 것으로 답합니다.",
+      "notLinkedNote": "잇기 전에는 cognee가 Slack에서 나를 알아보지 못해, 내 기억으로 답하지 않습니다.",
+      "link": "내 계정 잇기",
+      "unlink": "잇기 풀기",
+      "done": "끝남",
+      "phrases": "Slack에서 쓸 수 있는 말",
+      "directName": "직접 메시지",
+      "does": {
+        "ask": "채널에서 물으면 스레드에 답합니다. 채널에 있는 사람이 모두 봅니다.",
+        "direct": "cognee에게 직접 메시지를 보내면 답이 나에게만 보입니다.",
+        "remember": "적은 글을 기억합니다. 스레드에서 글 없이 쓰면 첫 메시지를 기억합니다.",
+        "forget": "스레드에서 쓰면, 거기서 내가 기억하게 한 것을 잊습니다.",
+        "help": "쓸 수 있는 말을 모두 보여 줍니다."
+      },
+      "steps": {
+        "app": "Slack 앱의 설정 넣기",
+        "secret": "서버가 글을 받게 하기",
+        "channels": "채널 고르기",
+        "own": "내 계정 잇기",
+        "ask": "물어보기"
+      },
+      "manifest": "앱 설정",
+      "open": "설정 방법",
+      "reach": "Slack이 인터넷에서 https로 이 서버에 닿을 수 있어야 합니다.",
+      "appNote": "Slack의 앱 화면에서 「App Manifest」를 열고, 있던 것 대신 이것을 붙여 넣고 저장하세요. 이 서버의 주소와 cognee에 필요한 권한이 모두 들어 있습니다.",
+      "channelsNote": "고른 채널을 데이터셋으로 가져옵니다. 공개 채널에는 cognee가 스스로 들어갑니다. 비공개 채널에는 먼저 누군가 그 채널에서 /invite @cognee를 써서 불러야 합니다.",
+      "channels": "채널 고르기",
+      "connectFirst": "먼저 Slack 연결하기",
+      "notUsed": "이 서버는 아직 Slack을 쓰지 않습니다. 먼저 Slack 앱을 설정한 다음 여기로 돌아오세요.",
+      "signingSecret": "서명 비밀값",
+      "whereSecret": "Slack의 앱 화면에서 Basic Information, App Credentials, Signing Secret에 있습니다.",
+      "notUsedMember": "이 서버는 아직 Slack을 쓰지 않습니다. 관리자가 설정해야 합니다. 데이터 소스에서 사용을 요청할 수 있습니다.",
+      "notUsedHidden": "이 서버는 Slack을 쓰지 않고, 서비스도 숨겨져 있습니다. 먼저 다시 보이게 한 다음 앱을 설정하세요.",
+      "noManifest": "이 서버가 자기 공개 주소를 몰라서 설정 글을 만들 수 없습니다. 서버를 설치한 사람이 주소를 정해야 합니다. 그다음 이 화면을 다시 여세요.",
+      "hiddenNow": "관리자가 이 서버에서 Slack을 숨겨서 지금은 계정을 이을 수 없습니다.",
+      "ownLinked": "내 Slack 계정이 이어져 있음",
+      "returned": {
+        "refused": "Slack에서 취소해서 계정을 잇지 않았습니다. 바뀐 것은 없습니다.",
+        "failed": "계정을 잇지 못했습니다. 로그인이 너무 오래 걸렸거나 다른 브라우저에서 끝났거나, 이 서버와 Slack 사이에 문제가 생겼습니다. 여기서 다시 시작하세요.",
+        "taken": "이 Slack 계정은 여기서 다른 사람이 이미 이었습니다. 다시 시도해도 되지 않습니다. 그 사람이 먼저 풀거나, Slack에서 다른 계정으로 로그인해야 합니다.",
+        "hidden": "그사이 관리자가 Slack을 숨겨서 계정을 잇지 않았습니다."
+      }
+    }
   },
   "sessions": {
     "title": "대화 기록",
@@ -2530,12 +2788,58 @@
       "gone": "이 대화는 지워졌거나 볼 수 없게 됐습니다.",
       "off": "이 서버는 대화를 남기지 않습니다. 서버를 관리하는 사람이 켤 수 있습니다.",
       "offline": "서버에 연결할 수 없습니다. 인터넷 연결을 확인하세요.",
-      "unknown": "서버에서 문제가 생겼습니다."
+      "unknown": "서버에서 문제가 생겼습니다.",
+      "priceKnown": "이제 cognee가 이 모델의 값을 알고 그 값으로 셉니다. 다른 값은 넣을 수 없습니다."
     },
     "whoSees": "대화는 나만 볼 수 있습니다. 여기에서 배운 것은 지식 그래프로 옮겨지고, 그 데이터셋을 볼 수 있는 사람에게도 보입니다.",
     "waits": "승인 기다림",
     "waitsNote": "쓰기 요청 {count}개가 승인을 기다립니다.",
-    "toWaiting": "검색에서 정하기"
+    "toWaiting": "검색에서 정하기",
+    "signs": {
+      "title": "대화: {period}",
+      "all": "모든 대화",
+      "failed": "도구가 실패한 대화",
+      "low": "낮은 평가를 받은 대화",
+      "lowNote": "낮은 평가는 5점 가운데 1점이나 2점입니다. 평가가 없는 답이 많고, 그런 답은 세지 않습니다.",
+      "failedTimes": "도구 실패 {count}번",
+      "lowMark": "낮은 평가"
+    },
+    "usage": {
+      "title": "쓴 토큰: {period}",
+      "conversations": "대화 {count}개",
+      "read": "읽은 토큰 {count, number}",
+      "wrote": "쓴 토큰 {count, number}",
+      "about": "약 {cost}",
+      "noPrice": "값을 모름",
+      "ownPrice": "직접 넣은 값",
+      "partly": "값을 모르는 모델 {count}개는 비용에 들어 있지 않습니다.",
+      "noneKnown": "비용을 알 수 없습니다. 서버가 모델 {count}개의 값을 모릅니다.",
+      "note": "비용은 cognee에 적혀 있는 값으로 어림한 것이고 청구서가 아닙니다. 직접 돌리는 모델의 값은 거기에 없습니다.",
+      "fails": "쓴 토큰을 불러오지 못했습니다.",
+      "set": "값 넣기",
+      "change": "값 바꾸기",
+      "setNamed": "{model}의 값 넣기",
+      "changeNamed": "{model}의 값 바꾸기",
+      "priceNote": "토큰 100만 개에 몇 미국 달러인지 적습니다. 비용을 어림할 때만 쓰고, 이 서버를 쓰는 모두에게 적용됩니다.",
+      "readPrice": "읽은 토큰 100만 개",
+      "wrotePrice": "쓴 토큰 100만 개",
+      "notNumber": "0.25처럼 숫자로 적어 주세요.",
+      "save": "저장",
+      "clear": "값 지우기"
+    },
+    "menu": {
+      "open": "이 대화 더 보기",
+      "id": "대화 ID",
+      "idNote": "AI 도구에 session_id로 알려 주면 이 대화를 이어 갈 수 있습니다.",
+      "copy": "ID 복사"
+    },
+    "copy": {
+      "answer": "답 복사",
+      "found": "찾은 것 복사",
+      "saved": "글 복사",
+      "whole": "대화 전체 복사",
+      "notAll": "다 불러오지 못해서 복사하지 않았습니다. 다시 시도하세요."
+    }
   },
   "teamSettings": {
     "loading": "불러오는 중…",
@@ -2668,11 +2972,15 @@
     "way": "받을 것",
     "ways": {
       "answer": "답으로 받기",
-      "passages": "찾은 내용만 보기"
+      "passages": "찾은 내용만 보기",
+      "words": "적힌 말 그대로 찾기",
+      "code": "코드에서 찾기"
     },
     "wayNotes": {
       "answer": "언어 모델이 문서와 지식 그래프에서 찾은 내용으로 답하고, 어디에서 나왔는지 함께 보여 줍니다.",
-      "passages": "질문과 가까운 대목을 문서에 적힌 그대로 보여 줍니다. 언어 모델이 답을 쓰지 않아 빠릅니다."
+      "passages": "질문과 가까운 대목을 문서에 적힌 그대로 보여 줍니다. 언어 모델이 답을 쓰지 않아 빠릅니다.",
+      "words": "적은 말이 모두 들어 있는 대목을 보여 줍니다. 낱말 전체가 같아야 해서 port로 report를 찾지는 못합니다. 이름이나 번호를 찾을 때 좋습니다. 여러 말을 따옴표로 묶으면 그대로 붙어 있는 곳만 찾습니다. 언어 모델이 답을 쓰지 않습니다.",
+      "code": "코드에 있는 이름, 설명, 파일 이름에서 적은 말을 찾습니다. 언어 모델에 묻지 않습니다. 코드 자체는 보이지 않습니다."
     },
     "finding": "관련된 내용을 찾는 중…",
     "answering": "답을 쓰는 중…",
@@ -2726,7 +3034,42 @@
       "waits": "승인 기다림",
       "notAllowed": "이 요청을 정할 권한이 이제 없습니다.",
       "gone": "이 요청은 이제 없습니다."
-    }
+    },
+    "close": "닫기",
+    "hints": {
+      "words": "찾을 말을 적으세요.",
+      "code": "코드에 있는 이름이나 말을 적으세요."
+    },
+    "nothingWords": "이 데이터셋에 이 말이 모두 들어 있는 대목이 없습니다.",
+    "nothingWordsNote": "낱말 전체가 같은 것만 찾습니다. 말을 줄이거나 다르게 적어 보세요. 「답으로 받기」로 물어볼 수도 있습니다.",
+    "code": {
+      "found": "코드에서 찾은 것",
+      "count": "코드에서 찾은 것 {count}개",
+      "noModel": "코드에 있는 이름과 설명으로 찾았습니다. 언어 모델에 묻지 않았습니다.",
+      "best": "가장 잘 맞는 {count}개만 보입니다.",
+      "nothing": "이 말이 있는 코드가 없습니다.",
+      "nothingNote": "이름, 설명, 파일 이름에서만 찾습니다. 코드에 적힌 말로 찾아 보세요.",
+      "notKept": "코드에서 찾은 것은 남아 있지 않습니다.",
+      "kinds": {
+        "function": "함수",
+        "class": "클래스",
+        "module": "모듈",
+        "route": "API 주소"
+      },
+      "openFile": "{file}에 있는 것 보기",
+      "fileNote": "이 파일에 있는 것을 위에서부터 보여 줍니다. cognee는 이름과 설명만 갖고 있고 코드 자체는 갖고 있지 않습니다.",
+      "fileEmpty": "지금 이 파일에 대해 아는 것이 없습니다. 데이터셋에서 빠졌을 수 있습니다.",
+      "line": "{line, number}번째 줄"
+    },
+    "copy": {
+      "answer": "답 복사",
+      "found": "찾은 것 복사",
+      "whole": "대화 전체 복사",
+      "notEarlier": "이전 것은 들어 있지 않습니다.",
+      "cut": "{total, number}개 중 {shown, number}개만 들어 있습니다."
+    },
+    "foundOf": "찾은 내용 {total, number}개 중 {shown, number}개",
+    "foundOfNote": "가장 잘 맞는 것만 보입니다. 말을 더 적으면 좁힐 수 있습니다."
   },
   "backup": {
     "title": "백업",
@@ -3038,7 +3381,7 @@
     "removeNote": "{count, plural, =0 {연결된 계정은 없습니다.} other {연결된 계정 #개가 끊깁니다.}} 설정은 지워집니다. 이미 가져온 것은 데이터셋에 남습니다.",
     "removed": "{name} 데이터 소스를 지웠습니다.",
     "shared": "팀이 함께 쓰는 것",
-    "sharedNote": "관리자가 한 번 연결해 둔 것입니다. 따로 연결하지 않아도 됩니다.",
+    "sharedNote": "관리자가 팀마다 한 번 연결합니다. 그 팀의 사람들은 따로 연결하지 않고 씁니다.",
     "own": "내 계정으로 연결하는 것",
     "ownNote": "직접 연결하고, 내가 볼 수 있는 것만 가져옵니다.",
     "teamNotYet": "아직 연결되지 않았습니다. 서버 관리자가 팀을 위해 한 번 연결합니다.",
@@ -3138,5 +3481,16 @@
     "comes": "가져올 것과 주기",
     "comesNamed": "{name}에서 가져올 것과 주기",
     "ownAccount": "내 계정"
+  },
+  "news": {
+    "all": "모든 버전 보기",
+    "loading": "불러오는 중…",
+    "none": "이 서버의 버전에 적어 둔 것이 없습니다.",
+    "retry": "다시 시도",
+    "running": "이 서버의 버전은 {version} 입니다.",
+    "here": "지금 이 서버",
+    "added": "더해진 것",
+    "fixed": "고쳐진 것",
+    "failed": "바뀐 것을 불러오지 못했습니다."
   }
 }

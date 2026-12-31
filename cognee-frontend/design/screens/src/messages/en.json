@@ -42,6 +42,39 @@
         "contact": "About signing in, access and the settings of this server",
         "report": "When something does not work as it should. Please name the version.",
         "releases": "What was added and corrected in each version"
+      },
+      "shortcuts": {
+        "title": "Keyboard shortcuts",
+        "note": "The key for this list does nothing while you write in a field.",
+        "everywhere": "On every page",
+        "graphNote": "In “{map}”, “{groups}” and “{filter}”. Press the picture once before you use them.",
+        "does": {
+          "list": "Open and close this list",
+          "close": "Close the open window or menu",
+          "ask": "Send the question",
+          "line": "Start a new line",
+          "move": "Move the picture",
+          "size": "Larger, smaller",
+          "whole": "See all of it",
+          "release": "Let go of what is selected"
+        },
+        "keys": {
+          "command": "Command",
+          "control": "Control",
+          "slash": "slash",
+          "escape": "Escape",
+          "enter": "Enter",
+          "shift": "Shift",
+          "left": "left arrow",
+          "right": "right arrow",
+          "up": "up arrow",
+          "down": "down arrow",
+          "plus": "plus",
+          "minus": "minus",
+          "zero": "zero"
+        },
+        "writing": "When you write a question",
+        "writingNote": "In the search, and in the field to ask in the knowledge graph."
       }
     },
     "leaving": {
@@ -496,13 +529,20 @@
     "teamName": "Name of the team",
     "teamNameExample": "For example: Research",
     "createTeam": "Create the team",
-    "accountsNote": "You can see who waits for approval already now, without a team.",
+    "accountsNote": "Without a team you can already approve accounts, and look after what is connected to this server.",
     "toAccounts": "See the accounts",
+    "toConnections": "See the connections",
     "orJoin": "Or join a team there is",
     "backToStart": "Back to the start",
     "withdraw": "Withdraw",
     "withdrawNamed": "Withdraw the request to join {team}",
-    "teamOnly": "Datasets belong to teams."
+    "teamOnly": "Datasets belong to teams.",
+    "again": {
+      "open": "See the first steps again",
+      "title": "The first steps",
+      "note": "You can open a step again when it is done.",
+      "toDatasets": "See the datasets"
+    }
   },
   "accounts": {
     "systemAccounts": "System accounts",
@@ -792,7 +832,24 @@
     "unnamed": "Unnamed",
     "noAddress": "The address for tools has not been set yet. Tell a server administrator.",
     "onlySooner": "You can only make it expire sooner. To use it longer, connect again and have it approved.",
-    "followsTeam": "This key has no team of its own. It is used in the team you work in."
+    "followsTeam": "This key has no team of its own. It is used in the team you work in.",
+    "copyNamed": "Copy: {what}",
+    "how": {
+      "title": "How to connect an AI tool",
+      "note": "It works in the same way with every tool that knows MCP. Where to enter it is in the help of your tool.",
+      "way": "How it signs in",
+      "replaceKey": "Make a key with “{add}”, and put it in the place of the words in angle brackets. The key is shown only once.",
+      "yourKey": "your cognee API key",
+      "noWay": "New connections are switched off on this server.",
+      "addServer": "Add an MCP server in your tool, with this address.",
+      "askTitle": "Let the tool do it",
+      "askNote": "Many tools can set this up when you ask them.",
+      "askText": "Add an MCP server named cognee over HTTP with this address: {address}",
+      "askWithKey": "Add an MCP server named cognee over HTTP with this address: {address} It needs the header Authorization with Bearer and an API key. Leave a gap for the key, I will enter it myself.",
+      "fileTitle": "Write it into the settings",
+      "fileNote": "Many tools read this form from a file. Name and place of the file differ.",
+      "settings": "Settings"
+    }
   },
   "consent": {
     "title": "Let {tool} work with your datasets?",
@@ -2127,7 +2184,8 @@
       "pick": "Choose several…",
       "again": "Choose again",
       "gone": "One of the chosen datasets was deleted or is no longer shared with you. Choose again.",
-      "sameName": "Things with the same name are shown as one. They may be different things."
+      "sameName": "Things with the same name are shown as one. They may be different things.",
+      "ringCode": "A filled shape with an edge around it is in several datasets. For code the list tells it."
     },
     "looks": {
       "title": "View",
@@ -2170,6 +2228,97 @@
       "steps": "{count, plural, one {# step} other {# steps}}",
       "changed": "The graph has changed since this map was loaded.",
       "again": "Load it again"
+    },
+    "tour": {
+      "start": "Look around",
+      "title": "A look around",
+      "step": "Stop {at} of {count}",
+      "back": "Back",
+      "next": "Next",
+      "end": "Stop here",
+      "openIt": "Open this one first",
+      "reads": "{from} → {label} → {to}",
+      "titles": {
+        "all": "All of it",
+        "most": "Most connected: {name}",
+        "link": "One line is one relation",
+        "type": "Most common type: {type}",
+        "documents": "All of it comes from documents",
+        "documentsInCode": "All of it comes from the code"
+      },
+      "notes": {
+        "all": "{things, plural, one {# thing} other {# things}} and {links, plural, one {# connection} other {# connections}} were found. The picture has the {shown} most connected ones. The larger a dot, the more connections it has.",
+        "allShown": "{things, plural, one {# thing} other {# things}} and {links, plural, one {# connection} other {# connections}} were found. All of them are in the picture. The larger a dot, the more connections it has.",
+        "most": "It has {links, plural, one {# connection} other {# connections}}. The bright dots are connected with it. Begin here if you do not know where to look first.",
+        "link": "It is written in the documents. Follow the arrow to read it.",
+        "linkInCode": "It is written in the code. Follow the arrow to read it.",
+        "type": "There are {count, number} in the whole graph. Shape and colour tell the type. The buttons above the list leave only one type.",
+        "documents": "These documents tell about {name}. Press one to open it.",
+        "documentsInCode": "{name} was read from here. Press it to open it."
+      }
+    },
+    "used": {
+      "title": "{count, plural, one {# thing} other {# things}} used for the answer",
+      "outside": "{count, plural, one {# of them is} other {# of them are}} not in the picture.",
+      "all": "Show all"
+    },
+    "asked": {
+      "just": "Just answered from this graph",
+      "before": "Answered from this graph",
+      "again": "Show again",
+      "show": "Show in the picture",
+      "read": "Read the answer",
+      "close": "Close"
+    },
+    "code": {
+      "title": "Code",
+      "only": "Only code",
+      "count": "{count, plural, one {# piece} other {# pieces}} of code",
+      "hollow": "Hollow shapes are code.",
+      "whole": "Full name",
+      "place": "Where it is",
+      "line": "{file}, line {line}",
+      "kinds": {
+        "file": "File or module",
+        "symbol": "Function, class or similar",
+        "route": "API address",
+        "outside": "From outside"
+      },
+      "types": {
+        "function": "Function",
+        "class": "Class",
+        "method": "Method",
+        "file": "File or module",
+        "route": "API address",
+        "package": "From outside",
+        "variable": "Variable",
+        "constant": "Constant",
+        "section": "Heading in a text"
+      },
+      "named": "Named in",
+      "from": "Read from"
+    },
+    "ask": {
+      "field": "Ask this graph",
+      "answer": "Answer",
+      "toList": "Back to the list",
+      "toAnswer": "Back to the answer",
+      "goOn": "Go on asking in Search",
+      "noAnswer": "The language model gave no answer. Ask again in a while.",
+      "wantsToWrite": "For this answer cognee wants to write something in another service. Approve or reject it in Search.",
+      "nothingNote": "Ask in other words, or choose another dataset above."
+    },
+    "people": {
+      "button": "People and access",
+      "title": "Who can see this graph",
+      "change": "Change it at the dataset",
+      "onlyOwner": "Only people who may share this dataset see the others.",
+      "problems": {
+        "notAllowed": "You are not allowed to see who has this dataset.",
+        "gone": "This dataset was deleted or is not shared with you any more.",
+        "offline": "The server cannot be reached. Check your internet connection.",
+        "unknown": "Who can see it could not be loaded."
+      }
     }
   },
   "skills": {
@@ -2426,12 +2575,14 @@
         "secret": "Client secret",
         "appNumber": "App ID",
         "appName": "App name in the address",
-        "privateKey": "Private key"
+        "privateKey": "Private key",
+        "signingSecret": "Signing secret (optional)"
       },
       "fieldNotes": {
         "appNumber": "The number on the page of the app.",
         "appName": "What follows github.com/apps/",
-        "privateKey": "The whole content of the .pem file."
+        "privateKey": "The whole content of the .pem file.",
+        "signingSecret": "Only needed for asking cognee inside Slack. At Slack, on the page of the app: Basic Information, App Credentials, Signing Secret."
       },
       "kept": "Saved. Leave it empty to keep it",
       "saveOnly": "Only save",
@@ -2468,7 +2619,114 @@
       "keepOn": "Keep using it",
       "stopped": "This server does not use {name} any more."
     },
-    "onlyAll": "Everything the account may see comes. There is nothing to choose from here."
+    "onlyAll": "Everything the account may see comes. There is nothing to choose from here.",
+    "missing": {
+      "title": "Is a service missing?",
+      "adminNote": "If the service has an MCP server, you can register it as a data source.",
+      "note": "Tell whoever runs the server which one you need. They can look whether it can be connected.",
+      "register": "Register an MCP server",
+      "tell": "Name a service",
+      "name": "Name of the service",
+      "needs": "{email} needs {name}",
+      "read": "Got it",
+      "readNamed": "Got it: {email} needs {name}",
+      "sent": "Sent"
+    },
+    "counts": {
+      "title": "The last time",
+      "now": "What is happening now",
+      "nowNote": "The number is that of this step alone. How long all of it takes is not known.",
+      "of": "{completed, number} of {total, number}",
+      "soFar": "{count, number} so far",
+      "nothingNew": "Nothing new the last time",
+      "number": "{count, number}",
+      "notCounted": "For {name} the server does not count: {kinds}.",
+      "phases": {
+        "queued": "Waiting for its turn",
+        "checking": "Looking for what is new",
+        "downloading": "Fetching",
+        "discovering": "Looking through what there is",
+        "processing": "Reading",
+        "indexing": "Putting it into the dataset",
+        "finalizing": "Finishing"
+      },
+      "kinds": {
+        "changed": "New or changed",
+        "same": "Unchanged",
+        "gone": "Removed",
+        "skipped": "Left out",
+        "failed": "Failed"
+      },
+      "means": {
+        "changed": "Came into the dataset",
+        "same": "Was there already and has not changed",
+        "gone": "Is gone at the service, and now from the dataset too",
+        "skipped": "Not brought. Why depends on the service: empty or too large, for example.",
+        "failed": "Could not be read."
+      },
+      "repositories": "{count, plural, one {# repository} other {# repositories}}",
+      "ofRepositories": "{completed, number} of {total, plural, one {# repository} other {# repositories}}"
+    },
+    "usual": {
+      "note": "“As usual” holds for all your accounts for which you chose nothing else, and for new ones.",
+      "as": "As usual ({every})",
+      "onlyHere": "This holds for this account alone. As usual is: {every}.",
+      "make": "Make this the usual",
+      "others": "If you make it the usual, {count, plural, one {# other account changes} other {# other accounts change}} too."
+    },
+    "slack": {
+      "title": "Asking cognee in Slack",
+      "note": "People can ask cognee right in Slack, and let it remember something.",
+      "notReady": "Not set up yet",
+      "deaf": "This server cannot receive questions from Slack yet. It needs the signing secret of the app, to know that a message really comes from Slack.",
+      "deafMember": "This server cannot receive questions from Slack yet, so it does not hear what you write there. An administrator has to enter the signing secret of the app.",
+      "hears": "The signing secret is set. The server accepts messages from Slack.",
+      "own": "Your account at Slack",
+      "linked": "Linked",
+      "notLinked": "Not linked",
+      "linkedNote": "cognee knows who you are in Slack, and answers with what you may see.",
+      "notLinkedNote": "Until you link it, cognee does not know who you are in Slack, and does not answer from your memory.",
+      "link": "Link my account",
+      "unlink": "Unlink",
+      "done": "Done",
+      "phrases": "What you can write in Slack",
+      "directName": "A direct message",
+      "does": {
+        "ask": "In a channel: the answer comes in the thread, and everybody in the channel sees it.",
+        "direct": "Write to cognee directly: only you see the answer.",
+        "remember": "Remembers this text. In a thread without a text: its first message.",
+        "forget": "In a thread: forgets what you let it remember there.",
+        "help": "Shows all there is."
+      },
+      "steps": {
+        "app": "Give the app at Slack its settings",
+        "secret": "Let the server receive messages",
+        "channels": "Choose channels",
+        "own": "Link your own account",
+        "ask": "Ask"
+      },
+      "manifest": "Settings of the app",
+      "open": "How to set it up",
+      "reach": "Slack has to reach this server from the internet, over https.",
+      "appNote": "On the page of the app at Slack, open “App Manifest”, put this in the place of what is there, and save. It has the addresses of this server and all rights cognee needs.",
+      "channelsNote": "cognee brings the channels you choose into the dataset. It joins public ones by itself. Into a private one somebody has to invite it first, with /invite @cognee in the channel.",
+      "channels": "Choose channels",
+      "connectFirst": "Connect Slack first",
+      "notUsed": "This server does not use Slack yet. Set up the app of Slack first, then come back here.",
+      "signingSecret": "Signing secret",
+      "whereSecret": "At Slack, on the page of the app: Basic Information, App Credentials, Signing Secret.",
+      "notUsedMember": "This server does not use Slack yet. An administrator has to set it up. You can ask for it in the data sources.",
+      "notUsedHidden": "This server does not use Slack, and the service is hidden. Show it first, then set up its app.",
+      "noManifest": "This server does not know its own public address, so the settings cannot be written here. Whoever installed the server has to set that address. Then open this page again.",
+      "hiddenNow": "An administrator has hidden Slack on this server, so no account can be linked now.",
+      "ownLinked": "Your Slack account is linked",
+      "returned": {
+        "refused": "You cancelled at Slack, so your account was not linked. Nothing was changed.",
+        "failed": "Your account was not linked. The sign-in took too long or ended in another browser, or something went wrong between this server and Slack. Start again from here.",
+        "taken": "This Slack account is already linked by somebody else here, so trying again does not help. They have to unlink it first, or you sign in at Slack with another account.",
+        "hidden": "Your account was not linked, because an administrator has hidden Slack meanwhile."
+      }
+    }
   },
   "sessions": {
     "title": "Conversations",
@@ -2530,12 +2788,58 @@
       "gone": "This conversation was deleted, or is not open to you any more.",
       "off": "This server keeps no conversations. Whoever runs it can turn that on.",
       "offline": "The server cannot be reached. Check your connection to the internet.",
-      "unknown": "Something went wrong on the server."
+      "unknown": "Something went wrong on the server.",
+      "priceKnown": "cognee knows the price of this model by now and counts with it. No other price can be set."
     },
     "whoSees": "Only you can see the conversations. What was learned in them goes into the knowledge graph, for everybody who can see that dataset.",
     "waits": "Waits for approval",
     "waitsNote": "{count, plural, one {A request to write waits} other {# requests to write wait}} for your decision.",
-    "toWaiting": "Decide in the search"
+    "toWaiting": "Decide in the search",
+    "signs": {
+      "title": "Conversations: {period}",
+      "all": "All conversations",
+      "failed": "A tool failed",
+      "low": "Low rating",
+      "lowNote": "A low rating is 1 or 2 of 5. Most answers get no rating, and those are not counted.",
+      "failedTimes": "{count, plural, one {A tool failed} other {Tools failed # times}}",
+      "lowMark": "Low rating"
+    },
+    "usage": {
+      "title": "Tokens used: {period}",
+      "conversations": "{count, plural, one {# conversation} other {# conversations}}",
+      "read": "{count, number} read",
+      "wrote": "{count, number} written",
+      "about": "about {cost}",
+      "noPrice": "Price not known",
+      "ownPrice": "Own price",
+      "partly": "The cost leaves out {count, plural, one {one model} other {# models}} without a known price.",
+      "noneKnown": "No cost can be told: the server knows no price for {count, plural, one {this model} other {these models}}.",
+      "note": "The cost is an estimate from prices kept in cognee, and not a bill. A model that you run yourself has no price there.",
+      "fails": "The tokens used could not be loaded.",
+      "set": "Set a price",
+      "change": "Change the price",
+      "setNamed": "Set a price for {model}",
+      "changeNamed": "Change the price of {model}",
+      "priceNote": "In US dollars for one million tokens. cognee only uses it to estimate the cost, for everybody on this server.",
+      "readPrice": "Read, for a million",
+      "wrotePrice": "Written, for a million",
+      "notNumber": "Please write a number such as 0.25.",
+      "save": "Save",
+      "clear": "Remove the price"
+    },
+    "menu": {
+      "open": "More about this conversation",
+      "id": "Conversation ID",
+      "idNote": "Give it to an AI tool as session_id, so that it goes on with this conversation.",
+      "copy": "Copy the ID"
+    },
+    "copy": {
+      "answer": "Copy the answer",
+      "found": "Copy what was found",
+      "saved": "Copy the text",
+      "whole": "Copy the conversation",
+      "notAll": "Not everything could be fetched, so nothing was copied. Try again."
+    }
   },
   "teamSettings": {
     "loading": "Loading…",
@@ -2668,11 +2972,15 @@
     "way": "What to get",
     "ways": {
       "answer": "An answer",
-      "passages": "Only what is found"
+      "passages": "Only what is found",
+      "words": "Find the exact words",
+      "code": "Find in code"
     },
     "wayNotes": {
       "answer": "A language model answers from what is found in the documents and the knowledge graph, and you see where it comes from.",
-      "passages": "Shows the places closest to your question as they are written. No language model writes an answer, so it is quick."
+      "passages": "Shows the places closest to your question as they are written. No language model writes an answer, so it is quick.",
+      "words": "Shows the places in which all of your words stand. Only whole words count: “port” does not find “report”. Good for names and numbers. Put words in quotes to find them only next to each other. No language model writes an answer.",
+      "code": "Looks for your words in the names, notes and file names of the code. No language model is asked. The code itself is not shown."
     },
     "finding": "Looking for what fits…",
     "answering": "Writing the answer…",
@@ -2726,7 +3034,42 @@
       "waits": "Waits for approval",
       "notAllowed": "You may not decide this any more.",
       "gone": "This request is not there any more."
-    }
+    },
+    "close": "Close",
+    "hints": {
+      "words": "Type the words that you look for.",
+      "code": "Type a name or a word from the code."
+    },
+    "nothingWords": "No place in this dataset has all of these words.",
+    "nothingWordsNote": "Only whole words count. Try fewer words or another spelling, or have an answer written instead.",
+    "code": {
+      "found": "Found in code",
+      "count": "{count, plural, one {# place found in code} other {# places found in code}}",
+      "noModel": "By names and notes in the code. No language model was asked.",
+      "best": "Only the {count} that fit best are shown.",
+      "nothing": "Nothing in the code has these words.",
+      "nothingNote": "Only names, notes and file names are searched. Try a word as it stands in the code.",
+      "notKept": "What was found in the code was not kept.",
+      "kinds": {
+        "function": "Function",
+        "class": "Class",
+        "module": "Module",
+        "route": "API address"
+      },
+      "openFile": "See what is in {file}",
+      "fileNote": "What this file holds, from top to bottom. cognee keeps names and notes, and not the code itself.",
+      "fileEmpty": "Nothing is known of this file now. It may have been taken out of the dataset.",
+      "line": "Line {line, number}"
+    },
+    "copy": {
+      "answer": "Copy the answer",
+      "found": "Copy what was found",
+      "whole": "Copy the conversation",
+      "notEarlier": "The earlier ones are not in it.",
+      "cut": "Only {shown, number} of {total, number} are in it."
+    },
+    "foundOf": "{shown, number} of {total, number} places found",
+    "foundOfNote": "Those that fit best are shown. Add a word to narrow it down."
   },
   "backup": {
     "title": "Backup",
@@ -3038,7 +3381,7 @@
     "removeNote": "{count, plural, =0 {No account is connected.} one {The connected account ends.} other {All # connected accounts end.}} The settings are deleted. What was brought stays in the datasets.",
     "removed": "{name} was removed.",
     "shared": "For the whole team",
-    "sharedNote": "Connected once by an administrator. You have nothing to do.",
+    "sharedNote": "An administrator connects these once for a team. The people in that team use them without connecting anything.",
     "own": "With your own account",
     "ownNote": "You connect them, and get what you may see there.",
     "teamNotYet": "Not connected yet. An administrator does this once for the team.",
@@ -3138,5 +3481,16 @@
     "comes": "What comes, and how often",
     "comesNamed": "What comes from {name}, and how often",
     "ownAccount": "Your account"
+  },
+  "news": {
+    "all": "See all versions",
+    "loading": "Loading…",
+    "none": "Nothing is written down for the version of this server.",
+    "retry": "Try again",
+    "running": "This server runs {version}.",
+    "here": "This server",
+    "added": "Added",
+    "fixed": "Corrected",
+    "failed": "What has changed could not be loaded."
   }
 }
