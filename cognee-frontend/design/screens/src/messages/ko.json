@@ -3097,6 +3097,10 @@
     "otherValues": "그 밖에 보내는 값 {count}개",
     "titleChanges": "바뀌는 제목",
     "textOf": "글",
+    "textStays": "글은 바꾸지 않습니다. 지금 그대로 남습니다.",
+    "textStayed": "글은 그대로입니다.",
+    "titleWas": "전의 제목: {title}",
+    "titleWanted": "바꾸려던 제목: {title}",
     "visibility": {
       "name": "게시",
       "new": {

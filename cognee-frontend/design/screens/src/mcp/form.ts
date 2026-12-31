@@ -18,6 +18,8 @@ export function isWhole(bring: Bring): boolean {
 const toolsOf = (bring: Bring | null) => bring ? [bring.list.tool, bring.read.tool, bring.pick?.tool].filter((one): one is string => !!one) : [];
 
 const wishOf = ({ name, image, address, signIn, whose, teamId, reach, asks, tools, saidReads, bring }: McpWish): McpWish => ({ name, image, address, signIn, whose, teamId, reach, asks, tools, saidReads, bring });
+/** What goes to the server. The team stays in the form, so that it is there again for who goes back to one account for the team. */
+const sent = (wish: McpWish): McpWish => wish.whose === "each" ? { ...wish, teamId: null } : wish;
 /** What the owner of the tools most likely wants, as long as nothing was chosen: all that may be used and delete nothing, and the suggestion where its tools only read. */
 const begin = (wish: McpWish, { tools, suggest }: Checked): McpWish => wish.tools.length ? wish : { ...wish, tools: tools.filter((one) => isAllowed(one, wish) && !one.deletes).map(({ name }) => name), bring: suggest && toolsOf(suggest).every((name) => tools.find((one) => one.name === name)?.reads) ? suggest : null };
 
@@ -48,7 +50,7 @@ export function useMcpForm({ server, source, before, returned, onSaved }: { serv
   const bring = (next: Bring | null) => { set({ bring: next }); setTried(null); setProblem(null); setNeedsTry(true); };
   async function check(): Promise<boolean> {
     setBusy("check"); setProblem(null);
-    const before = images.current, said = await server.check(id, wish, key, imageRemoved);
+    const before = images.current, said = await server.check(id, sent(wish), key, imageRemoved);
     setBusy(null);
     if (!said.ok) { setProblem({ at: "check", problem: said.problem }); return false; }
     const { checked: now, image } = said.value;
@@ -85,7 +87,7 @@ export function useMcpForm({ server, source, before, returned, onSaved }: { serv
     async save() {
       if (id === null) return;
       setBusy("save"); setProblem(null);
-      const said = await server.save(id, { ...wish, name: wish.name.trim(), address: wish.address.trim(), tools: used.map(({ name }) => name) });
+      const said = await server.save(id, { ...sent(wish), name: wish.name.trim(), address: wish.address.trim(), tools: used.map(({ name }) => name) });
       setBusy(null);
       if (said.ok) onSaved(wish.name.trim()); else setProblem({ at: "save", problem: said.problem });
     },

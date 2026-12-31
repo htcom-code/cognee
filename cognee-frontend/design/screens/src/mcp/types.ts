@@ -27,7 +27,7 @@ export interface McpWish {
   address: string;
   signIn: SignIn;
   whose: Whose;
-  /** The team whose people see it and whose dataset it fills. Null for "each", which everybody sees. */
+  /** The team whose people see it and whose dataset it fills. Always null for "each", which everybody sees, and never null for "team" once it is checked or saved. */
   teamId: string | null;
   reach: Reach;
   /** cognee asks before it writes there. Only for what is written from the pages of cognee, not for AI tools that come in over MCP. */
@@ -133,15 +133,15 @@ export interface WriteAsk {
   what: "new" | "change" | "other";
   tool: string;
   title: string | null;
-  /** The title there now, only when a change gives another one. `title` is the new one. */
+  /** The title there now, only when a change gives another one. `title` is the new one. Null when it is the same already. */
   titleBefore: string | null;
   /** Whether others can read it afterwards. Null when cognee does not know the service, and when a change leaves it as it is. */
   visibility: "published" | "draft" | null;
   /** Where in the service, such as the name of a folder. */
   place: string | null;
-  /** In Markdown. */
+  /** In Markdown. Null for a change that leaves the text as it is, such as one of the title alone. Then `before` is null too. */
   text: string | null;
-  /** The text as it is there now, for a change. Null when it could not be read, and then nobody can tell either whether it changes meanwhile. */
+  /** The text as it is there now, for a change of the text. Null beside a `text` when it could not be read, and then nobody can tell either whether it changes meanwhile. */
   before: string | null;
   /** What is sent and does not stand in the fields above. `minor`: it is folded, because cognee knows this service and that the value changes nothing one has to decide about. Neither the service nor the model can say so. */
   values: { name: string; value: string; minor: boolean }[];
@@ -155,7 +155,7 @@ export interface WriteAsk {
 export type WriteState = "waiting" | "writing" | "done" | "rejected" | "refused" | "unknown";
 export interface Write extends WriteAsk {
   state: WriteState;
-  /** It was approved, but what stands there had changed. Nothing was written, `before` and `text` are new, and it waits again. */
+  /** It was approved, but what stands there had changed. Nothing was written, and it waits again with what stands there now: `before`, `text` and `titleBefore` are new, of a change of the title alone only the last. */
   moved: boolean;
   /** The thing at the service when it is done. When that is unknown it is where to look, which nobody knows of a new one. */
   href: string | null;
