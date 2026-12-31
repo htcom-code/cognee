@@ -38,6 +38,8 @@ from cognee.modules.graph.methods.read_things import (
     read_thing_graph,
     things_of_document,
 )
+from cognee.modules.retrieval.code_places import list_places_of_file
+from cognee.modules.session_lifecycle.asked_questions import list_asked_questions
 from cognee.modules.users.methods import get_authenticated_user
 from cognee.modules.users.models import User
 
@@ -163,6 +165,29 @@ class WholeGraphDTO(OutDTO):
     sets: list[DatasetNameDTO]
     datasets: list[list[int]]
     pairs: list[int]
+
+
+class PlaceInFileDTO(OutDTO):
+    id: str
+    kind: Literal["function", "class", "module", "route", "other"]
+    name: str
+    file: str
+    line: int | None
+    about: str | None
+
+
+class AskedQuestionDTO(OutDTO):
+    id: str
+    question: str
+    at: datetime
+    # None when it was not asked on the search page.
+    talk_id: str | None
+    thing_ids: list[str]
+
+
+class AskedQuestionsDTO(OutDTO):
+    questions: list[AskedQuestionDTO]
+    now: datetime
 
 
 class ThingDetailsDTO(OutDTO):
@@ -454,5 +479,42 @@ def get_dataset_contents_router() -> APIRouter:
         """
         start, end = _known_thing(graph, thing_id), _known_thing(graph, to)
         return await asyncio.to_thread(find_paths, graph, start.id, end.id, MOST_PATHS)
+
+    @router.get("/{dataset_id}/code", response_model=list[PlaceInFileDTO])
+    async def get_code_of_file(
+        dataset: ReadableDataset,
+        file: str = Query(min_length=1, description="Its path, as a place in the code names it."),
+    ):
+        """
+        Everything that is known of one file of code, from its top to its end.
+
+        `kind` is `function`, `class`, `module`, `route` or `other`, which is also what the file
+        imports. `about` is the docstring. The list is empty for a file that is not known. Where
+        two repositories of the dataset have a file of this path, one follows the other.
+        """
+        # Without a finished document there is no graph, and reading would create its database.
+        if not (await count_documents_in_graph(dataset.id))[0]:
+            return []
+        return await list_places_of_file(dataset, file)
+
+    @router.get("/{dataset_id}/questions", response_model=AskedQuestionsDTO)
+    async def get_asked_questions(
+        dataset: ReadableDataset,
+        after: datetime | None = Query(None, description="`now` of the answer before."),
+        user: User = Depends(get_authenticated_user),
+    ):
+        """
+        The questions just answered from a dataset, the oldest first, to ask again and again.
+
+        These are the caller's own and those of their agents. Without `after` there are none,
+        only `now` to go on from.
+
+        ## Response
+        - **questions**: `talkId` is the conversation on the search page, null for a question
+          that was asked elsewhere. `thingIds` are what of the graph it was answered from, with
+          the ids of `GET /{dataset_id}/things`
+        - **now**: `after` of the next request
+        """
+        return await list_asked_questions(user, dataset, after)
 
     return router

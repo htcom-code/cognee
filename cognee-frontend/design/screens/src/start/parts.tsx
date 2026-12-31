@@ -3,13 +3,14 @@ import { useId, useState } from "react";
 import { useTranslations } from "use-intl";
 import { useAnswer, useApp } from "../shell/context";
 import { linkButton } from "../shell/link-button";
+import { SERVER_PAGES } from "../shell/server-pages";
 import { useFresh } from "../shell/time";
 import type { Home, Standing, StartAnswer, StartProblem, StartServer } from "./types";
 
 export interface WaitingProps { server: StartServer }
-export interface HomeProps { server: StartServer; teamId: string }
+export interface HomeProps { server: Pick<StartServer, "home">; teamId: string }
 
-const loadProblem = (problem: StartProblem) => (problem === "alreadyAsked" ? "unknown" : problem);
+export const loadProblem = (problem: StartProblem) => (problem === "alreadyAsked" ? "unknown" : problem);
 
 export function useStanding(server: StartServer) {
   const { answer, retry, look, show } = useAnswer(() => server.standing(), "standing");
@@ -56,12 +57,13 @@ export function AskAgain({ state, standing }: { state: StandingState; standing: 
   );
 }
 
-/** The first administrator of a new server: nobody else could make the first team, or let anybody in. */
+/** An administrator in no team: on a new server nobody else could make the first one, or let anybody in. Whether other teams exist is not always told, so none is called the first. */
 export function FirstTeam({ state, standing }: { state: StandingState; standing: Standing }) {
   const t = useTranslations("start");
   const { Link } = useApp();
   const [name, setName] = useState("");
   const id = useId();
+  const names = useTranslations("settings"), [accounts, ...others] = SERVER_PAGES.map(({ id: page, href }) => ({ href, name: names(page) })), toServer = [accounts, { href: "/connections/everybody", name: t("toConnections") }, ...others];
   return (
     <div className="grid gap-6">
       <form className="grid gap-4 rounded-card border border-line bg-surface p-4" onSubmit={(event) => { event.preventDefault(); void state.createTeam(name); }}>
@@ -69,7 +71,10 @@ export function FirstTeam({ state, standing }: { state: StandingState; standing:
         <Problem state={state} />
         <Button type="submit" variant="primary" busy={state.busy} disabled={!name.trim()} className="justify-self-start">{t("createTeam")}</Button>
       </form>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3"><p className="min-w-0 flex-1 basis-60 text-control text-muted">{t("accountsNote")}</p><Link href="/settings/accounts" className={linkButton(false)}>{t("toAccounts")}</Link></div>
+      <nav aria-label={t("serverTitle")} className="grid gap-3">
+        <div><p className="text-control font-semibold">{t("serverTitle")}</p><p className="text-control text-muted">{t("serverNote")}</p></div>
+        <div className="flex flex-wrap gap-2">{toServer.map(({ href, name }) => <Link key={href} href={href} className={linkButton(false)}>{name}</Link>)}</div>
+      </nav>
       {standing.openTeams.length > 0 && <div className="grid gap-3"><p className="text-control font-semibold">{t("orJoin")}</p><JoinTeams state={{ ...state, problem: null }} standing={standing} /></div>}
     </div>
   );

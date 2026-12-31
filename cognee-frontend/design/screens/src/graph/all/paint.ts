@@ -1,3 +1,5 @@
+import type { TypeLook } from "../look";
+
 // Draws dots and lines with the graphics card. The places go there once; moving around only changes four numbers, so it does not matter how many there are.
 
 export interface Camera { x: number; y: number; /** Pixels for one step in the graph. */ zoom: number }
@@ -29,10 +31,14 @@ in float half_, state, ring, open; flat in vec2 kind;
 uniform vec3 inks[4]; uniform vec3 surface, front; out vec4 ink;
 void main() {
   vec2 p = (gl_PointCoord * 2. - 1.) * (half_ * 1.28 + 3.);
-  float far = kind.y < .5 ? length(p) - half_ : kind.y < 1.5 ? max(abs(p.x), abs(p.y)) - half_ * .89 : (abs(p.x) + abs(p.y) - half_ * 1.25) * .7071;
-  float edge = state > 3.5 ? 2.2 : ring > .5 && half_ > 2.5 ? 1.4 : half_ > 3. ? .9 : 0.;
+  float far = kind.y < .5 ? length(p) - half_ : kind.y < 1.5 ? max(abs(p.x), abs(p.y)) - half_ * .89 : kind.y < 2.5 ? (abs(p.x) + abs(p.y) - half_ * 1.25) * .7071 : max(p.y - half_ * .89, .8635 * abs(p.x) - .5044 * (p.y + half_ * 1.25));
+  bool hollow = kind.x > 3.5;
+  float edge = state > 3.5 ? 2.2 : !hollow && ring > .5 && half_ > 2.5 ? 1.4 : half_ > 3. ? .9 : 0.;
   float whole = 1. - smoothstep(-.5, .6, far - edge), inner = 1. - smoothstep(-.5, .5, far);
-  vec3 colour = mix(state > 3.5 || ring > .5 ? front : surface, inks[int(kind.x)], inner);
+  // Of what is hollow only the edge is drawn, and it stays a dot where it is small.
+  float rim = min(1.8, half_ * .45);
+  vec3 filled = hollow ? mix(surface, front, smoothstep(-rim - .5, -rim + .5, far)) : inks[int(min(kind.x, 3.))];
+  vec3 colour = mix(state > 3.5 || (ring > .5 && !hollow) ? front : surface, filled, inner);
   float strong = state < 1.5 ? .16 : 1.;
   float all = whole * strong * open;
   if (all < .004) discard;
@@ -69,10 +75,10 @@ function build(gl: WebGL2RenderingContext, vertex: string, fragment: string): { 
 /** Hex digits, as the tokens are written, as three numbers from 0 to 1. A build shortens six of them to three where it can. */
 export const parts = (colour: string) => { const digits = colour.trim().slice(1), whole = digits.length < 6 ? [...digits].map((one) => one + one).join("") : digits; return [0, 2, 4].map((at) => parseInt(whole.slice(at, at + 2), 16) / 255); };
 
-export interface Things { x: Float32Array; y: Float32Array; /** From 0 to 1. */ weight: Float32Array; /** Place of the type, the most frequent first. */ type: ArrayLike<number>; group: ArrayLike<number>; /** In more than one dataset. */ ring: ArrayLike<number>; pairs: ArrayLike<number> }
+export interface Things { x: Float32Array; y: Float32Array; /** From 0 to 1. */ weight: Float32Array; /** How the type of each looks. */ look: (one: number) => TypeLook; group: ArrayLike<number>; /** In more than one dataset. */ ring: ArrayLike<number>; pairs: ArrayLike<number> }
 
 /** Null where the browser cannot do it. */
-export function painter(canvas: HTMLCanvasElement, { x, y, weight, type, group, ring, pairs }: Things) {
+export function painter(canvas: HTMLCanvasElement, { x, y, weight, look, group, ring, pairs }: Things) {
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: false, premultipliedAlpha: true });
   if (!gl) return null;
   const count = x.length, many = pairs.length / 2, dots = build(gl, DOTS, DOT), lines = build(gl, LINES, LINE);
@@ -81,8 +87,8 @@ export function painter(canvas: HTMLCanvasElement, { x, y, weight, type, group, 
   const places = new Float32Array(count * 2), looks = new Uint8Array(count * 4), marks = new Uint8Array(count * 2), ends = new Float32Array(many * 4), lineMarks = new Uint8Array(many * 4);
   for (let one = 0; one < count; one++) {
     places[one * 2] = x[one]; places[one * 2 + 1] = y[one];
-    // The nine types with the most things look different: three colours, each as a circle, a square and a diamond. The others are quiet circles.
-    looks[one * 4] = type[one] < 9 ? type[one] % 3 : 3; looks[one * 4 + 1] = type[one] < 9 ? Math.floor(type[one] / 3) : 0; looks[one * 4 + 2] = group[one];
+    const { colour, shape } = look(one);
+    looks[one * 4] = colour; looks[one * 4 + 1] = shape; looks[one * 4 + 2] = group[one];
     marks[one * 2] = PLAIN; marks[one * 2 + 1] = ring[one];
   }
   for (let one = 0; one < many; one++) { const a = pairs[one * 2], b = pairs[one * 2 + 1]; ends.set([x[a], y[a], x[b], y[b]], one * 4); lineMarks[one * 4] = PLAIN; lineMarks[one * 4 + 1] = group[a]; lineMarks[one * 4 + 2] = group[b]; }

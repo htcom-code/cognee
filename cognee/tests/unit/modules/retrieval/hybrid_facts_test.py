@@ -108,13 +108,15 @@ def test_format_facts():
     )
 
 
-def test_fact_candidates_keep_text_and_text_id_of_bullets_that_have_one():
+def test_fact_candidates_keep_text_ids_and_ends_of_bullets_that_have_one():
     bullets = [
         {"edge_type_id": "t1", "text": "Alice works at Acme.", "source_id": "a"},
         {"edge_type_id": None, "text": "no id"},
     ]
 
-    assert fact_candidates(bullets) == [{"id": "t1", "text": "Alice works at Acme."}]
+    assert fact_candidates(bullets) == [
+        {"id": "t1", "text": "Alice works at Acme.", "source_id": "a"}
+    ]
 
 
 def test_select_facts_from_candidates_follows_the_entities_it_is_given():

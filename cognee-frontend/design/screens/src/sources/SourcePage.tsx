@@ -5,7 +5,9 @@ import { useFormatter, useTranslations } from "use-intl";
 import { ReadsOnly } from "../requests/ReadsOnly";
 import { useAnswer, useApp } from "../shell/context";
 import { ChooseParts } from "./ChooseParts";
-import { SourceMark, SourceState, useDay, useEvery, useFacts } from "./parts";
+import { LastTime } from "./LastTime";
+import { Section, SourceMark, SourceState, useDay, useEvery, useFacts } from "./parts";
+import { SlackLine } from "./SlackGuide";
 import { SYNC_EVERY, type DataSource, type SourceAnswer, type SourceProblem, type Sources, type SourcesServer, type SyncReason } from "./types";
 
 interface Props {
@@ -22,6 +24,10 @@ interface Props {
   /** The person may not do this any more. */
   onRefused: () => void;
   busy: boolean;
+  /** The schedule of all accounts without one of their own. */
+  usual: Sources["usual"];
+  /** How many other accounts go with it. */
+  followers: number;
   problem: SourceProblem | null;
   stillThere: boolean;
   /** Its sign, where the service is not one cognee brings along. */
@@ -46,7 +52,7 @@ export function SourcePage(props: Props) {
 const TODO = ["reconnect", "selectionGone", "limitReached"] as const;
 const isTodo = (reason: SyncReason): reason is (typeof TODO)[number] => TODO.some((one) => one === reason);
 
-function Known({ server, source, mayAgain, hidden, mayWrite, own, onRefused, busy: leaving, problem: notLeft, stillThere, mark, onConnect, onChanged, onEnded }: Props & { source: DataSource }) {
+function Known({ server, source, mayAgain, hidden, mayWrite, own, onRefused, usual, followers, busy: leaving, problem: notLeft, stillThere, mark, onConnect, onChanged, onEnded }: Props & { source: DataSource }) {
   const t = useTranslations("sources"), { Link } = useApp(), facts = useFacts(), day = useDay();
   const [busy, setBusy] = useState(false), [problem, setProblem] = useState<SourceProblem | null>(null), [ending, setEnding] = useState(false);
   const { provider, account, sync, ended, schedule, dataset, chosen } = source, name = provider.name, said = problem ?? notLeft, told = mayWrite || said !== "notAllowed" ? said : null;
@@ -60,6 +66,13 @@ function Known({ server, source, mayAgain, hidden, mayWrite, own, onRefused, bus
     if (!answer.ok && answer.problem === "notAllowed") onRefused();
     return answer.ok;
   }
+  /** Of all accounts first, and then this one gives up its own. The first counts also when the second fails. */
+  const makeUsual = () => void run(async () => {
+    const all = await server.setUsual(schedule.everyMinutes);
+    if (!all.ok) return all;
+    onChanged(all.value);
+    return server.schedule(source.id, { everyMinutes: schedule.everyMinutes, paused: false, asUsual: true });
+  });
   const again = mayAgain && <Button busy={leaving} onClick={() => onConnect(provider.id)}>{t("again")}</Button>;
   const where = dataset && <p className="text-control">{t(ended ? "filled" : "into")} <Link href={`/datasets/${dataset.id}`} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4 xl:min-h-0">{dataset.name}</Link></p>;
   return (
@@ -84,18 +97,16 @@ function Known({ server, source, mayAgain, hidden, mayWrite, own, onRefused, bus
           {schedule.paused ? <Notice tone="info" action={mayWrite && <Button busy={busy} onClick={() => void run(() => server.schedule(source.id, { everyMinutes: schedule.everyMinutes, paused: false }))}>{t("resume")}</Button>}>{t("pausedNote")}</Notice>
             : sync.state === "partly" && sync.reason && sync.reason !== "readsOnly" && <Notice tone={sync.reason === "catchingUp" ? "info" : "warning"} action={sync.reason === "reconnect" && again}>{t(!mayWrite && isTodo(sync.reason) ? `reasonsRead.${sync.reason}` : `reasons.${sync.reason}`, { name })}</Notice>}
           {where}
+          <LastTime source={source} />
+          {provider.id === "slack" && <SlackLine server={server} />}
           {mayWrite && <Parts server={server} source={source} onChanged={onChanged} />}
-          {mayWrite && <Often source={source} busy={busy} onChange={(wish) => void run(() => server.schedule(source.id, wish))} />}
+          {mayWrite && <Often source={source} usual={usual?.everyMinutes ?? null} followers={followers} busy={busy} onChange={(wish) => void run(() => server.schedule(source.id, wish))} onMakeUsual={makeUsual} />}
           {mayEnd && <Section title={t("end")} note={t(mayWrite ? "endNote" : dataset ? "endRead" : "endReadEmpty")}><Button className="justify-self-start" onClick={() => setEnding(true)}>{t("end")}…</Button></Section>}
         </>
       )}
       {ending && mayEnd && <EndDialog source={source} server={server} mayDelete={mayWrite} onRefused={onRefused} onClose={() => setEnding(false)} onEnded={(all, left) => { setEnding(false); onEnded(all, left); }} />}
     </>
   );
-}
-
-export function Section({ title, note, children }: { title: string; note?: string; children?: ReactNode }) {
-  return <section aria-label={title} className="grid gap-3 rounded-card border border-line bg-surface p-4 sm:p-5"><div><h2 className="text-heading">{title}</h2>{note && <p className="mt-0.5 max-w-prose text-control text-muted">{note}</p>}</div>{children}</section>;
 }
 
 function Parts({ server, source, onChanged }: { server: SourcesServer; source: DataSource; onChanged: (all: Sources) => void }) {
@@ -110,17 +121,23 @@ function Parts({ server, source, onChanged }: { server: SourcesServer; source: D
   );
 }
 
-function Often({ source: { schedule }, busy, onChange }: { source: DataSource; busy: boolean; onChange: (wish: { everyMinutes: number | null; paused: boolean }) => void }) {
-  const t = useTranslations("sources"), every = useEvery(), format = useFormatter(), { everyMinutes, paused, nextAt } = schedule;
+interface OftenProps { source: DataSource; /** Null when it comes only by pressing. */ usual: number | null; followers: number; busy: boolean; onChange: (wish: Parameters<SourcesServer["schedule"]>[1]) => void; onMakeUsual: () => void }
+
+function Often({ source: { schedule }, usual, followers, busy, onChange, onMakeUsual }: OftenProps) {
+  const t = useTranslations("sources"), every = useEvery(), format = useFormatter(), { everyMinutes, paused, nextAt, asUsual } = schedule;
   // One set elsewhere may lie between those offered here.
   const choices = [...new Set([...SYNC_EVERY, ...(everyMinutes === null ? [] : [everyMinutes])])].sort((a, b) => a - b);
   return (
-    <Section title={t("often")}>
+    <Section title={t("often")} note={asUsual === null ? undefined : t("usual.note")}>
       <div className="flex flex-wrap items-center gap-3">
-        <Select aria-label={t("often")} disabled={busy || paused} value={String(everyMinutes ?? "hand")} onChange={(value) => onChange({ everyMinutes: value === "hand" ? null : Number(value), paused: false })} options={[...choices.map((one) => ({ value: String(one), label: every(one) })), { value: "hand", label: t("byHand") }]} />
-        {!paused && nextAt && <p className="flex-1 text-control text-muted">{t("next", { at: format.dateTime(new Date(nextAt), { dateStyle: "medium", timeStyle: "short" }) })}</p>}
+        <Select aria-label={t("often")} disabled={busy || paused} value={asUsual ? "usual" : String(everyMinutes ?? "hand")} onChange={(value) => onChange(value === "usual" ? { everyMinutes: usual, paused: false, asUsual: true } : { everyMinutes: value === "hand" ? null : Number(value), paused: false })}
+          options={[...(asUsual === null ? [] : [{ value: "usual", label: t("usual.as", { every: every(usual) }) }]), ...choices.map((one) => ({ value: String(one), label: every(one) })), { value: "hand", label: t("byHand") }]} />
+        {!paused && nextAt && <p className="flex-1 basis-40 text-control text-muted">{t("next", { at: format.dateTime(new Date(nextAt), { dateStyle: "medium", timeStyle: "short" }) })}</p>}
         {!paused && <Button variant="ghost" busy={busy} onClick={() => onChange({ everyMinutes, paused: true })}>{t("pause")}</Button>}
       </div>
+      {asUsual === false && !paused && everyMinutes !== usual && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-control text-muted"><p className="min-w-0 flex-1 basis-60">{t("usual.onlyHere", { every: every(usual) })} {followers > 0 && t("usual.others", { count: followers })}</p><Button busy={busy} onClick={onMakeUsual}>{t("usual.make")}</Button></div>
+      )}
     </Section>
   );
 }

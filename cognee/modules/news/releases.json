@@ -1,5 +1,65 @@
 [
   {
+    "version": "1.6.19-fork.7",
+    "on": "2027-01-01",
+    "added": [
+      {
+        "ko": "검색 페이지에서 적은 낱말이 모두 들어 있는 글만 찾을 수 있습니다. 따옴표로 묶으면 그대로 적힌 글만 찾습니다.",
+        "en": "The search page can find only the texts that have every word you typed. Words in quotes are found exactly as written."
+      },
+      {
+        "ko": "저장소가 있는 데이터셋에서는 코드를 이름, 설명, 경로로 찾을 수 있습니다.",
+        "en": "In a dataset with a repository you can search the code by name, description and path."
+      },
+      {
+        "ko": "지식 그래프에 저장소의 코드가 나오고, 답변에 쓴 것과 방금 물은 질문을 그래프에서 볼 수 있습니다.",
+        "en": "The knowledge graph shows the code of repositories, what an answer was made from, and the questions asked just now."
+      },
+      {
+        "ko": "대화 기록에서 도구가 실패했거나 낮은 점수를 받은 대화만 볼 수 있습니다.",
+        "en": "The conversations can be narrowed to those where a tool failed or an answer was rated low."
+      },
+      {
+        "ko": "모델마다 사용량과 비용을 볼 수 있습니다. 가격을 모르는 모델은 관리자가 가격을 정합니다.",
+        "en": "You can see how much each model was used and what it cost. Administrators set the price of a model that has none."
+      },
+      {
+        "ko": "데이터 소스에서 마지막 동기화로 바뀐 문서의 수와 지금 어디까지 왔는지 볼 수 있습니다.",
+        "en": "The data sources show how many documents the last sync changed, and how far a running one is."
+      },
+      {
+        "ko": "내 모든 계정이 따르는 평소 동기화 주기를 한 번에 정할 수 있습니다.",
+        "en": "You can set one usual schedule that all your accounts follow."
+      },
+      {
+        "ko": "목록에 없는 서비스가 필요하면 관리자에게 알릴 수 있습니다.",
+        "en": "You can tell the administrators about a service that is missing."
+      },
+      {
+        "ko": "Slack에서 cognee에게 묻는 방법을 안내하고, 자신의 Slack 계정을 연결할 수 있습니다.",
+        "en": "A guide shows how to ask cognee in Slack, and you can link your own Slack account."
+      },
+      {
+        "ko": "도움말에서 새 소식, 단축키 목록, 처음 단계를 볼 수 있습니다.",
+        "en": "The help has the news, a list of the keyboard shortcuts and the first steps."
+      }
+    ],
+    "fixed": [
+      {
+        "ko": "GitHub 계정의 마지막 동기화 시간과 결과가 나옵니다. 전에는 항상 동기화한 적이 없다고 나왔습니다.",
+        "en": "GitHub accounts show when they were last synced and how it went. Before, they always said never."
+      },
+      {
+        "ko": "팀에 들어가지 않은 관리자도 데이터 소스와 연락처 같은 서버 설정 페이지를 사용할 수 있습니다.",
+        "en": "Administrators who are in no team can use the pages about the server, such as the data sources and the contact."
+      },
+      {
+        "ko": "데이터셋이 많은 서버에서 대화를 지우는 데 오래 걸리던 문제를 고쳤습니다.",
+        "en": "Deleting a conversation no longer takes long on a server with many datasets."
+      }
+    ]
+  },
+  {
     "version": "1.6.19-fork.6",
     "on": "2026-12-31",
     "added": [

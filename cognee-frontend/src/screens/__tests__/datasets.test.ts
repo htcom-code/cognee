@@ -35,7 +35,7 @@ const empty = { ...ready, documents: [], build: { state: "empty", done: 0, total
 const stored = (config: object) => [{ name: "graph-models", configuration: config }];
 const row = {
   id: "d1", name: "harbor", owner: "mina@example.com", is_yours: false, permissions: ["read", "write", "share"],
-  shared: { team_permissions: ["read"], others: 2 }, document_count: 4, state: "ready", updated_at: "2026-12-01T00:00:00Z",
+  shared: { team_permissions: ["read"], others: 2 }, document_count: 4, has_graph: true, has_code: true, state: "ready", updated_at: "2026-12-01T00:00:00Z",
 };
 
 it("lists the datasets with what the person may do in each", async () => {
@@ -228,10 +228,24 @@ it("reads the graph of a dataset, a word in it, and one thing with a sign in its
     "GET /v1/datasets/d1/things?most=120": view, "GET /v1/datasets/d1/things?most=120&type=ship": 404,
     "GET /v1/datasets/d1/things/find?word=busan": [ready.topics[1]], "GET /v1/datasets/d1/things/a%2Fb?after=c": thing,
   });
-  expect(await graphServer.view(["d1"], { most: 120, type: null, shared: false })).toMatchObject({ ok: true, value: { state: "building", links: [{ from: "a", to: "b" }] } });
-  expect(await graphServer.view(["d1"], { most: 120, type: "ship", shared: false })).toEqual({ ok: false, problem: "gone" });
+  expect(await graphServer.view(["d1"], { most: 120, type: null, shared: false, code: null })).toMatchObject({ ok: true, value: { state: "building", links: [{ from: "a", to: "b" }] } });
+  expect(await graphServer.view(["d1"], { most: 120, type: "ship", shared: false, code: null })).toEqual({ ok: false, problem: "gone" });
   expect(await graphServer.find(["d1"], "busan")).toEqual({ ok: true, value: [ready.topics[1]] });
   expect(await graphServer.thing(["d1"], "a/b", "c")).toEqual({ ok: true, value: thing });
+});
+
+it("asks for only the code, for all but the code, and for what was asked just now", async () => {
+  const view = { state: "ready", things: [], links: [] }, now = "2026-12-31T00:00:00+00:00";
+  const asked = { questions: [{ id: "q1", question: "Who sails?", at: now, talkId: null, thingIds: ["a"] }], now };
+  answer({
+    "GET /v1/datasets/d1/things?most=9&code=true": view, "GET /v1/datasets/d1/things?most=9&type=file&code=false": view, [CONFIG]: [],
+    "GET /v1/datasets/d1/questions": { questions: [], now }, "GET /v1/datasets/d1/questions?after=2026-12-31T00%3A00%3A00%2B00%3A00": asked, "GET /v1/datasets/d2/questions": 403,
+  });
+  expect(await graphServer.view(["d1"], { most: 9, type: null, shared: false, code: true })).toMatchObject({ ok: true });
+  expect(await graphServer.view(["d1"], { most: 9, type: "file", shared: false, code: false })).toMatchObject({ ok: true });
+  expect(await graphServer.asked("d1", null)).toEqual({ ok: true, value: { questions: [], now } });
+  expect(await graphServer.asked("d1", now)).toEqual({ ok: true, value: asked });
+  expect(await graphServer.asked("d2", null)).toEqual({ ok: false, problem: "notAllowed" });
 });
 
 it("asks for everything in the graph of several datasets", async () => {
@@ -249,7 +263,7 @@ it("asks for several datasets as one graph, and for the ways between two things"
     "GET /v1/datasets/d1/things/a%2Fb/paths?to=c&with=d2": [[step]], "GET /v1/datasets/d1/things/find?word=x&with=d2": 403,
     "GET /v1/datasets/d1/things/find?word=x": 403,
   });
-  expect(await graphServer.view(both, { most: 120, type: null, shared: true })).toMatchObject({ ok: true, value: { state: "outdated" } });
+  expect(await graphServer.view(both, { most: 120, type: null, shared: true, code: null })).toMatchObject({ ok: true, value: { state: "outdated" } });
   expect(await graphServer.path(both, "a/b", "c")).toEqual({ ok: true, value: [[step]] });
   expect(await graphServer.find(both, "x")).toEqual({ ok: false, problem: "gone" });
   expect(await graphServer.find(["d1"], "x")).toEqual({ ok: false, problem: "notAllowed" });

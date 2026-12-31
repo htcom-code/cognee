@@ -2,6 +2,9 @@ import { Button, cn } from "@cognee-ui/core";
 import { Maximize, Minus, Plus } from "lucide-react";
 import { useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
+import { Along } from "../Along";
+import type { Shine } from "../shine";
+import type { Lights } from "./lights";
 import { FAINT, GONE, LIT, PLAIN, type Inks } from "./paint";
 import type { Stage } from "./stage";
 
@@ -22,6 +25,9 @@ interface PictureProps {
   stage: Stage;
   label: string;
   open: number | null;
+  lights: Lights | null;
+  /** What `lights` are made of. */
+  shine: Shine | null;
   /** Somebody pressed a thing, or beside all of them. */
   onPress: (one: number | null, at: { x: number; y: number }) => void;
   /** The browser cannot draw it, or has stopped to. */
@@ -36,7 +42,7 @@ interface PictureProps {
   className?: string;
 }
 
-export function Picture({ stage, label, open, onPress, onBlind, discs = false, pressable, under, children, className }: PictureProps) {
+export function Picture({ stage, label, open, lights, shine, onPress, onBlind, discs = false, pressable, under, children, className }: PictureProps) {
   const t = useTranslations("graph.whole"), dress = useDress(), frame = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), [over, setOver] = useState<number | null>(null);
   const latest = useRef({ onPress, onBlind, pressable });
   latest.current = { onPress, onBlind, pressable };
@@ -85,7 +91,8 @@ export function Picture({ stage, label, open, onPress, onBlind, discs = false, p
       <div ref={frame} tabIndex={0} role="group" aria-label={`${label} ${t("keys")}`} onKeyDown={press} className="absolute inset-0 cursor-grab touch-none select-none outline-offset-[-3px] active:cursor-grabbing">
         {under}
         <canvas ref={canvas} aria-hidden className="pointer-events-none absolute inset-0 size-full" />
-        <Names stage={stage} open={open} over={over} />
+        {lights && lights.paths.length > 0 && <Lit stage={stage} paths={lights.paths} shine={shine} />}
+        <Names stage={stage} open={open ?? lights?.open ?? null} over={over} />
         {children}
         <div data-own className="absolute bottom-2 right-2 flex gap-1">
           <Button size="icon" aria-label={t("whole")} onClick={() => stage.showAll()}><Maximize aria-hidden className="size-4" /></Button>
@@ -97,11 +104,18 @@ export function Picture({ stage, label, open, onPress, onBlind, discs = false, p
   );
 }
 
+/** The arrows and dots on what is lit. They go along when the picture moves. */
+function Lit({ stage, paths, shine }: { stage: Stage; paths: Lights["paths"]; shine: Shine | null }) {
+  useMoved(stage);
+  const { x, y } = stage.laid, spot = (one: number) => stage.toScreen(x[one], y[one]);
+  return <svg aria-hidden width="100%" height="100%" className="pointer-events-none absolute inset-0"><Along paths={paths.map(([a, b]) => ({ a: spot(a), b: spot(b) }))} arrows={shine?.arrows} passes={shine?.passes} /></svg>;
+}
+
 interface Named { one: number; dx: number; dy: number }
 /** Letters of other scripts are about twice as wide. */
 const wideOf = (name: string) => [...name].reduce((sum, letter) => sum + (letter > "\u2e80" ? 13 : 7), 0);
 
-/** The names that fit, the most connected first. A few of those are told even where they cover the dots around them: they say what the picture is about. They are chosen again a few times a second and go along with their dots in between. */
+/** The names that fit, the most connected first. Where there are too many for all names, a few are told even though they cover the dots around them: they say what the picture is about. They are chosen again a few times a second and go along with their dots in between. */
 function choose(stage: Stage, open: number | null, over: number | null): Named[] {
   const { graph, laid, wide, high, states } = stage, taken: [number, number, number, number][] = [[wide - 152, wide, high - 56, high], ...[...stage.covered.values()].flat()], named: Named[] = [], quiet = open !== null;
   const room = Math.min(70, Math.floor((wide * high) / 9000)), found: number[] = [];
@@ -111,12 +125,12 @@ function choose(stage: Stage, open: number | null, over: number | null): Named[]
   // Those that are lit come before the others, and those that are faint have no name.
   if (quiet || stage.lit.size) { for (let at = 0; at < graph.count && found.length < 160; at++) { const one = graph.order[at]; if (states[one] >= LIT && inside(one)) found.push(one); } }
   else for (let at = 0; at < graph.count && found.length < 220; at++) { const one = graph.order[at]; if (states[one] >= PLAIN && stage.visible(one) && inside(one)) found.push(one); }
-  const sure = must + Math.ceil(room / 5), seen = new Set<number>(), dots = found.slice(0, 120).map((one) => ({ one, size: stage.size(one), ...stage.toScreen(laid.x[one], laid.y[one]) })).filter(({ size }) => size > 4);
+  const sure = must + (found.length > room ? Math.ceil(room / 5) : 0), seen = new Set<number>(), dots = found.slice(0, 120).map((one) => ({ one, size: stage.size(one), ...stage.toScreen(laid.x[one], laid.y[one]) })).filter(({ size }) => size > 4);
   for (const [nth, one] of found.entries()) {
     if (named.length >= room) break;
     if (seen.has(one) || (states[one] === FAINT && nth >= must)) continue;
     seen.add(one);
-    const { x, y } = stage.toScreen(laid.x[one], laid.y[one]), size = stage.size(one), half = wideOf(graph.names[one]) / 2 + 4;
+    const { x, y } = stage.toScreen(laid.x[one], laid.y[one]), size = stage.size(one), half = wideOf(graph.short[one]) / 2 + 4;
     const places = [[0, size + 14], [0, -size - 6], [size + half + 1, 4], [-size - half - 1, 4]].map(([dx, dy]) => ({ dx, dy, box: [x + dx - half, x + dx + half, y + dy - 13, y + dy + 5] as [number, number, number, number] }));
     const free = places.filter(({ box }) => box[0] >= 0 && box[1] <= wide && box[2] >= 0 && box[3] <= high && !taken.some((other) => box[0] < other[1] && box[1] > other[0] && box[2] < other[3] && box[3] > other[2]));
     const covers = (box: [number, number, number, number]) => dots.reduce((sum, dot) => sum + (dot.one !== one && dot.x + dot.size > box[0] && dot.x - dot.size < box[1] && dot.y + dot.size > box[2] && dot.y - dot.size < box[3] ? stage.weight[dot.one] + 0.1 : 0), 0);
@@ -137,7 +151,7 @@ function Names({ stage, open, over }: { stage: Stage; open: number | null; over:
   useEffect(() => { if (due) return; const later = setTimeout(() => again((all) => all + 1), 160); return () => clearTimeout(later); }, [version, due]);
   return (
     <svg aria-hidden width="100%" height="100%" className="pointer-events-none absolute inset-0">
-      {held.current.names.map(({ one, dx, dy }) => { const { x, y } = stage.toScreen(stage.laid.x[one], stage.laid.y[one]); return <text key={one} x={x + dx} y={y + dy} textAnchor="middle" strokeWidth="4" paintOrder="stroke" className={cn("fill-foreground stroke-surface text-caption", (one === open || one === over) && "font-semibold")}>{stage.graph.names[one]}</text>; })}
+      {held.current.names.map(({ one, dx, dy }) => { const { x, y } = stage.toScreen(stage.laid.x[one], stage.laid.y[one]); return <text key={one} x={x + dx} y={y + dy} textAnchor="middle" strokeWidth="4" paintOrder="stroke" className={cn("fill-foreground stroke-surface text-caption", (one === open || one === over) && "font-semibold", stage.graph.codes[stage.graph.type[one]] && "font-code")}>{stage.graph.short[one]}</text>; })}
     </svg>
   );
 }

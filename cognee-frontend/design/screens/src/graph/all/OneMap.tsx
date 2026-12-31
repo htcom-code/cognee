@@ -3,24 +3,25 @@ import { useTranslations } from "use-intl";
 import { cn } from "@cognee-ui/core";
 import { Beside, Find, ThingList, TypeButtons, type InsideProps } from "./parts";
 import { inksOf, Picture, useDress, useMoved } from "./Picture";
+import { QUIET, HOLLOW } from "../look";
 import { statesOf, type Stage } from "./stage";
 
 /** All things on one map. One finds the way by the overview in the corner, and the list tells what is in sight. */
-export function OneMap({ layout, stage, types, open, way, onPressed, blind, onBlind, told }: InsideProps) {
-  const t = useTranslations("graph.whole"), [type, setType] = useState<string | null>(null), { graph } = stage;
-  useEffect(() => { const { states, lit } = statesOf(graph, { open, way, type: type === null ? null : graph.types.indexOf(type) }); stage.mark(states, lit); }, [stage, graph, open, way, type]);
+export function OneMap({ layout, stage, types, open, way, lights, onPressed, blind, onBlind, told }: InsideProps) {
+  const t = useTranslations("graph.whole"), [type, setType] = useState<number | null>(null), { graph } = stage;
+  useEffect(() => { const { states, lit } = statesOf(graph, { open, way, lights, type }); stage.mark(states, lit); }, [stage, graph, open, way, lights, type]);
   useEffect(() => { stage.shown.fill(1); }, [stage]);
   return (
-    <Beside blind={blind} open={layout.open !== null} several={layout.datasetIds.length > 1} picture={<Picture stage={stage} label={t("picture", { count: graph.count })} open={open} onPress={onPressed} onBlind={onBlind}><Overview stage={stage} /></Picture>}>
-      {told() ?? <Find graph={graph} types={types} onOpen={layout.onOpen}><TypeButtons types={types} on={(name) => type === name} onType={(name) => setType(type === name ? null : name)} /><InSight stage={stage} types={types} type={type} blind={blind} onOpen={layout.onOpen} /></Find>}
+    <Beside blind={blind} layout={layout} picture={<Picture stage={stage} label={t("picture", { count: graph.count })} open={open} lights={lights} shine={layout.shine ?? null} onPress={onPressed} onBlind={onBlind}><Overview stage={stage} /></Picture>}>
+      {told() ?? <Find graph={graph} types={types} onOpen={layout.onOpen}><TypeButtons types={types} on={(at) => type === at} onType={(at) => setType(type === at ? null : at)} /><InSight stage={stage} types={types} type={type} blind={blind} onOpen={layout.onOpen} /></Find>}
     </Beside>
   );
 }
 
 const LISTED = 12;
 /** Goes along with the picture, so that a list says the same as what one looks at. */
-function InSight({ stage, types, type, blind, onOpen }: { stage: Stage; types: InsideProps["types"]; type: string | null; blind: boolean; onOpen: (id: string) => void }) {
-  const t = useTranslations("graph.whole"), [all, setAll] = useState<{ count: number; first: number[] }>({ count: 0, first: [] }), { graph, laid } = stage, wanted = type === null ? null : graph.types.indexOf(type);
+function InSight({ stage, types, type, blind, onOpen }: { stage: Stage; types: InsideProps["types"]; type: number | null; blind: boolean; onOpen: (id: string) => void }) {
+  const t = useTranslations("graph.whole"), [all, setAll] = useState<{ count: number; first: number[] }>({ count: 0, first: [] }), { graph, laid } = stage, wanted = type;
   useEffect(() => {
     let later: ReturnType<typeof setTimeout> | undefined;
     const look = () => {
@@ -53,7 +54,7 @@ function Overview({ stage }: { stage: Stage }) {
       brush.scale(2, 2);
       brush.globalAlpha = stage.graph.count > 3_000 ? 0.45 : 0.9;
       const dot = stage.graph.count > 3_000 ? 0.8 : 1.6;
-      for (let one = 0; one < x.length; one++) { brush.fillStyle = type[one] > 8 ? inks.line : [inks.person, inks.agent, inks.system][type[one] % 3]; brush.fillRect(left + (x[one] - box.left) * scale, 6 + (y[one] - box.top) * scale, dot, dot); }
+      for (let one = 0; one < x.length; one++) { const { colour } = stage.graph.looks[type[one]]; brush.fillStyle = colour === HOLLOW ? inks.foreground : colour === QUIET ? inks.line : [inks.person, inks.agent, inks.system][colour]; brush.fillRect(left + (x[one] - box.left) * scale, 6 + (y[one] - box.top) * scale, dot, dot); }
     });
     return () => clearTimeout(later);
   }, [stage, dress, wide, high, left, scale, box]);

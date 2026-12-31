@@ -104,15 +104,45 @@ class PassageDTO(OutDTO):
     text: str
 
 
+class UsedThingDTO(OutDTO):
+    id: str
+    name: str
+    type: str
+
+
+class CodePlaceDTO(OutDTO):
+    id: str
+    kind: Literal["function", "class", "module", "route", "other"]
+    name: str
+    file: str
+    line: int | None
+    # Its docstring.
+    about: str | None
+
+
+class CodeFoundDTO(OutDTO):
+    # The best first, at most fifty.
+    places: list[CodePlaceDTO]
+    total: int
+
+
 class FoundDTO(OutDTO):
-    way: Literal["answer", "passages"]
-    # None when nothing was found, and always for "passages".
+    way: Literal["answer", "passages", "words", "code"]
+    # None when nothing was found, and always when no model was asked.
     answer: str | None
     # The most relevant first; for an answer only what the model was given. None when the
     # caller may not read the dataset any more.
     passages: list[PassageDTO] | None
     # More was found than the model can take.
     partly: bool
+    # How many texts match in all, of which `results` may have left some out. Left out for every
+    # way but "words", and when the caller may not read the dataset any more.
+    total: int | None = Field(None, exclude_if=lambda total: total is None)
+    # Left out for every way but "code", and when the caller may not read the dataset any more.
+    code: CodeFoundDTO | None = Field(None, exclude_if=lambda code: code is None)
+    # What of the graph an answer was made from, with the ids of `/datasets/{id}/things`. Left
+    # out for every other way, and where it was not kept.
+    things: list[UsedThingDTO] | None = Field(None, exclude_if=lambda things: things is None)
 
 
 class WriteSourceDTO(OutDTO):
@@ -177,7 +207,7 @@ class TurnDTO(OutDTO):
 class AskDTO(InDTO):
     dataset_id: UUID
     question: str
-    way: Literal["answer", "passages"]
+    way: Literal["answer", "passages", "words", "code"]
     conversation_id: str | None = None
     results: int | None = Field(default=None, ge=1)
 
@@ -339,16 +369,22 @@ def get_conversations_router() -> APIRouter:
         ## Request Parameters
         - **datasetId** (UUID): The dataset to ask.
         - **question** (str): The question.
-        - **way** (str): `answer` lets a model answer; `passages` only finds, without a model.
+        - **way** (str): `answer` lets a model answer. The others only find, without a model:
+          `passages` what is close to the question, `words` the texts in which every word of it
+          stands, and a part in quotes exactly so (capitals do not count), and `code` places in
+          the code of the dataset's repositories, by name, docstring and path.
         - **conversationId** (Optional[str]): The conversation to go on with. Omit it to begin
           a new one.
         - **results** (Optional[int]): The most that the search brings back, as `topK` of
-          `/search`.
+          `/search`. Without it `words` gives every match. `code` does not take it: it gives
+          the best fifty, and their `total`.
 
         ## Response
         The id of the conversation (null when this server keeps none) and the turn. When nothing
         was found its `answer` is null and `passages` is empty. `partly` says that more was found
-        than the model can take, so that it was given the most relevant part.
+        than the model can take, so that it was given the most relevant part. `things` is what of
+        the graph an answer was made from, `code` what the way `code` found, and `total` how many
+        texts the way `words` found, also those that `results` cut off.
 
         An answer may use the tools of the caller's connected MCP servers. What it wants to
         write there is in `writes` and waits until `/conversations/writes/{write_id}/decide`.
@@ -360,11 +396,12 @@ def get_conversations_router() -> APIRouter:
           model takes
         - **502 Bad Gateway** (`no_answer`): The model failed or wrote nothing
         """
-        if await get_authorized_dataset(user, question.dataset_id, "read") is None:
+        dataset = await get_authorized_dataset(user, question.dataset_id, "read")
+        if dataset is None:
             raise DatasetNotFoundError()
         return await ask(
             user,
-            question.dataset_id,
+            dataset,
             question.question,
             question.way,
             question.conversation_id,

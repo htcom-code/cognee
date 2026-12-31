@@ -19,8 +19,11 @@ from cognee.infrastructure.llm.exceptions import LLMInputTooLongError
 from cognee.infrastructure.llm.LLMGateway import LLMGateway
 from cognee.infrastructure.session import session_manager
 from cognee.infrastructure.session.get_session_manager import get_session_manager
+from cognee.modules.agents.create_agent import create_agent
 from cognee.modules.data.models import Data
+from cognee.modules.graph.methods import name_things
 from cognee.modules.integrations.models.McpSource import McpWrite
+from cognee.modules.retrieval import every_word_retriever
 from cognee.modules.retrieval.exceptions.exceptions import NoDataError
 from cognee.modules.retrieval.hybrid_retriever import HybridRetriever
 from cognee.modules.session_lifecycle import conversations
@@ -61,21 +64,53 @@ def _found(document):
             SimpleNamespace(payload={"text": "Gone.", "document_id": str(uuid4())}),
         ],
         "chunk_summaries": {},
-        "entities": [{"id": "1", "name": "Ida", "type": "Ship", "edges": [{"text": "is old"}]}],
-        "facts": [{"id": "2", "text": "Ida was built in 1904"}],
+        "entities": [{"id": "ida", "name": "Ida", "type": "Ship", "edges": [{"text": "is old"}]}],
+        "facts": [
+            {
+                "id": "2",
+                "text": "Ida was built in 1904",
+                "source_id": "ida",
+                "target_id": "yard",
+            }
+        ],
     }
 
 
 @pytest.fixture
-def search(monkeypatch, document):
+def graph(monkeypatch):
+    """Two things, a piece of a document and a function. It counts how often it is opened."""
+    nodes = {
+        "ida": {"type": "Entity", "name": "Ida"},
+        "yard": {"type": "Entity", "name": "Yard"},
+        "piece": {"type": "DocumentChunk", "text": "The Ida is of 1904."},
+        "f1": {"type": "CodeSymbol", "name": "ships.find_ship", "symbol_kind": "function"},
+    }
+    state = SimpleNamespace(opened=0)
+
+    async def get_nodes(ids):
+        return [{"id": one, **nodes[one]} for one in ids if one in nodes]
+
+    async def get_entity_type_names(_):
+        return {"ida": "ship"}
+
+    async def engine():
+        state.opened += 1
+        return SimpleNamespace(get_nodes=get_nodes, get_entity_type_names=get_entity_type_names)
+
+    monkeypatch.setattr(name_things, "get_graph_engine", engine)
+    return state
+
+
+@pytest.fixture
+def search(monkeypatch, document, graph):
     """The search itself, which keeps an answered turn as the real one does."""
     state = SimpleNamespace(calls=[], objects=_found(document), answer="In 1904.", error=None)
 
-    async def search(question, *, user, dataset_ids, session_id, only_context, **wish):
+    async def search(question, *, user, dataset_ids, session_id, only_context=None, **wish):
         state.calls.append({"session_id": session_id, "only_context": only_context, **wish})
         if state.error:
             raise state.error
-        if not only_context and session_id:
+        if only_context is False and session_id:
             manager = get_session_manager(dataset_id=dataset_ids[0])
             await manager.add_qa(
                 user_id=str(user.id),
@@ -84,7 +119,7 @@ def search(monkeypatch, document):
                 context="",
                 answer=state.answer,
             )
-        partly = {"context_used": {"used": 4, "found": 9}} if not only_context else {}
+        partly = {"context_used": {"used": 4, "found": 9}} if only_context is False else {}
         return [{"objects_result": state.objects, "text_result": [state.answer], **partly}]
 
     monkeypatch.setattr(sys.modules["cognee.api.v1.search.search"], "search", search)
@@ -120,6 +155,10 @@ def test_an_answer_with_what_it_is_from(owner, dataset, document, search):  # no
             {"document": None, "text": "Gone."},
         ],
         "partly": True,
+        "things": [
+            {"id": "ida", "name": "Ida", "type": "ship"},
+            {"id": "yard", "name": "Yard", "type": "Entity"},
+        ],
     }
     read = owner("GET", f"{URL}/{asked.json()['conversationId']}").json()
     [entry] = read["entries"]
@@ -169,6 +208,8 @@ def test_nothing_found_is_no_error(owner, dataset, search, way, how):  # noqa: F
     asked = _ask(owner, dataset, way=way)
     assert asked.status_code == 200, asked.text
     nothing = {"way": way, "answer": None, "passages": [], "partly": False}
+    if way == "answer":
+        nothing["things"] = []
     assert asked.json()["turn"]["found"] == nothing
     read = owner("GET", f"{URL}/{asked.json()['conversationId']}").json()
     assert [one["found"] for one in read["entries"]] == [nothing]
@@ -316,3 +357,136 @@ def test_a_write_kept_by_an_earlier_version_is_shown(client, world, owner, datas
         patch.setattr(conversations, "may_write_in_team", only_reads)
         opened = owner("GET", f"{URL}/{conversation}").json()
     assert opened["entries"][0]["writes"][0]["mayApprove"] is False
+
+
+def test_finding_words_in_every_text(owner, dataset, document, monkeypatch):  # noqa: F811
+    """Through the real search. Only the graph is stood in for."""
+    texts = {
+        "both": "The Ida, an old SHIP,\nlies in Bergen.",
+        "often": "Ida Ida: a ship. Ship!",
+        "one": "Ida ida ida ida.",
+        "part": "The Idaho is a flagship.",
+    }
+    texts |= {f"other{at}": f"Ship {at} is new." for at in range(30)}
+    nodes = [
+        (id_, {"type": "DocumentChunk", "text": text, "document_id": str(document)})
+        for id_, text in texts.items()
+    ]
+
+    async def get_filtered_graph_data(*_, **__):
+        return nodes, []
+
+    async def engine():
+        return SimpleNamespace(get_filtered_graph_data=get_filtered_graph_data)
+
+    monkeypatch.setattr(every_word_retriever, "get_graph_engine", engine)
+    monkeypatch.setattr(every_word_retriever, "attach_chunk_conflicts", AsyncMock())
+
+    def find(question, **more):
+        asked = _ask(owner, dataset, question, "words", **more)
+        assert asked.status_code == 200, asked.text
+        found = asked.json()["turn"]["found"]
+        opened = owner("GET", f"{URL}/{asked.json()['conversationId']}").json()
+        assert [one["found"] for one in opened["entries"]] == [found]
+        assert (found["way"], found["answer"], found["partly"]) == ("words", None, False)
+        assert "things" not in found and "code" not in found
+        assert all(one["document"]["name"] == "ships" for one in found["passages"])
+        assert found["total"] >= len(found["passages"])
+        totals.append(found["total"])
+        return [one["text"] for one in found["passages"]]
+
+    totals = []
+    assert find("ship ida") == [texts["often"], texts["both"]]
+    assert find('"old ship" ida') == find('"ship, lies in"') == [texts["both"]]
+    assert find("ship ida", results=1) == [texts["often"]]
+    assert totals == [2, 1, 1, 2]
+    assert len(find("new ship")) == 30
+    assert find("ida submarine") == find("?!") == []
+    assert totals[-2:] == [0, 0]
+
+    # Who may not read the dataset any more is not told how much there is in it.
+    asked = _ask(owner, dataset, "ship ida", "words").json()
+    monkeypatch.setattr(conversations, "get_permitted_dataset_ids", AsyncMock(return_value=[]))
+    [entry] = owner("GET", f"{URL}/{asked['conversationId']}").json()["entries"]
+    assert "total" not in entry["found"]
+
+
+def test_finding_code(owner, dataset, search):  # noqa: F811
+    hit = {"id": "f1", "kind": "symbol", "type": "CodeSymbol", "symbol_kind": "function"}
+    hit |= {"name": "ships.find_ship", "file": "ships.py", "line": 4, "doc": "Find it.", "score": 2}
+    search.objects = {"hits": [hit], "total": 73}
+    asked = _ask(owner, dataset, "find_ship", "code", results=3).json()
+    assert asked["turn"]["found"] == {
+        "way": "code",
+        "answer": None,
+        "passages": [],
+        "partly": False,
+        "code": {
+            "places": [
+                {
+                    "id": "f1",
+                    "kind": "function",
+                    "name": "ships.find_ship",
+                    "file": "ships.py",
+                    "line": 4,
+                    "about": "Find it.",
+                }
+            ],
+            "total": 73,
+        },
+    }
+    [entry] = owner("GET", f"{URL}/{asked['conversationId']}").json()["entries"]
+    assert entry["found"] == asked["turn"]["found"]
+    assert search.calls[0]["code_query"]["limit"] == 50
+
+    search.error = NoDataError()
+    nothing = _ask(owner, dataset, "find_ship", "code").json()["turn"]["found"]
+    assert nothing["code"] == {"places": [], "total": 0}
+
+
+def _asked(person, dataset, after=None):  # noqa: F811
+    params = {"after": after} if after else {}
+    answer = person("GET", f"/api/v1/datasets/{dataset}/questions", params=params)
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def test_the_questions_just_answered(client, world, owner, dataset, search, graph):  # noqa: F811
+    before = _ask(owner, dataset, "Before?").json()
+    start = _asked(owner, dataset)
+    assert start["questions"] == []
+    assert _asked(owner, dataset, start["now"]) == start
+
+    agent, _ = client.portal.call(create_agent, "helper", world.owner)
+
+    async def add(person, session_id, question, node_ids, about=dataset):
+        await get_session_manager(dataset_id=about).add_qa(
+            user_id=str(person.id),
+            session_id=session_id,
+            question=question,
+            context="",
+            answer="Yes.",
+            used_graph_element_ids={"node_ids": node_ids} if node_ids else None,
+        )
+
+    first = _ask(owner, dataset, "And now?", conversation=before["conversationId"]).json()
+    client.portal.call(add, agent, "cc_1", "Of the agent?", ["piece", "yard", "gone"])
+    # Said to an agent, asked of another dataset, and asked by somebody else.
+    client.portal.call(add, agent, "cc_1", "Rename the file", None)
+    client.portal.call(add, agent, "cc_2", "Elsewhere?", ["ida"], uuid4())
+    client.portal.call(add, world.rejected, "cc_3", "Not theirs?", ["ida"])
+
+    news = _asked(owner, dataset, start["now"])
+    assert [(one["question"], one["talkId"], one["thingIds"]) for one in news["questions"]] == [
+        ("And now?", before["conversationId"], ["ida", "yard"]),
+        ("Of the agent?", None, ["yard"]),
+    ]
+    assert news["questions"][0]["id"] == first["turn"]["id"]
+    assert news["questions"][0]["at"] < news["questions"][1]["at"] <= news["now"]
+
+    opened = graph.opened
+    assert _asked(owner, dataset, news["now"]) == {"questions": [], "now": news["now"]}
+    assert graph.opened == opened
+    stranger = _as(client, world.rejected)
+    refused = stranger("GET", f"/api/v1/datasets/{dataset}/questions")
+    assert refused.status_code in (403, 404)

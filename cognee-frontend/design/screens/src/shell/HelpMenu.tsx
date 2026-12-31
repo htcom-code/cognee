@@ -1,17 +1,53 @@
 import { Button, Popover } from "@cognee-ui/core";
 import { CircleQuestionMark, Copy, ExternalLink } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
+import { NewsInMenu } from "../news/parts";
+import type { NewsAnswer } from "../news/types";
+import { StepsWindow } from "../start/StepsWindow";
+import { useAnswer, useApp } from "./context";
+import { ListKeys, listKey, ShortcutList, useListKey } from "./shortcuts";
 import type { Help, HelpLink } from "./types";
 
-/** Where to read on and whom to ask, from every page. */
+const row = "flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-control px-3 text-left text-control hover:bg-sunken xl:min-h-10";
+const never = () => new Promise<NewsAnswer>(() => {});
+
+/** Where to read on and whom to ask, from every page. With ⌘ or Ctrl and "/" the list of keys opens instead. */
 export function HelpMenu({ help }: { help: Help }) {
-  const t = useTranslations("shell.help"), [open, setOpen] = useState(false);
+  const t = useTranslations("shell.help"), again = useTranslations("start.again"), { teamId } = useApp();
+  const [shown, setShown] = useState<"menu" | "keys" | "steps" | null>(null), trigger = useRef<HTMLButtonElement>(null);
+  const [wanted, setWanted] = useState(false), { news, steps } = help;
+  // Asked when the menu opens for the first time, so that no page asks for something nobody looks at.
+  const { answer, retry } = useAnswer(() => (wanted && news ? news.releases() : never()), wanted ? "wanted" : "not yet");
+  const close = () => setShown(null);
+  function openMenu(open: boolean) {
+    setShown(open ? "menu" : null);
+    if (!open) return;
+    setWanted(true);
+    if (answer && !answer.ok) retry();
+  }
+  function toWindow(which: "keys" | "steps") {
+    // The menu goes away. From the question mark, so that the window gives the focus back to something that is still there.
+    if (shown === "menu") trigger.current?.focus();
+    setShown(which);
+  }
+  useListKey(shown === "menu" || shown === "keys", () => (shown === "keys" ? close() : toWindow("keys")));
+  const version = answer?.ok ? answer.value.running : help.version;
   return (
-    <Popover label={t("title")} open={open} onOpenChange={setOpen} button={<Button variant="ghost" size="icon" aria-label={t("title")}><CircleQuestionMark aria-hidden className="size-5" /></Button>}>
-      <ul>{help.links.map((link) => <li key={link.kind}><HelpAnchor link={link} onClick={() => setOpen(false)} className="flex min-h-11 items-center gap-3 rounded-control px-3 text-control hover:bg-sunken xl:min-h-10"><span className="min-w-0 flex-1">{t(`links.${link.kind}`)}</span></HelpAnchor></li>)}</ul>
-      {help.version && <div className="mt-1 border-t border-line pt-1"><HelpVersion version={help.version} /></div>}
-    </Popover>
+    <>
+      <Popover label={t("title")} open={shown === "menu"} onOpenChange={openMenu} button={<Button ref={trigger} variant="ghost" size="icon" aria-label={t("title")} aria-keyshortcuts={listKey()}><CircleQuestionMark aria-hidden className="size-5" /></Button>}>
+        <ul>
+          {help.links.map((link) => <li key={link.kind}><HelpAnchor link={link} onClick={close} className={row}><span className="min-w-0 flex-1">{t(`links.${link.kind}`)}</span></HelpAnchor></li>)}
+          {steps && teamId && <li><button type="button" onClick={() => toWindow("steps")} className={row}>{again("open")}</button></li>}
+          {/* Not on a phone or in a narrow window, and not where there is only a finger. */}
+          <li className="hidden sm:any-pointer-fine:block"><button type="button" onClick={() => toWindow("keys")} className={row}><span className="min-w-0 flex-1">{t("shortcuts.title")}</span><ListKeys /></button></li>
+        </ul>
+        {news && <NewsInMenu answer={answer} onGo={close} />}
+        {version && <div className="mt-1 border-t border-line pt-1"><HelpVersion version={version} /></div>}
+      </Popover>
+      {shown === "keys" && <ShortcutList onClose={close} />}
+      {shown === "steps" && steps && teamId && <StepsWindow server={steps} teamId={teamId} onClose={close} />}
+    </>
   );
 }
 

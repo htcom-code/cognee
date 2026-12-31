@@ -4,13 +4,15 @@ import { useTranslations } from "use-intl";
 import type { Dataset, DatasetsServer } from "../datasets/types";
 import { waitsForYes, WriteApproval, type WriteProps } from "../mcp/WriteApproval";
 import { useAnswer, useApp } from "../shell/context";
+import { CopyButton } from "../shell/CopyButton";
 import { linkButton } from "../shell/link-button";
 import { STAYS } from "../shell/stays";
 import { useAgo, useFresh } from "../shell/time";
 import { AskForm } from "./AskForm";
-import { Answered, Asked, Waiting } from "./parts";
+import { copyOf, documentsOf } from "./copy";
+import { Answered, Asked, cutOf, Waiting } from "./parts";
 import { useWrites, Writes } from "./Writes";
-import type { EarlierSearches, SearchProblem, SearchServer, SearchTalk, SearchTurn, SearchWay } from "./types";
+import type { EarlierSearches, SearchFound, SearchProblem, SearchServer, SearchTalk, SearchTurn, SearchWay } from "./types";
 
 export interface SearchPageProps { server: SearchServer; datasets: DatasetsServer; /** From the address, `/search/<id>`. Null for a new question. */ talkId: string | null; Approval?: ComponentType<WriteProps> }
 
@@ -62,11 +64,13 @@ interface Open { question: string; way: SearchWay; stage: "finding" | "answering
 function Questions({ server, datasets, saved, keeps, Approval, onAnswer, onMade, onNew }: { server: SearchServer; datasets: Dataset[]; saved: SearchTalk | null } & Around) {
   const t = useTranslations("search"), { Link, go } = useApp();
   const [talkId, setTalkId] = useState(saved?.id ?? null), [turns, setTurns] = useState<SearchTurn[]>(saved?.turns ?? []), [open, setOpen] = useState<Open | null>(null);
-  const [chosen, setChosen] = useState(() => saved ? saved.dataset?.id ?? null : startsWith(datasets)), [way, setWay] = useState<SearchWay>(saved?.turns.at(-1)?.found.way ?? "answer"), [text, setText] = useState("");
+  const [chosen, setChosen] = useState(() => saved ? saved.dataset?.id ?? null : startsWith(datasets)), [wanted, setWay] = useState<SearchWay>(saved?.turns.at(-1)?.found.way ?? "answer"), [text, setText] = useState("");
   const here = useRef(true), stop = useRef<AbortController | null>(null), last = useRef<HTMLLIElement>(null), field = useRef<HTMLTextAreaElement>(null);
   // Somebody who goes elsewhere gets the answer all the same: it is kept with the earlier questions.
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const begun = turns.length > 0 || open !== null, dataset = datasets.find((one) => one.id === chosen) ?? null, waiting = open !== null && open.problem === null;
+  const way: SearchWay = wanted === "code" && !dataset?.hasCode ? "answer" : wanted, whole = turns.some(({ found }) => copyOf(found) !== null);
+  const noteOf = (found: SearchFound) => { const cut = cutOf(found); return cut ? t("copy.cut", cut) : undefined; };
   const writes = useWrites({ server, talkId, turns, onTurn: (turn) => setTurns((all) => all.map((one) => (one.id === turn.id ? turn : one))), onAnswer });
   /** What waits stands above something that came later. */
   const above = turns.flatMap(({ writes: all = [] }, at) => at < turns.length - 1 || open !== null ? all.filter(({ state }) => state === "waiting") : []);
@@ -95,12 +99,13 @@ function Questions({ server, datasets, saved, keeps, Approval, onAnswer, onMade,
   return (
     <section aria-label={t("talk")} className="flex min-w-0 flex-col gap-5">
       {(begun || saved) && <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <p className="min-w-0 flex-1 break-words text-control">{t("about")} {dataset ? <Link href={`/datasets/${dataset.id}`} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4 xl:min-h-0">{dataset.name}</Link> : <span className="font-semibold">{saved?.dataset?.name ?? t("goneDataset")}</span>}</p>
+        <p className="min-w-0 flex-1 basis-48 break-words text-control">{t("about")} {dataset ? <Link href={`/datasets/${dataset.id}`} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4 xl:min-h-0">{dataset.name}</Link> : <span className="font-semibold">{saved?.dataset?.name ?? t("goneDataset")}</span>}</p>
+        {whole && <CopyButton variant="secondary" label={t("copy.whole")} note={saved?.hasEarlier ? t("copy.notEarlier") : undefined} get={() => turns.map(({ question, found }) => [`## ${question}`, cutOf(found) && t("foundOf", cutOf(found)!), copyOf(found), documentsOf(found).length > 0 && !found.sourcesOff && `${t("sources")}: ${documentsOf(found).join(", ")}`].filter(Boolean).join("\n\n")).join("\n\n")} />}
         <Link href="/search" onClick={onNew} className={linkButton(false)}>{t("new")}</Link>
       </div>}
       {saved?.hasEarlier && <p className="text-control text-muted"><Link href={`/sessions/${encodeURIComponent(saved.id)}`} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">{t("whole")}</Link></p>}
       {begun && <ol aria-label={t("course")} className="grid gap-8">
-        {turns.map((turn, at) => <li key={turn.id} ref={!open && at === turns.length - 1 ? last : undefined} className="grid min-w-0 scroll-mt-20 gap-3"><Asked question={turn.question} /><Answered found={turn.found} datasetId={chosen} onPassages={turn.found.way === "answer" && turn.found.answer === null && dataset ? () => void ask(turn.question, "passages") : undefined}>{!!turn.writes?.length && <Writes turn={turn} Approval={Approval} {...writes} />}</Answered></li>)}
+        {turns.map((turn, at) => <li key={turn.id} ref={!open && at === turns.length - 1 ? last : undefined} className="grid min-w-0 scroll-mt-20 gap-3"><Asked question={turn.question} /><Answered found={turn.found} datasetId={chosen} codeOf={dataset ? (file) => server.codeOf(dataset.id, file) : undefined} onPassages={turn.found.way === "answer" && turn.found.answer === null && dataset ? () => void ask(turn.question, "passages") : undefined}>{!!turn.writes?.length && <Writes turn={turn} Approval={Approval} {...writes} />}</Answered>{copyOf(turn.found) !== null && <CopyButton label={t(turn.found.way === "answer" ? "copy.answer" : "copy.found")} note={noteOf(turn.found)} get={() => copyOf(turn.found)} />}</li>)}
         {open && <li ref={last} className="grid min-w-0 scroll-mt-20 gap-3"><Asked question={open.question} />
           {waiting ? <Waiting keeps={keeps} way={open.way} stage={open.stage} answer={open.answer} onStop={halt} />
             : open.problem && <Notice tone={open.problem === "stopped" ? "info" : "danger"} action={<span className="flex flex-wrap gap-2">{open.problem === "noAnswer" && <Button onClick={() => void ask(open.question, "passages")}>{t("passagesInstead")}</Button>}{open.problem !== "tooLong" && open.problem !== "notAllowed" && open.problem !== "gone" && <Button onClick={() => void ask(open.question, open.way)}>{t("again")}</Button>}</span>}>{t(open.problem === "stopped" ? "stopped" : `problems.${open.problem}`)}{open.problem === "tooLong" && turns.length > 0 && <> {t("longTalk")}</>}</Notice>}
@@ -108,7 +113,7 @@ function Questions({ server, datasets, saved, keeps, Approval, onAnswer, onMade,
       </ol>}
       {above.length > 0 && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-control"><p>{t("writes.above", { count: above.length })}</p><Button onClick={() => writes.show(above[0].id)}>{t("writes.show")}</Button></div>}
       {begun && !dataset ? <Notice tone="warning">{t("goneNote")}</Notice> : (
-        <AskForm field={field} begun={begun} below={turns.some(({ writes: all }) => all?.some((one) => waitsForYes(one) || one.state === "refused"))} text={text} onText={setText} way={way} onWay={setWay} busy={waiting} empty={dataset?.documentCount === 0 ? dataset : null} onAsk={() => void ask(text.trim(), way)}
+        <AskForm field={field} begun={begun} below={turns.some(({ writes: all }) => all?.some((one) => waitsForYes(one) || one.state === "refused"))} text={text} onText={setText} way={way} onWay={setWay} code={dataset?.hasCode} busy={waiting} empty={dataset?.documentCount === 0 ? dataset : null} onAsk={() => void ask(text.trim(), way)}
           choice={!begun && <Select aria-label={t("dataset")} className="min-w-0 max-w-full" value={chosen ?? "-"} otherwise={t("choose")} onChange={setChosen} options={datasets.map((one) => ({ value: one.id, label: one.name }))} />} />
       )}
       <p role="status" className="sr-only">{!open && turns.length > (saved?.turns.length ?? 0) ? t("arrived") : ""}</p>

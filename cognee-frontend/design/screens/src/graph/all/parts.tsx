@@ -2,9 +2,10 @@ import { cn, Notice, SearchInput } from "@cognee-ui/core";
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { TypeDot } from "../GraphPicture";
-import { ThingLine, type GraphLayoutProps } from "../parts";
+import { ThingLine, typesToOffer, useTypeName, type GraphLayoutProps } from "../parts";
 import type { GraphView } from "../types";
 import { thingAt, type Graph } from "./data";
+import type { Lights } from "./lights";
 import type { Stage } from "./stage";
 
 export type Types = GraphView["types"];
@@ -16,6 +17,8 @@ export interface InsideProps {
   open: number | null;
   /** The things on the way that is shown, in turn. */
   way: number[] | undefined;
+  /** What lights up while nothing is open. */
+  lights: Lights | null;
   /** Opens a thing that was pressed in the picture, so nothing has to fly there. */
   onPressed: (one: number | null) => void;
   /** The browser cannot draw. */
@@ -27,12 +30,12 @@ export interface InsideProps {
 
 const HIGH = "h-[46dvh] min-h-72 lg:h-[calc(100dvh-15.5rem)] lg:min-h-96";
 /** The picture and beside it, or below it on a phone, the way to the same things without it. */
-export function Beside({ picture, blind, open, several, children }: { picture: ReactNode; blind: boolean; open: boolean; /** More than one dataset is shown. */ several: boolean; children: ReactNode }) {
-  const t = useTranslations("graph.whole"), g = useTranslations("graph");
+export function Beside({ picture, blind, layout: { open: shown, datasetIds, view, above, aside, asideFirst, lead, below }, children }: { picture: ReactNode; blind: boolean; layout: GraphLayoutProps; children: ReactNode }) {
+  const t = useTranslations("graph.whole"), g = useTranslations("graph"), open = shown !== null, several = datasetIds.length > 1;
   return (
     <div className={cn("grid grid-cols-[minmax(0,1fr)] items-start gap-5", blind ? "max-w-3xl" : "lg:grid-cols-[minmax(0,1fr)_22rem]")}>
-      {blind ? <Notice tone="warning">{t("blind")}</Notice> : <div className="grid gap-2 lg:sticky lg:top-20"><div className={cn("relative grid", HIGH, open && "max-lg:h-64 max-lg:min-h-64")}>{picture}</div>{several && <p className="flex items-center gap-2 text-caption text-muted"><span aria-hidden className="size-3 shrink-0 rounded-full border-2 border-foreground" />{g("several.ring")}</p>}</div>}
-      <div className={cn("grid min-w-0 content-start gap-4", !blind && "lg:h-[calc(100dvh-15.5rem)] lg:min-h-96 lg:overflow-y-auto lg:p-1")}>{children}</div>
+      {blind ? <Notice tone="warning">{t("blind")}</Notice> : <div className="grid gap-2 lg:sticky lg:top-20"><div className={cn("relative grid", below ? "h-[46dvh] min-h-72 lg:h-[calc(100dvh-27rem)] lg:min-h-80" : HIGH, (open || aside) && "max-lg:h-64 max-lg:min-h-64")}>{picture}</div>{below}{several && <p className="flex items-center gap-2 text-caption text-muted"><span aria-hidden className="size-3 shrink-0 rounded-full border-2 border-foreground" />{g(view.codeCount > 0 ? "several.ringCode" : "several.ring")}</p>}</div>}
+      <div className={cn("grid min-w-0 content-start gap-4", !open && asideFirst && "max-lg:order-first", !blind && "lg:h-[calc(100dvh-15.5rem)] lg:min-h-96 lg:overflow-y-auto lg:p-1")}>{above}{!open && !aside && lead}{children}{blind && below}</div>
     </div>
   );
 }
@@ -54,7 +57,8 @@ export function Find({ graph, types, onOpen, children }: { graph: Graph; types: 
 
 export const ThingList = ({ graph, types, all, onOpen }: { graph: Graph; types: Types; all: ArrayLike<number>; onOpen: (id: string) => void }) => <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">{Array.from(all, (one) => <ThingLine key={one} thing={thingAt(graph, one)} types={types} onOpen={onOpen} />)}</ul>;
 
-export function TypeButtons({ types, on, onType }: { types: Types; on: (name: string) => boolean; onType: (name: string) => void }) {
-  const t = useTranslations("graph");
-  return <div role="group" aria-label={t("types")} className="flex flex-wrap gap-1.5">{types.slice(0, 9).map(({ name, count }) => <button key={name} type="button" aria-pressed={on(name)} onClick={() => onType(name)} className={cn("inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control border px-2.5 text-control xl:min-h-8", on(name) ? "border-primary bg-selected text-on-selected" : "border-line bg-surface hover:bg-sunken")}><TypeDot types={types} type={name} />{name}<span className={on(name) ? undefined : "text-muted"}>{count.toLocaleString()}</span></button>)}</div>;
+/** `on` and `onType` take the place of a type in `types`. */
+export function TypeButtons({ types, code = false, on, onType }: { types: Types; /** Only code is shown. */ code?: boolean; on: (at: number) => boolean; onType: (at: number) => void }) {
+  const t = useTranslations("graph"), nameOf = useTypeName();
+  return <div role="group" aria-label={t("types")} className="flex flex-wrap gap-1.5">{typesToOffer(types, code, 9).map((one) => { const { name, count, code: kind } = one, at = types.indexOf(one); return <button key={at} type="button" aria-pressed={on(at)} onClick={() => onType(at)} className={cn("inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control border px-2.5 text-control xl:min-h-8", on(at) ? "border-primary bg-selected text-on-selected" : "border-line bg-surface hover:bg-sunken")}><TypeDot types={types} type={name} code={kind} />{nameOf(name, kind)}<span className={on(at) ? undefined : "text-muted"}>{count.toLocaleString()}</span></button>; })}</div>;
 }

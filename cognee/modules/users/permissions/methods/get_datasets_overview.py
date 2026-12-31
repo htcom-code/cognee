@@ -31,13 +31,17 @@ async def get_datasets_overview(user: User) -> dict[str, Any]:
 
     ``shared`` says with whom, to people who may share the dataset; it is None for others.
     ``has_graph`` says whether at least one of its documents is in its graph, and ``state`` how
-    far the graph is, in the words of ``get_build_state``.
+    far the graph is, in the words of ``get_build_state``. ``has_code`` says whether code is in
+    the graph, of a repository or of a file.
     ``updated_at`` is when its newest document came in, or when it was created.
     ``may_create`` says whether the user may create a dataset there, and ``team_id`` where it is.
     """
     from cognee.modules.cognify.build_state import state_of
     from cognee.modules.cognify.memory_status import get_memory_status
-    from cognee.modules.data.methods.get_dataset_data import pending_data_condition
+    from cognee.modules.data.methods.get_dataset_data import (
+        is_code_condition,
+        pending_data_condition,
+    )
     from cognee.modules.data.models import Data
     from cognee.modules.users.approval.access import works_without_team
     from cognee.modules.users.team_access import get_content_level
@@ -65,14 +69,16 @@ async def get_datasets_overview(user: User) -> dict[str, Any]:
         }
         # The state of a document stands under the id of its dataset, so each one is asked by itself.
         in_graph = {
-            dataset_id: await session.scalar(
-                select(func.count())
-                .select_from(Data)
-                .where(
-                    Data.dataset_id == dataset_id,
-                    ~pending_data_condition(dataset_id, COGNIFY_PIPELINE_NAME),
+            dataset_id: (
+                await session.execute(
+                    select(func.count(), func.count().filter(is_code_condition()))
+                    .select_from(Data)
+                    .where(
+                        Data.dataset_id == dataset_id,
+                        ~pending_data_condition(dataset_id, COGNIFY_PIPELINE_NAME),
+                    )
                 )
-            )
+            ).one()
             for dataset_id in documents
         }
         owners = {
@@ -93,10 +99,11 @@ async def get_datasets_overview(user: User) -> dict[str, Any]:
 
     def describe_documents(dataset) -> dict[str, Any]:
         count, newest = documents.get(dataset.id, (0, None))
-        done = in_graph.get(dataset.id, 0)
+        done, of_code = in_graph.get(dataset.id, (0, 0))
         return {
             "document_count": count,
             "has_graph": done > 0,
+            "has_code": of_code > 0,
             "state": state_of(done, count, memory[str(dataset.id)]),
             "updated_at": (newest or dataset.created_at).isoformat(),
         }

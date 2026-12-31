@@ -87,6 +87,7 @@ class CacheDBInterface(ABC):
         used_session_context_ids: list | None = None,
         time: str | None = None,
         prompt_time: str | None = None,
+        found: dict | None = None,
     ) -> None:
         """
         Add a Q/A/context triplet to a cache session. ``time`` is the entry's event
@@ -96,6 +97,7 @@ class CacheDBInterface(ABC):
         used_graph_element_ids: Optional dict with keys "node_ids" and "edge_ids" (lists of str).
         memify_metadata: Optional dict with status keys (e.g. "feedback_weights_applied") and bool values.
         used_session_context_ids: Optional list of session-context entry ids served to this answer.
+        found: Optional dump of ``FoundPassages``, what the search page showed for the question.
         """
 
     async def get_latest_qa(

@@ -1,7 +1,11 @@
 import type { Write } from "../mcp/types";
 
-/** "answer": a model answers with what was found. "passages": what was found, and no model is asked. */
-export const SEARCH_WAYS = ["answer", "passages"] as const;
+/**
+ * "answer": a model answers with what was found. "passages": what was found, and no model is asked.
+ * "words": only what holds the very words, and what stands in quotes as it is written there. No model is asked.
+ * "code": the code of the repositories in the dataset, by names, notes and paths. Offered only where there is one. No model is asked.
+ */
+export const SEARCH_WAYS = ["answer", "passages", "words", "code"] as const;
 export type SearchWay = (typeof SEARCH_WAYS)[number];
 
 /** A piece of what was found, the closest to the question first. */
@@ -11,9 +15,17 @@ export interface Passage {
   text: string;
 }
 
+export const CODE_PLACES = ["function", "class", "module", "route", "other"] as const;
+/** Where something stands in the code of a repository. The code itself is not kept. */
+export interface CodePlace { id: string; kind: (typeof CODE_PLACES)[number]; name: string; file: string; line: number | null; /** What is written about it in the code. */ about: string | null }
+/** The best ones first, at most 50. `total` counts all. */
+export interface CodeFound { places: CodePlace[]; total: number }
+/** Something of the graph, as in `Thing`. */
+export interface UsedThing { id: string; name: string; type: string }
+
 export interface SearchFound {
   way: SearchWay;
-  /** In Markdown. Null when nothing was found to answer from, and always for "passages". Never the text of an error. */
+  /** In Markdown. Null when nothing was found to answer from, and always without a model. Never the text of an error. */
   answer: string | null;
   /** For an answer, what it was given to answer from. Null when that was not kept, as in older conversations. */
   passages: Passage[] | null;
@@ -21,6 +33,12 @@ export interface SearchFound {
   sourcesOff?: true;
   /** More was found than the model can take, so that it got only the closest of it. */
   partly: boolean;
+  /** For "words", and only for that: how many passages hold them. More than `passages` when the list was cut. */
+  total?: number;
+  /** For "code", and only for that. `passages` is empty then. */
+  code?: CodeFound;
+  /** For an answer, what of the graph it was given to answer from. Left out when that was not kept, and for all other ways. */
+  things?: UsedThing[];
 }
 
 export interface SearchTurn {
@@ -66,6 +84,8 @@ export interface SearchServer {
   /** The own ones that were begun on this screen, the last one first. The ids are those of the conversations in `ConversationServer`. */
   talks(after: string | null): Promise<SearchResult<EarlierSearches>>;
   open(talkId: string): Promise<SearchResult<SearchTalk>>;
+  /** All that is known of one file, from its top to its end. Empty for a file it does not know. What is "other", such as an import, may be missing in the graph. */
+  codeOf(datasetId: string, file: string): Promise<SearchResult<CodePlace[]>>;
   /**
    * Approves or rejects one write, and answers with the whole turn as it is then. It may take a minute.
    * The server carries out one write only once. When it was decided already, elsewhere or before, the answer is just how it stands.

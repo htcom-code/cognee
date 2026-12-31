@@ -94,6 +94,11 @@ async def count_datasets_data(dataset_ids: list[UUID]) -> dict[UUID, int]:
     return {dataset_id: counts.get(dataset_id, 0) for dataset_id in dataset_ids}
 
 
+def is_code_condition():
+    """SQL equivalent of ``is_code_sourced`` or ``is_code_repo_sourced``: what the code graph is of."""
+    return Data.system_metadata["source"].as_string().in_(("code", "code_repo"))
+
+
 def pending_data_condition(dataset_id: UUID, pipeline_name: str):
     """SQL equivalent of is_data_item_completed, including legacy/dict slots.
 

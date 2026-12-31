@@ -32,7 +32,12 @@ _SYMBOL_TYPES = {
 }
 
 # Between the one that imports and what it imports, in the name of an import.
-_ARROW = " -> "
+ARROW = " -> "
+
+
+def get_symbol_type(word: str | None) -> str:
+    """The word that people read for what enola calls a kind of symbol."""
+    return _SYMBOL_TYPES.get(word, word) or "symbol"
 
 
 @dataclass(frozen=True)
@@ -73,7 +78,7 @@ def _facts(info: dict[str, Any]) -> dict[str, Any]:
 
 def _part(info: dict[str, Any]) -> CodePart:
     kind, name = _KINDS[info["type"]], info["name"]
-    word = info.get("symbol_kind") or "symbol"
+    word = info.get("symbol_kind")
     if kind == "symbol" and word == "document":
         kind = "file"  # A Markdown file. Those of programs come as modules and file references.
     if kind == "outside":
@@ -82,7 +87,7 @@ def _part(info: dict[str, Any]) -> CodePart:
         name = _facts(info).get("title") or name  # And not "docs/guide.md#step-one".
     return CodePart(
         name=name,
-        type=_TYPES.get(kind) or _SYMBOL_TYPES.get(word, word),
+        type=_TYPES.get(kind) or get_symbol_type(word),
         place=CodePlace(kind, info.get("file_path"), info.get("line")),
         repository=info.get("repo") or "",
         note=info.get("doc"),
@@ -112,7 +117,7 @@ def read_code(infos: dict[str, dict[str, Any]], triples: list[tuple[str, str, st
         node_id: info
         for node_id, info in code.items()
         if info["type"] == "ExternalDependency"
-        and _ARROW in info["name"]
+        and ARROW in info["name"]
         and _facts(info).get("type") != "package"
     }
     parts = {node_id: _part(info) for node_id, info in code.items() if node_id not in imports}
@@ -125,7 +130,7 @@ def read_code(infos: dict[str, dict[str, Any]], triples: list[tuple[str, str, st
             # Its link, if it has one, goes to a package that only shares the name.
             continue
         repository = info.get("repo") or ""
-        importer, _, name = info["name"].partition(_ARROW)
+        importer, _, name = info["name"].partition(ARROW)
         package = imported.get(node_id)
         if package is None:
             if source != "external":

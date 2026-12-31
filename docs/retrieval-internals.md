@@ -22,7 +22,7 @@ Available search types (from `cognee/modules/search/types/SearchType.py`), passe
 - **GRAPH_COMPLETION_CONTEXT_EXTENSION** - Extended context graph retrieval
 - **RAG_COMPLETION** - Traditional RAG with chunks
 - **CHUNKS** - Vector similarity search over chunks
-- **CHUNKS_LEXICAL** - Lexical (keyword) search over chunks (BM25; Korean, Japanese and Chinese words are compared by pairs of characters, and a chunk that shares nothing with the query is not returned)
+- **CHUNKS_LEXICAL** - Lexical (keyword) search over chunks (BM25; Korean, Japanese and Chinese words are compared by pairs of characters, and a chunk that shares nothing with the query is not returned; `retriever_specific_config={"every_word": True}` returns only and all chunks with every word of it, see [Asking in a conversation](#asking-in-a-conversation))
 - **SUMMARIES** - Search pre-computed document summaries
 - **CYPHER** - Direct Cypher query execution (disabled by default; `ALLOW_CYPHER_QUERY=true` enables it)
 - **NATURAL_LANGUAGE** - Natural language to structured query (LLM writes Cypher, then runs it; disabled by default behind the same `ALLOW_CYPHER_QUERY=true` flag)
@@ -77,7 +77,16 @@ A search that answers gives the model as many of the pieces it found as the mode
 
 ## Asking in a conversation
 
-`POST /api/v1/conversations/ask` is what the search page uses: one dataset, `way: "answer"` or `"passages"` (`only_context`, no model), and the text the answer is from with its documents, in the order above. The turn is kept with what was found (`SessionQAEntry.found`), so that `GET /api/v1/conversations/{id}` shows it again; `GET /api/v1/conversations?begunIn=search` lists the conversations begun there. A conversation keeps how many answers in it were rated 1 or 2 (`low`), also after its turns have left the session cache.
+`POST /api/v1/conversations/ask` is what the search page uses: one dataset, and the text the answer is from with its documents, in the order above. The `way` says how to look:
+
+- `answer`: `HYBRID_COMPLETION`, or the tools of the person's own services. `things` names what of the graph the answer was made from, with the ids of `GET /api/v1/datasets/{id}/things`.
+- `passages`: the same search with `only_context`, no model.
+- `words`: `CHUNKS_LEXICAL` with `retriever_specific_config={"every_word": True}` (`EveryWordRetriever`), no model. A chunk matches when every word of the question stands in it, and each part in quotes exactly so, ignoring capitals and line breaks. A word is not found inside a longer one ("port" in "report"), except in Korean, Japanese and Chinese, which are written on without a space. All chunks are compared, `top_k` is not used, and BM25 only puts the matches in order; `results` of the request cuts after that, and `total` says how many match in all.
+- `code`: the `search` operation of `CODE` over symbols, routes and modules, no model. `code` has the best fifty places and the `total`.
+
+The turn is kept with what was found (`SessionQAEntry.found`), so that `GET /api/v1/conversations/{id}` shows it again; `GET /api/v1/conversations?begunIn=search` lists the conversations begun there. A conversation keeps how many answers in it were rated 1 or 2 (`low`), also after its turns have left the session cache.
+
+`GET /api/v1/datasets/{id}/code?file=` lists all that the code graph has of one file. `GET /api/v1/datasets/{id}/questions?after=` gives the questions answered from a dataset since the last request, the person's own and their agents', for a page that asks every few seconds (`cognee/modules/session_lifecycle/asked_questions.py`): while nobody asks it is one relational query for the sessions used since, and neither a session nor the graph is read.
 
 ## only_context
 

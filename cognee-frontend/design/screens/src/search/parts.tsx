@@ -4,9 +4,16 @@ import type { ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { useApp } from "../shell/context";
 import { Markdown } from "../shell/Markdown";
+import { CodePlaces, type CodeOf } from "./CodePlaces";
 import type { SearchFound, Passage, SearchWay } from "./types";
 
 export const Asked = ({ question }: { question: string }) => <p className="w-fit max-w-prose whitespace-pre-wrap break-words rounded-card bg-selected px-4 py-3 text-body text-on-selected">{question}</p>;
+
+/** How much of what was found is there, when it is not all of it. */
+export function cutOf({ way, passages, total, code }: SearchFound): { shown: number; total: number } | null {
+  const shown = (way === "code" ? code?.places : passages)?.length ?? 0, all = way === "code" ? code?.total : way === "words" ? total : undefined;
+  return all !== undefined && shown > 0 && all > shown ? { shown, total: all } : null;
+}
 
 /** A whole page of HTML is what a server on the way says when something is wrong. It is never the answer. */
 export const isPage = (text: string) => /^\s*(?:<!doctype\s+html|<html[\s>])/i.test(text);
@@ -23,10 +30,12 @@ export function Waiting({ keeps, way, stage, answer, onStop }: { keeps: boolean;
   );
 }
 
-export function Answered({ found: { way, answer, passages, partly, sourcesOff }, datasetId, children, onPassages }: { found: SearchFound; /** What it wants to write belongs to the answer, and stands before where that comes from. */ children?: ReactNode; datasetId: string | null; /** Asks again for what was found alone. */ onPassages?: () => void }) {
-  const t = useTranslations("search");
-  if (way === "passages") return !passages?.length ? <p className="text-control text-muted">{t(passages ? "nothing" : "notKept")}</p> : (
-    <section aria-label={t("found")} className="grid gap-3"><h2 className="text-control font-semibold">{t("foundCount", { count: passages.length })}</h2><ol className="grid gap-3">{passages.map((one, at) => <li key={at} className="grid min-w-0 gap-1 rounded-card border border-line bg-surface px-4 py-3"><From of={one} datasetId={datasetId} /><p className="max-w-prose whitespace-pre-wrap break-words text-control">{one.text}</p></li>)}</ol></section>
+export function Answered({ found, datasetId, children, onPassages, codeOf }: { found: SearchFound; /** What it wants to write belongs to the answer, and stands before where that comes from. */ children?: ReactNode; datasetId: string | null; /** Asks again for what was found alone. */ onPassages?: () => void; /** Opens a file of the code that was found. */ codeOf?: CodeOf }) {
+  const t = useTranslations("search"), { way, answer, passages, partly, sourcesOff, code } = found, cut = cutOf(found);
+  if (way === "code") return code ? <CodePlaces found={code} codeOf={codeOf} /> : <p className="text-control text-muted">{t("code.notKept")}</p>;
+  if (way === "words" && passages?.length === 0) return <div className="grid gap-1 rounded-card border border-line bg-surface px-4 py-3"><p className="text-body">{t("nothingWords")}</p><p className="text-control text-muted">{t("nothingWordsNote")}</p></div>;
+  if (way !== "answer") return !passages?.length ? <p className="text-control text-muted">{t(passages ? "nothing" : "notKept")}</p> : (
+    <section aria-label={t("found")} className="grid gap-3"><div><h2 className="text-control font-semibold">{cut ? t("foundOf", cut) : t("foundCount", { count: passages.length })}</h2>{cut && <p className="text-caption text-muted">{t("foundOfNote")}</p>}</div><ol className="grid gap-3">{passages.map((one, at) => <li key={at} className="grid min-w-0 gap-1 rounded-card border border-line bg-surface px-4 py-3"><From of={one} datasetId={datasetId} /><p className="max-w-prose whitespace-pre-wrap break-words text-control">{one.text}</p></li>)}</ol></section>
   );
   if (answer !== null && isPage(answer)) return <Notice tone="danger">{t("problems.noAnswer")}</Notice>;
   if (!answer?.trim() && !children) return <div className="grid justify-items-start gap-2 rounded-card border border-line bg-surface px-4 py-3"><p className="text-body">{t("nothing")}</p><p className="text-control text-muted">{t("nothingNote")}</p>{onPassages && !!passages?.length && <Button onClick={onPassages}>{t("passagesInstead")}</Button>}</div>;

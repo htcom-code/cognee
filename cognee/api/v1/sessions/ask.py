@@ -7,10 +7,13 @@ from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from cognee.exceptions import CogneeSystemError
-from cognee.infrastructure.databases.cache.models import FoundPassage, FoundPassages
+from cognee.infrastructure.databases.cache.models import FoundCode, FoundPassage, FoundPassages
 from cognee.modules.data.methods.get_authorized_dataset import get_authorized_dataset
+from cognee.modules.data.models import Dataset
+from cognee.modules.graph.methods.name_things import name_things
 from cognee.modules.graph.utils.fact_conflicts import is_rejected_fact
 from cognee.modules.integrations.mcp import writes
+from cognee.modules.retrieval.code_places import SEARCHED_KINDS, describe_place
 from cognee.modules.retrieval.exceptions.exceptions import NoDataError
 from cognee.modules.retrieval.utils.results import display_value, payload
 from cognee.modules.search.types import SearchType
@@ -27,6 +30,9 @@ from cognee.shared.logging_utils import get_logger
 from .answer_with_tools import MODEL_FAILURES, answer_with_tools
 
 logger = get_logger("ask")
+
+# The most places that the search page shows. It is told how many there are in all.
+_SHOWN_PLACES = 50
 
 
 class NoAnswerError(CogneeSystemError):
@@ -73,8 +79,21 @@ def _entity_text(entity: dict) -> str | None:
     return "\n".join([f"{name} ({kind})" if kind else name, *(text for text in known if text)])
 
 
-def _graph_passage(to_text: Callable[[Any], str | None]) -> Callable[[Any], FoundPassage]:
-    return lambda piece: FoundPassage(data_id=None, text=to_text(piece) or "")
+def _ends(edge: dict) -> list[str]:
+    return [edge[end] for end in ("source_id", "target_id") if edge.get(end)]
+
+
+def _nodes_of_entity(entity: dict) -> list[str]:
+    ends = (end for edge in entity.get("edges") or [] for end in _ends(edge))
+    return [one for one in (display_value(entity.get("id")), *ends) if one]
+
+
+def _graph_passage(
+    to_text: Callable[[Any], str | None], to_nodes: Callable[[Any], list[str]]
+) -> Callable[[Any], FoundPassage]:
+    return lambda piece: FoundPassage(
+        data_id=None, text=to_text(piece) or "", node_ids=to_nodes(piece)
+    )
 
 
 def list_passages(retrieved: Any) -> list[FoundPassage]:
@@ -86,47 +105,64 @@ def list_passages(retrieved: Any) -> list[FoundPassage]:
     if isinstance(retrieved, dict):
         lanes = [
             map(_chunk_passage, retrieved.get("chunks") or []),
-            map(_graph_passage(_entity_text), retrieved.get("entities") or []),
-            map(_graph_passage(lambda fact: fact.get("text")), retrieved.get("facts") or []),
+            map(_graph_passage(_entity_text, _nodes_of_entity), retrieved.get("entities") or []),
+            map(_graph_passage(lambda fact: fact.get("text"), _ends), retrieved.get("facts") or []),
         ]
         passages = [one for rank in zip_longest(*lanes) for one in rank if one]
     else:
-        passages = [_graph_passage(_edge_text)(edge) for edge in retrieved or []]
+        to_passage = _graph_passage(
+            _edge_text, lambda edge: [str(edge.node1.id), str(edge.node2.id)]
+        )
+        passages = [to_passage(edge) for edge in retrieved or []]
     return [one for one in passages if one.text]
+
+
+async def _search(
+    user: User, dataset: Dataset, question: str, session_id: str | None, **wish: Any
+) -> dict | None:
+    """What the search of one dataset gives. None when there is nothing in it to search."""
+    # The search imports half of cognee, and this is loaded with every router.
+    from cognee.api.v1.search.search import search
+
+    try:
+        [result] = await search(
+            question,
+            user=user,
+            dataset_ids=[dataset.id],
+            session_id=session_id,
+            verbose=True,
+            **wish,
+        )
+    except NoDataError:
+        return None
+    except MODEL_FAILURES as error:
+        # The text of a provider may name its address, which is for the server log.
+        raise NoAnswerError("It failed.") from error
+    return result
 
 
 async def _find(
     user: User,
-    dataset_id: UUID,
+    dataset: Dataset,
     question: str,
     way: str,
     session_id: str | None,
     results: int | None,
 ) -> FoundPassages:
-    # The search imports half of cognee, and this is loaded with every router.
-    from cognee.api.v1.search.search import search
-
-    nothing = FoundPassages(way=way, answer=None, passages=[], partly=False)
-    try:
-        [result] = await search(
-            question,
-            query_type=SearchType.HYBRID_COMPLETION,
-            user=user,
-            dataset_ids=[dataset_id],
-            session_id=session_id,
-            only_context=way == "passages",
-            verbose=True,
-            **({} if results is None else {"top_k": results}),
-        )
-    except NoDataError:
-        return nothing
-    except MODEL_FAILURES as error:
-        # The text of a provider may name its address, which is for the server log.
-        raise NoAnswerError("It failed.") from error
-    passages = list_passages(result["objects_result"])
+    """Look for texts, and with the way "answer" let a model answer from them."""
+    result = await _search(
+        user,
+        dataset,
+        question,
+        session_id,
+        query_type=SearchType.HYBRID_COMPLETION,
+        only_context=way == "passages",
+        **({} if results is None else {"top_k": results}),
+    )
+    passages = list_passages(result["objects_result"]) if result else []
     if not passages:
         # A model answers from nothing, too. That is no answer from the dataset.
-        return nothing
+        return FoundPassages(way=way, answer=None, passages=[], partly=False)
     answer = None
     if way == "answer":
         answer = "\n\n".join(str(text) for text in result["text_result"] or [] if text).strip()
@@ -135,45 +171,108 @@ async def _find(
     return FoundPassages(way=way, answer=answer, passages=passages, partly="context_used" in result)
 
 
+async def _find_words(
+    user: User, dataset: Dataset, question: str, session_id: str | None, results: int | None
+) -> FoundPassages:
+    """The texts with every word of the question. All of them, when ``results`` is None."""
+    result = await _search(
+        user,
+        dataset,
+        question,
+        session_id,
+        query_type=SearchType.CHUNKS_LEXICAL,
+        retriever_specific_config={"every_word": True},
+    )
+    chunks = (result["objects_result"] or []) if result else []
+    return FoundPassages(
+        way="words",
+        answer=None,
+        passages=[_chunk_passage(one) for one in chunks[:results]],
+        partly=False,
+        total=len(chunks),
+    )
+
+
+async def _find_code(
+    user: User, dataset: Dataset, question: str, session_id: str | None
+) -> FoundPassages:
+    result = await _search(
+        user,
+        dataset,
+        question,
+        session_id,
+        query_type=SearchType.CODE,
+        code_query={
+            "operation": "search",
+            "text": question,
+            "kinds": list(SEARCHED_KINDS),
+            "include_tests": True,
+            "limit": _SHOWN_PLACES,
+        },
+    )
+    found = result["objects_result"] if result else {"hits": [], "total": 0}
+    places = [describe_place(hit) for hit in found["hits"]]
+    return FoundPassages(
+        way="code",
+        answer=None,
+        passages=[],
+        partly=False,
+        code=FoundCode(places=places, total=found["total"]),
+    )
+
+
 async def ask(
     user: User,
-    dataset_id: UUID,
+    dataset: Dataset,
     question: str,
-    way: Literal["answer", "passages"],
+    way: Literal["answer", "passages", "words", "code"],
     conversation_id: str | None = None,
     results: int | None = None,
 ) -> dict:
     """Ask a dataset that ``user`` may read, and keep the turn when conversations are kept.
 
-    ``results`` is the ``top_k`` of the search, whose own default counts without it.
+    ``results`` is the ``top_k`` of the search, whose own default counts without it. "words"
+    has no default: without ``results`` every match is given. "code" does not take it.
     """
-    session_id = await open_search_conversation(user, conversation_id, dataset_id)
+    session_id = await open_search_conversation(user, conversation_id, dataset.id)
     with_tools = None
     if way == "answer":
 
         async def find_passages() -> FoundPassages:
-            return await _find(user, dataset_id, question, "passages", session_id, results)
+            return await _find(user, dataset, question, "passages", session_id, results)
 
         try:
             with_tools = await answer_with_tools(user, question, session_id, find_passages)
         except MODEL_FAILURES as error:
             raise NoAnswerError("It failed.") from error
-    if with_tools is None:
-        found = await _find(user, dataset_id, question, way, session_id, results)
-        prepared = []
-    else:
+    prepared = []
+    if with_tools is not None:
         found, prepared = with_tools
-    [described] = await describe_found([found], dataset_id)
+    elif way == "words":
+        found = await _find_words(user, dataset, question, session_id, results)
+    elif way == "code":
+        found = await _find_code(user, dataset, question, session_id)
+    else:
+        found = await _find(user, dataset, question, way, session_id, results)
+    places = found.code.places if found.code else []
+    found.things = await name_things(
+        dataset,
+        [
+            *(node_id for passage in found.passages for node_id in passage.node_ids),
+            *(place.id for place in places),
+        ],
+    )
+    [described] = await describe_found([found], dataset.id)
     if session_id is None:
         turn_id, at = str(uuid4()), datetime.now(timezone.utc)
     else:
-        entry = await keep_found(user, session_id, dataset_id, question, found)
+        entry = await keep_found(user, session_id, dataset.id, question, found)
         turn_id, at = entry.qa_id, datetime.fromisoformat(entry.time)
         conversation_id = make_conversation_id(user, session_id)
     turn = {"id": turn_id, "question": question, "at": at, "found": described}
     if prepared and session_id is not None:
         kept = {"question": question, "at": at.isoformat(), "found": found.model_dump()}
-        await writes.keep(user, session_id, turn_id, dataset_id, kept, prepared)
+        await writes.keep(user, session_id, turn_id, dataset.id, kept, prepared)
         rows = (await writes.list_of_session(user.id, session_id))[turn_id]
         turn |= writes.describe(rows, user, await may_write_in_team(user))
     return {

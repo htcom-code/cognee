@@ -1,4 +1,5 @@
 import { Badge, Button, cn, ProviderLogo } from "@cognee-ui/core";
+import type { ReactNode } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { useApp } from "../shell/context";
 import { useAgo } from "../shell/time";
@@ -14,6 +15,10 @@ export function SourceMark({ provider }: { provider: { id: string; name: string 
 }
 
 export const placeOf = ({ id, provider }: { id: string; provider: { id: string } }) => `/sources/${provider.id}/${encodeURIComponent(id)}`;
+
+export function Section({ title, note, children }: { title: string; note?: string; children?: ReactNode }) {
+  return <section aria-label={title} className="grid gap-3 rounded-card border border-line bg-surface p-4 sm:p-5"><div><h2 className="text-heading">{title}</h2>{note && <p className="mt-0.5 max-w-prose text-control text-muted">{note}</p>}</div>{children}</section>;
+}
 
 /** The one thing to know about it now. */
 export function SourceState({ source }: { source: DataSource }) {

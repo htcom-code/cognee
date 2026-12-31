@@ -495,6 +495,25 @@ def test_the_overview_says_whether_a_graph_has_anything_in_it(client, shared):
     assert has_graph() is True
 
 
+@pytest.mark.parametrize("source", ["code_repo", "code"])
+def test_the_overview_says_whether_there_is_code_to_search(client, shared, source):
+    done = {"cognify_pipeline": {str(shared.id): "DATA_ITEM_PROCESSING_COMPLETED"}}
+
+    async def _add(**values):
+        async with get_relational_engine().get_async_session() as session:
+            session.add(Data(id=uuid4(), dataset_id=shared.id, name="x", **values))
+            await session.commit()
+
+    def has_code():
+        return _overview(_as(client, shared.reader), shared.id)[1]["has_code"]
+
+    client.portal.call(partial(_add, pipeline_status=done))
+    client.portal.call(partial(_add, system_metadata={"source": source}))
+    assert has_code() is False
+    client.portal.call(partial(_add, system_metadata={"source": source}, pipeline_status=done))
+    assert has_code() is True
+
+
 def test_the_overview_says_how_far_a_graph_is_as_the_open_dataset_does(client, shared):
     reader = _as(client, shared.reader)
     done = {"cognify_pipeline": {str(shared.id): "DATA_ITEM_PROCESSING_COMPLETED"}}

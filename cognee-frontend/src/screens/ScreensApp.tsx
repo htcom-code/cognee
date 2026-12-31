@@ -16,8 +16,9 @@ import { ask, problemOf } from "./servers/ask";
 import { contactServer } from "./servers/contact";
 import { canKeep, dropAllOf } from "./servers/kept-files";
 import { toNamedTeam, type NamedTeamBody } from "./servers/named-team";
+import { newsServer } from "./servers/news";
 import { afterSignIn } from "./servers/sign-in";
-import type { AccountBody } from "./servers/start";
+import { startServer, type AccountBody } from "./servers/start";
 import { readTheme, saveTheme } from "./theme";
 
 type Messages = ComponentProps<typeof IntlProvider>["messages"];
@@ -172,7 +173,7 @@ function Screens({ start: { account, teams }, locale, children }: { start: Start
       const dropped = canKeep() ? dropAllOf(account.email).catch(() => {}) : Promise.resolve();
       void dropped.then(() => window.location.assign(withBasePath("/sign-out")));
     },
-    help: { links: [DOCS, ...contactLink(contact)], version },
+    help: { links: [DOCS, ...contactLink(contact)], version, news: newsServer, steps: startServer },
   }), [account, contact, teams, path, router, shared, version]);
 
   const Frame = FRAMES[placeOf(path)];

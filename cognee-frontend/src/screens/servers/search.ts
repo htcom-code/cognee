@@ -1,4 +1,4 @@
-import type { ConversationPage, SearchFound, SearchProblem, SearchServer, SearchTurn, Write } from "@cognee-ui/screens";
+import type { CodePlace, ConversationPage, SearchFound, SearchProblem, SearchServer, SearchTurn, Write } from "@cognee-ui/screens";
 import { fetchPipelineSettings, type PipelineSettings } from "@/modules/configuration/pipelineSettings";
 import { localInstance } from "@/modules/instances/localInstance";
 import { withPicture } from "./mcp";
@@ -55,6 +55,10 @@ export const searchServer: SearchServer = {
       { id, question, at, found: found ?? { way: "answer", answer: text || null, passages: null, partly: false }, writes }, settings.body,
     ));
     return { ok: true, value: { id: talkId, dataset, turns, hasEarlier } };
+  },
+  async codeOf(datasetId, file) {
+    const answer = await ask<CodePlace[]>("GET", `/v1/datasets/${datasetId}/code?${new URLSearchParams({ file })}`);
+    return answer.ok ? { ok: true, value: answer.body } : failed(answer, "unknown");
   },
   async decide(writeId, yes) {
     const [settings, answer] = await Promise.all([readSettings(), ask<SearchTurn>("POST", `/v1/conversations/writes/${writeId}/decide`, { yes })]);

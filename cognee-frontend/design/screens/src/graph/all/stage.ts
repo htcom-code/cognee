@@ -1,6 +1,7 @@
 import { FAINT, GONE, LIT, OPEN, painter, PLAIN, sizeOf, type Camera, type Inks, type Painter } from "./paint";
 import type { Graph } from "./data";
 import type { Laid } from "./lay";
+import type { Lights } from "./lights";
 
 export interface Box { left: number; right: number; top: number; bottom: number }
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -37,7 +38,7 @@ export class Stage {
   /** False where the browser has no way to draw it. */
   begin(canvas: HTMLCanvasElement, inks: Inks): boolean {
     const { graph, laid } = this;
-    this.paint = painter(canvas, { ...laid, weight: this.weight, type: graph.type, ring: graph.datasets.map((sets) => (sets.length > 1 ? 1 : 0)), pairs: graph.pairs });
+    this.paint = painter(canvas, { ...laid, weight: this.weight, look: (one) => graph.looks[graph.type[one]], ring: graph.datasets.map((sets) => (sets.length > 1 ? 1 : 0)), pairs: graph.pairs });
     if (!this.paint) return false;
     this.paint.dress(inks);
     this.paint.mark(this.states, this.lit);
@@ -79,6 +80,11 @@ export class Stage {
   /** What is left free at the edges. */
   private get pad() { return Math.min(48, this.wide * 0.07, this.high * 0.1); }
   fitting({ left, right, top, bottom }: Box, closest = 22): Camera { const { pad } = this; return { x: (left + right) / 2, y: (top + bottom) / 2, zoom: Math.min(closest, (this.wide - 2 * pad) / Math.max(right - left, 1), (this.high - 2 * pad) / Math.max(bottom - top, 1)) }; }
+  /** These things, all of them above the buttons at the lower edge. */
+  aboveButtons(those: Iterable<number>, closest: number): Camera {
+    const box = this.around(those), foot = 56, zoom = Math.min(this.fitting(box, closest).zoom, Math.max(1, this.high - foot - 2 * this.pad) / Math.max(box.bottom - box.top, 1));
+    return { x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 + foot / 2 / zoom, zoom };
+  }
   /** The same, moved so that no side stays empty while there is something on the other. All that was in sight still is. */
   filled(camera: Camera): Camera {
     const { left, right, top, bottom } = this.whole(), { pad } = this;
@@ -139,11 +145,12 @@ export class Stage {
   }
 }
 
-/** The open thing, what it is connected with, and the rest behind them. `kept`: null for all. */
-export function statesOf(graph: Graph, { open, way, kept, type }: { open: number | null; way?: number[]; kept?: ArrayLike<number> | null; type?: number | null }): { states: Uint8Array; lit: Set<number> } {
-  const { count, start, to, link } = graph, lit = new Set<number>(), states = new Uint8Array(count), quiet = open !== null || !!way?.length;
+/** The open thing, what it is connected with, and the rest behind them. `kept`: null for all. `lights` stand out also where they were taken away. */
+export function statesOf(graph: Graph, { open, way, lights, kept, type }: { open: number | null; way?: number[]; lights?: Lights | null; kept?: ArrayLike<number> | null; type?: number | null }): { states: Uint8Array; lit: Set<number> } {
+  const { count, start, to, link } = graph, lit = new Set<number>(lights?.links), states = new Uint8Array(count), quiet = open !== null || !!way?.length || !!lights;
   for (let one = 0; one < count; one++) states[one] = kept && !kept[one] ? GONE : quiet || (typeof type === "number" && graph.type[one] !== type) ? FAINT : PLAIN;
   if (way?.length) way.forEach((one, nth) => { states[one] = nth === 0 || nth === way.length - 1 ? OPEN : LIT; if (nth) for (let at = start[one]; at < start[one + 1]; at++) if (to[at] === way[nth - 1]) lit.add(link[at]); });
   else if (open !== null) { for (let at = start[open]; at < start[open + 1]; at++) if (states[to[at]] !== GONE) { states[to[at]] = LIT; lit.add(link[at]); } states[open] = OPEN; }
+  else if (lights) { for (const one of lights.things) states[one] = LIT; if (lights.open !== null) states[lights.open] = OPEN; }
   return { states, lit };
 }

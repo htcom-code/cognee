@@ -388,6 +388,9 @@ async def describe_found(
                 for passage in one.passages
             ],
             "partly": one.partly,
+            "total": one.total if dataset_id else None,
+            "code": one.code if dataset_id else None,
+            "things": one.things if dataset_id and one.way == "answer" else None,
         }
         for one in found
     ]
@@ -409,7 +412,7 @@ async def open_search_conversation(
     if conversation_id is None:
         return f"{_SEARCH_PREFIX}{uuid4()}"
     owner_id, session_id = _read_id(conversation_id)
-    if owner_id != user.id or not session_id.startswith(_SEARCH_PREFIX):
+    if owner_id != user.id or not is_search_session(session_id):
         raise ConversationNotFoundError()
     [[(record, _)], _] = await _get_visible(user, conversation_id)
     if record.dataset_id != dataset_id:
@@ -433,11 +436,20 @@ async def keep_found(
         )
     if qa_id is None:
         qa_id = await manager.add_qa(
-            **whose, question=question, context="", answer=found.answer or ""
+            **whose,
+            question=question,
+            context="",
+            answer=found.answer or "",
+            found=found.model_dump(),
         )
-    await manager.update_qa(**whose, qa_id=qa_id, found=found.model_dump())
+    else:
+        await manager.update_qa(**whose, qa_id=qa_id, found=found.model_dump())
     [turn] = await manager.get_session_entries_by_ids(**whose, qa_ids=[qa_id])
     return turn
+
+
+def is_search_session(session_id: str) -> bool:
+    return session_id.startswith(_SEARCH_PREFIX)
 
 
 def make_conversation_id(user: User, session_id: str) -> str:
