@@ -6,6 +6,7 @@ dataset.
 """
 
 import sys
+from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
@@ -19,6 +20,7 @@ from cognee.infrastructure.llm.LLMGateway import LLMGateway
 from cognee.infrastructure.session import session_manager
 from cognee.infrastructure.session.get_session_manager import get_session_manager
 from cognee.modules.data.models import Data
+from cognee.modules.integrations.models.McpSource import McpWrite
 from cognee.modules.retrieval.exceptions.exceptions import NoDataError
 from cognee.modules.retrieval.hybrid_retriever import HybridRetriever
 from cognee.modules.session_lifecycle import conversations
@@ -266,3 +268,41 @@ def test_through_the_real_search(owner, dataset, document, monkeypatch):  # noqa
     read = owner("GET", f"{URL}/{begun}").json()
     assert [one["found"] for one in read["entries"]] == [found, shown]
     assert read["title"] == "How old are they?" and read["dataset"]["id"] == str(dataset)
+
+
+def test_a_write_kept_by_an_earlier_version_is_shown(client, world, owner, dataset, search):  # noqa: F811
+    asked = _ask(owner, dataset).json()
+    conversation, turn = asked["conversationId"], asked["turn"]
+    source = {"id": str(uuid4()), "name": "Wiki", "image": None}
+    # Without the title before, the visibility, and which values are minor.
+    shown = {"source": source, "account": None, "whose": "team", "what": "new", "tool": "create"}
+    shown |= {"title": "Plan", "place": None, "where": None, "text": "x", "before": None, "at": 0}
+    shown["values"] = [{"name": "publish", "value": "True"}]
+
+    async def add():
+        async with get_relational_engine().get_async_session() as session:
+            session.add(
+                McpWrite(
+                    id=uuid4(),
+                    source_id=uuid4(),
+                    credential_id=uuid4(),
+                    user_id=world.owner.id,
+                    session_id=conversation.split(":", 1)[1],
+                    turn_id=turn["id"],
+                    dataset_id=dataset,
+                    tool="create",
+                    arguments={},
+                    turn={},
+                    shown=shown,
+                    state="done",
+                    asked_at=datetime.now(timezone.utc),
+                )
+            )
+            await session.commit()
+
+    client.portal.call(add)
+    opened = owner("GET", f"{URL}/{conversation}")
+    assert opened.status_code == 200, opened.text
+    [write] = opened.json()["entries"][0]["writes"]
+    assert (write["titleBefore"], write["visibility"]) == (None, None)
+    assert write["values"] == [{"name": "publish", "value": "True", "minor": False}]

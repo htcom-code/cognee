@@ -427,10 +427,10 @@ async def _look_again(
     if way is None:
         raise McpSourceError("tool_fails", "The text to change cannot be read any more.")
     now, title_now, *_ = await _read_before(link, way, row.arguments[way.read.id_param])
-    title_before = row.shown["title_before"]
-    if title_before is not None and title_now is not None:
-        title_before = title_now
-    if now == before and title_before == row.shown["title_before"]:
+    # One that was kept before titles were compared has none.
+    title_seen = row.shown.get("title_before")
+    title_before = title_now if title_seen and title_now else title_seen
+    if now == before and title_before == title_seen:
         return None
     if now is None:
         raise McpSourceError("tool_fails", "The text to change cannot be read any more.")

@@ -239,6 +239,20 @@ async def test_a_text_that_changed_meanwhile_is_shown_again(source, wiki):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("changed", [False, True])
+async def test_one_kept_before_titles_were_compared_can_be_approved(source, wiki, changed):
+    row = await _ask(source, "update_document", {"id": "d0", "text": "end", "editMode": "append"})
+    old = {k: v for k, v in row.shown.items() if k not in ("title_before", "visibility")}
+    await writes._change(row.id, shown=old)
+    if changed:
+        wiki.documents["d0"]["text"] = "Other"
+    await writes.approve(await _state(source, row), source.member)
+    row = await _state(source, row)
+    assert (row.state, row.moved) == (("waiting", True) if changed else ("done", False))
+    assert len(wiki.written()) == (not changed)
+
+
+@pytest.mark.asyncio
 async def test_a_whole_text_is_made_anew_or_waits_as_it_was(source, wiki, monkeypatch):
     row = await _ask(source, "update_document", {"id": "d0", "text": "Mine"})
     wiki.documents["d0"]["text"] = "Other"
