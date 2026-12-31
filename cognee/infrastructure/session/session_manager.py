@@ -158,6 +158,7 @@ class SessionManager:
         used_session_context_ids: list | None = None,
         time: str | None = None,
         prompt_time: str | None = None,
+        found: dict | None = None,
     ) -> str | None:
         """
         Add a QA to the session. Returns qa_id, or None if cache unavailable.
@@ -165,6 +166,7 @@ class SessionManager:
         used_session_context_ids: Optional list of session-context entry ids served to this answer.
         time: The turn's end as the client stamped it (ISO-8601, aware); None stamps the store time.
         prompt_time: The turn's start (the prompt's submission) as the client stamped it, or None.
+        found: Optional dump of ``FoundPassages``, what the search page showed for the question.
         """
         session_id = self.resolve_session_id(session_id)
         self._validate_session_params(user_id=user_id, session_id=session_id)
@@ -205,6 +207,7 @@ class SessionManager:
                 used_session_context_ids=used_session_context_ids,
                 time=time,
                 prompt_time=prompt_time,
+                found=found,
             )
             await index_session_qa(
                 user_id=user_id,

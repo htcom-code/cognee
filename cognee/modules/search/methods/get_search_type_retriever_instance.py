@@ -19,6 +19,7 @@ from cognee.modules.retrieval.code_retriever import CodeRetriever
 from cognee.modules.retrieval.coding_rules_retriever import CodingRulesRetriever
 from cognee.modules.retrieval.completion_retriever import CompletionRetriever
 from cognee.modules.retrieval.cypher_search_retriever import CypherSearchRetriever
+from cognee.modules.retrieval.every_word_retriever import EveryWordRetriever
 from cognee.modules.retrieval.exceptions.exceptions import QueryValidationError
 from cognee.modules.retrieval.graph_completion_context_extension_retriever import (
     GraphCompletionContextExtensionRetriever,
@@ -392,7 +393,10 @@ async def get_search_type_retriever_instance(
                 "external_metadata_keys": retriever_specific_config.get("external_metadata_keys"),
             },
         ),
-        SearchType.CHUNKS_LEXICAL: (BM25ChunksRetriever, {"top_k": top_k}),
+        # No top_k for every_word: which chunks match is not a question of rank.
+        SearchType.CHUNKS_LEXICAL: (BM25ChunksRetriever, {"top_k": top_k})
+        if not retriever_specific_config.get("every_word")
+        else (EveryWordRetriever, {}),
         SearchType.GRAPH_REPORT: (GraphReportRetriever, {"top_n": top_k}),
         SearchType.CODING_RULES: (
             CodingRulesRetriever,

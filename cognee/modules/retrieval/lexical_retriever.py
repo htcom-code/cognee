@@ -18,9 +18,9 @@ logger = get_logger("LexicalRetriever")
 
 
 # Hangul, kana and Han: scripts whose words carry particles or have no space between them.
-_CJK = "\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7a3"
-_WORD_PART = re.compile(rf"[{_CJK}]+|[^\W{_CJK}]+")
-_CJK_PART = re.compile(rf"[{_CJK}]")
+CJK = "\u1100-\u11ff\u3040-\u30ff\u3130-\u318f\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7a3"
+_WORD_PART = re.compile(rf"[{CJK}]+|[^\W{CJK}]+")
+_CJK_PART = re.compile(rf"[{CJK}]")
 
 
 def tokenize_words(text: str, stop_words: set[str] | None = None) -> list[str]:

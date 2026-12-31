@@ -1485,7 +1485,7 @@ class CodeRetriever(BaseRetriever):
             nodes, edges = await graph_engine.get_filtered_graph_data(
                 [{"type": [*CODE_NODE_TYPES, "CodeRepository"]}]
             )
-            return _CodeGraphSnapshot(nodes, edges)
+            return await asyncio.to_thread(_CodeGraphSnapshot, nodes, edges)
 
         return await _CODE_GRAPH_SNAPSHOT_CACHE.get_or_load(key, load)
 
@@ -1497,7 +1497,8 @@ class CodeRetriever(BaseRetriever):
         snapshot = await self._snapshot()
         handler = getattr(self, f"_{self.operation}")
         try:
-            result = handler(snapshot, query or "")
+            # The first search builds the text index, which takes seconds for a large repository.
+            result = await asyncio.to_thread(handler, snapshot, query or "")
         except CodeSeedNotFoundError as error:
             error.operation = self.operation
             if not self.all_candidates:
@@ -3352,3 +3353,14 @@ class CodeRetriever(BaseRetriever):
                 }
             )
         return steps
+
+
+async def read_facts_of_file(file: str, kinds: Iterable[str]) -> list[dict[str, Any]]:
+    """Every fact of these ``kinds`` that the current dataset's code graph has of one file."""
+    graph = await CodeRetriever()._snapshot()
+    types = {_TYPE_BY_KIND[kind] for kind in kinds}
+    return [
+        graph.fact(node_id, include_relations=False)
+        for node_id in sorted(graph.by_file.get(file, ()), key=graph.node_sort_key)
+        if graph.nodes[node_id]["type"] in types
+    ]

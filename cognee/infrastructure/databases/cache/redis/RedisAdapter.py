@@ -123,6 +123,7 @@ class RedisAdapter(CacheDBInterface):
         used_session_context_ids: list | None = None,
         time: str | None = None,
         prompt_time: str | None = None,
+        found: dict | None = None,
     ) -> dict:
         """Serialize one QA entry into the normalized Redis payload shape."""
         entry = SessionQAEntry(
@@ -137,6 +138,7 @@ class RedisAdapter(CacheDBInterface):
             used_graph_element_ids=used_graph_element_ids,
             memify_metadata=memify_metadata,
             used_session_context_ids=used_session_context_ids,
+            found=found,
         )
         return entry.model_dump()
 
@@ -320,6 +322,7 @@ class RedisAdapter(CacheDBInterface):
         used_session_context_ids: list | None = None,
         time: str | None = None,
         prompt_time: str | None = None,
+        found: dict | None = None,
     ) -> None:
         """
         Add a Q/A/context triplet to a Redis list for this session.
@@ -339,6 +342,7 @@ class RedisAdapter(CacheDBInterface):
                 used_session_context_ids=used_session_context_ids,
                 time=time,
                 prompt_time=prompt_time,
+                found=found,
             )
             await self.async_redis.rpush(session_key, json.dumps(qa_entry))
             await self._apply_session_ttl(session_key)

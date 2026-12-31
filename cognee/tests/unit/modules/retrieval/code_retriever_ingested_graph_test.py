@@ -14,6 +14,7 @@ the Enola ids that join a flow to its symbols.
 import hashlib
 import importlib
 import json
+from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
@@ -955,3 +956,72 @@ async def test_rest_rejections_carry_their_code_and_param(tmp_path, monkeypatch)
         answered = post({"operation": "neighbors", "name": "cli.main"})
         assert answered.status_code == 200
         assert answered.json()[0]["anchor"]["id"] == _node_id("symbol", "cli.main")
+
+
+# --- places, as the search page shows them ---------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_all_places_of_one_file_from_top_to_end(tmp_path, monkeypatch):
+    from cognee.modules.retrieval import code_places
+
+    await _ingest(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        code_places, "set_database_global_context_variables", lambda *_: nullcontext()
+    )
+    dataset = SimpleNamespace(id=uuid4(), owner_id=uuid4())
+    places = await code_places.list_places_of_file(dataset, "orders/repository.py")
+    assert places == [
+        {
+            "id": _node_id("symbol", "orders/repository.OrderRepository"),
+            "kind": "class",
+            "name": "orders/repository.OrderRepository",
+            "file": "orders/repository.py",
+            "line": 4,
+            "about": "Store orders in Postgres.",
+        },
+        {
+            "id": _node_id("symbol", SAVE),
+            "kind": "function",
+            "name": SAVE,
+            "file": "orders/repository.py",
+            "line": 9,
+            "about": None,
+        },
+    ]
+    [route] = await code_places.list_places_of_file(dataset, "api/routes.py")
+    assert (route["kind"], route["name"], route["line"]) == ("route", "/orders", 10)
+    assert await code_places.list_places_of_file(dataset, "gone.py") == []
+
+
+@pytest.mark.asyncio
+async def test_a_search_of_the_page_gives_places(tmp_path, monkeypatch):
+    from cognee.modules.retrieval.code_places import SEARCHED_KINDS, describe_place
+
+    await _ingest(tmp_path, monkeypatch)
+    config = {"operation": "search", "kinds": list(SEARCHED_KINDS), "include_tests": True}
+    found = await _run({**config, "limit": 50}, "orders")
+    places = [describe_place(hit) for hit in found["hits"]]
+    assert found["total"] == len(places)
+    assert {place["kind"] for place in places} == {"function", "class", "module", "route"}
+
+
+@pytest.mark.asyncio
+async def test_places_are_things_of_the_graph(tmp_path, monkeypatch):
+    from cognee.modules.graph.methods import name_things
+
+    engine = await _ingest(tmp_path, monkeypatch)
+    monkeypatch.setattr(name_things, "get_graph_engine", AsyncMock(return_value=engine))
+    monkeypatch.setattr(
+        name_things, "set_database_global_context_variables", lambda *_: nullcontext()
+    )
+    wanted = [("route", "/orders"), ("symbol", SAVE), ("module", "orders"), ("flow", "cli.main")]
+    ids = [_node_id(*one) for one in wanted]
+    named = await name_things.name_things(
+        SimpleNamespace(id=uuid4(), owner_id=uuid4()), [*ids, ids[0], str(uuid4())]
+    )
+    assert [(one["id"], one["name"], one["type"]) for one in named] == [
+        (ids[0], "/orders", "route"),
+        (ids[1], SAVE, "method"),
+        (ids[2], "orders", "file"),
+    ]

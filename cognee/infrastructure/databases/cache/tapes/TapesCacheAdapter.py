@@ -167,6 +167,7 @@ class TapesCacheAdapter(SqlCacheAdapter):
         used_session_context_ids: list | None = None,
         time: str | None = None,
         prompt_time: str | None = None,
+        found: dict | None = None,
     ):
         await super().create_qa_entry(
             user_id,
@@ -182,6 +183,7 @@ class TapesCacheAdapter(SqlCacheAdapter):
             used_session_context_ids=used_session_context_ids,
             time=time,
             prompt_time=prompt_time,
+            found=found,
         )
         await self._mirror_to_tapes(question=question, context=context, answer=answer)
 

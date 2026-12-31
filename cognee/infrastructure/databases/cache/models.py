@@ -23,15 +23,47 @@ class FoundPassage(BaseModel):
 
     data_id: str | None
     text: str
+    # What of the graph it tells about, only until ``FoundPassages.things`` is made of it.
+    node_ids: list[str] = Field(default=[], exclude=True)
+
+
+class FoundThing(BaseModel):
+    id: str
+    name: str
+    type: str
+
+
+class FoundPlace(BaseModel):
+    """Something in the code of a repository, and where it stands."""
+
+    id: str
+    kind: Literal["function", "class", "module", "route", "other"]
+    name: str
+    file: str
+    line: int | None
+    about: str | None
+
+
+class FoundCode(BaseModel):
+    """The best places, and how many there are in all."""
+
+    places: list[FoundPlace]
+    total: int
 
 
 class FoundPassages(BaseModel):
-    """What the search page showed for a question."""
+    """What the search page showed for a question.
 
-    way: Literal["answer", "passages"]
+    ``code`` is only there for the way "code". ``things`` is what of the graph it was found
+    in, None for a turn from before that was kept.
+    """
+
+    way: Literal["answer", "passages", "words", "code"]
     answer: str | None
     passages: list[FoundPassage]
     partly: bool
+    code: FoundCode | None = None
+    things: list[FoundThing] | None = None
 
 
 class SessionQAEntry(BaseModel):

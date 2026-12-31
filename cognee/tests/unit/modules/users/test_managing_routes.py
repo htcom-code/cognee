@@ -258,6 +258,7 @@ GET /api/v1/datasets/status
 GET /api/v1/datasets/status/memory
 GET /api/v1/datasets/status/progress
 DELETE /api/v1/datasets/{dataset_id}
+GET /api/v1/datasets/{dataset_id}/code
 GET /api/v1/datasets/{dataset_id}/contents
 GET /api/v1/datasets/{dataset_id}/data
 GET /api/v1/datasets/{dataset_id}/data/count
@@ -270,6 +271,7 @@ GET /api/v1/datasets/{dataset_id}/graph
 POST /api/v1/datasets/{dataset_id}/lessons
 POST /api/v1/datasets/{dataset_id}/lessons/use
 GET /api/v1/datasets/{dataset_id}/processing-status
+GET /api/v1/datasets/{dataset_id}/questions
 GET /api/v1/datasets/{dataset_id}/schema
 PATCH /api/v1/datasets/{dataset_id}/schema
 PUT /api/v1/datasets/{dataset_id}/schema

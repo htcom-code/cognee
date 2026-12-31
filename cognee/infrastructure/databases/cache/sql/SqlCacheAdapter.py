@@ -377,6 +377,7 @@ class SqlCacheAdapter(CacheDBInterface):
         used_session_context_ids: list | None = None,
         time: str | None = None,
         prompt_time: str | None = None,
+        found: dict | None = None,
     ) -> dict:
         """Serialize one QA entry into the normalized cache payload shape."""
         entry = SessionQAEntry(
@@ -391,6 +392,7 @@ class SqlCacheAdapter(CacheDBInterface):
             used_graph_element_ids=used_graph_element_ids,
             memify_metadata=memify_metadata,
             used_session_context_ids=used_session_context_ids,
+            found=found,
         )
         return entry.model_dump()
 
@@ -560,6 +562,7 @@ class SqlCacheAdapter(CacheDBInterface):
         used_session_context_ids: list | None = None,
         time: str | None = None,
         prompt_time: str | None = None,
+        found: dict | None = None,
     ) -> None:
         """Append one QA entry to the session. Creates the session if it doesn't exist."""
         await self._ensure_initialized()
@@ -576,6 +579,7 @@ class SqlCacheAdapter(CacheDBInterface):
                 used_session_context_ids=used_session_context_ids,
                 time=time,
                 prompt_time=prompt_time,
+                found=found,
             )
             async with self.sessionmaker() as session, session.begin():
                 await self._lock_session_writes(session, cache_qa_entries, user_id, session_id)

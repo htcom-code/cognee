@@ -75,6 +75,7 @@ _CONFIG_INTEGER_RANGES: dict[str, tuple[int, int | None]] = {
 }
 _CONFIG_NUMBER_LIMITS: dict[str, float] = {"batch_mb": 1_024, "store_mb": 512}
 _CONFIG_BOOLEANS = (
+    "every_word",
     "include_external_metadata",
     "include_global_context_index",
     "use_importance_weight",
