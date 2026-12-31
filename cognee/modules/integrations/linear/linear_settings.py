@@ -20,10 +20,8 @@ class LinearSettings(IntegrationSettings):
 
     model_config = SettingsConfigDict(env_prefix="LINEAR_", extra="ignore")
 
-    # Keys every inbound delivery's linear-signature HMAC. Also keys the
-    # OAuth state parameter — both are server-side-only uses of the same
-    # secret (same doubling-up as Slack's signing_secret and GitHub's
-    # webhook_secret). Env: LINEAR_WEBHOOK_SECRET
+    # Keys every inbound delivery's linear-signature HMAC.
+    # Env: LINEAR_WEBHOOK_SECRET
     webhook_secret: str = ""
 
     # A first sync of a big workspace outlasts one hour of Linear's quota, so a

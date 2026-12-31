@@ -288,7 +288,7 @@ def test_the_sdk_app_manifest_asks_for_exactly_the_bot_scopes():
 
     from cognee.modules.integrations.slack import oauth
 
-    manifest = Path(__file__).parents[5] / "scripts" / "slack-app-manifest.sdk.yml"
+    manifest = Path(oauth.__file__).with_name("app-manifest.yml")
     scopes = yaml.safe_load(manifest.read_text())["oauth_config"]["scopes"]["bot"]
     assert sorted(scopes) == sorted(oauth._BOT_SCOPES.split(","))
     assert "channels:join" in scopes
@@ -310,9 +310,9 @@ def test_the_sdk_app_manifest_subscribes_to_every_event_the_app_acts_on():
 
     import yaml
 
-    manifest = yaml.safe_load(
-        (Path(__file__).parents[5] / "scripts" / "slack-app-manifest.sdk.yml").read_text()
-    )
+    from cognee.modules.integrations.slack import oauth
+
+    manifest = yaml.safe_load(Path(oauth.__file__).with_name("app-manifest.yml").read_text())
     assert sorted(manifest["settings"]["event_subscriptions"]["bot_events"]) == [
         "app_home_opened",
         "app_mention",

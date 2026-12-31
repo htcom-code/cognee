@@ -56,6 +56,8 @@ async def _iterate_rows(
             if one.changed_at is not None and stored.get(one.id) == one.changed_at:
                 kept[one.id] = one.changed_at
                 stats["skipped"] += 1
+                # Told apart from a document without a text.
+                stats["skipped_unchanged"] = stats.get("skipped_unchanged", 0) + 1
                 continue
             try:
                 text = await read_text(link, bring, one.id)

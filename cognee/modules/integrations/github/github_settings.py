@@ -37,9 +37,7 @@ class GithubSettings(IntegrationSettings):
     # so it survives single-line env files. Env: GITHUB_APP_PRIVATE_KEY
     app_private_key: str = ""
 
-    # Keys every inbound delivery's X-Hub-Signature-256 HMAC. Also keys the
-    # OAuth state parameter — both are server-side-only uses of the same
-    # secret (same doubling-up as Slack's signing_secret).
+    # Keys every inbound delivery's X-Hub-Signature-256 HMAC.
     # Env: GITHUB_WEBHOOK_SECRET
     webhook_secret: str = ""
 

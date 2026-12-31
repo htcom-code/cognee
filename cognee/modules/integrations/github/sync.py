@@ -29,6 +29,7 @@ from urllib.parse import urlsplit
 
 import aiohttp
 
+from cognee.modules.integrations.credentials import record_sync_result
 from cognee.modules.integrations.github.app_auth import (
     API_BASE_URL,
     _api_headers,
@@ -37,6 +38,7 @@ from cognee.modules.integrations.github.app_auth import (
 from cognee.modules.integrations.ingestion import stop_if_only_reads
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.integrations.outbound import client_session
+from cognee.modules.integrations.sync_counts import compare_documents, read_documents
 from cognee.modules.integrations.sync_progress import report_sync_progress, track_sync
 from cognee.modules.operations.origin import ORIGIN_BACKGROUND, operation_origin_scope
 
@@ -194,7 +196,27 @@ async def sync_repositories(
 
     The token is renewed before a clone whenever it is close to expiring, so a very large
     installation never starts a transfer near the end of one token's hour.
+
+    How it went is recorded on the connection, with how many repositories are new or have
+    changed and how many are the same. A repository the installation no longer covers stays
+    stored, and is not counted.
     """
+    counts = {"skipped": 0, "failed": 0}
+    try:
+        ran = await _sync_repositories(credential, repo_full_names, counts)
+    except Exception:
+        counts["failed"] = max(1, counts["failed"])
+        await record_sync_result(credential, status="degraded", counts=counts)
+        raise
+    if ran:
+        status = "degraded" if counts["failed"] else "ok"
+        await record_sync_result(credential, status=status, counts=counts)
+
+
+async def _sync_repositories(
+    credential: IntegrationCredential, repo_full_names: list[str] | None, counts: dict[str, int]
+) -> bool:
+    """Fill ``counts``. False when nothing was tried, as the person may only read."""
     # Imported here, not at module top: this module is imported at API
     # startup (via the adapter registration), and cognee's package root is
     # heavyweight.
@@ -205,7 +227,8 @@ async def sync_repositories(
 
     async with track_sync("github", credential) as reporter:
         if await stop_if_only_reads(credential, reporter):
-            return
+            return False
+        before = await read_documents(credential)
         installation_id = int(credential.provider_account_id)
         token, expires_at = await mint_installation_token(installation_id)
 
@@ -219,7 +242,8 @@ async def sync_repositories(
             logger.info(
                 "GitHub installation %s has no repositories to sync", credential.provider_account_id
             )
-            return
+            counts |= {"changed": 0, "same": 0}
+            return True
 
         account_login = (credential.provider_metadata or {}).get("account_login") or str(
             credential.provider_account_id
@@ -293,6 +317,16 @@ async def sync_repositories(
                 unit="repositories",
                 counts={"processed": processed, "failed": failed},
             )
+        counts["failed"] = failed
+        after = await read_documents(credential)
+        if before is not None and after is not None:
+            built = set(data_ids) if processed else set()
+            compared = compare_documents(
+                before, {key: one for key, one in after.items() if key in built}
+            )
+            # Not known: the repositories of this sync may be a few of those that are stored.
+            del compared["gone"]
+            counts |= compared
         if failed:
             logger.warning(
                 "GitHub sync for %s finished with %d failed repositories", account_login, failed
@@ -302,3 +336,4 @@ async def sync_repositories(
                 counts={"processed": processed, "failed": failed},
                 reason="processing_error",
             )
+        return True

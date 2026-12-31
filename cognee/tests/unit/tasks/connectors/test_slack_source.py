@@ -270,6 +270,7 @@ def test_an_unchanged_channel_yields_nothing_and_reads_no_thread():
     assert _walk(fake, state, stats) == []
     assert fake.methods() == ["auth.test", "conversations.history"]
     assert stats["skipped"] == stats["scanned"] == 2
+    assert stats["skipped_unchanged"] == 2
 
 
 def test_a_new_reply_re_renders_only_its_thread():

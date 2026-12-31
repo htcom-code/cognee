@@ -816,6 +816,11 @@ class _Walker:
         }
 
     # -- the walk ------------------------------------------------------------
+    def _skip_unchanged(self) -> None:
+        # Told apart from what is left out because it has nothing to keep.
+        for key in ("skipped", "skipped_unchanged"):
+            self.stats[key] = self.stats.get(key, 0) + 1
+
     def _root(self, message: dict[str, Any], roots: dict[str, str]) -> Iterator[dict[str, Any]]:
         """One top-level message. A thread is its own document; a message without replies
         belongs to the document of its day, rendered once the walk has read that whole day
@@ -838,7 +843,7 @@ class _Walker:
             if known != fingerprint or changed:
                 self._mark_day(day)
             else:
-                self.stats["skipped"] += 1
+                self._skip_unchanged()
             roots[ts] = fingerprint
             self.changed.discard(ts)
             return
@@ -848,7 +853,7 @@ class _Walker:
         if self.day_messages.get(_day(ts), {}).pop(ts, None) is not None:
             self._mark_day(_day(ts))
         if known in (fingerprint, _EMPTY + fingerprint) and not changed:
-            self.stats["skipped"] += 1
+            self._skip_unchanged()
             return
         if known is not None and _standalone(known):
             self._mark_day(_day(ts))  # it got replies: it leaves its day

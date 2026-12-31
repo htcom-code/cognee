@@ -6,6 +6,7 @@ from fastapi import Request
 from sqlalchemy import select
 
 from cognee.infrastructure.databases.relational import get_relational_engine
+from cognee.modules.users.connections.credential import current_credential
 from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.models import User
 from cognee.modules.users.system_accounts.kind import account_kind, is_system
@@ -93,6 +94,46 @@ _WITHOUT_TEAM = {
 _ADMINISTRATOR_WITHOUT_TEAM = re.compile(
     "/api/v1/(((system-)?accounts|connections|notifications|mail|login-settings|records|backups)(/.*)?|permissions/tenants/?)"
 )
+_MCP_SOURCE = "/integrations/mcp/sources/{source_id}"
+# What else the pages about the server ask for, signed in to the web UI. A key or an AI tool of
+# an administrator has no use for it without a team.
+_ADMINISTRATOR_ON_THE_WEB = {
+    # The latest calls of a connection. Without a team these are their own only (``get_calls``).
+    ("GET", "/activity/calls"),
+    ("GET", "/contact"),
+    ("PUT", "/contact"),
+    # Data sources: which services are shown and who asked for one, and the MCP servers. The
+    # accounts at them, and what these bring, are used in a team.
+    ("GET", "/integrations/sources"),
+    ("PUT", "/integrations/sources/services/{service}/hidden"),
+    ("POST", "/integrations/sources/requests/{request_id}/reject"),
+    ("DELETE", "/integrations/sources/wishes/{wish_id}"),
+    ("GET", "/integrations/mcp/sources"),
+    ("POST", "/integrations/mcp/sources/check"),
+    ("GET", f"{_MCP_SOURCE}/tools"),
+    ("POST", f"{_MCP_SOURCE}/call"),
+    ("POST", f"{_MCP_SOURCE}/try"),
+    ("PUT", _MCP_SOURCE),
+    ("DELETE", _MCP_SOURCE),
+    ("DELETE", f"{_MCP_SOURCE}/pending"),
+    ("PUT", f"{_MCP_SOURCE}/on"),
+    ("GET", "/integrations/mcp/images/{image_id}"),
+}
+
+
+def _is_one_of(routes: set[tuple[str, str]], method: str, path: str) -> bool:
+    from cognee.modules.call_log.actions import route_pattern
+
+    return any(
+        method == route_method and route_pattern(route).fullmatch(path)
+        for route_method, route in routes
+    )
+
+
+def _is_on_the_web() -> bool:
+    from cognee.modules.users.team_access import via_mcp
+
+    return current_credential.get() is None and not via_mcp.get()
 
 
 async def require_team(request: Request, user: User) -> None:
@@ -101,19 +142,17 @@ async def require_team(request: Request, user: User) -> None:
     Raises:
         NoTeamError: There is no team to do this in.
     """
-    from cognee.modules.call_log.actions import route_pattern
-
     from .administrators import is_administrator
 
     if not works_without_team(user):
         return
     path = request.scope["path"].removeprefix(request.scope.get("root_path", ""))
     if account_kind(user) == "person":
-        if any(
-            method == request.method and route_pattern(route).fullmatch(path)
-            for method, route in _WITHOUT_TEAM
-        ):
+        if _is_one_of(_WITHOUT_TEAM, request.method, path):
             return
-        if is_administrator(user) and _ADMINISTRATOR_WITHOUT_TEAM.fullmatch(path):
+        if is_administrator(user) and (
+            _ADMINISTRATOR_WITHOUT_TEAM.fullmatch(path)
+            or (_is_on_the_web() and _is_one_of(_ADMINISTRATOR_ON_THE_WEB, request.method, path))
+        ):
             return
     raise NoTeamError()

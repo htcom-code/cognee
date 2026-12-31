@@ -27,7 +27,7 @@ It is also the reference for a future port. Read `docs/ARCHITECTURE.md` first.
 | `.env.template`, the provider's block | the README's Configuration section; names unchanged |
 | `examples/guides/<p>.py`, `examples/python/integrations/*` | `connectors/<p>/examples/` with imports updated |
 | `docs/integration-sync-progress.md` | `connectors/<p>/docs/` |
-| `scripts/slack-app-manifest.sdk.yml` | `connectors/slack/manifest.yml` |
+| `cognee/modules/integrations/slack/app-manifest.yml` | `connectors/slack/manifest.yml` |
 | `cognee/modules/integrations/slack_channels.py` (outside `slack/`, imports no credential model) | `connectors/slack/cognee_connector_slack/slack_channels.py` (outside `cognee_host/`, imports no cognee) |
 
 `slack_channels.py` holds the Slack channel join rules with no credential model, so a host with its own

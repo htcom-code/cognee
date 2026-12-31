@@ -14,5 +14,6 @@ from .AccessRequest import AccessRequest
 from .McpConnection import McpConnection
 from .ConnectionRequest import ConnectionRequest
 from .SourceRequest import SourceRequest
+from .SourceWish import SourceWish
 from .ServerSetting import ServerSetting
 from .SignUp import SignUp

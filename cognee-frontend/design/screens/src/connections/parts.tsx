@@ -121,12 +121,13 @@ function Facts({ row }: { row: Connection }) {
   return <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-3">{facts.map(([name, value]) => <div key={name} className="min-w-0"><dt className="text-caption text-muted">{name}</dt><dd className="break-words text-control font-medium">{value}</dd></div>)}</dl>;
 }
 
-function Calls({ server, id }: { server: ConnectionsServer; id: string }) {
+/** Nothing here does not mean unused: the server gives nobody the calls of another team, and deletes old ones. */
+function Calls({ server, row: { id, lastUsedAt } }: { server: ConnectionsServer; row: Connection }) {
   const t = useTranslations("connections"), { ago } = useWhen();
   const { answer, retry } = useAnswer(() => server.calls(id), id);
   if (!answer) return <Loading>{t("loading")}</Loading>;
   if (!answer.ok) return <Notice tone="danger" action={<Button onClick={retry}>{t("retry")}</Button>}>{t(`problems.${answer.problem}`)}</Notice>;
-  if (answer.value.length === 0) return <p className="text-control text-muted">{t("noCalls")}</p>;
+  if (answer.value.length === 0) return <p className="text-control text-muted">{lastUsedAt ? t("noCallsHere", { time: ago(lastUsedAt) }) : t("noCalls")}</p>;
   return (
     <ul aria-label={t("calls")} className="divide-y divide-line rounded-card border border-line">
       {answer.value.map((call, index) => (
@@ -165,7 +166,7 @@ export function ManageDialog({ row, server, isYours, mayExtend, onChanged, onEnd
             <div className="grid content-start gap-1.5"><p className="text-control font-semibold">{t("changeExpiry")}</p><DaysSelect value={days} most={most} keep={t("keepExpiry")} onChange={setDays} />{!mayExtend && <p className="text-caption text-muted">{t("onlySooner")}</p>}</div>
           </div>
         )}
-        <section className="grid gap-2"><h3 className="text-control font-semibold">{t("calls")}</h3><Calls server={server} id={row.id} /></section>
+        <section className="grid gap-2"><h3 className="text-control font-semibold">{t("calls")}</h3><Calls server={server} row={row} /></section>
       </div>
     </Dialog>
   );

@@ -12,17 +12,18 @@ from sqlalchemy import event
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from cognee.modules.integrations import credentials as store
-from cognee.modules.integrations import ingestion
+from cognee.modules.integrations import ingestion, sync_counts
 from cognee.modules.integrations.github import sync as github_sync
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.integrations.sync_policy.models import IntegrationSyncPolicy
-from cognee.modules.users.models import Tenant, User
+from cognee.modules.users.models import SourceWish, Tenant, User
 from cognee.modules.users.models.Principal import Principal
 
 # Every module the sync-policy code reads the relational engine through.
 _SYNC_POLICY_ENGINE_READERS = (
     "cognee.modules.integrations.credentials",
     "cognee.modules.integrations.scheduled_sync",
+    "cognee.modules.integrations.source_wishes",
     "cognee.modules.integrations.sync_policy.store",
     "cognee.modules.integrations.sync_policy.tick",
     "cognee.modules.users.methods.get_visible_user_ids",
@@ -48,6 +49,18 @@ def everybody_may_write(monkeypatch):
 
     for module in (ingestion, github_sync):
         monkeypatch.setattr(module, "stop_if_only_reads", go_on)
+
+
+@pytest.fixture(autouse=True)
+def no_documents(monkeypatch):
+    """The connections here have no dataset. What is counted in one is tested in
+    ``test_sync_counts.py``."""
+
+    async def read_documents(_):
+        return None
+
+    for module in (sync_counts, github_sync):
+        monkeypatch.setattr(module, "read_documents", read_documents)
 
 
 @pytest_asyncio.fixture
@@ -124,6 +137,7 @@ async def database(monkeypatch, tmp_path):
                 Tenant.__table__,
                 IntegrationCredential.__table__,
                 IntegrationSyncPolicy.__table__,
+                SourceWish.__table__,
             ],
         )
     db = _Database(engine, path)
