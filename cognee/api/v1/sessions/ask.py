@@ -188,6 +188,7 @@ async def decide(user: User, write_id: UUID, yes: bool) -> dict:
 
     Raises:
         EntityNotFoundError: If nobody asked the user that.
+        PermissionDeniedError: If it is approved by somebody who may only read in the team.
     """
     row = await writes.get_own(write_id, user)
     try:

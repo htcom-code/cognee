@@ -340,7 +340,10 @@ def get_mcp_router() -> APIRouter:
 
     @router.get("/cards")
     async def list_cards(user: User = Depends(get_authenticated_user)) -> McpCardsDTO:
-        """The MCP servers the caller can connect to, each with the account they work with."""
+        """The MCP servers the caller can connect to, each with the account they work with.
+
+        `reach` is what the caller can do: "read" for who may only read in the team.
+        """
         return McpCardsDTO.model_validate(await accounts.list_cards(user))
 
     @router.post("/cards/{source_id}/account")
@@ -378,8 +381,8 @@ def get_mcp_router() -> APIRouter:
     async def list_tools(user: User = Depends(get_authenticated_user)) -> list[UsableToolDTO]:
         """The tools of the caller's connected MCP servers, for an AI tool to use.
 
-        Those that write are there only when the administrators, the account and the caller's
-        connection to cognee all allow it.
+        Those that write are there only when the administrators, the account, the caller's access
+        to the team and their connection to cognee all allow it.
         """
         return [
             UsableToolDTO(
@@ -403,7 +406,10 @@ def get_mcp_router() -> APIRouter:
 
     @router.post("/tools/write")
     async def write(wish: UseWish, user: User = Depends(get_authenticated_user)) -> ToolAnswerDTO:
-        """Call one that writes. Nobody is asked here before it: the AI tool does that."""
+        """Call one that writes. Nobody is asked here before it: the AI tool does that.
+
+        It is a 403 for who may only read in the team.
+        """
         answer = await use.call_for_ai_tool(
             user, wish.source_id, wish.tool, wish.arguments, writes=True
         )

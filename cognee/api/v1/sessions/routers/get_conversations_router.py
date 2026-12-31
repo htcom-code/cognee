@@ -279,6 +279,7 @@ def get_conversations_router() -> APIRouter:
         The turn it was asked in, as it is now.
 
         ## Error Codes
+        - **403 Forbidden**: The caller may only read in the team, and can only reject it
         - **404 Not Found**: No such request of the caller
         - **502 Bad Gateway** (`no_answer`): The model could not make the change anew
         """

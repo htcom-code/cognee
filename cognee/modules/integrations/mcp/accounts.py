@@ -24,8 +24,10 @@ from cognee.modules.integrations.ingestion import dataset_summary
 from cognee.modules.integrations.models.IntegrationCredential import IntegrationCredential
 from cognee.modules.notifications.errors import SendingError
 from cognee.modules.users.approval.administrators import is_administrator, require_administrator
+from cognee.modules.users.exceptions import PermissionDeniedError
 from cognee.modules.users.models import Tenant, User
 from cognee.modules.users.models.UserTenant import UserTenant
+from cognee.modules.users.team_access.levels import require_write_access
 from cognee.shared.logging_utils import get_logger
 
 from .errors import McpSourceError, UnfinishedSourceError, to_source_error
@@ -84,6 +86,15 @@ def get_reach(integration: McpIntegration, credential: IntegrationCredential) ->
     return "write" if integration.wish.reach == chosen == "write" else "read"
 
 
+async def may_write_in_team(user: User) -> bool:
+    """Whether this request may write for ``user``, in the team they work in."""
+    try:
+        await require_write_access(user, user.tenant_id)
+    except PermissionDeniedError:
+        return False
+    return True
+
+
 async def _describe_account(
     integration: McpIntegration, credential: IntegrationCredential, user: User
 ) -> dict[str, Any]:
@@ -107,6 +118,7 @@ async def _describe_account(
 async def list_cards(user: User) -> dict[str, Any]:
     teams = await list_teams()
     counts = await count_active_credentials() if is_administrator(user) else None
+    may_write = await may_write_in_team(user)
     cards = []
     for one in await list_visible(user):
         wish, credential = one.wish, await one.get_credential(user)
@@ -114,6 +126,9 @@ async def list_cards(user: User) -> dict[str, Any]:
         if credential is not None and credential.revoked_by == REVOKED_BY_OWNER:
             credential = None
         team = {"id": wish.team_id, "name": teams.get(wish.team_id, "")}
+        mine = credential and await _describe_account(one, credential, user)
+        if mine and not may_write:
+            mine["reach"] = "read"
         cards.append(
             {
                 "id": one.source_id,
@@ -122,9 +137,9 @@ async def list_cards(user: User) -> dict[str, Any]:
                 "sign_in": wish.sign_in,
                 "whose": wish.whose,
                 "team": team if wish.whose == "team" else None,
-                "reach": wish.reach,
+                "reach": wish.reach if may_write else "read",
                 "brings": one.fills_dataset,
-                "mine": credential and await _describe_account(one, credential, user),
+                "mine": mine,
                 "accounts": None if counts is None else counts.get(one.provider, 0),
             }
         )
