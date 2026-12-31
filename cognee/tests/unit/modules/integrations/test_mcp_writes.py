@@ -34,6 +34,8 @@ class WritingWiki(Wiki):
         self.tools.append(
             _tool("update_document", ["id", "text", "editMode", "findText"], ["id"], reads=False)
         )
+        create = next(one for one in self.tools if one["name"] == "create_document")
+        create["inputSchema"]["properties"]["publish"] = {"type": "boolean"}
         self.on_write = lambda: None
 
     async def call_tool(self, name, arguments):
@@ -103,7 +105,8 @@ async def test_a_new_document_is_shown_with_its_place(source, wiki):
     shown = prepared.shown
     assert (shown["what"], shown["title"], shown["place"]) == ("new", "Plan", "Handbook")
     assert (shown["text"], shown["before"]) == ("# Go", None)
-    assert shown["values"] == [{"name": "icon", "value": "x"}]
+    assert shown["values"] == [{"name": "icon", "value": "x", "minor": True}]
+    assert (shown["visibility"], shown["title_before"]) == ("published", None)
     assert shown["account"] == "robot@wiki.example"
     assert wiki.written() == []
 
@@ -124,7 +127,61 @@ async def test_a_change_is_shown_as_the_whole_text(source, arguments, text, sent
     assert (prepared.shown["what"], prepared.shown["before"]) == ("change", "Text 0")
     assert prepared.shown["text"] == text
     assert prepared.arguments["text"] == sent
-    assert prepared.shown["values"] == []
+    assert prepared.shown["visibility"] is None
+    # What is sent and shown in the changed lines is there too, only not to decide about.
+    assert prepared.shown["values"] == [
+        {"name": name, "value": value, "minor": True}
+        for name, value in {"id": "d0", **arguments}.items()
+        if name != "text"
+    ]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "arguments, visibility, values",
+    [
+        ({"publish": False, "format": "markdown"}, "draft", [("format", "markdown", True)]),
+        ({"publish": True, "format": "html"}, "published", [("format", "html", False)]),
+        ({"fullWidth": True, "color": "#fff"}, "published", None),
+        # Not a value that Outline takes, so nobody can say what it does.
+        ({"publish": "no"}, None, [("publish", "no", False)]),
+        ({"collectionId": "gone"}, "published", [("collectionId", "gone", False)]),
+        ({"later": {"a": ["가", None]}}, "published", [("later", '{"a": ["가", null]}', False)]),
+    ],
+)
+async def test_what_decides_something_stands_out(source, arguments, visibility, values):
+    wanted = {"title": "Plan", "text": "x", **arguments}
+    shown = (await _prepare(source, "create_document", wanted)).shown
+    assert shown["visibility"] == visibility
+    values = values or [("fullWidth", "true", True), ("color", "#fff", True)]
+    assert [tuple(one.values()) for one in shown["values"]] == values
+
+
+@pytest.mark.asyncio
+async def test_of_an_unknown_service_nothing_is_minor(source, monkeypatch):
+    monkeypatch.setattr(writes, "know", lambda _: None)
+    wanted = {"title": "Plan", "text": "x", "publish": False, "icon": "x"}
+    shown = (await _prepare(source, "create_document", wanted)).shown
+    assert shown["visibility"] is None
+    assert [tuple(one.values()) for one in shown["values"]] == [
+        ("publish", "false", False),
+        ("icon", "x", False),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_new_title_is_shown_with_the_one_there(source, wiki):
+    same = await _prepare(source, "update_document", {"id": "d0", "text": "x", "title": "Page 0"})
+    assert (same.shown["title"], same.shown["title_before"]) == ("Page 0", None)
+    row = await _ask(source, "update_document", {"id": "d0", "text": "x", "title": "New"})
+    assert (row.shown["title"], row.shown["title_before"]) == ("New", "Page 0")
+    wiki.documents["d0"]["title"] = "Of somebody else"
+    await writes.approve(row, source.member)
+    row = await _state(source, row)
+    assert (row.state, row.moved, wiki.written()) == ("waiting", True, [])
+    assert (row.shown["title_before"], row.shown["text"]) == ("Of somebody else", "x")
+    await writes.approve(row, source.member)
+    assert (await _state(source, row)).state == "done"
 
 
 @pytest.mark.asyncio
@@ -132,8 +189,8 @@ async def test_what_is_not_understood_is_shown_as_it_is_sent(source):
     prepared = await _prepare(source, "update_document", {"id": "d0", "publish": True})
     assert prepared.shown["what"] == "other"
     assert prepared.shown["values"] == [
-        {"name": "id", "value": "d0"},
-        {"name": "publish", "value": "True"},
+        {"name": "id", "value": "d0", "minor": False},
+        {"name": "publish", "value": "true", "minor": False},
     ]
 
 

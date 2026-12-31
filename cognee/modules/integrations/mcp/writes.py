@@ -5,6 +5,7 @@ sent one time: the row goes from "waiting" to "writing" in one statement, so tha
 only one sends. What was changed at the service meanwhile is not overwritten, but shown again.
 """
 
+import json
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -39,6 +40,11 @@ _TITLES = ("title", "name", "subject")
 _LINKS = ("document.url", "url", "href", "link", "html_url")
 # Of Outline: how the text goes into what is there.
 _MODE, _FIND = "editMode", "findText"
+# Of Outline too: false makes a draft, also of what was public.
+_PUBLISH = "publish"
+# Of Outline: how a document looks in its lists. A format other than Markdown is not among them,
+# because the card shows the text as Markdown.
+_LOOKS = ("icon", "color", "fullWidth")
 # Those that can be approved: nothing was sent, or the service refused it.
 _OPEN = ("waiting", "refused")
 
@@ -111,6 +117,15 @@ async def _read_before(
     return text, title, place, _find_link(answer)
 
 
+def _get_visibility(tool: UsableTool, arguments: dict[str, Any], what: str) -> str | None:
+    """Of a document at Outline: "published", "draft", or None when it stays as it is."""
+    publish = arguments.get(_PUBLISH)
+    if publish is None and what == "new" and _PUBLISH in tool.schema.get("properties", {}):
+        # What Outline does when nobody says.
+        publish = True
+    return {True: "published", False: "draft"}[publish] if isinstance(publish, bool) else None
+
+
 async def prepare(tool: UsableTool, arguments: dict[str, Any], link: McpLink) -> Prepared:
     """What would be written, to be looked at. Nothing is.
 
@@ -122,19 +137,23 @@ async def prepare(tool: UsableTool, arguments: dict[str, Any], link: McpLink) ->
     text = arguments[text_param] if text_param else None
     title = arguments[title_param] if title_param else None
     used = {text_param, title_param}
+    # Sent, but nothing to decide about: the card shows what they do, or they change only looks.
+    minor: set[str] = set()
     what, before, place, where = "other", None, None, None
+    title_before, visibility = None, None
     if text is not None and way and arguments.get(way.read.id_param):
         what = "change"
         document_id = arguments[way.read.id_param]
-        before, title_before, place, where = await _read_before(link, way, document_id)
-        title = title or title_before
-        used.add(way.read.id_param)
+        before, title_now, place, where = await _read_before(link, way, document_id)
+        title_before = title_now if title and title != title_now else None
+        title = title or title_now
         if known:
             if before is None and arguments.get(_MODE, "replace") != "replace":
                 raise McpSourceError("tool_fails", "The text to change cannot be read.")
             text = _put_into(before or "", arguments, text)
             arguments = _set_apart(arguments, text_param)
-            used |= {_MODE, _FIND}
+            if before is not None:
+                minor |= {way.read.id_param, _MODE, _FIND}
     elif text is not None and title is not None:
         what = "new"
         if way and way.pick and arguments.get(way.pick.param):
@@ -143,6 +162,10 @@ async def prepare(tool: UsableTool, arguments: dict[str, Any], link: McpLink) ->
             used |= {way.pick.param} if place else set()
     if what == "other":
         text, title, used = None, None, set()
+    elif known:
+        minor |= {*_LOOKS, *(["format"] if arguments.get("format") == "markdown" else [])}
+        visibility = _get_visibility(tool, arguments, what)
+        used |= {_PUBLISH} if visibility else set()
     wish = tool.integration.wish
     return Prepared(
         tool,
@@ -158,12 +181,20 @@ async def prepare(tool: UsableTool, arguments: dict[str, Any], link: McpLink) ->
             "what": what,
             "tool": tool.name,
             "title": title,
+            "title_before": title_before,
+            "visibility": visibility,
             "place": place,
             "where": where,
             "text": text,
             "before": before,
             "values": [
-                {"name": name, "value": value if isinstance(value, str) else str(value)}
+                {
+                    "name": name,
+                    "value": value
+                    if isinstance(value, str)
+                    else json.dumps(value, ensure_ascii=False),
+                    "minor": name in minor,
+                }
                 for name, value in arguments.items()
                 if name not in used
             ],
@@ -395,19 +426,26 @@ async def _look_again(
     way, known = await _find_way(integration, link)
     if way is None:
         raise McpSourceError("tool_fails", "The text to change cannot be read any more.")
-    now, *_ = await _read_before(link, way, row.arguments[way.read.id_param])
-    if now == before:
+    now, title_now, *_ = await _read_before(link, way, row.arguments[way.read.id_param])
+    title_before = row.shown["title_before"]
+    if title_before is not None and title_now is not None:
+        title_before = title_now
+    if now == before and title_before == row.shown["title_before"]:
         return None
     if now is None:
         raise McpSourceError("tool_fails", "The text to change cannot be read any more.")
     arguments = dict(row.arguments)
     text_param = _first(arguments, _TEXTS)
-    if known and arguments.get(_MODE, "replace") != "replace":
+    if now == before:
+        text = row.shown["text"]
+    elif known and arguments.get(_MODE, "replace") != "replace":
         text = _put_into(now, arguments, arguments[text_param])
     else:
         text = await _write_anew(before, row.shown["text"], now)
         arguments[text_param] = text
-    return {"arguments": arguments, "shown": {**row.shown, "before": now, "text": text}}
+    title_before = None if title_before == row.shown["title"] else title_before
+    shown = {**row.shown, "before": now, "text": text, "title_before": title_before}
+    return {"arguments": arguments, "shown": shown}
 
 
 async def _write_anew(before: str, wanted: str, now: str) -> str:
