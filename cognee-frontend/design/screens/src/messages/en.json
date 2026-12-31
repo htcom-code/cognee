@@ -3054,7 +3054,7 @@
     "theirReason": "{name} answered: {reason}",
     "giveUp": "Leave it",
     "askedAgo": "Asked {ago}",
-    "movedOn": "The text in {name} was changed after this was asked, so nothing was written. Here it is again with what stands there now.",
+    "movedOn": "The text or the title in {name} was changed after this was asked, so nothing was written. Here it is again with what stands there now.",
     "maybeDone": "Not known whether it was done",
     "maybeNote": "It was sent, but no answer came from {name}. It is not sent again, so that nothing is made twice. Look there whether it was done.",
     "lookThere": "Look in {name}",
@@ -3069,6 +3069,20 @@
     "lineNew": "Comes: ",
     "noBefore": "What stands there now could not be read, so nobody can tell either whether it changes before you approve. This text takes its place.",
     "values": "What is sent",
+    "otherValues": "{count, plural, one {# other value that is sent} other {# other values that are sent}}",
+    "titleChanges": "The title changes",
+    "textOf": "The text",
+    "visibility": {
+      "name": "Visibility",
+      "new": {
+        "published": "Published as soon as you approve",
+        "draft": "Saved as a draft, not published yet"
+      },
+      "change": {
+        "published": "Published once you approve",
+        "draft": "Becomes a draft. If it was published, it no longer is"
+      }
+    },
     "pendingNote": "These changes are not saved yet. Until you save them, the data source works as before.",
     "endsAccounts": "Saving ends {count, plural, one {the connected account} other {all # connected accounts}}, because the address, the sign-in or the kind of account is different.",
     "ofTeam": "Team {team}",

@@ -79,7 +79,10 @@ class WriteSourceDTO(OutDTO):
 
 class WriteValueDTO(OutDTO):
     name: str
+    # As JSON when it is no text.
     value: str
+    # Nothing to decide about, of a service that cognee knows. Everything else is false.
+    minor: bool = False
 
 
 class WriteDTO(OutDTO):
@@ -94,6 +97,10 @@ class WriteDTO(OutDTO):
     what: Literal["new", "change", "other"]
     tool: str
     title: str | None
+    # The title there now, when a change gives it another one.
+    title_before: str | None = None
+    # None when cognee does not know, or when the change leaves it as it is.
+    visibility: Literal["published", "draft"] | None = None
     place: str | None
     text: str | None
     # The text as it is there, for a change. None when it could not be read.

@@ -132,14 +132,18 @@ export interface WriteAsk {
   what: "new" | "change" | "other";
   tool: string;
   title: string | null;
+  /** The title there now, only when a change gives another one. `title` is the new one. */
+  titleBefore: string | null;
+  /** Whether others can read it afterwards. Null when cognee does not know the service, and when a change leaves it as it is. */
+  visibility: "published" | "draft" | null;
   /** Where in the service, such as the name of a folder. */
   place: string | null;
   /** In Markdown. */
   text: string | null;
   /** The text as it is there now, for a change. Null when it could not be read, and then nobody can tell either whether it changes meanwhile. */
   before: string | null;
-  /** What is sent and does not stand in the fields above. */
-  values: { name: string; value: string }[];
+  /** What is sent and does not stand in the fields above. `minor`: it is folded, because cognee knows this service and that the value changes nothing one has to decide about. Neither the service nor the model can say so. */
+  values: { name: string; value: string; minor: boolean }[];
 }
 
 /**

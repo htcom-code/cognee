@@ -125,8 +125,11 @@ class Wiki:
             return {"id": "u1", "email": "robot@wiki.example"}
         if arguments["id"] not in self.documents:
             raise SendingError("tool_failed", "gone")
-        text = self.documents[arguments["id"]]["text"]
-        return [{"document": {"id": arguments["id"]}}, *([{"text": text}] if text else [])]
+        text, title = (self.documents[arguments["id"]][one] for one in ("text", "title"))
+        return [
+            {"document": {"id": arguments["id"], "title": title}},
+            *([{"text": text}] if text else []),
+        ]
 
 
 @pytest.fixture
