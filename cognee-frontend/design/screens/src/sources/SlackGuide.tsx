@@ -137,16 +137,17 @@ function OwnAccount({ server, linked, hidden, onChanged }: { server: SourcesServ
   );
 }
 
-/** What Slack understands. It is written there as it stands here, in every language. */
-const PHRASES = { ask: "@cognee <question>", direct: null, remember: "@cognee remember <text>", forget: "@cognee forget", help: "@cognee help" } as const;
+/** What Slack understands: these words in every language. Only the blank to fill in is named in the language of the person. */
+const PHRASES = { ask: { words: "@cognee", blank: "question" }, direct: null, remember: { words: "@cognee remember", blank: "text" }, forget: { words: "@cognee forget" }, help: { words: "@cognee help" } } as const;
 const ORDER = ["ask", "direct", "remember", "forget", "help"] as const;
 function Phrases() {
   const x = useTranslations("sources.slack");
+  const written = (one: (typeof ORDER)[number]) => { const phrase = PHRASES[one]; return !phrase ? x("directName") : "blank" in phrase ? `${phrase.words} <${x(`blanks.${phrase.blank}`)}>` : phrase.words; };
   return (
     <div className="grid gap-2">
       <h3 className="text-control font-semibold">{x("phrases")}</h3>
       <dl className="divide-y divide-line border-y border-line">
-        {ORDER.map((one) => <div key={one} className="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-5"><dt className={cn("break-words text-control font-semibold sm:col-span-2", PHRASES[one] && "font-mono")}>{PHRASES[one] ?? x("directName")}</dt><dd className="text-control text-muted sm:col-span-3">{x(`does.${one}`)}</dd></div>)}
+        {ORDER.map((one) => <div key={one} className="grid gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-5"><dt className={cn("break-words text-control font-semibold sm:col-span-2", PHRASES[one] && "font-mono")}>{written(one)}</dt><dd className="text-control text-muted sm:col-span-3">{x(`does.${one}`)}</dd></div>)}
       </dl>
     </div>
   );

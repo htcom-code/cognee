@@ -115,7 +115,7 @@ interface Named { one: number; dx: number; dy: number }
 /** Letters of other scripts are about twice as wide. */
 const wideOf = (name: string) => [...name].reduce((sum, letter) => sum + (letter > "\u2e80" ? 13 : 7), 0);
 
-/** The names that fit, the most connected first. A few of those are told even where they cover the dots around them: they say what the picture is about. They are chosen again a few times a second and go along with their dots in between. */
+/** The names that fit, the most connected first. Where there are too many for all names, a few are told even though they cover the dots around them: they say what the picture is about. They are chosen again a few times a second and go along with their dots in between. */
 function choose(stage: Stage, open: number | null, over: number | null): Named[] {
   const { graph, laid, wide, high, states } = stage, taken: [number, number, number, number][] = [[wide - 152, wide, high - 56, high], ...[...stage.covered.values()].flat()], named: Named[] = [], quiet = open !== null;
   const room = Math.min(70, Math.floor((wide * high) / 9000)), found: number[] = [];
@@ -125,7 +125,7 @@ function choose(stage: Stage, open: number | null, over: number | null): Named[]
   // Those that are lit come before the others, and those that are faint have no name.
   if (quiet || stage.lit.size) { for (let at = 0; at < graph.count && found.length < 160; at++) { const one = graph.order[at]; if (states[one] >= LIT && inside(one)) found.push(one); } }
   else for (let at = 0; at < graph.count && found.length < 220; at++) { const one = graph.order[at]; if (states[one] >= PLAIN && stage.visible(one) && inside(one)) found.push(one); }
-  const sure = must + Math.ceil(room / 5), seen = new Set<number>(), dots = found.slice(0, 120).map((one) => ({ one, size: stage.size(one), ...stage.toScreen(laid.x[one], laid.y[one]) })).filter(({ size }) => size > 4);
+  const sure = must + (found.length > room ? Math.ceil(room / 5) : 0), seen = new Set<number>(), dots = found.slice(0, 120).map((one) => ({ one, size: stage.size(one), ...stage.toScreen(laid.x[one], laid.y[one]) })).filter(({ size }) => size > 4);
   for (const [nth, one] of found.entries()) {
     if (named.length >= room) break;
     if (seen.has(one) || (states[one] === FAINT && nth >= must)) continue;

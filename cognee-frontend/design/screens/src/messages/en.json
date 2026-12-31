@@ -524,14 +524,14 @@
       "unknown": "Something went wrong on the server. Nothing was sent."
     },
     "failedTitle": "The page did not load",
-    "firstTeamTitle": "Create the first team",
+    "firstTeamTitle": "Create a team",
     "firstTeamNote": "You administer this server, but are in no team yet. Datasets belong to teams. You will own the team you create.",
     "teamName": "Name of the team",
     "teamNameExample": "For example: Research",
     "createTeam": "Create the team",
-    "accountsNote": "Without a team you can already approve accounts, and look after what is connected to this server.",
-    "toAccounts": "See the accounts",
-    "toConnections": "See the connections",
+    "serverTitle": "Look after the server",
+    "serverNote": "Without a team you can already approve accounts and look after this server.",
+    "toConnections": "Connections",
     "orJoin": "Or join a team there is",
     "backToStart": "Back to the start",
     "withdraw": "Withdraw",
@@ -2271,6 +2271,7 @@
       "close": "Close"
     },
     "code": {
+      "top": "Top of the repository",
       "title": "Code",
       "only": "Only code",
       "count": "{count, plural, one {# piece} other {# pieces}} of code",
@@ -2691,6 +2692,10 @@
       "done": "Done",
       "phrases": "What you can write in Slack",
       "directName": "A direct message",
+      "blanks": {
+        "question": "question",
+        "text": "text"
+      },
       "does": {
         "ask": "In a channel: the answer comes in the thread, and everybody in the channel sees it.",
         "direct": "Write to cognee directly: only you see the answer.",
@@ -2979,7 +2984,7 @@
     "wayNotes": {
       "answer": "A language model answers from what is found in the documents and the knowledge graph, and you see where it comes from.",
       "passages": "Shows the places closest to your question as they are written. No language model writes an answer, so it is quick.",
-      "words": "Shows the places in which all of your words stand. Only whole words count: “port” does not find “report”. Good for names and numbers. Put words in quotes to find them only next to each other. No language model writes an answer.",
+      "words": "Shows the places in which all of your words stand. Only whole words count: “port” does not find “report”. A Korean, Japanese or Chinese word is also found with more characters joined to it. Good for names and numbers. Put words in quotes to find them only next to each other. No language model writes an answer.",
       "code": "Looks for your words in the names, notes and file names of the code. No language model is asked. The code itself is not shown."
     },
     "finding": "Looking for what fits…",
@@ -3041,8 +3046,9 @@
       "code": "Type a name or a word from the code."
     },
     "nothingWords": "No place in this dataset has all of these words.",
-    "nothingWordsNote": "Only whole words count. Try fewer words or another spelling, or have an answer written instead.",
+    "nothingWordsNote": "Only whole words count, except in Korean, Japanese and Chinese. Try fewer words or another spelling, or have an answer written instead.",
     "code": {
+      "top": "Top of the repository",
       "found": "Found in code",
       "count": "{count, plural, one {# place found in code} other {# places found in code}}",
       "noModel": "By names and notes in the code. No language model was asked.",

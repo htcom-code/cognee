@@ -47,7 +47,7 @@ export function TourPanel({ tour, view, whole, onOpen, onEnd }: { tour: ReturnTy
   useEffect(() => { if (!waits) title.current?.focus({ preventScroll: true }); }, [waits]);
   const id = stop?.id ?? "all", type = commonOf(view), link = id === "link" ? linkOf(details, view) : null, name = top ? shortName(top) : "", noted = id === "all" && (whole || view.things.length >= view.thingCount) ? "allShown" : (id === "link" || id === "documents") && top?.code ? `${id}InCode` as const : id, titled = noted === "documentsInCode" ? noted : id;
   return (
-    <section aria-label={t("title")} className="grid min-w-0 content-start gap-4 rounded-card border border-line bg-surface p-4 sm:p-5">
+    <section aria-label={t("title")} className="flex min-w-0 flex-col gap-4 rounded-card border border-line bg-surface p-4 pb-0 sm:p-5 sm:pb-0">
       {waits ? <Loading>{g("loading")}</Loading> : (
         <>
           <p className="text-caption text-muted">{t("step", { at: at + 1, count: stops.length })}</p>
@@ -55,11 +55,12 @@ export function TourPanel({ tour, view, whole, onOpen, onEnd }: { tour: ReturnTy
             <h2 ref={title} tabIndex={-1} className="break-words text-heading outline-none">{t(`titles.${titled}`, { name, type: type?.name ?? "" })}</h2>
             <p className="max-w-prose break-words text-body">{t(`notes.${noted}`, { name, things: view.thingCount, links: id === "all" ? view.linkCount : top?.links ?? 0, shown: view.things.length, count: type?.count ?? 0 })}</p>
             {link && <p className="break-words text-control font-semibold">{t("reads", { from: shortName(link.from), label: link.label, to: shortName(link.to) })}</p>}
-            {id === "documents" && <ul>{details!.documents.map(({ id: document, name: called, dataset }) => <li key={`${dataset.id} ${document}`}><Link href={`/datasets/${dataset.id}/documents/${document}`} className="flex min-h-11 items-center gap-2 text-control underline underline-offset-4 xl:min-h-8"><SourceIcon aria-hidden className="size-4 shrink-0 text-muted" /><span className="min-w-0 break-words">{called}</span></Link></li>)}</ul>}
+            {id === "documents" && <ul>{details!.documents.map(({ id: document, name: called, dataset }) => <li key={`${dataset.id} ${document}`}><Link href={`/datasets/${dataset.id}/documents/${document}`} className="flex min-h-11 scroll-mb-24 items-center gap-2 text-control underline underline-offset-4 xl:min-h-8"><SourceIcon aria-hidden className="size-4 shrink-0 text-muted" /><span className="min-w-0 break-words">{called}</span></Link></li>)}</ul>}
           </div>
         </>
       )}
-      <div className="flex flex-wrap gap-2">
+      {/* In reach however many documents there are. A little below the edge, because beside the large pictures the column has a margin of its own in which the list would show. */}
+      <div className="sticky -bottom-1 -mx-4 flex flex-wrap gap-2 rounded-b-card border-t border-line bg-surface px-4 pb-4 pt-3 sm:-mx-5 sm:px-5">
         <Button disabled={waits || at === 0} onClick={tour.back}>{t("back")}</Button>
         <Button variant="primary" disabled={waits} onClick={() => { if (!last) tour.next(); else if (top) onOpen(top.id); else onEnd(); }}>{t(last ? "openIt" : "next")}</Button>
         <Button variant="ghost" onClick={onEnd}>{t("end")}</Button>

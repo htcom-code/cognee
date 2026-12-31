@@ -1,6 +1,6 @@
 import { Button, Loading, Notice, Select } from "@cognee-ui/core";
 import { Compass } from "lucide-react";
-import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import type { Dataset, DatasetsServer } from "../datasets/types";
 import type { SearchServer } from "../search/types";
@@ -17,6 +17,7 @@ import { LoadAll } from "./LoadAll";
 import { GraphTrouble, type GraphLayoutProps } from "./parts";
 import { People } from "./People";
 import { usedShine } from "./shine";
+import { withTop } from "./top";
 import { TourPanel, useTour } from "./Tour";
 import { GRAPH_LOOKS, MOST_SHOWN, type GraphLook, type GraphServer, type GraphView } from "./types";
 import { UsedThings } from "./Used";
@@ -43,8 +44,9 @@ const BETWEEN = "~";
 const SEVERAL = "several";
 const placeOf = (datasetIds: string[], ...things: string[]) => ["/graph", datasetIds.join(BETWEEN), ...things.map(encodeURIComponent)].join("/");
 
-export function GraphPage({ server, datasets, search, sharing, datasetId, thingId, toId, Layout }: GraphPageProps) {
+export function GraphPage({ server: asks, datasets, search, sharing, datasetId, thingId, toId, Layout }: GraphPageProps) {
   const t = useTranslations("graph"), { go, Link } = useApp(), { answer, retry, look } = useAnswer(() => datasets.list(), "graph datasets");
+  const top = t("code.top"), server = useMemo(() => withTop(asks, top), [asks, top]);
   const [choosing, setChoosing] = useState(false), [empty, setEmpty] = useState<ReadonlyMap<string, GraphView>>(new Map());
   const all = answer?.ok ? answer.value.datasets : [], none = answer?.ok === true && all.length === 0, reads = answer?.ok === true && !answer.value.mayCreate;
   // One may be shared while the person waits here.

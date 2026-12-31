@@ -112,6 +112,27 @@ function placeGroups(all: Group[], between: Map<string, number>): void {
   }
 }
 
+/** In more than these the dots are drawn too small for it to be seen. */
+const FEW = 400;
+/** Moves the things of a group apart until none lies on another and a name fits between most of them. `half`: how far each one reaches. */
+function clear(x: Float32Array, y: Float32Array, group: Uint8Array, half: ArrayLike<number>): void {
+  // The fewer there are, the more of the picture is free for their names.
+  const gap = Math.min(2.2, Math.max(0.6, 12 / Math.sqrt(x.length) - 0.6));
+  for (let round = 0, moved = true; round < 200 && moved; round++) {
+    moved = false;
+    for (let one = 0; one < x.length; one++) for (let other = one + 1; other < x.length; other++) {
+      if (group[one] !== group[other]) continue;
+      const need = half[one] + half[other] + gap;
+      const dx = x[other] - x[one], dy = y[other] - y[one], far = Math.hypot(dx, dy);
+      if (far >= need - 0.01) continue;
+      // Two on the very same spot have no direction of their own.
+      const same = far < 1e-3, go = (need - far) / 2, goX = go * (same ? Math.cos(other) : dx / far), goY = go * (same ? Math.sin(other) : dy / far);
+      x[one] -= goX; y[one] -= goY; x[other] += goX; y[other] += goY;
+      moved = true;
+    }
+  }
+}
+
 export function lay(count: number, pairs: ArrayLike<number>): Laid {
   const x = new Float32Array(count), y = new Float32Array(count);
   if (!count) return { x, y, group: new Uint8Array(0), groups: [] };
@@ -158,6 +179,8 @@ export function lay(count: number, pairs: ArrayLike<number>): Laid {
       x[one] = gx + nx; y[one] = gy + ny;
     }
   }
+  // As far as the largest corner of each reaches when it is drawn (`sizeOf`).
+  if (count <= FEW) { const most = Math.max(1, ...Array.from({ length: count }, (_, one) => degree(one))); clear(x, y, group, Array.from({ length: count }, (_, one) => 1.25 * (0.26 + 0.6 * Math.sqrt(degree(one) / most)))); }
   // Connected things have drawn together, so the groups can come closer too.
   const was = groups.map(({ x: gx, y: gy }) => ({ x: gx, y: gy }));
   for (const one of groups) one.r = 0;
