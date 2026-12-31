@@ -1,11 +1,13 @@
 """What the documents of a dataset tell about: things and how they are connected.
 
-The graph also holds how it is stored: documents, pieces of them, summaries and types. Readers
-of these functions see none of that, only which documents a thing comes from.
+The code of a repository is among them (``read_code``). The graph also holds how it is stored:
+documents, pieces of them, summaries and types. Readers of these functions see none of that,
+only which documents a thing comes from.
 """
 
 import asyncio
 from collections import Counter, defaultdict
+from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from itertools import islice, pairwise
 from typing import Any
@@ -17,17 +19,26 @@ from cognee.context_global_variables import set_database_global_context_variable
 from cognee.infrastructure.databases.graph import get_graph_engine
 from cognee.modules.data.models import Dataset
 
+from .read_code import CodePlace, read_code
+
 
 @dataclass(frozen=True)
 class Thing:
+    """``code`` is set only for what comes from the code of a repository."""
+
     id: str
     name: str
     type: str
     links: int
     dataset_count: int = 1
+    code: CodePlace | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
+
+    @property
+    def kind_of_code(self) -> str | None:
+        return self.code.kind if self.code else None
 
 
 @dataclass(frozen=True)
@@ -35,6 +46,8 @@ class ThingGraph:
     """``things`` has the most connected ones first; ``links`` are (from, to, label).
 
     ``datasets`` says of each thing and document in which of the datasets it is.
+    ``repositories`` has the name of the one that a thing of code is in, and ``places`` the
+    folder that a repository was read from, by dataset and name.
     """
 
     things: dict[str, Thing] = field(default_factory=dict)
@@ -42,6 +55,8 @@ class ThingGraph:
     notes: dict[str, str] = field(default_factory=dict)
     documents: dict[str, set[str]] = field(default_factory=dict)
     datasets: dict[str, list[UUID]] = field(default_factory=dict)
+    repositories: dict[str, str] = field(default_factory=dict)
+    places: dict[tuple[UUID, str], str] = field(default_factory=dict)
 
     def links_between(self, ids: set[str]) -> list[tuple[str, str]]:
         """Which of these things are connected, each pair once."""
@@ -77,12 +92,15 @@ def build_thing_graph(parts: dict[UUID, tuple[list, list]]) -> ThingGraph:
 
     infos: dict[str, dict[str, Any]] = {}
     datasets = defaultdict(list)
+    places = {}
     for dataset_id, (nodes, _) in parts.items():
         for node_id, info in ((str(node_id), info) for node_id, info in nodes):
             # The first dataset that says something about it is heard.
             known = {key: value for key, value in infos.get(node_id, {}).items() if value}
             infos[node_id] = {**info, **known, "id": node_id}
             datasets[node_id].append(dataset_id)
+            if info.get("type") == "CodeRepository":
+                places[dataset_id, info["name"]] = info["path"]
     stages = {node_id: stage_for_node(info) for node_id, info in infos.items()}
     triples = list(
         dict.fromkeys(
@@ -100,46 +118,60 @@ def build_thing_graph(parts: dict[UUID, tuple[list, list]]) -> ThingGraph:
         {node_id: types[node_id] for node_id in infos if stages[node_id] == "entity"}
     )
 
-    links, piece_of, found_in = [], defaultdict(set), defaultdict(set)
-    counts: Counter[str] = Counter()
+    # Code declares no identity fields, so its stage is "other" and not "entity".
+    code = read_code(
+        {node_id: info for node_id, info in infos.items() if stages[node_id] == "other"}, triples
+    )
+    for package, imports in code.told_by.items():
+        datasets[package] = [one for one in parts if any(one in datasets[a] for a in imports)]
+
+    links, piece_of, found_in = list(code.links), defaultdict(set), defaultdict(set)
     for a, b, label in triples:
         ends = stages.get(a), stages.get(b)
-        if ends == ("entity", "entity"):
+        if (a in types or a in code.parts) and (b in types or b in code.parts):
             links.append((a, b, label))
-            counts.update({a, b})
         elif ends[0] == "chunk" and label == "is_part_of":
             piece_of[a].add(b)
         elif ends == ("chunk", "entity"):
             found_in[b].add(a)
 
-    things = sorted(
-        (
-            Thing(
-                node_id,
-                derive_node_name(info, node_id),
-                types[node_id],
-                counts[node_id],
-                len(datasets[node_id]),
-            )
-            for node_id, info in infos.items()
-            if stages[node_id] == "entity"
-        ),
-        key=_sort_key,
-    )
+    links = list(dict.fromkeys(links))
+    counts = Counter(end for a, b, _ in links for end in {a, b})
+
+    things = [
+        Thing(
+            node_id,
+            derive_node_name(infos[node_id], node_id),
+            type_name,
+            counts[node_id],
+            len(datasets[node_id]),
+        )
+        for node_id, type_name in types.items()
+    ]
+    things += [
+        Thing(node_id, part.name, part.type, counts[node_id], len(datasets[node_id]), part.place)
+        for node_id, part in code.parts.items()
+    ]
+    things.sort(key=_sort_key)
+    notes = {
+        thing.id: code.parts[thing.id].note if thing.code else infos[thing.id].get("description")
+        for thing in things
+    }
     return ThingGraph(
         things={thing.id: thing for thing in things},
         links=links,
         notes={
             thing.id: note.strip()
             for thing in things
-            if isinstance(note := infos[thing.id].get("description"), str)
-            and note.strip() not in ("", thing.name)
+            if isinstance(note := notes[thing.id], str) and note.strip() not in ("", thing.name)
         },
         documents={
             thing.id: {document for piece in found_in[thing.id] for document in piece_of[piece]}
             for thing in things
         },
         datasets=dict(datasets),
+        repositories={node_id: part.repository for node_id, part in code.parts.items()},
+        places=places,
     )
 
 
@@ -152,18 +184,30 @@ async def read_thing_graph(datasets: list[Dataset]) -> ThingGraph:
     return await asyncio.to_thread(build_thing_graph, parts)
 
 
+def _count_types(things: Iterable[Thing]) -> list[tuple[tuple[str, str | None], int]]:
+    """Each type with its kind of code, the most frequent first. A ``file`` that a document
+    tells of and a file of a repository are two types of one name."""
+    return Counter((thing.type, thing.kind_of_code) for thing in things).most_common()
+
+
 def describe_view(
-    graph: ThingGraph, most: int, type_name: str | None = None, shared: bool = False
+    graph: ThingGraph,
+    most: int,
+    type_name: str | None = None,
+    shared: bool = False,
+    code: bool | None = None,
 ) -> dict[str, Any]:
     """The ``most`` connected things, and the counts of all.
 
     With ``type_name`` only those of one type, with ``shared`` those in more than one dataset.
+    ``code`` is true for only code and false for everything else.
     """
     shown = [
         thing
         for thing in graph.things.values()
         if (type_name is None or thing.type == type_name)
         and (not shared or thing.dataset_count > 1)
+        and (code is None or code == (thing.code is not None))
     ][:most]
     return {
         "things": [thing.to_dict() for thing in shown],
@@ -171,9 +215,10 @@ def describe_view(
         "thing_count": len(graph.things),
         "link_count": len(graph.links),
         "shared_count": sum(thing.dataset_count > 1 for thing in graph.things.values()),
+        "code_count": sum(thing.code is not None for thing in graph.things.values()),
         "types": [
-            {"name": name, "count": count}
-            for name, count in Counter(thing.type for thing in graph.things.values()).most_common()
+            {"name": name, "count": count, "code": kind}
+            for (name, kind), count in _count_types(graph.things.values())
         ],
     }
 
@@ -185,15 +230,16 @@ def describe_all(graph: ThingGraph, datasets: list[UUID]) -> dict[str, Any]:
     them, a dataset by its place in ``datasets``. ``pairs`` is from, to, from, to and so on.
     """
     things = list(graph.things.values())
-    types = [name for name, _ in Counter(thing.type for thing in things).most_common()]
-    place_of_type = {name: place for place, name in enumerate(types)}
+    types = [type_ for type_, _ in _count_types(things)]
+    place_of_type = {type_: place for place, type_ in enumerate(types)}
     place_of_dataset = {dataset_id: place for place, dataset_id in enumerate(datasets)}
     place_of = {thing.id: place for place, thing in enumerate(things)}
     return {
-        "types": types,
+        "types": [name for name, _ in types],
+        "codes": [kind for _, kind in types],
         "ids": [thing.id for thing in things],
         "names": [thing.name for thing in things],
-        "type": [place_of_type[thing.type] for thing in things],
+        "type": [place_of_type[thing.type, thing.kind_of_code] for thing in things],
         "links": [thing.links for thing in things],
         "datasets": [
             [place_of_dataset[one] for one in graph.datasets[thing.id]] for thing in things
