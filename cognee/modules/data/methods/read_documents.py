@@ -61,7 +61,9 @@ def original_file_name(data: Data) -> str | None:
 
 
 def document_name(data: Data) -> str:
-    return original_file_name(data) or data.label or data.name
+    # A repository of code that was given no label has one that begins with how it is stored.
+    label = (data.label or "").removeprefix("code_repo:")
+    return original_file_name(data) or label or data.name
 
 
 def describe_document(data: Data, dataset_id: UUID) -> dict[str, Any]:

@@ -556,8 +556,11 @@ def test_code_of_a_repository(client, world, owner, dataset, tmp_path):  # noqa:
     listing = by_name["app/ships.list_ships", "function"]["id"]
     opened = owner("GET", f"{things}/{listing}").json()
     assert opened["note"] == "List every ship."
-    assert [one["name"] for one in opened["documents"]] == ["code_repo:harbor"]
+    assert [one["name"] for one in opened["documents"]] == ["harbor"]
     assert ("/ships", "handled_by", False) in {
+        (one["thing"]["name"], one["label"], one["outward"]) for one in opened["connections"]
+    }
+    assert ("app", "declares", False) in {
         (one["thing"]["name"], one["label"], one["outward"]) for one in opened["connections"]
     }
     httpx = by_name["httpx", "package"]["id"]
@@ -586,6 +589,8 @@ def test_code_of_a_repository(client, world, owner, dataset, tmp_path):  # noqa:
     only = owner("GET", things, params={"most": 1000, "code": True}).json()
     assert only["things"] == view["things"]
     assert only["thingCount"] == mixed["thingCount"]
+    other = owner("GET", things, params={"most": 1000, "code": False}).json()
+    assert other["things"] == [ship]
 
     every = owner("GET", f"{things}/all").json()
     kinds = dict(zip(every["ids"], (every["codes"][place] for place in every["type"])))
@@ -630,7 +635,11 @@ def test_what_of_the_code_graph_is_a_thing():
         fact("module", "web", "web"),
         fact("symbol", "web.Port", "web/a.ts", ("declares", "web"), symbol_kind="interface"),
         fact("symbol", "web.LIMIT", "web/a.ts", ("declares", "web"), symbol_kind="constant"),
-        fact("symbol", "README.md", "README.md", symbol_kind="document"),
+        fact(
+            *("symbol", "README.md", "README.md", ("declares", "README.md#nodejs")),
+            symbol_kind="document",
+        ),
+        fact("symbol", "README.md#nodejs", "README.md", symbol_kind="section", title="Node.js"),
         fact("dependency", "pkg:npm/uuid", "package.json", type="package", package_name="uuid"),
         fact(
             "dependency", "web -> uuid", "web/a.ts", ("imports", "pkg:npm/uuid"), source="external"
@@ -665,6 +674,7 @@ def test_what_of_the_code_graph_is_a_thing():
             ("web", "file", "file"),
             ("app", "file", "file"),
             ("README.md", "file", "file"),
+            ("Node.js", "section", "symbol"),
             ("web.Port", "class", "symbol"),
             ("web.LIMIT", "constant", "symbol"),
             ("uuid", "package", "outside"),
@@ -673,8 +683,9 @@ def test_what_of_the_code_graph_is_a_thing():
         assert {one.dataset_count for one in graph.things.values()} == {len(parts)}
         names = {id_: one.name for id_, one in graph.things.items()}
         assert sorted((names[a], label, names[b]) for a, b, label in graph.links) == [
+            ("README.md", "declares", "Node.js"),
+            ("web", "declares", "web.LIMIT"),
+            ("web", "declares", "web.Port"),
             ("web", "imports", "lodash"),
             ("web", "imports", "uuid"),
-            ("web.LIMIT", "declares", "web"),
-            ("web.Port", "declares", "web"),
         ]

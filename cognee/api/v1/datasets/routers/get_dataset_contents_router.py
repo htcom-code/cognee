@@ -356,7 +356,7 @@ def get_dataset_contents_router() -> APIRouter:
         most: int = Query(120, ge=1, le=1000, description="At most this many things."),
         type_name: str | None = Query(None, alias="type", description="Only things of this type."),
         shared: bool = Query(False, description="Only things that are in several datasets."),
-        code: bool = Query(False, description="Only code."),
+        code: bool | None = Query(None, description="Only code, or with false all else."),
     ):
         """
         The most connected things of a dataset, and how many of each type there are in all.
@@ -373,7 +373,7 @@ def get_dataset_contents_router() -> APIRouter:
         return {
             "state": state_of_several([build.state for build in builds]),
             "document_count": sum(build.total for build in builds),
-            **describe_view(graph, most, type_name, shared, code or None),
+            **describe_view(graph, most, type_name, shared, code),
         }
 
     @router.get("/{dataset_id}/things/find", response_model=list[ThingDTO])
