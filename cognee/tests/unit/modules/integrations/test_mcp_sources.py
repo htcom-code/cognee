@@ -816,3 +816,45 @@ def test_other_services_get_a_guess_with_open_places():
     )
     assert not guess.is_complete()
     assert suggest([describe_tool(_tool("add", ["text"], reads=False))]) is None
+
+
+@pytest.mark.parametrize(
+    "name, says, deletes",
+    [
+        ("delete_document", {"readOnlyHint": False, "destructiveHint": True}, True),
+        ("update_document", {"readOnlyHint": False, "destructiveHint": True}, False),
+        ("deletePage", {}, True),
+        ("DELETE_PAGE", None, True),
+        ("notion-trash-page", None, True),
+        ("create_document", None, False),
+        ("list_deleted_documents", None, False),
+        ("remove_filter", {"destructiveHint": False}, False),
+        ("find_and_delete", {"readOnlyHint": True}, False),
+    ],
+)
+def test_a_tool_that_deletes_is_told_from_one_that_edits(name, says, deletes):
+    assert describe_tool({"name": name, "annotations": says})["deletes"] is deletes
+
+
+@pytest.mark.asyncio
+async def test_the_screen_learns_which_tools_delete(world, wiki):
+    wiki.tools.append(_tool("delete_document", ["id"], ["id"], reads=False))
+    source_id = await _register(world)
+
+    async def deleting():
+        found = await world.act(0, "GET", f"/mcp/sources/{source_id}/tools", status=200)
+        return [one["name"] for one in found.json()["tools"] if one["deletes"]]
+
+    assert await deleting() == ["delete_document"]
+    # One that was looked at before cognee kept it.
+    async with world.database.get_async_session() as session:
+        row = await session.scalar(select(McpSource))
+        row.checked = {
+            **row.checked,
+            "tools": [
+                {name: value for name, value in one.items() if name != "deletes"}
+                for one in row.checked["tools"]
+            ],
+        }
+        await session.commit()
+    assert await deleting() == ["delete_document"]

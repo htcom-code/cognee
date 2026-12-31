@@ -1,5 +1,6 @@
 """What a tool of an MCP server is given, and what is read from its answer."""
 
+import re
 from collections.abc import Iterator
 from typing import Any, Literal
 
@@ -44,6 +45,26 @@ class ReadCall(ToolCall):
     tell: ToolCall
 
 
+_DELETING = {"delete", "remove", "destroy", "purge", "erase", "trash"}
+
+
+def sounds_deleting(name: str) -> bool:
+    """By the words of a name such as ``delete_document`` or ``deleteDocument``."""
+    words = re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])", name)
+    return not _DELETING.isdisjoint(word.lower() for word in words)
+
+
+def _deletes(tool: dict[str, Any]) -> bool:
+    """``destructiveHint`` only counts where it is false.
+
+    Servers also set it for tools that edit, as MCP has it, and it is true where one says nothing.
+    """
+    says = tool.get("annotations") or {}
+    if says.get("readOnlyHint") or says.get("destructiveHint") is False:
+        return False
+    return sounds_deleting(tool["name"])
+
+
 def describe_tool(tool: dict[str, Any]) -> dict[str, Any]:
     schema = tool.get("inputSchema") or {}
     required = schema.get("required") or []
@@ -52,6 +73,7 @@ def describe_tool(tool: dict[str, Any]) -> dict[str, Any]:
         "about": tool.get("description"),
         # None when the tool does not say.
         "reads": (tool.get("annotations") or {}).get("readOnlyHint"),
+        "deletes": _deletes(tool),
         "params": [
             {"name": name, "required": name in required, "about": param.get("description")}
             for name, param in (schema.get("properties") or {}).items()

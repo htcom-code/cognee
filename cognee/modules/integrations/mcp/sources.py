@@ -24,7 +24,7 @@ from cognee.modules.integrations.credentials import (
 from cognee.modules.integrations.models.McpSource import McpSource
 from cognee.modules.integrations.outbound import OutboundHttpDisabledError
 from cognee.modules.notifications.secret_box import lock, unlock
-from cognee.modules.notifications.tools import find_fields
+from cognee.modules.notifications.tools import find_fields, sounds_deleting
 from cognee.modules.users.approval.administrators import require_administrator
 from cognee.modules.users.approval.history import Action, record_event, record_setting
 from cognee.modules.users.models import User
@@ -112,7 +112,12 @@ def _to_checked(found: dict[str, Any] | None) -> dict[str, Any] | None:
     if found is None:
         return None
     guess = suggest(found["tools"])
-    return {**found, "suggest": guess and guess.model_dump()}
+    # What was looked at before "deletes" was kept does not have it.
+    tools = [
+        {"deletes": not one["reads"] and sounds_deleting(one["name"]), **one}
+        for one in found["tools"]
+    ]
+    return {**found, "tools": tools, "suggest": guess and guess.model_dump()}
 
 
 async def get_checked(source_id: UUID, requester: User) -> dict[str, Any] | None:

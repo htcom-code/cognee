@@ -67,6 +67,8 @@ class McpToolDTO(OutDTO):
     about: str | None
     # None when the server does not say.
     reads: bool | None
+    # Not chosen by itself when writing is allowed.
+    deletes: bool
     params: list[ParamDTO]
 
 
