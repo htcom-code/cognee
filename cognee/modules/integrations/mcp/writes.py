@@ -481,11 +481,13 @@ def _look_at_title(row: McpWrite, title_now: str | None) -> dict[str, Any] | Non
 
 async def _write_anew(before: str, wanted: str, now: str) -> str:
     from cognee.infrastructure.llm.LLMGateway import LLMGateway
+    from cognee.infrastructure.llm.pipeline_stage import pipeline_stage
     from cognee.infrastructure.llm.prompts import read_query_prompt
 
     parts = {"BEFORE": before, "WANTED": wanted, "NOW": now}
-    return await LLMGateway.acreate_structured_output(
-        text_input="\n\n".join(f"<{name}>\n{text}\n</{name}>" for name, text in parts.items()),
-        system_prompt=read_query_prompt("write_anew_system.txt"),
-        response_model=str,
-    )
+    with pipeline_stage("query"):
+        return await LLMGateway.acreate_structured_output(
+            text_input="\n\n".join(f"<{name}>\n{text}\n</{name}>" for name, text in parts.items()),
+            system_prompt=read_query_prompt("write_anew_system.txt"),
+            response_model=str,
+        )

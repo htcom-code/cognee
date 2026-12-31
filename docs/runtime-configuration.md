@@ -246,6 +246,10 @@ LLM_MAX_CONCURRENT_REQUESTS=0  # Max requests in flight at once per model; 0 = u
 ```
 The RPM limiter bounds how many requests *start* per interval; `LLM_MAX_CONCURRENT_REQUESTS` bounds how many are *running* at once, which is what a serial backend (Ollama, llama.cpp, a small vLLM server) needs. It is off for every provider until set, applies per model (stages routed to the same model share its slots) and per process.
 
+**A local server needs `LLM_MAX_CONCURRENT_REQUESTS`.** Set it to what the server runs in parallel (`1` for Ollama with `OLLAMA_NUM_PARALLEL=1`). Without it, analysing a large dataset sends hundreds of requests at once. The server queues them, the time in that queue counts towards the request timeout (600 s), and the run fails. With it they wait in cognee, where the timeout has not started: it starts when a request gets its slot. A failed request gives its slot back before it waits for its retry.
+
+A call that a person waits for gets the next free slot before the calls of an analysis; calls of the same kind go in order of arrival, and a running call is never interrupted. These are the calls of the `query` stage: every text call of a search or recall (planning, session turn analysis and the answer), the steps of an answer with connected tools, text-to-SQL, and a text written anew on approval. With `LLM_QUERY_*` set, all of them use that model. Analysis calls wait as long as questions keep coming. The order applies to slots only, not to the RPM limiter.
+
 `AUTO_RATE_LIMIT` (default `true`) throttles through the RPM limiter by itself when a provider shows overload (a rate-limit error, a timeout, or HTTP 429/503/529), with one warning each time throttling starts. Throttling lasts until no overload has been seen for 900 s for LLM calls, or 300 s for embedding calls, longer than the longest wait between two embedding retries, so a rejected request is retried while throttling still holds. Each side throttles on its own, so overload on one side never slows the other. `AUTO_RATE_LIMIT=false` turns it off for both.
 
 #### Embedding Rate Limiting

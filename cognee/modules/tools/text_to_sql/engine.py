@@ -12,6 +12,7 @@ from typing import Any
 from uuid import UUID
 
 from cognee.infrastructure.llm.LLMGateway import LLMGateway
+from cognee.infrastructure.llm.pipeline_stage import pipeline_stage
 from cognee.infrastructure.llm.prompts import render_prompt
 from cognee.modules.tools.config import get_tools_config
 from cognee.modules.tools.connections import get_tool_connection
@@ -83,11 +84,12 @@ async def _generate_sql(
             "previous_attempts": previous_attempts or "No attempts yet",
         },
     )
-    return await LLMGateway.acreate_structured_output(
-        text_input=question,
-        system_prompt=system_prompt,
-        response_model=str,
-    )
+    with pipeline_stage("query"):
+        return await LLMGateway.acreate_structured_output(
+            text_input=question,
+            system_prompt=system_prompt,
+            response_model=str,
+        )
 
 
 async def run_text_to_sql(

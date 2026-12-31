@@ -8,8 +8,8 @@ to are read from the current context, so callers pass only what they know about 
 a task that makes one LLM call per chunk wraps each in ``chunk_scope(chunk.id)``.
 
 ``stage`` is set by ``pipeline_stage()`` in graph extraction (``extraction``),
-LLM summaries (``summarization``) and answer generation (``query``). ``caller``
-is set by ``caller_scope()`` in:
+LLM summaries (``summarization``) and what a person waits for: a search or recall, an
+answer with tools (``query``). ``caller`` is set by ``caller_scope()`` in:
 
 - ``search_in_datasets_context``: every LLM call a search or recall makes
 - ``improve.<stage name>``: each improve stage, e.g. ``improve.distill_sessions``

@@ -11,7 +11,7 @@ from cognee.context_global_variables import (
 from cognee.infrastructure.databases.graph import get_graph_engine
 from cognee.infrastructure.databases.vector.embeddings.config import EmbeddingConfig
 from cognee.infrastructure.llm.config import LLMConfig
-from cognee.infrastructure.llm.pipeline_stage import caller_scope
+from cognee.infrastructure.llm.pipeline_stage import caller_scope, pipeline_stage
 from cognee.modules.data.methods.get_authorized_existing_datasets import (
     get_authorized_existing_datasets,
 )
@@ -509,28 +509,29 @@ async def search_in_datasets_context(
 
                 # Get retriever output in the context of the current dataset
                 try:
-                    return await get_retriever_output(
-                        query_type=query_type,
-                        query_text=query_text,
-                        user=user,
-                        dataset=dataset,
-                        system_prompt_path=system_prompt_path,
-                        system_prompt=system_prompt,
-                        top_k=top_k,
-                        node_type=node_type,
-                        node_name=node_name,
-                        node_name_filter_operator=node_name_filter_operator,
-                        only_context=only_context,
-                        shared_history=shared_history,
-                        session_id=session_id,
-                        wide_search_top_k=wide_search_top_k,
-                        triplet_distance_penalty=triplet_distance_penalty,
-                        feedback_influence=feedback_influence,
-                        retriever_specific_config=retriever_specific_config,
-                        neighborhood_depth=neighborhood_depth,
-                        neighborhood_seed_top_k=neighborhood_seed_top_k,
-                        include_references=include_references,
-                    )
+                    with pipeline_stage("query"):
+                        return await get_retriever_output(
+                            query_type=query_type,
+                            query_text=query_text,
+                            user=user,
+                            dataset=dataset,
+                            system_prompt_path=system_prompt_path,
+                            system_prompt=system_prompt,
+                            top_k=top_k,
+                            node_type=node_type,
+                            node_name=node_name,
+                            node_name_filter_operator=node_name_filter_operator,
+                            only_context=only_context,
+                            shared_history=shared_history,
+                            session_id=session_id,
+                            wide_search_top_k=wide_search_top_k,
+                            triplet_distance_penalty=triplet_distance_penalty,
+                            feedback_influence=feedback_influence,
+                            retriever_specific_config=retriever_specific_config,
+                            neighborhood_depth=neighborhood_depth,
+                            neighborhood_seed_top_k=neighborhood_seed_top_k,
+                            include_references=include_references,
+                        )
                 except NoDataError as error:
                     # The retriever knows its graph (or collection) is empty but not
                     # which dataset it was searching. This frame knows both, so tag
@@ -645,7 +646,8 @@ async def search_in_datasets_context(
                 embedding_config=embedding_config,
             ):
                 try:
-                    return await get_retriever_output(**retriever_kwargs)
+                    with pipeline_stage("query"):
+                        return await get_retriever_output(**retriever_kwargs)
                 except NoDataError as error:
                     # Every dataset reads the one shared graph, so its emptiness is
                     # each searched dataset's. This branch never widens, so the

@@ -405,6 +405,43 @@ async def test_fan_out_without_only_context_creates_no_history_reader(monkeypatc
     assert captured[0]["shared_history"] is None
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize("access_control", [True, False])
+async def test_every_llm_call_of_a_search_is_one_a_person_waits_for(
+    monkeypatch, search_mod, access_control
+):
+    """The stage ``query`` puts a call before those of an analysis (LLM_MAX_CONCURRENT_REQUESTS)."""
+    from contextlib import asynccontextmanager
+
+    from cognee.context_global_variables import current_pipeline_stage
+
+    stages = []
+
+    @asynccontextmanager
+    async def dummy_context(*_args, **_kwargs):
+        yield
+
+    class _Engine:
+        async def is_empty(self):
+            return False
+
+    async def dummy_get_graph_engine():
+        return _Engine()
+
+    async def dummy_get_retriever_output(query_type, **_kwargs):
+        stages.append(current_pipeline_stage.get())
+        return SearchResultPayload(completion=["answer"], search_type=query_type)
+
+    monkeypatch.setattr(search_mod, "backend_access_control_enabled", lambda: access_control)
+    monkeypatch.setattr(search_mod, "set_database_global_context_variables", dummy_context)
+    monkeypatch.setattr(search_mod, "get_graph_engine", dummy_get_graph_engine)
+    monkeypatch.setattr(search_mod, "get_retriever_output", dummy_get_retriever_output)
+
+    await _run_fan_out(search_mod, [_make_dataset(name="ds1")])
+
+    assert stages == ["query"]
+
+
 def _only_context_payloads():
     ds = _make_dataset(name="ds1")
     built = SearchResultPayload(
