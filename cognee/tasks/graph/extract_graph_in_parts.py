@@ -122,7 +122,7 @@ async def extract_graph_in_parts(
             ) from error
 
     logger.warning(
-        "The graph answer for %d characters of document '%s' was cut off for length; "
+        "The graph answer for %d characters of document '%s' was not complete; "
         "extracting it in two parts (level %d of %d)",
         len(text),
         document_name,
