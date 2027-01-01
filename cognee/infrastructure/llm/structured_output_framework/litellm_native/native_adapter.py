@@ -47,7 +47,9 @@ from cognee.infrastructure.files.utils.open_data_file import open_data_file
 from cognee.infrastructure.llm.exceptions import (
     ContentPolicyFilterError,
     LLMEmptyResponseError,
+    LLMOutputRepeatedError,
     LLMOutputTruncatedError,
+    is_output_repeated_error,
     raise_if_budget_exhausted,
 )
 from cognee.infrastructure.llm.retry_config import llm_retry_condition, llm_retry_stop_condition
@@ -375,7 +377,10 @@ class NativeLiteLLMAdapter:
 
         On an empty or invalid reply we retry up to ``_MAX_VALIDATION_RETRIES``
         times, feeding the problem back so the model can self-correct. An answer cut
-        off for length is not retried: ``LLMOutputTruncatedError`` leaves at once.
+        off for length is not retried: ``LLMOutputTruncatedError`` leaves at once. An
+        answer that repeats itself without end is asked for once more with that said,
+        since the same request tends to end the same way; the second time
+        ``LLMOutputRepeatedError`` leaves.
         """
         schema_json = json.dumps(response_model.model_json_schema(), indent=2)
         augmented_system_prompt = (
@@ -393,6 +398,13 @@ class NativeLiteLLMAdapter:
                     f"{text_input}\n\n"
                     "Your previous response was empty. Respond with the JSON object."
                 )
+            elif isinstance(last_error, LLMOutputRepeatedError):
+                user_content = (
+                    f"{text_input}\n\n"
+                    "Your previous response repeated itself without end. Write every item "
+                    "once, never the same one again, and close the JSON object when all "
+                    "are written."
+                )
             elif last_error is not None:
                 user_content = (
                     f"{text_input}\n\n"
@@ -401,20 +413,37 @@ class NativeLiteLLMAdapter:
                     f"Please fix the JSON and try again."
                 )
 
-            async with llm_rate_limiter_context_manager():
-                response = await litellm.acompletion(
-                    model=model,
-                    messages=[
-                        {"role": "system", "content": augmented_system_prompt},
-                        {"role": "user", "content": user_content},
-                    ],
-                    response_format={"type": "json_object"},
-                    api_key=api_key,
-                    api_base=endpoint,
-                    api_version=api_version,
-                    **merged_kwargs,
+            try:
+                async with llm_rate_limiter_context_manager():
+                    response = await litellm.acompletion(
+                        model=model,
+                        messages=[
+                            {"role": "system", "content": augmented_system_prompt},
+                            {"role": "user", "content": user_content},
+                        ],
+                        response_format={"type": "json_object"},
+                        api_key=api_key,
+                        api_base=endpoint,
+                        api_version=api_version,
+                        **merged_kwargs,
+                    )
+                    response = cast(litellm.ModelResponse, response)
+            except Exception as error:
+                if not is_output_repeated_error(error):
+                    raise
+                repeated = LLMOutputRepeatedError(model)
+                if isinstance(last_error, LLMOutputRepeatedError):
+                    raise repeated from error
+                repeated.__cause__ = error
+                last_error = repeated
+                logger.warning(
+                    "litellm_native: %s repeated itself in its answer for %s (attempt %s/%s)",
+                    model,
+                    response_model.__name__,
+                    attempt + 1,
+                    _MAX_VALIDATION_RETRIES,
                 )
-                response = cast(litellm.ModelResponse, response)
+                continue
 
             try:
                 raw_content = _strip_json_fence(_reply_content(response, model))

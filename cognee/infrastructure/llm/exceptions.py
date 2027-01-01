@@ -427,17 +427,19 @@ class LLMOutputTruncatedError(CogneeSystemError):
         model: str,
         prompt_tokens: int | None = None,
         completion_tokens: int | None = None,
+        message: str | None = None,
     ) -> None:
         self.model = model
         self.prompt_tokens = prompt_tokens
         self.completion_tokens = completion_tokens
         super().__init__(
-            message=(
+            message=message
+            or (
                 f"LLM model {model} ran out of room before its answer was complete "
                 f"(finish_reason=length, prompt_tokens={prompt_tokens}, "
                 f"completion_tokens={completion_tokens})."
             ),
-            name="LLMOutputTruncatedError",
+            name=type(self).__name__,
             status_code=status.HTTP_502_BAD_GATEWAY,
             # Graph extraction recovers from it by splitting; whoever gives up logs.
             log=False,
@@ -446,6 +448,29 @@ class LLMOutputTruncatedError(CogneeSystemError):
                 "or send it less text."
             ),
         )
+
+
+# How Ollama says that it stopped a model that wrote the same tokens over and over.
+_OUTPUT_REPEATED_WORDING = "token repeat limit"
+
+
+class LLMOutputRepeatedError(LLMOutputTruncatedError):
+    """Raised when the model wrote the same tokens over and over until the server stopped it.
+
+    Handled like every answer that is not complete: not asked for again, and graph
+    extraction splits the text.
+    """
+
+    def __init__(self, model: str) -> None:
+        super().__init__(
+            model,
+            message=f"LLM model {model} repeated itself until the server stopped its answer.",
+        )
+
+
+def is_output_repeated_error(error: BaseException) -> bool:
+    """Whether the server ended the answer because the model repeated itself."""
+    return _OUTPUT_REPEATED_WORDING in str(error).lower()
 
 
 class ProviderNotDeducibleError(CogneeValidationError):
