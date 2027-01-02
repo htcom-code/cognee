@@ -29,7 +29,7 @@ export function ChooseParts({ server, source, saved, onSaved }: { server: Source
         <div className="grid gap-2">
           {parts.length > 8 && <SearchInput aria-label={t("findPart")} placeholder={t("findPart")} value={find} onChange={(event) => setFind(event.target.value)} />}
           <PartList parts={found} chosen={chosen} press={press} server={server} sourceId={source.id} />
-          {found.length === 0 && <p className="text-control text-muted">{t("noneFound", { find })}</p>}
+          {found.length === 0 && <p role="status" className="text-control text-muted">{t("noneFound", { find })}</p>}
         </div>
       ))}
       {since !== undefined && <div className="flex flex-wrap items-center gap-3"><p className="text-control font-semibold">{t("since")}</p><Select aria-label={t("since")} value={days} onChange={setDays} options={[{ value: "stays", label: since ? t("sinceDay", { day: day(since) }) : t("sinceAll") }, ...(since ? [{ value: "all", label: t("sinceAll") }] : []), ...DAYS.map((one) => ({ value: one, label: t("sinceDays", { count: Number(one) }) }))]} /></div>}

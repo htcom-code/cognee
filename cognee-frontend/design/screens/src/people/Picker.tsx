@@ -55,7 +55,7 @@ export function Picker({ people, chosen, onChange, emptyText, focusFirst }: Pick
             </label>
           </li>
         ))}
-        {found.length === 0 && <li className="px-2 py-4 text-control text-muted">{t("notFound", { query })}</li>}
+        {found.length === 0 && <li className="px-2 py-4 text-control text-muted"><span role="status">{t("notFound", { query })}</span></li>}
       </ul>
     </div>
   );

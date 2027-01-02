@@ -142,7 +142,7 @@ function Everybody({ server }: { server: ConnectionsServer }) {
       </section>
       <section className="grid gap-3">
         <div className="flex flex-wrap items-center gap-3"><h2 className="flex-1 text-heading">{t("all")}</h2><SearchInput className="w-full sm:w-72" aria-label={t("find")} placeholder={t("find")} value={word} onChange={(event) => setWord(event.target.value)} /></div>
-        {found.length === 0 ? <p className="text-control text-muted">{t("noneFound")}</p> : <ConnectionTable withOwner rows={found} label={t("all")} onManage={(id) => setOpen({ id, what: "manage" })} onEnd={(id) => setOpen({ id, what: "end" })} />}
+        {found.length === 0 ? <p role="status" className="text-control text-muted">{t("noneFound")}</p> : <ConnectionTable withOwner rows={found} label={t("all")} onManage={(id) => setOpen({ id, what: "manage" })} onEnd={(id) => setOpen({ id, what: "end" })} />}
       </section>
       {row && open?.what === "manage" && <ManageDialog key={row.id} row={row} server={server} isYours={row.ownerEmail === account.email} mayExtend onChanged={refresh} onEnd={() => setOpen({ id: row.id, what: "end" })} onClose={() => setOpen(null)} />}
       {row && open?.what === "end" && <EndDialog row={row} onClose={() => setOpen(null)} end={(done) => ({ ...change, go: () => void change.run(() => server.endOf(row.id), () => { setTold(t("ended", { name: nameOf(row) })); done(); refresh(); }) })} />}

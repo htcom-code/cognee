@@ -21,6 +21,8 @@ export interface LinkProps {
 export interface HelpLink { kind: "docs" | "contact" | "report" | "releases"; href: string }
 export interface Help {
   links: HelpLink[];
+  /** Only when the server has said that nobody is set to ask, so not while it is asked or cannot be reached. "toSet" for administrators of the server, who get the way to do it. */
+  noContact?: "toSet" | "toWaitFor";
   /** Of the server. Null when it does not say. */
   version: string | null;
   /** What has changed, in the menu and at /news. Left out, the menu says nothing about it. */

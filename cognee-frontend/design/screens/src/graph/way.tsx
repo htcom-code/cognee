@@ -41,7 +41,7 @@ export function AskWhereTo({ server, datasetIds, view, types, open, onTo, onBack
       <Back onBack={onBack} />
       <label className="grid gap-1.5 text-control font-semibold">{t("path.ask")}<Input type="search" autoComplete="off" autoFocus placeholder={t("find")} value={word} onChange={(event) => void look(event.target.value)} /></label>
       <GraphTrouble problem={problem} />
-      {shown.length === 0 ? <p className="text-control text-muted">{t("nothingFound", { word })}</p> : <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">{shown.map((thing) => <ThingLine key={thing.id} thing={thing} types={types} onOpen={onTo} />)}</ul>}
+      {shown.length === 0 ? <p role="status" className="text-control text-muted">{t("nothingFound", { word })}</p> : <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">{shown.map((thing) => <ThingLine key={thing.id} thing={thing} types={types} onOpen={onTo} />)}</ul>}
     </section>
   );
 }

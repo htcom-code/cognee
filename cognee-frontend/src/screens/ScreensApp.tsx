@@ -153,7 +153,8 @@ function Screens({ start: { account, teams }, locale, children }: { start: Start
   const [version, setVersion] = useState<string | null>(null);
   useEffect(() => void ask<{ version: string }>("GET", "/health").then((answer) => answer.ok && setVersion(answer.body.version)), []);
 
-  const [contact, setContact] = useState<string | null>(null);
+  // Null when nobody is set; undefined as long as the server has not said.
+  const [contact, setContact] = useState<string | null>();
   // The backend tells it to approved accounts only.
   const approved = account.status === "approved";
   useEffect(() => {
@@ -173,7 +174,13 @@ function Screens({ start: { account, teams }, locale, children }: { start: Start
       const dropped = canKeep() ? dropAllOf(account.email).catch(() => {}) : Promise.resolve();
       void dropped.then(() => window.location.assign(withBasePath("/sign-out")));
     },
-    help: { links: [DOCS, ...contactLink(contact)], version, news: newsServer, steps: startServer },
+    help: {
+      links: [DOCS, ...contactLink(contact ?? null)],
+      noContact: contact === null ? (account.is_administrator ? "toSet" : "toWaitFor") : undefined,
+      version,
+      news: newsServer,
+      steps: startServer,
+    },
   }), [account, contact, teams, path, router, shared, version]);
 
   const Frame = FRAMES[placeOf(path)];

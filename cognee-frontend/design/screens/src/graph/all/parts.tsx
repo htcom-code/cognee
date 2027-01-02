@@ -49,7 +49,7 @@ export function Find({ graph, types, onOpen, children }: { graph: Graph; types: 
     <>
       <SearchInput aria-label={t("find")} placeholder={t("find")} value={word} onChange={(event) => setWord(event.target.value)} />
       {!wanted ? children : <section aria-label={t("foundTitle")} className="grid gap-2"><h2 className="text-control font-semibold">{t("foundTitle")} <span className="font-normal text-muted">{found.count.toLocaleString()}</span></h2>
-        {found.count === 0 ? <p className="text-control text-muted">{t("nothingFound", { word })}</p> : <ThingList graph={graph} types={types} all={found.all} onOpen={onOpen} />}
+        {found.count === 0 ? <p role="status" className="text-control text-muted">{t("nothingFound", { word })}</p> : <ThingList graph={graph} types={types} all={found.all} onOpen={onOpen} />}
         {found.count > MOST_FOUND && <p className="text-caption text-muted">{w("firstFound", { count: MOST_FOUND })}</p>}</section>}
     </>
   );
