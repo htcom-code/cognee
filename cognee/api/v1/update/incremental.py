@@ -32,6 +32,10 @@ Flow (only runs from the update endpoint):
    whose hints changed — it inferred a date from text that the edit touched —
    is retired and re-extracted like a fresh one. GLiNER never reads the hints,
    so under it nothing is re-dated.
+   A file sent under another ending (``.txt`` as ``.md``) takes the same path
+   while its document class, loader and chunker are the stored ones: with the
+   same text there are no fresh chunks, and only the document's own fields are
+   written, with no model call.
 6. PUBLISH in one relational transaction: content location, hashes, size,
    token count, and the processed stamp flip together. A crash anywhere
    before the publish leaves the row on the old content; the stored chunks
@@ -626,13 +630,13 @@ async def _stage_new_content(data, preferred_loaders) -> StagedContent:
 
 
 def _changed_staged_metadata(old_data: Data, staged: StagedContent) -> list[str]:
-    """Return metadata changes that need document-wide full-update handling.
+    """Return the content-type fields the replacement changes: extension, mime type, loader.
 
     The replacement's filename is not one of them: ``data_id`` names the
     document, so a file sent under another name is still that document, and
-    the publish step writes the new name onto the row. What does need the full
-    path is a change of content type — extension, mime type or loader — since
-    those pick the document class and the chunker that built the baseline.
+    the publish step writes the new name onto the row. A changed content type
+    alone is no reason to rebuild either: ``_require_same_document_class`` and
+    the chunker check decide whether the stored chunks still fit it.
     """
     fields = [
         "extension",
@@ -644,6 +648,25 @@ def _changed_staged_metadata(old_data: Data, staged: StagedContent) -> list[str]
     return [
         field for field in fields if getattr(old_data, field, None) != getattr(staged, field, None)
     ]
+
+
+def _require_same_document_class(
+    old_data: Data, staged: StagedContent, changed_type: list[str]
+) -> None:
+    """Refuse a content type that another loader reads or another document class holds.
+
+    Both decide what the document's text is and how it is read, so the stored
+    chunks are no baseline across such a change. ``.txt`` and ``.md`` share both.
+    """
+    if not changed_type:
+        return
+    if "loader_engine" in changed_type or (
+        document_class_for(old_data) is not document_class_for(staged)
+    ):
+        raise IncrementalUpdateNotPossible(
+            f"replacement metadata changed ({', '.join(changed_type)})",
+            RefusalReason.UNSUPPORTED_METADATA,
+        )
 
 
 def _unchanged_result(reindexed: int, kept: int) -> dict:
@@ -1006,19 +1029,18 @@ async def _stage_and_plan(
         new_text = await _read_processed_text(staged.raw_data_location)
         content_unchanged = staged.content_hash == old_data.content_hash and new_text == old_text
 
-        changed_metadata = _changed_staged_metadata(old_data, staged)
-        if changed_metadata:
-            raise IncrementalUpdateNotPossible(
-                f"replacement metadata changed ({', '.join(changed_metadata)})",
-                RefusalReason.UNSUPPORTED_METADATA,
-            )
+        changed_type = _changed_staged_metadata(old_data, staged)
+        _require_same_document_class(old_data, staged, changed_type)
 
         document = _build_document(old_data, staged, node_set)
         # The chunker cognify cut this document with: a per-type rule can pick
         # another one than the call's. Compared, planned and extracted with it below.
         chunker = chunker_for_document(document, chunker)
 
-        if content_unchanged:
+        # The same text under another content type (a .txt sent as .md) goes on: the
+        # chunker of the new type must be the one that cut the stored chunks. Its plan
+        # then replaces no chunk, and the write changes the document's own fields only.
+        if content_unchanged and not changed_type:
             # Same content re-submitted. One thing can still be stale, and it is
             # reported rather than repaired here: chunk indexes left behind by a
             # crash between an earlier delete and its renumbering (a write, so it
@@ -1087,6 +1109,7 @@ async def _stage_and_plan(
             "data_item": old_data,
             "stored_chunks": stored_chunks,
             "plan": plan,
+            "renamed": staged.name != old_data.name,
         }
     except BaseException:
         # Refused, or failed before there was a plan: no caller ever sees the
@@ -1097,6 +1120,34 @@ async def _stage_and_plan(
         # Nothing has changed yet, and the same update can be retried.
         await _remove_unreferenced_files(staged, update_applied=False)
         raise
+
+
+async def _write_document_node(
+    document: Document, *, renamed: bool, context: PipelineContext
+) -> None:
+    """Store the document's name, type and file location on its graph node.
+
+    Writing fresh chunks stores the document they belong to as well, but an
+    update can have none (another file ending, a deleted paragraph). Only the
+    name is embedded, so without a new one the vector store is left alone.
+    """
+    await add_data_points([document], ctx=context, graph_only=not renamed)
+
+
+async def _rename_kept_chunks(chunks: list[DocumentChunk], context: PipelineContext) -> None:
+    """Carry the document's new name to the chunks the update keeps.
+
+    Each holds a copy of it (``document_name``) on its graph node and in its
+    vector payload, and answers name their sources from it. Nothing is embedded.
+    """
+    if not chunks:
+        return
+    await add_data_points(chunks, ctx=context, graph_only=True)
+    vector_engine = await get_vector_engine_async()
+    await vector_engine.update_payload(
+        "DocumentChunk_text",
+        {str(chunk.id): {"document_name": chunk.document_name} for chunk in chunks},
+    )
 
 
 def _validate_plan_reassembles(plan: ChunkPlan, stored_chunks: list[dict], new_text: str) -> None:
@@ -1267,9 +1318,11 @@ async def _write_and_publish(
     # not run through, so the slicing is explicit here. Unbounded, a rewrite
     # of most of a large document becomes one oversized extraction step with
     # no intermediate progress and a single all-or-nothing failure.
-    extract = await _extraction_step(
-        extractor, document, chunker, graph_model, custom_prompt, cognify_config
-    )
+    # With nothing to extract it is not prepared: preparing GLiNER calls its model.
+    if to_extract:
+        extract = await _extraction_step(
+            extractor, document, chunker, graph_model, custom_prompt, cognify_config
+        )
     batch_size = cognify_config.chunks_per_batch or DEFAULT_CHUNKS_PER_BATCH
     # A re-dated chunk keeps its id, so its old subgraph must go BEFORE the new
     # extraction lands — deleting afterwards would take the new one with it.
@@ -1287,6 +1340,14 @@ async def _write_and_publish(
             chunk.source_node_set = document.source_node_set
         summaries = await extract(batch, context)
         await add_data_points(summaries, ctx=context)
+    await _write_document_node(document, renamed=bundle["renamed"], context=context)
+    if bundle["renamed"]:
+        kept_chunks = [
+            _rehydrate_chunk(document, stored_by_id[chunk_id], index)
+            for chunk_id, index in final_positions.items()
+            if chunk_id not in redated
+        ]
+        await _rename_kept_chunks(kept_chunks, context)
     # This path calls storage directly, bypassing run_tasks_data_item's final flush.
     await flush_context_provenance(context)
     if reused_chunks:
