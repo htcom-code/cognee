@@ -107,17 +107,16 @@ def tokenize(text: str) -> list[str]:
 def hashed_embedding(text: str, dims: int) -> list[float]:
     """Signed hashed bag-of-words, L2-normalised. Deterministic across processes."""
     vector = [0.0] * dims
-    tokens = tokenize(text)
-    if not tokens:
-        # Never return the zero vector: cosine distance is undefined for it.
-        vector[0] = 1.0
-        return vector
-    for token in tokens:
+    for token in tokenize(text):
         digest = hashlib.md5(token.encode("utf-8")).digest()
         bucket = int.from_bytes(digest[:4], "big") % dims
         sign = 1.0 if digest[4] & 1 else -1.0
         vector[bucket] += sign
     norm = math.sqrt(sum(v * v for v in vector))
+    if not norm:
+        # No token, or tokens of one bucket that cancel out. Never return the zero
+        # vector: cosine distance is undefined for it.
+        vector[0] = norm = 1.0
     return [v / norm for v in vector]
 
 
