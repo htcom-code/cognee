@@ -344,7 +344,9 @@ async def test_a_share_that_ends_is_gone_from_a_connection_that_stays_open(monke
             return httpx.Response(200, json={"scope": "read"})
         if request.url.path == "/api/v1/recall":
             if not shared:
-                return httpx.Response(403, json={"detail": "No read permission."})
+                return httpx.Response(
+                    403, json={"detail": "No read permission. [PermissionDeniedError]"}
+                )
             return httpx.Response(200, json=[{"text": "a shared note"}])
         if request.url.path == "/api/v1/datasets":
             rows = [{"name": "notes", "id": str(id_), "ownerId": "other"} for id_ in shared]
@@ -367,7 +369,8 @@ async def test_a_share_that_ends_is_gone_from_a_connection_that_stays_open(monke
             assert str(SHARED) not in str(await connection.call_tool("list_datasets", {}))
             after = await connection.call_tool(*recall, raise_on_error=False)
             assert "a shared note" not in str(after)
-            assert "403 Forbidden" in str(after)
+            assert after.is_error
+            assert "not shared with you" in after.content[0].text
     finally:
         server.mcp._transforms = original
         await api.close()

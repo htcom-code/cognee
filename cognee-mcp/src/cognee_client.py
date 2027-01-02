@@ -1475,11 +1475,13 @@ class CogneeClient:
         include_references: bool = False,
         only_context: bool = False,
         retriever_specific_config: dict | None = None,
+        node_name: list[str] | None = None,
     ) -> Any:
         """Search memory via recall() with auto-routing and session awareness.
 
         dataset_ids limits the search to those datasets, owned or shared. Omit
-        it to search every dataset the caller can read.
+        it to search every dataset the caller can read. node_name limits it
+        further, to what remember() stored under any of these node_set tags.
 
         Server-side defaults (COGNEE_MCP_RECALL_*) fill in what the caller leaves
         out; retriever_specific_config keys sent by the caller override the
@@ -1497,6 +1499,8 @@ class CogneeClient:
                 **(default_config or {}),
                 **(retriever_specific_config or {}),
             }
+        if node_name is not None and not node_name:
+            raise ValueError("node_name must contain at least one tag.")
         # Only for a call that sends no session of its own.
         fresh_session_id = None if session_id else _fresh_recall_session_id()
         if self.use_api:
@@ -1519,8 +1523,10 @@ class CogneeClient:
                 payload["only_context"] = True
             if retriever_specific_config:
                 payload["retriever_specific_config"] = retriever_specific_config
+            if node_name:
+                payload["node_name"] = node_name
             response = await self.client.post(endpoint, json=payload, headers=self._get_headers())
-            response.raise_for_status()
+            _raise_for_status(response, "Searching the memory")
             return response.json()
         else:
             with redirect_stdout(sys.stderr):
@@ -1544,6 +1550,8 @@ class CogneeClient:
                     kwargs["only_context"] = True
                 if retriever_specific_config:
                     kwargs["retriever_specific_config"] = retriever_specific_config
+                if node_name:
+                    kwargs["node_name"] = node_name
                 return await self.cognee.recall(
                     query_text=query_text, **kwargs, **await caller_user_kwargs()
                 )
