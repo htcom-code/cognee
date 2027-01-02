@@ -4,6 +4,8 @@ The readers shared with every other retriever live in
 ``cognee.modules.retrieval.utils.results``.
 """
 
+from cognee.modules.retrieval.utils.results import LEADING_KEY, payload
+
 
 def empty_hybrid_result() -> dict:
     return {"chunks": [], "chunk_summaries": {}, "entities": [], "facts": []}
@@ -17,13 +19,16 @@ def count_pieces(retrieved: dict | None) -> int:
 
 
 def keep_pieces(retrieved: dict, count: int) -> dict:
-    """The first ``count`` pieces, taken from the lanes in turn: each is ranked for itself."""
+    """The first ``count`` pieces, taken from the lanes in turn: each is ranked for itself.
+
+    The chunks the question asked for by their day come before all of that.
+    """
     ranked = sorted(
-        (rank, place, lane)
+        (not payload(piece).get(LEADING_KEY), rank, place, lane)
         for place, lane in enumerate(_LANES)
-        for rank in range(len(retrieved.get(lane) or []))
+        for rank, piece in enumerate(retrieved.get(lane) or [])
     )
-    taken = [lane for _, _, lane in ranked[:count]]
+    taken = [lane for *_, lane in ranked[:count]]
     return {
         **retrieved,
         **{lane: (retrieved.get(lane) or [])[: taken.count(lane)] for lane in _LANES},

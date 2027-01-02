@@ -3,7 +3,9 @@
 A hybrid fetch produces more than it shows: ranked chunks, ranked entities with
 their edge bullets, and the ranked fact candidates read from their neighbourhoods. ``HybridCandidates`` carries that as
 a value, so a retriever can reorder the lists before showing them (the temporal
-rerank) without the fetch having decided anything.
+rerank) without the fetch having decided anything. ``leading_chunk_ids`` names the chunks
+of the documents the question asked for by their day (``named_days``): they stay in front
+whatever reorders the rest.
 
 ``finalize`` is the only place a candidate list is cut. It cuts chunks and
 entities to the limits it is given and selects the standalone facts against
@@ -25,6 +27,7 @@ class HybridCandidates:
     chunk_summaries: dict = field(default_factory=dict)
     entities: list = field(default_factory=list)
     fact_candidates: FactCandidates = field(default_factory=FactCandidates)
+    leading_chunk_ids: frozenset[str] = frozenset()
 
     def prioritize(
         self,
@@ -58,9 +61,18 @@ class HybridCandidates:
             chunks=list(self.chunks) + [chunk for chunk in chunks if result_id(chunk) not in known],
         )
 
+    def lead_with(self, chunks: list) -> "HybridCandidates":
+        """The same candidates with ``chunks`` added and kept before all others.
+
+        They replace candidates with the same id and keep the order they are given in.
+        """
+        ids = frozenset(chunk_id for chunk_id in map(result_id, chunks) if chunk_id)
+        rest = [chunk for chunk in self.chunks if result_id(chunk) not in ids]
+        return replace(self, chunks=[*chunks, *rest], leading_chunk_ids=ids)
+
     def finalize(self, *, chunks_limit: int, entities_limit: int) -> dict:
         """Cut to the limits and select facts against the entities kept."""
-        chunks = list(self.chunks)[:chunks_limit]
+        chunks = self._first(self.chunks, self.leading_chunk_ids)[:chunks_limit]
         entities = list(self.entities)[:entities_limit]
         return {
             "chunks": chunks,

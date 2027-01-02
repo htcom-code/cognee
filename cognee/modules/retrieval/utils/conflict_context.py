@@ -16,7 +16,7 @@ from cognee.modules.retrieval.utils.resolved_context import (
     read_user_resolutions,
     user_resolution_text,
 )
-from cognee.modules.retrieval.utils.results import payload, result_id
+from cognee.modules.retrieval.utils.results import LEADING_KEY, payload, result_id
 from cognee.shared.logging_utils import get_logger
 
 logger = get_logger("conflict_context")
@@ -159,12 +159,14 @@ async def attach_chunk_conflicts(hits, *, graph_engine=None, summaries: bool = F
             if chunk_conflicts.resolutions:
                 # Preserve unrelated passage content and state which claim takes precedence.
                 hit_payload["resolved_facts"] = dict(chunk_conflicts.resolutions)
-            hit_payload[PASSAGE_HEADER_KEY] = header
+            # A header that is there already names the document (``named_days``).
+            hit_payload[PASSAGE_HEADER_KEY] = header or hit_payload.get(PASSAGE_HEADER_KEY, "")
 
 
 def public_chunk_payload(hit) -> dict:
     """Copy a hit's payload without the keys only the context renderers use."""
-    return {key: value for key, value in _hit_payload(hit).items() if key != PASSAGE_HEADER_KEY}
+    hidden = (PASSAGE_HEADER_KEY, LEADING_KEY)
+    return {key: value for key, value in _hit_payload(hit).items() if key not in hidden}
 
 
 # --- rendering a retrieval context ------------------------------------------
