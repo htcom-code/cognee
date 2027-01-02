@@ -95,7 +95,7 @@ export function FindThing({ datasetIds, server, view, types, type, onType, code 
       {!found && <div role="group" aria-label={t("types")} className="flex flex-wrap gap-2">{offered.map(({ name, count, code: kind }) => <button key={`${kind} ${name}`} type="button" aria-pressed={type === name} onClick={() => onType(type === name ? null : name)} className={cn("inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control border px-3 text-control xl:min-h-8", type === name ? "border-primary bg-selected text-on-selected" : "border-line bg-surface hover:bg-sunken")}><TypeDot types={types} type={name} code={kind} />{nameOf(name, kind)}<span className="text-muted">{count}</span></button>)}</div>}
       <section aria-label={found ? t("foundTitle") : t("mostLinked")} className="grid gap-2">
         <h2 className="text-control font-semibold">{found ? t("foundTitle") : t("mostLinked")}</h2>
-        {shown.length === 0 ? <p className="text-control text-muted">{t("nothingFound", { word })}</p> : <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">{shown.map((thing) => <ThingLine key={thing.id} thing={thing} types={types} onOpen={onOpen} />)}</ul>}
+        {shown.length === 0 ? <p role="status" className="text-control text-muted">{t("nothingFound", { word })}</p> : <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">{shown.map((thing) => <ThingLine key={thing.id} thing={thing} types={types} onOpen={onOpen} />)}</ul>}
       </section>
     </div>
   );

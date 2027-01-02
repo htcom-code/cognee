@@ -1,0 +1,4 @@
+A question is asked about the documents of a period of time, such as the daily notes of a month. They are too long to be read at once. Decide whether all of them have to be read.
+
+needs_everything is true when the answer has to cover the period: what was done or happened in it, a summary, a list, a count, a comparison.
+needs_everything is false when the question is about a particular matter, such as the cause of a fault, a value, a decision or how one screen was changed. The passages about that matter are enough then.

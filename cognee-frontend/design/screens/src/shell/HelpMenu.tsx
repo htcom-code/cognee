@@ -14,7 +14,7 @@ const never = () => new Promise<NewsAnswer>(() => {});
 
 /** Where to read on and whom to ask, from every page. With ⌘ or Ctrl and "/" the list of keys opens instead. */
 export function HelpMenu({ help }: { help: Help }) {
-  const t = useTranslations("shell.help"), again = useTranslations("start.again"), { teamId } = useApp();
+  const t = useTranslations("shell.help"), again = useTranslations("start.again"), { teamId, Link } = useApp();
   const [shown, setShown] = useState<"menu" | "keys" | "steps" | null>(null), trigger = useRef<HTMLButtonElement>(null);
   const [wanted, setWanted] = useState(false), { news, steps } = help;
   // Asked when the menu opens for the first time, so that no page asks for something nobody looks at.
@@ -38,6 +38,8 @@ export function HelpMenu({ help }: { help: Help }) {
       <Popover label={t("title")} open={shown === "menu"} onOpenChange={openMenu} button={<Button ref={trigger} variant="ghost" size="icon" aria-label={t("title")} aria-keyshortcuts={listKey()}><CircleQuestionMark aria-hidden className="size-5" /></Button>}>
         <ul>
           {help.links.map((link) => <li key={link.kind}><HelpAnchor link={link} onClick={close} className={row}><span className="min-w-0 flex-1">{t(`links.${link.kind}`)}</span></HelpAnchor></li>)}
+          {help.noContact === "toSet" && <li><Link href="/settings/contact" onClick={close} className={row}><span className="min-w-0 flex-1 py-2">{t("noContact.set")}<span className="block text-caption text-muted">{t("noContact.setNote")}</span></span></Link></li>}
+          {help.noContact === "toWaitFor" && <li className="px-3 py-2 text-control text-muted">{t(teamId ? "noContact.note" : "noContact.noteNoTeam")}{teamId && <Link href="/team/members" onClick={close} className="flex min-h-11 items-center font-semibold text-foreground underline underline-offset-4 xl:min-h-10">{t("noContact.members")}</Link>}</li>}
           {steps && teamId && <li><button type="button" onClick={() => toWindow("steps")} className={row}>{again("open")}</button></li>}
           {/* Not on a phone or in a narrow window, and not where there is only a finger. */}
           <li className="hidden sm:any-pointer-fine:block"><button type="button" onClick={() => toWindow("keys")} className={row}><span className="min-w-0 flex-1">{t("shortcuts.title")}</span><ListKeys /></button></li>

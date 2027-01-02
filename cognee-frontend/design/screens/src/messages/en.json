@@ -43,6 +43,13 @@
         "report": "When something does not work as it should. Please name the version.",
         "releases": "What was added and corrected in each version"
       },
+      "noContact": {
+        "set": "Say where to ask",
+        "setNote": "Nothing is set yet, so nobody finds it here.",
+        "note": "Nobody is named here to ask yet. An administrator of the server sets it in the settings. Until then, ask the owner of your team.",
+        "noteNoTeam": "Nobody is named here to ask yet. An administrator of the server sets it in the settings.",
+        "members": "See who owns the team"
+      },
       "shortcuts": {
         "title": "Keyboard shortcuts",
         "note": "The key for this list does nothing while you write in a field.",
@@ -3142,16 +3149,17 @@
     "loading": "Loading…",
     "retry": "Try again",
     "address": "Email address or link",
-    "addressNote": "A link has to be an https address. Left empty, the line is not in the help menu. Everybody who signs in sees it.",
+    "addressNote": "A link has to be an https address. Left empty, the help menu says that there is nobody to ask yet. Everybody who signs in sees it.",
     "save": "Save",
     "saved": "Saved. It is in the help menu now.",
-    "ended": "Saved. The line is gone from the help menu.",
+    "ended": "Saved. The help menu now says that there is nobody to ask yet.",
     "problems": {
       "notAllowed": "Only administrators of the server may change this.",
       "invalid": "Please enter an email address, or a link with https.",
       "offline": "The server cannot be reached. Check your connection to the internet.",
       "unknown": "Something went wrong on the server."
-    }
+    },
+    "none": "Nothing is set yet. People who need help only read in the help menu that there is nobody to ask."
   },
   "mcp": {
     "title": "Managed data sources",

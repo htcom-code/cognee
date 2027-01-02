@@ -37,7 +37,7 @@ export function Beside({ datasets, datasetId, tab, work, onCreate, reader, kept,
             </div>
             <ul className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
               {found.map((dataset) => <Row key={dataset.id} dataset={dataset} open={dataset === open} kept={keptOf(dataset.id)} onShare={() => onShare(dataset)} />)}
-              {found.length === 0 && <li className="px-4 py-8 text-center text-control text-muted">{sort === "all" ? t("notFound", { query }) : query.trim() ? t("notFoundInState", { query }) : t("noneInState")}</li>}
+              {found.length === 0 && <li className="px-4 py-8 text-center text-control text-muted"><span role="status">{sort === "all" ? t("notFound", { query }) : query.trim() ? t("notFoundInState", { query }) : t("noneInState")}</span></li>}
             </ul>
           </section>
           <div className={cn("min-w-0", datasetId === null && "max-lg:hidden")}>{open ? <Pane key={open.id} dataset={open} tab={tab} work={work} kept={keptOf(open.id)} onKept={onKept} onShare={() => onShare(open)} onChanged={onChanged} onGone={onGone} /> : <Notice tone="warning">{t("gone")}</Notice>}</div>

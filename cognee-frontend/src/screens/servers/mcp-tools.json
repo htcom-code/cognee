@@ -6,6 +6,7 @@
     "inputs": [
       {"name": "query", "required": true, "about": {"en": "The question, or what to look for", "ko": "질문 또는 찾을 내용"}},
       {"name": "dataset_ids", "required": false, "about": {"en": "Where to search. Everywhere when left out", "ko": "검색할 데이터셋. 비우면 전부"}},
+      {"name": "node_name", "required": false, "about": {"en": "Only what was stored with one of these tags", "ko": "이 태그 중 하나로 저장한 내용만"}},
       {"name": "top_k", "required": false, "about": {"en": "How many results at most", "ko": "최대 결과 개수"}},
       {"name": "scope", "required": false, "about": {"en": "What to search: the graph, conversations, code or all", "ko": "검색할 곳: 그래프, 대화, 코드 또는 전부"}},
       {"name": "session_id", "required": false, "about": {"en": "Looks in this conversation first", "ko": "이 대화에서 먼저 찾습니다"}},

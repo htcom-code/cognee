@@ -73,6 +73,7 @@ async def test_fresh_chunks_reach_extraction_with_document_membership(monkeypatc
             "document": document,
             "stored_chunks": [],
             "plan": ChunkPlan(fresh=fresh),
+            "renamed": False,
         },
         document.id,
         SimpleNamespace(id=uuid4()),

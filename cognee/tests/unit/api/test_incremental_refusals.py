@@ -84,9 +84,7 @@ def test_direct_text_ignores_its_content_derived_internal_name():
     assert _changed_staged_metadata(old, staged) == []
 
 
-def test_a_content_type_change_requires_the_full_update():
-    """A .txt replaced by a .md picks another document class and chunker, so the
-    stored chunks are no baseline for it."""
+def test_a_content_type_change_is_named_by_its_fields():
     old = _stored_row()
     staged = _stored_row(name="old.md", extension="md", original_extension="md")
 
@@ -489,13 +487,13 @@ async def test_changed_content_with_changed_metadata_refuses_before_planning(mon
         loader_engine="text_loader",
     )
     staged = SimpleNamespace(
-        raw_data_location="/tmp/new.md",
+        raw_data_location="/tmp/new.csv",
         content_hash="NEW",
-        extension="md",
-        mime_type="text/markdown",
-        original_extension="md",
-        original_mime_type="text/markdown",
-        loader_engine="text_loader",
+        extension="csv",
+        mime_type="text/csv",
+        original_extension="csv",
+        original_mime_type="text/csv",
+        loader_engine="csv_loader",
     )
 
     monkeypatch.setattr(incremental, "get_data", AsyncMock(return_value=old_data))
@@ -554,14 +552,14 @@ async def test_a_staged_file_that_cannot_be_removed_stops_the_update_before_the_
         loader_engine="text_loader",
     )
     staged = SimpleNamespace(
-        raw_data_location="/tmp/new.md",
-        original_data_location="/tmp/staged_original.md",
+        raw_data_location="/tmp/new.csv",
+        original_data_location="/tmp/staged_original.csv",
         content_hash="NEW",
-        extension="md",
-        mime_type="text/markdown",
-        original_extension="md",
-        original_mime_type="text/markdown",
-        loader_engine="text_loader",
+        extension="csv",
+        mime_type="text/csv",
+        original_extension="csv",
+        original_mime_type="text/csv",
+        loader_engine="csv_loader",
     )
     monkeypatch.setattr(incremental, "get_data", AsyncMock(return_value=old_data))
     monkeypatch.setattr(
@@ -596,7 +594,7 @@ async def test_a_staged_file_that_cannot_be_removed_stops_the_update_before_the_
 
     error = raised.value
     assert error.outcome == incremental.UPDATE_NOT_APPLIED
-    assert error.locations == ["/tmp/new.md", "/tmp/staged_original.md"]
+    assert error.locations == ["/tmp/new.csv", "/tmp/staged_original.csv"]
     assert isinstance(error.__cause__, OSError)
     refusal = error.__cause__.__context__
     assert isinstance(refusal, IncrementalUpdateNotPossible)
@@ -830,6 +828,7 @@ async def test_fresh_chunks_are_extracted_in_bounded_batches(monkeypatch):
         "document": SimpleNamespace(id=uuid4(), belongs_to_set=None, source_node_set=None),
         "stored_chunks": [],
         "plan": ChunkPlan(fresh=fresh, regions=1),
+        "renamed": False,
         "data_item": SimpleNamespace(id=uuid4()),
     }
 

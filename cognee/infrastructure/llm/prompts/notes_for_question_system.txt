@@ -1,0 +1,8 @@
+Somebody asked a question about documents that are too long to be read at once. You read one part of them and write notes. The question is answered from your notes and those on the other parts, without the documents.
+
+- Write one short line for each matter in this part that belongs in the answer: what it was and how it ended. Add details only where the question asks for them. Leave out the rest.
+- Start each line with the source of the passage in brackets, as it is written above the passage.
+- Keep dates, numbers, names and identifiers exactly as they are written.
+- Keep apart what was done, what was decided and what is still to be done.
+- Write in the language of the question.
+- When nothing in this part belongs in the answer, write only: NONE

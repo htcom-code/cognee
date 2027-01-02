@@ -6,11 +6,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from cognee.modules.retrieval.hybrid.candidates import HybridCandidates
-from cognee.modules.retrieval.hybrid.named_days import (
-    NamedDay,
-    find_chunks_of_named_days,
-    read_days,
-)
+from cognee.modules.retrieval.hybrid.merge import merge_hybrid_results
+from cognee.modules.retrieval.hybrid.named_days import find_chunks_of_named_days
 from cognee.modules.retrieval.hybrid.results import keep_pieces
 from cognee.modules.retrieval.hybrid_retriever import HybridRetriever
 from cognee.modules.retrieval.utils.conflict_context import (
@@ -19,41 +16,6 @@ from cognee.modules.retrieval.utils.conflict_context import (
 )
 
 CHUNKS = ("DocumentChunk_text",)
-
-
-@pytest.mark.parametrize(
-    ("text", "days"),
-    [
-        ("2026-08-27", {(2026, 8, 27)}),
-        ("notes_2026_08_27_final", {(2026, 8, 27)}),
-        ("2026/8/7 회의", {(2026, 8, 7)}),
-        ("2026. 8. 27.에 한 일", {(2026, 8, 27)}),
-        ("minutes-20260827", {(2026, 8, 27)}),
-        ("2026년 8월 27일에는 무슨 작업을 했나?", {(2026, 8, 27)}),
-        ("26년 8월 27일", {(2026, 8, 27)}),
-        ("8월 7일 작업 내용을 정리해줘", {(None, 8, 7)}),
-        ("8월 7일과 12월 14일", {(None, 8, 7), (None, 12, 14)}),
-        ("What was done on August 27, 2026?", {(2026, 8, 27)}),
-        ("the 27th of Aug 2026", {(2026, 8, 27)}),
-        ("on March 3rd", {(None, 3, 3)}),
-        ("2026년 8월에 한 일", set()),
-        ("August 2026", set()),
-        ("3월 5일간 진행한 교육", set()),
-        ("you may 5 times retry", set()),
-        ("ticket 120260827", set()),
-        ("version 2026-13-40", set()),
-        ("ACT-544를 병합한 커밋", set()),
-    ],
-)
-def test_reads_whole_days_only(text, days):
-    assert read_days(text) == {NamedDay(*day) for day in days}
-
-
-def test_a_year_that_was_not_written_fits_every_year():
-    assert NamedDay(None, 8, 27).is_same(NamedDay(2026, 8, 27))
-    assert NamedDay(2026, 8, 27).is_same(NamedDay(2026, 8, 27))
-    assert not NamedDay(2025, 8, 27).is_same(NamedDay(2026, 8, 27))
-    assert not NamedDay(None, 8, 26).is_same(NamedDay(2026, 8, 27))
 
 
 def _engine(documents: dict[str, list[str]]):
@@ -149,12 +111,38 @@ def test_the_leading_chunks_stay_in_front_of_what_a_rerank_puts_first():
     found = HybridCandidates(chunks=[{"id": "a"}, {"id": "b"}, {"id": "day"}])
     led = found.lead_with([{"id": "day", "text": "whole"}, {"id": "day2"}])
 
-    shown = led.prioritize({"b"}, set()).finalize(chunks_limit=3, entities_limit=1)["chunks"]
+    shown = led.prioritize({"b"}, set()).finalize(chunks_limit=1, entities_limit=1)["chunks"]
 
     assert shown == [{"id": "day", "text": "whole"}, {"id": "day2"}, {"id": "b"}]
 
 
-def test_every_passage_beside_the_day_names_its_document():
+@pytest.mark.asyncio
+async def test_finds_every_day_of_a_stretch_in_order():
+    ids, _ = await _ids("2026년 8월에 한 일", _engine(NOTES))
+
+    assert ids == ["2026-08-27/0", "2026-08-27/1", "2026-08-27/2", "2026-08-28/0"]
+
+
+def test_no_limit_cuts_the_days_that_were_asked_for():
+    day = [{"id": f"day{at}"} for at in range(9)]
+    found = HybridCandidates(chunks=[{"id": "a"}, {"id": "b"}]).lead_with(day)
+
+    shown = found.finalize(chunks_limit=1, entities_limit=1)["chunks"]
+
+    assert shown == [*day, {"id": "a"}]
+
+
+def test_a_follow_up_keeps_all_days_that_it_asks_for():
+    day = [{"id": f"day{at}", "_leading": True} for at in range(4)]
+    asked = {"chunks": [*day, {"id": "a"}, {"id": "b"}]}
+    limits = {"chunks_limit": 2, "entities_limit": 2, "facts_limit": 2}
+
+    merged = merge_hybrid_results(asked, {"chunks": [{"id": "day1"}, {"id": "c"}]}, **limits)
+
+    assert [chunk["id"] for chunk in merged["chunks"]] == ["day0", "day1", "day2", "day3", "a", "b"]
+
+
+def test_every_passage_names_its_document_and_when_it_is_from():
     def other(**extra):
         return {"id": "x", "text": "other", "document_name": "2026-08-28", **extra}
 
@@ -168,7 +156,9 @@ def test_every_passage_beside_the_day_names_its_document():
     assert header(HybridCandidates(chunks=[other()]).lead_with(day)) == "2026-08-28"
     assert header(HybridCandidates().lead_with(day).extend([other()])) == "2026-08-28"
     assert header(HybridCandidates(chunks=[dated]).lead_with(day)) == "2026-08-28 (2026)"
-    assert header(HybridCandidates(chunks=[other()]).lead_with([])) is None
+    assert header(HybridCandidates(chunks=[other()])) == "2026-08-28"
+    undated = other(document_name="README", created_at=1798754199269)
+    assert header(HybridCandidates(chunks=[undated])) == "README (added 2026-12-31)"
 
 
 @pytest.mark.asyncio
@@ -180,7 +170,7 @@ async def test_hybrid_gives_the_model_the_document_of_the_day_first():
     module = "cognee.modules.retrieval.hybrid_retriever"
     engine.vector.has_collection = AsyncMock(return_value=False)
     engine.vector.embedding_engine = MagicMock()
-    retriever = HybridRetriever(chunks_top_k=4)
+    retriever = HybridRetriever(chunks_top_k=1)
     with (
         patch(f"{module}.get_unified_engine", AsyncMock(return_value=engine)),
         patch(f"{module}.embed_queries", AsyncMock(return_value=[[0.1]])),

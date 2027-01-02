@@ -35,7 +35,7 @@ export function SkillsPage({ server, open, List = SkillsByDataset }: SkillsPageP
           {answer.value.skills.length === 0 ? <div className="rounded-card border border-line bg-surface px-6 py-14 text-center"><h2 className="text-heading">{t("empty")}</h2><p className="mx-auto mt-1 max-w-md text-body text-muted">{t(answer.value.datasets.length === 0 ? "noDatasets" : mayAdd ? "emptyNote" : "emptyReader")}</p></div> : (
             <>
               <SearchInput className="max-w-sm" aria-label={t("find")} placeholder={t("find")} value={find} onChange={(event) => setFind(event.target.value)} />
-              {found.length === 0 ? <p className="px-4 py-8 text-center text-control text-muted">{t("noneFound", { find })}</p> : <List skills={found} />}
+              {found.length === 0 ? <p role="status" className="px-4 py-8 text-center text-control text-muted">{t("noneFound", { find })}</p> : <List skills={found} />}
             </>
           )}
         </>

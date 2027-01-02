@@ -5,7 +5,7 @@ their edge bullets, and the ranked fact candidates read from their neighbourhood
 a value, so a retriever can reorder the lists before showing them (the temporal
 rerank) without the fetch having decided anything. ``leading_chunk_ids`` names the chunks
 of the documents the question asked for by their day (``named_days``): they stay in front
-whatever reorders the rest.
+whatever reorders the rest, and no limit cuts them.
 
 ``finalize`` is the only place a candidate list is cut. It cuts chunks and
 entities to the limits it is given and selects the standalone facts against
@@ -16,8 +16,8 @@ only when X is shown.
 from dataclasses import dataclass, field, replace
 
 from cognee.modules.retrieval.hybrid.facts import FactCandidates, select_facts_from_candidates
-from cognee.modules.retrieval.utils.conflict_context import PASSAGE_HEADER_KEY
-from cognee.modules.retrieval.utils.results import payload, result_id
+from cognee.modules.retrieval.hybrid.named_days import name_documents
+from cognee.modules.retrieval.utils.results import result_id
 
 
 @dataclass(frozen=True)
@@ -72,10 +72,14 @@ class HybridCandidates:
         return replace(self, chunks=[*chunks, *rest], leading_chunk_ids=ids)
 
     def finalize(self, *, chunks_limit: int, entities_limit: int) -> dict:
-        """Cut to the limits and select facts against the entities kept."""
-        chunks = self._first(self.chunks, self.leading_chunk_ids)[:chunks_limit]
-        if self.leading_chunk_ids:
-            self._name_documents(chunks)
+        """Cut to the limits and select facts against the entities kept.
+
+        ``chunks_limit`` counts what similarity found. The chunks of the days that were asked
+        for come on top of it, all of them: a week cut after its first day is a wrong answer.
+        """
+        chunks = self._first(self.chunks, self.leading_chunk_ids)
+        chunks = chunks[: len(self.leading_chunk_ids) + chunks_limit]
+        name_documents(chunks)
         entities = list(self.entities)[:entities_limit]
         return {
             "chunks": chunks,
@@ -83,19 +87,6 @@ class HybridCandidates:
             "entities": entities,
             "facts": select_facts_from_candidates(self.fact_candidates, entities),
         }
-
-    @staticmethod
-    def _name_documents(chunks: list) -> None:
-        """Name its document above every passage that has no header yet.
-
-        Next to the document of the day that was asked for, a passage without a name reads as
-        if it were about that day too.
-        """
-        for chunk in chunks:
-            chunk_payload = payload(chunk)
-            name = chunk_payload.get("document_name")
-            if name and not chunk_payload.get(PASSAGE_HEADER_KEY):
-                chunk_payload[PASSAGE_HEADER_KEY] = name
 
     @staticmethod
     def _first(items: list, ids: set[str]) -> list:

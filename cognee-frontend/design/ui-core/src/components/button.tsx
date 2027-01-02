@@ -1,5 +1,5 @@
 import { LoaderCircle } from "lucide-react";
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import { cn } from "../cn";
 
 const variants = {
@@ -22,15 +22,22 @@ export interface ButtonProps extends ComponentProps<"button"> {
   busy?: boolean;
 }
 
-export function Button({ variant = "secondary", size = "normal", busy = false, className, children, onClick, type = "button", ...rest }: ButtonProps) {
+/** One that is turned off while it has the focus, such as "Save" after saving, keeps the focus until the person goes on. Otherwise they stand nowhere, and a screen reader begins at the top of the page again. */
+export function Button({ variant = "secondary", size = "normal", busy = false, className, children, onClick, onFocus, onBlur, disabled = false, type = "button", ...rest }: ButtonProps) {
+  const [here, setHere] = useState(false), held = disabled && here;
   return (
     <button
       type={type}
-      aria-disabled={busy || undefined}
-      onClick={busy ? (event) => event.preventDefault() : onClick}
+      disabled={disabled && !held}
+      data-off={held || undefined}
+      aria-disabled={busy || held || undefined}
+      onFocus={(event) => { setHere(true); onFocus?.(event); }}
+      onBlur={(event) => { setHere(false); onBlur?.(event); }}
+      onClick={busy || held ? (event) => event.preventDefault() : onClick}
       className={cn(
         "inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control text-control font-semibold transition-colors",
         "disabled:border-transparent disabled:bg-sunken disabled:text-muted disabled:opacity-100",
+        "data-off:cursor-default data-off:border-transparent data-off:bg-sunken data-off:text-muted data-off:opacity-100",
         variants[variant], sizes[size], className,
       )}
       {...rest}

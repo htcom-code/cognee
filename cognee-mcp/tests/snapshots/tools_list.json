@@ -1085,6 +1085,21 @@
             "description": "Show the ids `forget` needs to delete one stored item. Use it when\nasked to forget something specific, then pass a data_id together\nwith its dataset_id to `forget`.\nEach hit backed by stored data gets\n`refs: data_id=..., dataset_id=..., document=...` lines, at most 5 per\nhit, best match first. A chunk hit lists the one item its text came\nfrom, and the default answer the items its `Evidence:` block cites. A\nRAG or graph-completion answer lists every item in its context, and so\ndoes the default answer when it falls back to graph completion (e.g.\nno chunk index yet). To find one fact, prefer CHUNKS. Session hits\nare not stored data and get no refs. With backend\naccess control off, ids are only shown when recall is scoped to a\nsingle dataset.",
             "type": "boolean"
           },
+          "node_name": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Tags to narrow the search to: the node_set names remember stored the\ndata under, spelled the same. Data with any one of them is searched.\nWith dataset_ids both apply: only data in those datasets that also has\na tag. Without dataset_ids, the tags are looked for across the datasets\nyou can read. Turns of a session are not narrowed by tags, so omit\nsession_id. Search types that cannot narrow by tags (such as SUMMARIES,\nCHUNKS_LEXICAL and CYPHER) refuse the call."
+          },
           "only_context": {
             "default": false,
             "description": "Return the context a completion search type retrieved instead of the\nanswer written from it. Set search_type with it, since auto-routing\nmay pick a type with a different context.",
@@ -1413,7 +1428,7 @@
               }
             ],
             "default": null,
-            "description": "Node-set names to file the data under, the same names recall filters\non with node_name. Permanent memory tags the ingested data. With\nsession_id the first write that carries one pins it on the session;\nlater writes must repeat it or omit it, and a different set is\nrefused, so one session never spans two node sets. improve() keeps\nthe pinned set on everything it bridges from the session into the\ngraph. Used for per-project memory."
+            "description": "Tags (node-set names) to file the data under. Pass the same names to\nrecall as node_name to search only this data. Permanent memory tags\nthe ingested data. With session_id the first write that carries one\npins it on the session; later writes must repeat it or omit it, and a\ndifferent set is refused, so one session never spans two node sets.\nimprove() keeps the pinned set on everything it bridges from the\nsession into the graph. Used for per-project memory."
           },
           "ontology_key": {
             "anyOf": [
@@ -2176,6 +2191,21 @@
             "description": "Show the ids `forget` needs to delete one stored item. Use it when\nasked to forget something specific, then pass a data_id together\nwith its dataset_id to `forget`.\nEach hit backed by stored data gets\n`refs: data_id=..., dataset_id=..., document=...` lines, at most 5 per\nhit, best match first. A chunk hit lists the one item its text came\nfrom, and the default answer the items its `Evidence:` block cites. A\nRAG or graph-completion answer lists every item in its context, and so\ndoes the default answer when it falls back to graph completion (e.g.\nno chunk index yet). To find one fact, prefer CHUNKS. Session hits\nare not stored data and get no refs. With backend\naccess control off, ids are only shown when recall is scoped to a\nsingle dataset.",
             "type": "boolean"
           },
+          "node_name": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Tags to narrow the search to: the node_set names remember stored the\ndata under, spelled the same. Data with any one of them is searched.\nWith dataset_ids both apply: only data in those datasets that also has\na tag. Without dataset_ids, the tags are looked for across the datasets\nyou can read. Turns of a session are not narrowed by tags, so omit\nsession_id. Search types that cannot narrow by tags (such as SUMMARIES,\nCHUNKS_LEXICAL and CYPHER) refuse the call."
+          },
           "only_context": {
             "default": false,
             "description": "Return the context a completion search type retrieved instead of the\nanswer written from it. Set search_type with it, since auto-routing\nmay pick a type with a different context.",
@@ -2387,7 +2417,7 @@
               }
             ],
             "default": null,
-            "description": "Node-set names to file the data under, the same names recall filters\non with node_name. Permanent memory tags the ingested data. With\nsession_id the first write that carries one pins it on the session;\nlater writes must repeat it or omit it, and a different set is\nrefused, so one session never spans two node sets. improve() keeps\nthe pinned set on everything it bridges from the session into the\ngraph. Used for per-project memory."
+            "description": "Tags (node-set names) to file the data under. Pass the same names to\nrecall as node_name to search only this data. Permanent memory tags\nthe ingested data. With session_id the first write that carries one\npins it on the session; later writes must repeat it or omit it, and a\ndifferent set is refused, so one session never spans two node sets.\nimprove() keeps the pinned set on everything it bridges from the\nsession into the graph. Used for per-project memory."
           },
           "ontology_key": {
             "anyOf": [

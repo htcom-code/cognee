@@ -13,15 +13,15 @@ const link = "font-semibold text-primary underline underline-offset-4";
 
 /**
  * Text in Markdown, as somebody else or a model wrote it. HTML in it stays text. Nothing is fetched: an image is a link to it.
- * `under` is the level of the heading above it, and the headings of the text go below that one.
+ * `under` is the level of the heading above it, and the headings of the text go below that one, without a gap: a model often begins with ###.
  * `breaks` keeps the ends of lines, as people and models mean them in a conversation. In a document they are only where the line was full.
  */
 export function Markdown({ text, under = 1, breaks, className }: { text: string; under?: 1 | 2 | 3; breaks?: boolean; className?: string }) {
   const t = useTranslations("markdown"), own = `${useId()}-`;
-  const front = FRONT.exec(text);
+  const front = FRONT.exec(text), top = Math.min(6, ...[...text.matchAll(/^ {0,3}(#{1,6})\s/gm)].map(([, marks]) => marks.length));
   const components = useMemo<Components>(() => {
     const heading = (level: number) => ({ children, id }: { children?: ReactNode; id?: string }) => {
-      const Heading = `h${Math.min(level + under, 6)}` as "h2";
+      const Heading = `h${Math.min(Math.max(level - top, 0) + under + 1, 6)}` as "h2";
       return <Heading id={id} className={cn("mt-3 break-words font-semibold first:mt-0", level === 1 ? "text-title" : level === 2 ? "text-heading" : "text-body")}>{children}</Heading>;
     };
     return {
@@ -47,7 +47,7 @@ export function Markdown({ text, under = 1, breaks, className }: { text: string;
       th: ({ children, style }) => <th scope="col" style={style} className="px-3 py-2 font-semibold">{children}</th>,
       td: ({ children, style }) => <td style={style} className="px-3 py-2 align-top">{children}</td>,
     };
-  }, [t, under, breaks, own]);
+  }, [t, under, top, breaks, own]);
   return (
     <div data-prose className={cn("grid min-w-0 max-w-prose grid-cols-[minmax(0,1fr)] gap-3 text-body", className)}>
       {front?.[1].trim() && <pre tabIndex={0} aria-label={t("front")} className={box}>{front[1]}</pre>}

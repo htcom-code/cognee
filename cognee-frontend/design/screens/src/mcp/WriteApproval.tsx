@@ -42,7 +42,7 @@ function What({ ask: { title, titleBefore, text, before, values, what } }: { ask
     <div className="grid min-w-0 gap-2">
       {title && (titleBefore ? <><p aria-hidden className="text-caption text-muted">{t("titleChanges")}</p><Changes name={t("titleChanges")} before={titleBefore} after={title} />{text !== null && <p aria-hidden className="text-caption text-muted">{t("textOf")}</p>}</> : <p className="break-words text-body font-semibold">{title}</p>)}
       {what === "change" && (text === null ? <p className="text-control">{t("textStays")}</p> : before === null ? <Notice tone="info">{t("noBefore")}</Notice> : <Changes name={t("changes")} before={before} after={text} />)}
-      {text !== null && (what !== "change" || before === null) && <Markdown text={text} under={3} breaks className="rounded-control border border-line px-4 py-3" />}
+      {text !== null && (what !== "change" || before === null) && <Markdown text={text} under={2} breaks className="rounded-control border border-line px-4 py-3" />}
       {open.length > 0 && <Values name={t("values")} of={open} />}
       {minor.length > 0 && <details><summary className="min-h-11 cursor-pointer content-center text-caption text-muted">{others}</summary><Values name={others} of={minor} /></details>}
     </div>
@@ -95,7 +95,7 @@ export function WriteApproval(props: WriteProps) {
   if (!waitsForYes(write)) return <WriteDecided {...props} />;
   return (
     <section aria-label={says.title} className="grid min-w-0 gap-4 rounded-card border border-line-strong bg-surface p-4">
-      <div className="flex items-center gap-3"><McpMark of={write.source} /><div className="min-w-0 flex-1"><h3 className="break-words text-control font-semibold">{says.title}</h3><p className="text-caption text-muted">{t("askedAgo", { ago: ago(write.askedAt) })}</p></div></div>
+      <div className="flex items-center gap-3"><McpMark of={write.source} /><div className="min-w-0 flex-1"><h2 className="break-words text-control font-semibold">{says.title}</h2><p className="text-caption text-muted">{t("askedAgo", { ago: ago(write.askedAt) })}</p></div></div>
       <WriteHitch {...props} />
       <WriteText ask={write} />
       <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3"><WriteButtons {...props} /></div>

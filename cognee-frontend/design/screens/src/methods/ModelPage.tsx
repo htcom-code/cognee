@@ -115,7 +115,7 @@ function Samples({ server, datasetId, ticked, onTick }: { server: MethodsServer;
       <MethodTrouble problem={problem} />
       {!answer ? <Loading>{t("loading")}</Loading> : !answer.ok ? <MethodTrouble problem={answer.problem} retry={retry} />
         : others.length > 0 ? <fieldset className="grid gap-1 px-3"><legend className="sr-only">{t("documents")}</legend>{others.map(line)}</fieldset>
-        : word && found?.documents.length === 0 && <p className="text-control text-muted">{t("noneFound", { word })}</p>}
+        : word && found?.documents.length === 0 && <p role="status" className="text-control text-muted">{t("noneFound", { word })}</p>}
       {found?.hasMore && <Button className="justify-self-center" busy={busy} onClick={more}>{t("more")}</Button>}
     </div>
   );

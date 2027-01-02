@@ -211,7 +211,7 @@ export function Documents({ columns, buttons, over, ...work }: WorkProps & { col
         <>
           <SearchInput aria-label={t("find")} placeholder={t("find")} value={find} onChange={(event) => void look(event.target.value)} />
           <Trouble told={problem} />
-          {documents.length === 0 ? <p className="px-4 py-6 text-center text-control text-muted">{t("noneFound", { find })}</p> : (
+          {documents.length === 0 ? <p role="status" className="px-4 py-6 text-center text-control text-muted">{t("noneFound", { find })}</p> : (
             <ul aria-label={t("documents")} className="divide-y divide-line overflow-hidden rounded-card border border-line bg-surface">
               {documents.map((one) => (
                 <li key={one.id} className="flex items-center gap-1 pr-1">

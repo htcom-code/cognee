@@ -1,5 +1,5 @@
 import { Badge, Button, Input, Notice, Textarea } from "@cognee-ui/core";
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "use-intl";
 import { Field } from "../connections/parts";
 import { useApp } from "../shell/context";
@@ -21,7 +21,11 @@ interface Props {
 export function Wishes({ server, all: { wishes, administers }, registerHref, mayWrite, onChanged }: Props) {
   const t = useTranslations("sources"), x = useTranslations("sources.missing"), r = useTranslations("requests");
   const [open, setOpen] = useState(false), [name, setName] = useState(""), [message, setMessage] = useState(""), [busy, setBusy] = useState<string | null>(null), [problem, setProblem] = useState<SourceProblem | null>(null);
-  const close = () => { setOpen(false); setName(""); setMessage(""); setProblem(null); };
+  // The form goes away with what had the focus.
+  const section = useRef<HTMLElement>(null), [told, setTold] = useState(""), [back, setBack] = useState(0);
+  useEffect(() => { if (back) section.current?.querySelector<HTMLElement>("button, a")?.focus(); }, [back]);
+  const goBack = () => setBack((times) => times + 1);
+  const close = () => { goBack(); setOpen(false); setName(""); setMessage(""); setProblem(null); };
   async function run(what: string, ask: () => Promise<SourceAnswer<Sources>>): Promise<boolean> {
     setBusy(what); setProblem(null);
     const said = await ask();
@@ -32,20 +36,21 @@ export function Wishes({ server, all: { wishes, administers }, registerHref, may
   const mayAsk = !administers && mayWrite;
   if (!mayAsk && wishes.length === 0 && !(administers && registerHref)) return null;
   return (
-    <section aria-label={x("title")} className="overflow-hidden rounded-card border border-line bg-surface">
+    <section ref={section} aria-label={x("title")} className="overflow-hidden rounded-card border border-line bg-surface">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 p-4">
         <div className="min-w-0 flex-1 basis-64"><h2 className="text-heading">{x("title")}</h2>{(mayAsk || (administers && registerHref)) && <p className="mt-0.5 max-w-prose text-control text-muted">{x(administers ? "adminNote" : "note")}</p>}</div>
         {administers ? registerHref && <Register href={registerHref}>{x("register")}</Register> : mayAsk && !open && <Button onClick={() => setOpen(true)}>{x("tell")}</Button>}
       </div>
       {problem && <div className="px-4 pb-4"><Notice tone="danger">{t(`problems.${problem}`)}</Notice></div>}
       {mayAsk && open && (
-        <form className="grid gap-4 border-t border-line p-4" onSubmit={async (event) => { event.preventDefault(); if (name.trim() && await run("tell", () => server.wish(name.trim(), message.trim() || null))) close(); }}>
+        <form className="grid gap-4 border-t border-line p-4" onSubmit={async (event) => { event.preventDefault(); if (name.trim() && await run("tell", () => server.wish(name.trim(), message.trim() || null))) { setTold(`${name.trim()}: ${x("sent")}`); close(); } }}>
           <Field label={x("name")}>{(id) => <Input id={id} required autoFocus maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />}</Field>
           <Field label={r("message")}>{(id) => <Textarea id={id} rows={2} value={message} onChange={(event) => setMessage(event.target.value)} />}</Field>
           <div className="flex flex-wrap justify-end gap-2"><Button onClick={close}>{r("cancel")}</Button><Button type="submit" variant="primary" busy={busy === "tell"} disabled={!name.trim()}>{r("send")}</Button></div>
         </form>
       )}
-      {wishes.length > 0 && <ul className="divide-y divide-line border-t border-line">{wishes.map((one) => <li key={one.id}><WishRow wish={one} busy={busy === one.id} onEnd={() => void run(one.id, () => server.endWish(one.id))} /></li>)}</ul>}
+      {wishes.length > 0 && <ul className="divide-y divide-line border-t border-line">{wishes.map((one) => <li key={one.id}><WishRow wish={one} busy={busy === one.id} onEnd={() => void run(one.id, () => server.endWish(one.id)).then((ended) => { if (ended) { setTold(""); goBack(); } })} /></li>)}</ul>}
+      <p role="status" className="sr-only">{told}</p>
     </section>
   );
 }

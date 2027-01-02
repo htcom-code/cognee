@@ -1,5 +1,6 @@
 The question is: `{{ question }}`
 Answer using this sectioned context. Do not use information outside the context.
+Each passage names its source. When passages say different things about the same matter, or it happened more than once, go by the newest: the one with the latest day in its source. A correction counts over what it corrects. Do not report as done what was only planned, prepared or waiting.
 
 Context:
 `{{ context }}`

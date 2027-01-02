@@ -30,6 +30,7 @@ function Form({ saved, server, onSaved }: { saved: string | null; server: Contac
   return (
     <form className="grid gap-4 rounded-card border border-line bg-surface p-5" onChange={() => setTold(null)} onSubmit={(event: FormEvent) => { event.preventDefault(); if (next !== (saved ?? "")) void save(); }}>
       <Field label={t("address")} note={t("addressNote")}>{(id) => <Input id={id} inputMode="email" autoComplete="off" value={address} placeholder="help@example.com" onChange={(event) => setAddress(event.target.value)} />}</Field>
+      {!saved && !told && <Notice tone="info">{t("none")}</Notice>}
       {told && <Notice tone={told === "saved" || told === "ended" ? "success" : "danger"}>{t(told === "saved" || told === "ended" ? told : `problems.${told}`)}</Notice>}
       <Button type="submit" variant="primary" className="justify-self-start" busy={busy} disabled={next === (saved ?? "")}>{t("save")}</Button>
     </form>

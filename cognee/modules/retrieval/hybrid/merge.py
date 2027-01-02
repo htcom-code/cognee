@@ -11,7 +11,7 @@ from typing import Any
 from cognee.modules.retrieval.hybrid.entities import _edge_dedupe_key
 from cognee.modules.retrieval.hybrid.results import empty_hybrid_result
 from cognee.modules.retrieval.utils.merge_results import conversational_reserve, merge_ranked
-from cognee.modules.retrieval.utils.results import result_id
+from cognee.modules.retrieval.utils.results import LEADING_KEY, payload, result_id
 
 _DERIVED_KEYS = frozenset(empty_hybrid_result())
 
@@ -24,13 +24,24 @@ def merge_hybrid_results(
     entities_limit: int,
     facts_limit: int,
 ) -> dict:
-    """Merge each hybrid channel while preserving the result shape and its budgets."""
+    """Merge each hybrid channel while preserving the result shape and its budgets.
+
+    The chunks of the days that the question itself asks for stay in front, on top of the
+    budget, as in ``HybridCandidates.finalize``.
+    """
     primary = primary or {}
     secondary = secondary or {}
+    leading, others = _split_leading(primary.get("chunks") or [])
+    leading_ids = {result_id(chunk) for chunk in leading}
     channels: dict[str, list] = {
-        "chunks": merge_ranked(
-            primary.get("chunks"),
-            secondary.get("chunks"),
+        "chunks": leading
+        + merge_ranked(
+            others,
+            [
+                chunk
+                for chunk in secondary.get("chunks") or []
+                if result_id(chunk) not in leading_ids
+            ],
             limit=chunks_limit,
             secondary_reserve=conversational_reserve(chunks_limit),
         ),
@@ -81,6 +92,8 @@ def merge_hybrid_results_union(results: list[dict | None]) -> dict:
         channel: _union_ranked([result.get(channel) or [] for result in results])
         for channel in ("chunks", "entities", "facts")
     }
+    leading, others = _split_leading(channels["chunks"])
+    channels["chunks"] = leading + others
     channels["entities"] = [
         _with_all_edges(entity, results) if isinstance(entity, dict) else entity
         for entity in channels["entities"]
@@ -100,6 +113,12 @@ def merge_hybrid_results_union(results: list[dict | None]) -> dict:
         and (summary := next((s[chunk_id] for s in summaries if s.get(chunk_id)), None))
     }
     return merged
+
+
+def _split_leading(chunks: list) -> tuple[list, list]:
+    """The chunks of the asked days, and the others, each in their order."""
+    leading = [chunk for chunk in chunks if payload(chunk).get(LEADING_KEY)]
+    return leading, [chunk for chunk in chunks if not payload(chunk).get(LEADING_KEY)]
 
 
 def drop_facts_shown_as_edges(facts: list, entities: list) -> list:
