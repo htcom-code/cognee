@@ -37,6 +37,7 @@ from cognee.modules.retrieval.hybrid.entities import (
 from cognee.modules.retrieval.hybrid.external_metadata import project_external_metadata
 from cognee.modules.retrieval.hybrid.facts import FactCandidates, fact_candidates
 from cognee.modules.retrieval.hybrid.merge import merge_hybrid_results
+from cognee.modules.retrieval.hybrid.named_days import find_chunks_of_named_days
 from cognee.modules.retrieval.hybrid.references import cite_hybrid_completions
 from cognee.modules.retrieval.hybrid.results import count_pieces, keep_pieces
 from cognee.modules.retrieval.hybrid.truth import build_truth_context
@@ -184,7 +185,9 @@ class HybridRetriever(BaseRetriever):
         # One check decides for both lanes whether the DLT collections are read.
         include_dlt = await dlt_rows_indexed(self._unified_engine.vector)
 
-        chunk_objects, (entities, facts) = await asyncio.gather(
+        collections = chunk_collections(include_dlt)
+
+        chunk_objects, (entities, facts), chunks_of_days = await asyncio.gather(
             retrieve_hybrid_chunks(
                 vector_engine=self._unified_engine.vector,
                 query=query,
@@ -200,26 +203,32 @@ class HybridRetriever(BaseRetriever):
                 current_truth_epoch=truth.current_truth_epoch,
                 personal_weights=personal_weights,
                 personal_influence=get_base_config().personalization_influence,
-                collections=chunk_collections(include_dlt),
+                collections=collections,
             ),
             self._retrieve_entities_and_facts(query, query_vector, include_dlt, concepts=concepts),
+            find_chunks_of_named_days(
+                query,
+                self._unified_engine,
+                collections,
+                self.node_name,
+                self.node_name_filter_operator,
+            ),
         )
-        project_external_metadata(
-            chunk_objects.get("chunks", []),
-            self.include_external_metadata,
-            self.external_metadata_keys,
-        )
-        await attach_chunk_conflicts(
-            chunk_objects.get("chunks", []), graph_engine=self._unified_engine.graph
-        )
-        if self.include_references:
-            await name_chunk_documents(chunk_objects.get("chunks", []))
-        return HybridCandidates(
+        candidates = HybridCandidates(
             chunks=chunk_objects["chunks"],
             chunk_summaries=chunk_objects["chunk_summaries"],
             entities=entities,
             fact_candidates=facts,
+        ).lead_with(chunks_of_days)
+        project_external_metadata(
+            candidates.chunks,
+            self.include_external_metadata,
+            self.external_metadata_keys,
         )
+        await attach_chunk_conflicts(candidates.chunks, graph_engine=self._unified_engine.graph)
+        if self.include_references:
+            await name_chunk_documents(candidates.chunks)
+        return candidates
 
     async def _retrieve_entities_and_facts(
         self,

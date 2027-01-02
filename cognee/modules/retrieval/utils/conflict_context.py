@@ -159,7 +159,8 @@ async def attach_chunk_conflicts(hits, *, graph_engine=None, summaries: bool = F
             if chunk_conflicts.resolutions:
                 # Preserve unrelated passage content and state which claim takes precedence.
                 hit_payload["resolved_facts"] = dict(chunk_conflicts.resolutions)
-            hit_payload[PASSAGE_HEADER_KEY] = header
+            # A header that is there already names the document (``named_days``).
+            hit_payload[PASSAGE_HEADER_KEY] = header or hit_payload.get(PASSAGE_HEADER_KEY, "")
 
 
 def public_chunk_payload(hit) -> dict:
