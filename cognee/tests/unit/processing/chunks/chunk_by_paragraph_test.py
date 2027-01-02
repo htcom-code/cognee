@@ -108,3 +108,18 @@ def test_chunk_by_paragraph_splits_blank_line_paragraphs(input_text, expected_ch
     assert [chunk["text"] for chunk in chunks] == expected_chunks
     assert [chunk["cut_type"] for chunk in chunks][:2] == ["paragraph_end", "paragraph_end"]
     assert "".join(chunk["text"] for chunk in chunks) == input_text
+
+
+@patch.object(
+    chunk_by_sentence_module, "get_embedding_engine", side_effect=mock_get_embedding_engine
+)
+@pytest.mark.parametrize("end", ["Seen by both.", "\n", "One. Two."])
+def test_a_few_last_words_are_no_chunk_of_their_own(mock_engine, end):
+    # 16 sentences of 8 words: with room for 64 words the text fills two chunks and a bit.
+    text = "".join(f"Here stands sentence number {n} of the text. " for n in range(16)) + end
+
+    chunks = list(chunk_by_paragraph(text, 64))
+
+    assert "".join(chunk["text"] for chunk in chunks) == text
+    assert all(4 <= chunk["chunk_size"] <= 64 for chunk in chunks)
+    assert [chunk["chunk_index"] for chunk in chunks] == list(range(len(chunks)))

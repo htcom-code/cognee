@@ -17,7 +17,6 @@ def rank_chunk_summary_pairs(
     if limit <= 0:
         return []
 
-    rrf_k = _rrf_k(limit)
     ranked = []
     for pair in pairs:
         chunk = pair["chunk"]
@@ -28,7 +27,7 @@ def rank_chunk_summary_pairs(
         if not ranks:
             continue
 
-        rrf_score = sum(1.0 / (rrf_k + rank + 1) for rank in ranks)
+        rrf_score = sum(reciprocal_rank(rank, limit) for rank in ranks)
         final_score = rrf_score
         if use_importance_weight:
             final_score *= _importance_factor(chunk)
@@ -54,6 +53,11 @@ def rank_chunk_summary_pairs(
 
     ranked.sort(key=lambda item: (-item[0], -item[1], item[2], item[3]))
     return [pair for *_, pair in ranked[:limit]]
+
+
+def reciprocal_rank(rank: int, limit: int) -> float:
+    """What the place ``rank`` (from 0) in one list adds to the score of reciprocal rank fusion."""
+    return 1.0 / (_rrf_k(limit) + rank + 1)
 
 
 def _rrf_k(chunks_top_k: int) -> int:

@@ -49,6 +49,12 @@ def make_answer_prompts(
     return prompts
 
 
+def fits_into_model(prompts: Callable[[str], tuple[str, str]], context: str) -> bool:
+    """Whether the model can take the prompts over ``context``; yes without a known size."""
+    room = get_answer_room()
+    return room is None or sum(map(estimate_tokens, prompts(context))) <= room
+
+
 async def fit_context(
     retriever,
     retrieved_objects: Any,

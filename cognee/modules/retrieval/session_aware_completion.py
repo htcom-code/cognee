@@ -45,6 +45,7 @@ from cognee.modules.retrieval.utils.completion import SessionPrompt
 from cognee.modules.retrieval.utils.fit_context import (
     ContextUsed,
     fit_context,
+    fits_into_model,
     get_answer_room,
     make_answer_prompts,
 )
@@ -253,14 +254,22 @@ async def _fit_into_model(
     """What was found, cut to what the model can take beside question and conversation."""
     if not context or not retriever_sends_one_prompt(retriever) or get_answer_room() is None:
         return retrieved_objects, context
-    kept, fitted = await fit_context(
-        retriever,
-        retrieved_objects,
-        context=context,
-        render=lambda objects: retriever.get_context_from_objects(
+
+    async def render(objects: Any) -> Any:
+        return await retriever.get_context_from_objects(
             query=retrieval_query, retrieved_objects=objects
-        ),
-        prompts=make_answer_prompts(retriever, query, await load_session()),
+        )
+
+    async def fits(objects: Any) -> bool:
+        return fits_into_model(prompts, await render(objects))
+
+    prompts = make_answer_prompts(retriever, query, await load_session())
+    if isinstance(context, str) and not fits_into_model(prompts, context):
+        condensed = await retriever.condense_to_fit(retrieval_query, retrieved_objects, fits)
+        if condensed is not retrieved_objects:
+            retrieved_objects, context = condensed, await render(condensed)
+    kept, fitted = await fit_context(
+        retriever, retrieved_objects, context=context, render=render, prompts=prompts
     )
     if kept is not retrieved_objects:
         # A retriever that asks the model on the way may have left out some there already.

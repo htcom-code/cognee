@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any
 
 from cognee.modules.retrieval.utils.resolved_context import user_resolution_scope
@@ -173,6 +174,16 @@ class BaseRetriever(ABC):
     def keep_context_pieces(self, retrieved_objects: Any, count: int) -> Any:
         """The ``count`` most relevant pieces, in the shape of ``retrieved_objects``."""
         return retrieved_objects[:count]
+
+    async def condense_to_fit(
+        self, query: str, retrieved_objects: Any, fits: Callable[[Any], Awaitable[bool]]
+    ) -> Any:
+        """Shorten what must not be left out, when the model cannot take it; before the cut.
+
+        ``fits`` tells whether the model can answer from the objects it is given. Called once
+        for each answer, and only when not everything fits.
+        """
+        return retrieved_objects
 
     def merge_retrieved_objects(self, primary: Any, secondary: Any) -> Any:
         """Combine two retrievals of this retriever's own result shape.

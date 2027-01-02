@@ -15,6 +15,7 @@ from cognee.modules.ontology.query_grounding import (
 )
 from cognee.modules.retrieval.base_retriever import BaseRetriever
 from cognee.modules.retrieval.exceptions.exceptions import NoDataError
+from cognee.modules.retrieval.hybrid.asked_periods import describe_relative_periods
 from cognee.modules.retrieval.hybrid.candidates import HybridCandidates
 from cognee.modules.retrieval.hybrid.chunks import (
     chunk_collections,
@@ -36,6 +37,7 @@ from cognee.modules.retrieval.hybrid.entities import (
 )
 from cognee.modules.retrieval.hybrid.external_metadata import project_external_metadata
 from cognee.modules.retrieval.hybrid.facts import FactCandidates, fact_candidates
+from cognee.modules.retrieval.hybrid.long_periods import condense_long_periods
 from cognee.modules.retrieval.hybrid.merge import merge_hybrid_results
 from cognee.modules.retrieval.hybrid.named_days import find_chunks_of_named_days
 from cognee.modules.retrieval.hybrid.references import cite_hybrid_completions
@@ -60,6 +62,12 @@ from cognee.modules.user_preferences import load_preference_text, load_preferenc
 from cognee.shared.logging_utils import get_logger
 
 logger = get_logger("HybridRetriever")
+
+
+def _with_days(query: str | None, context: str) -> str:
+    """``context`` below the days that words such as "last week" in the question mean."""
+    days = describe_relative_periods(query) if query and context else ""
+    return f"{days}\n\n{context}" if days else context
 
 
 class HybridRetriever(BaseRetriever):
@@ -313,12 +321,12 @@ class HybridRetriever(BaseRetriever):
             )
             contexts = format_hybrid_context_batch(global_contexts, retrieved_objects)
             return [
-                await with_grounding_block(q, context) for q, context in zip(query_batch, contexts)
+                await with_grounding_block(q, _with_days(q, context))
+                for q, context in zip(query_batch, contexts)
             ]
         global_context = await self._build_global_context_section(query, retrieved_objects)
-        return await with_grounding_block(
-            query, format_hybrid_context(global_context, retrieved_objects)
-        )
+        context = format_hybrid_context(global_context, retrieved_objects)
+        return await with_grounding_block(query, _with_days(query, context))
 
     async def _build_global_context_section(
         self, query: str | None, retrieved_objects: Any = None
@@ -430,6 +438,11 @@ class HybridRetriever(BaseRetriever):
         return chunk_context_evidence(
             self._cited_chunks, dataset_id=dataset_id, role="supports_assertion"
         )
+
+    async def condense_to_fit(self, query: str, retrieved_objects: Any, fits) -> Any:
+        vector = self._unified_engine.vector
+        collections = chunk_collections(await dlt_rows_indexed(vector))
+        return await condense_long_periods(query, retrieved_objects, fits, vector, collections)
 
     def count_context_pieces(self, retrieved_objects: Any) -> int:
         return count_pieces(retrieved_objects)

@@ -3,7 +3,11 @@ from typing import Any
 from cognee.modules.retrieval.hybrid.entities import format_entities
 from cognee.modules.retrieval.hybrid.facts import format_facts
 from cognee.modules.retrieval.utils.conflict_context import PASSAGE_HEADER_KEY, format_conflicts
-from cognee.modules.retrieval.utils.results import display_value, payload, result_id
+from cognee.modules.retrieval.utils.results import LEADING_KEY, display_value, payload, result_id
+
+# In a result: what the model noted of the asked days, when their passages are too long for it
+# (``long_periods``). The notes stand in the context in place of these passages.
+NOTES = "notes"
 
 
 def _attached_conflict_texts(retrieved_objects: dict) -> set[str]:
@@ -28,7 +32,8 @@ def format_hybrid_context(global_context: str, retrieved_objects: Any) -> str:
     conflict_texts = _attached_conflict_texts(retrieved_objects)
     sections = (
         global_context,
-        format_passages(retrieved_objects.get("chunks", [])),
+        _format_notes(retrieved_objects),
+        format_passages(_passages_shown(retrieved_objects)),
         format_entities(retrieved_objects.get("entities", [])),
         format_facts(retrieved_objects.get("facts", []), exclude_texts=conflict_texts),
         format_conflicts(conflict_texts),
@@ -81,16 +86,35 @@ def extract_context_object_ids(retrieved_objects: Any) -> dict[str, list[str]] |
     return used_ids or None
 
 
+def _format_notes(retrieved_objects: dict) -> str:
+    notes = retrieved_objects.get(NOTES)
+    if notes is None:
+        return ""
+    return "## Notes from all documents of the days that were asked for\n" + (
+        "\n".join(notes) or "Nothing in them bears on the question."
+    )
+
+
+def _passages_shown(retrieved_objects: dict) -> list[Any]:
+    chunks = retrieved_objects.get("chunks") or []
+    if NOTES not in retrieved_objects:
+        return chunks
+    return [chunk for chunk in chunks if not payload(chunk).get(LEADING_KEY)]
+
+
+def format_passage(chunk: Any) -> str:
+    """The text of one chunk below the name of its source, or "" when it has no text."""
+    chunk_payload = payload(chunk)
+    text = display_value(chunk_payload.get("text"))
+    if not text:
+        return ""
+    source = display_value(chunk_payload.get(PASSAGE_HEADER_KEY))
+    header = f"source: {source}\n" if source else ""
+    return header + _metadata_lines(chunk_payload.get("external_metadata")) + text
+
+
 def format_passages(chunks: list[Any]) -> str:
-    passages = []
-    for chunk in chunks or []:
-        chunk_payload = payload(chunk)
-        text = display_value(chunk_payload.get("text"))
-        if not text:
-            continue
-        source = display_value(chunk_payload.get(PASSAGE_HEADER_KEY))
-        header = f"source: {source}\n" if source else ""
-        passages.append(header + _metadata_lines(chunk_payload.get("external_metadata")) + text)
+    passages = [passage for passage in map(format_passage, chunks or []) if passage]
     if not passages:
         return ""
     return "## Relevant passages\n" + "\n---\n".join(passages)

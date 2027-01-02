@@ -2,6 +2,7 @@ import base64
 import os
 from functools import lru_cache
 from pathlib import Path
+from zoneinfo import available_timezones
 
 import pydantic
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -38,6 +39,9 @@ class BaseConfig(BaseSettings):
     # the system root directory. Always a local directory: git writes a working tree.
     backup_root_directory: str | None = None
     monitoring_tool: object = Observer.NONE
+    # The time zone of the people who use this server. "Yesterday" or "last week" in a question
+    # counts from today there (cognee/modules/retrieval/hybrid/asked_periods.py).
+    timezone: str = os.getenv("COGNEE_TIMEZONE", "UTC")
     # Default blend weight for the learned feedback signal during graph search.
     # Opt-in by default to preserve existing retrieval behavior.
     default_feedback_influence: float = float(os.getenv("DEFAULT_FEEDBACK_INFLUENCE", "0.0"))
@@ -62,6 +66,13 @@ class BaseConfig(BaseSettings):
     # The most personalization may move a ranking score: 0.3 means at most 30%.
     # Blends via personal_factor, which is exactly 1.0 at a neutral weight.
     personalization_influence: float = float(os.getenv("PERSONALIZATION_INFLUENCE", "0.3"))
+
+    @pydantic.field_validator("timezone")
+    @classmethod
+    def valid_timezone(cls, value: str) -> str:
+        if value not in available_timezones():
+            raise ValueError("COGNEE_TIMEZONE must be an IANA time zone name, e.g. Asia/Seoul")
+        return value
 
     @pydantic.model_validator(mode="after")
     def validate_personalization_knobs(self):
