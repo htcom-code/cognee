@@ -47,7 +47,7 @@ export function Writes({ turn: { writes = [] }, Approval, deciding, problems, de
   return (
     <>
       {writes.length > 1 && open && <p className="text-control text-muted">{t("writes.several", { count: writes.length })}</p>}
-      {writes.map((write) => <div key={write.id} ref={place(write.id)} tabIndex={-1} className="min-w-0 scroll-mt-20 rounded-card"><Approval write={write} deciding={deciding[write.id] ?? null} problem={why(problems[write.id], write.mayApprove)} onDecide={(yes) => decide(write.id, yes)} /></div>)}
+      {writes.map((write) => <div key={write.id} ref={place(write.id)} tabIndex={-1} className="min-w-0 rounded-card"><Approval write={write} deciding={deciding[write.id] ?? null} problem={why(problems[write.id], write.mayApprove)} onDecide={(yes) => decide(write.id, yes)} /></div>)}
       {writing && <Loading>{t("writes.writing")}</Loading>}
       {waits && <p className="text-caption text-muted">{t("writes.note")}</p>}
     </>

@@ -1,5 +1,5 @@
 {
-  "commit": "0caa235325fab345dc547b1b0dae988757ea9b74",
+  "commit": "46d97060c7668108b34aff7311d8f9187218f968",
   "files": {
     "screens/package.json": "f057c04ba143e4da374bb6240f19d8494775ff99a8f6983e372b4a475f4b2d05",
     "screens/src/accounts/AccountsPage.tsx": "749904231a895abe7d9c518c57eb20c37a33f94d25ddba84812d3ca256f2ccdc",
@@ -15,7 +15,7 @@
     "screens/src/connections/types.ts": "0fda1f61e4a6be5363bbc10626fa7b5806f659bee1d034b44a164cfc9869f816",
     "screens/src/contact/ContactPage.tsx": "7bb5181c56cda825ab15c938dc864d3bcf507a65ad04396f27b078603c79f0ec",
     "screens/src/contact/types.ts": "b0ad1d491d88181d87b38f4612cc24801e5e135c6f19332f1be74cfd408f169f",
-    "screens/src/datasets/Beside.tsx": "65e4196adef3dbe0c31aaa0f56928e580aa59456734724930d0a7f59f5a23145",
+    "screens/src/datasets/Beside.tsx": "e4c25ffca0a8919d8c07281d026065bd259a347a14b2883a4b5ce137e239b71d",
     "screens/src/datasets/DatasetsPage.tsx": "186e206a5659696eb347d178cbdec3b1b8dbe4ac6b4cf51348e3eab3f37113f8",
     "screens/src/datasets/ReaderPage.tsx": "6383e12334872e2f76985acf5d474559511cc9fc0800e9b5411a3ba78cde6065",
     "screens/src/datasets/TopicMap.tsx": "3dc02602d28389e936298bc41d09557b55d45977127d225dfc138943e67a128c",
@@ -66,7 +66,7 @@
     "screens/src/mcp/McpSourcesPage.tsx": "6d0eb8036cb090039272cfd0ae1782bae8ee623acd5fe9d7254057520408983d",
     "screens/src/mcp/WriteApproval.tsx": "9c2c4fe8d138afa4dbe61482e31d36d58b20617921f6aa4395d7ee8bbbf8ae6b",
     "screens/src/mcp/form.ts": "e54e811182f90485abb85c5a60fa3c7db453948a3947da51218bc015404d56d1",
-    "screens/src/mcp/parts.tsx": "3ecbff1df9e9518cf8b42acfa90c1c626d379e8716bb46f52cadbde3a253ac25",
+    "screens/src/mcp/parts.tsx": "e32ea2a98d088ed0a343ebd088e9b9445755ef9e66d0aa941aa2d16bd7fbbd18",
     "screens/src/mcp/types.ts": "4d8f802fd44dbb4853a79837dedb9c4c85996e720887b1141a0de97cc163daaf",
     "screens/src/members/AddMembersDialog.tsx": "75131d13fad6c6aa0885fe3b1524dbcf4b400d143f91341fdca0b963c75af16e",
     "screens/src/members/parts.tsx": "7a589392892f1aae3bd8373436ea70bbdabb2cbef148aa71bac093b89be67ed6",
@@ -100,8 +100,8 @@
     "screens/src/requests/types.ts": "ea5e29d526cff3df8fbf1abacd46a401891f99cc5af40fbd0b71485a72be2119",
     "screens/src/search/AskForm.tsx": "d2ed1aacfbfe004251273592e0914d61d4f722c5f1b5491ca72aa5c9cc459b18",
     "screens/src/search/CodePlaces.tsx": "84b7cc89418acf528ba3d087a6e13d1a487eb2edac22b16cb005a4b4596d1e0d",
-    "screens/src/search/SearchPage.tsx": "b022376798834db3fd7c9f93b2c9cb013e8cdafac115cbb063567debfb26f1b2",
-    "screens/src/search/Writes.tsx": "eaabf3f823e37683206e7ecd6dadaeaa2329009be1f62cd4628c89c476520754",
+    "screens/src/search/SearchPage.tsx": "7d2993558a5fbdca663027ed13513fb8271ccba96a0ea711b7952ca1aa9ebbaf",
+    "screens/src/search/Writes.tsx": "8546adb8b4276912df9233290ef52bc42cb50646e74cd579a3d665d8e6d9118c",
     "screens/src/search/copy.ts": "3c73408efdd010f50fa613fbecdb5ff15b50d92f7b6bc84f11d10ef89696aa72",
     "screens/src/search/parts.tsx": "de70e14e6db9b87a2976004475fef02c51a4c874e78b1b1a286d67fd409a8468",
     "screens/src/search/types.ts": "ad691b558bd3ddb96b9ae56dfa33294b4b83c2db0a4b7c26746760096dbb8784",
@@ -117,7 +117,7 @@
     "screens/src/share/useSharing.ts": "fa11fd52ba39e2bf802a26fa57ae540fe99044fd859545619116525ae782b10d",
     "screens/src/shell/AccountMenu.tsx": "b04d39c1e37fea8e23290b0a26d63f6c0eb32d0439df667bbd575fc08d37882f",
     "screens/src/shell/AccountsFrame.tsx": "61e764f88331ad24c836c0eba2b704b90948889202117ae0c3fc7f90d444d780",
-    "screens/src/shell/AppShell.tsx": "b71dbf6fb74531b74553225a9dfc7c7d136ff811c3d74d1e199eacbe763b9833",
+    "screens/src/shell/AppShell.tsx": "058abf4b33b186b0b3c5f7987ddf0d50eb069686172b6d66e1b3a79b547f166c",
     "screens/src/shell/CopyButton.tsx": "51567ec9df15f0ed81fa81483d42f4e7621dc86c435211badfeecbd260a18525",
     "screens/src/shell/HelpMenu.tsx": "e19298d69a73c534931952b5ebac9005421b4bcde3f77bf41533d6d7a3cd5e74",
     "screens/src/shell/Markdown.tsx": "51e5f008b468f6c54a526fda3bd163357d36b8d3f5aed65bb29b1a20a355964c",
@@ -144,7 +144,7 @@
     "screens/src/skills/SkillsPage.tsx": "9b94721956b32fb71df41913f38fda7e736ee63cc36fe8546077b38f78dce213",
     "screens/src/skills/types.ts": "15e06d3990e0db1595cab4986f50c8e8d67e8588debdcf61984b3b39083a9f6f",
     "screens/src/sources/AppParts.tsx": "91541f07cf1ae2e19e370c9ae1aac1fdb0920e0b169be0299bfdb0a5aa97b0b6",
-    "screens/src/sources/BuiltInServices.tsx": "21f89867d699df2b14227924c4e721e87eb2d62898e0ee260cd49e6a364fd3fc",
+    "screens/src/sources/BuiltInServices.tsx": "8550431074c6b85a97c7ee5e420a2432fced0507edafbaf10a6c434844ebc19d",
     "screens/src/sources/ChooseParts.tsx": "fa07fe8d610acc8ba95c54b6a115e6ce0e0975bc79d6b04c4f8fb656e1ce8dec",
     "screens/src/sources/FirstPage.tsx": "a96ab928008def86f35bc207c3d9ddae32e0a06382cfcb8931e9b8a80ad0958b",
     "screens/src/sources/LastTime.tsx": "6f383ae585c46f1d7f0f25cd86767695b37087a8db9f4d6b51cb11e41512149e",
@@ -189,7 +189,7 @@
     "ui-core/src/index.ts": "55b82b367adbee0f6d03dedd85774072fbe6cbadc264eeab99549e3b2548aecb",
     "ui-core/src/logos/SOURCES.txt": "5a73b8d7d9b0f461b72572372f37eb388155b05ff10da5335cd480711c4fd1f7",
     "ui-core/src/logos/google.png": "9d3841f0c60ce568ae8af013076815990be3474c62d15712f0b77cb2bfa6eac6",
-    "ui-core/src/styles.css": "9942bfe82fa3cef45ef179c1e4f3d2879a91198683d92ad67015b77a80908d78",
+    "ui-core/src/styles.css": "20d5cff2c00c725d357e810793a96211679c0e275c01dc1c47945d043ab50b8a",
     "ui-core/src/tokens.css": "92a3b3bb9e81d378670191736d70b95a116b1e011f3a11173303ead75ac98618"
   }
 }

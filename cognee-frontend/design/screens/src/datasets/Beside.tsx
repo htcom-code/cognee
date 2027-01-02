@@ -90,14 +90,14 @@ function Pane({ dataset, tab, work, kept, onKept, onShare, onChanged, onGone }: 
       <DatasetHead dataset={dataset} onShare={onShare} />
       {!open.answer ? <Loading>{t("loading")}</Loading> : !open.answer.ok ? <Notice tone="danger" action={<Button onClick={open.retry}>{t("retry")}</Button>}>{t(`problems.${open.answer.problem}`, { most: "", kinds: "" })}</Notice> : (
         <>
-          {open.answer.value.build.total > 0 && <nav aria-label={t("parts")} className="sticky top-16 z-10 -mx-4 flex flex-wrap gap-x-5 border-b border-line bg-surface px-4 sm:-mx-5 sm:px-5">
+          {open.answer.value.build.total > 0 && <nav data-stays="below-bar" aria-label={t("parts")} className="sticky top-16 z-10 -mx-4 flex flex-wrap gap-x-5 border-b border-line bg-surface px-4 sm:-mx-5 sm:px-5">
             {(["documents", "topics", "method"] as const).filter((one) => one !== "method" || mayEdit(dataset)).map((one) => <Link key={one} href={`/datasets/${dataset.id}${one === "documents" ? "" : `/${one}`}`} onClick={() => show(one)} className="flex min-h-11 min-w-11 items-center text-control font-semibold text-primary">{t(one === "method" ? "tabs.method" : one)}</Link>)}
           </nav>}
           <BuildLine {...props} contents={open.answer.value} />
           {adding.status}
-          <div ref={(at) => { parts.current.documents = at; }} className="scroll-mt-32"><Documents {...props} contents={open.answer.value} buttons={adding.buttons} over={adding.over} /></div>
-          <div ref={(at) => { parts.current.topics = at; }} className="scroll-mt-32"><Topics datasetId={dataset.id} contents={open.answer.value} /></div>
-          {mayEdit(dataset) && <div ref={(at) => { parts.current.method = at; }} className="scroll-mt-32 border-t border-line pt-4"><details><summary className="min-h-11 cursor-pointer content-center text-control font-semibold">{t("tabs.method")}</summary><div className="grid gap-6 pt-3"><MethodForm {...props} /><DeleteDataset dataset={dataset} server={work} onGone={onGone} /></div></details></div>}
+          <div ref={(at) => { parts.current.documents = at; }}><Documents {...props} contents={open.answer.value} buttons={adding.buttons} over={adding.over} /></div>
+          <div ref={(at) => { parts.current.topics = at; }}><Topics datasetId={dataset.id} contents={open.answer.value} /></div>
+          {mayEdit(dataset) && <div ref={(at) => { parts.current.method = at; }} className="border-t border-line pt-4"><details><summary className="min-h-11 cursor-pointer content-center text-control font-semibold">{t("tabs.method")}</summary><div className="grid gap-6 pt-3"><MethodForm {...props} /><DeleteDataset dataset={dataset} server={work} onGone={onGone} /></div></details></div>}
         </>
       )}
       {adding.dialog}

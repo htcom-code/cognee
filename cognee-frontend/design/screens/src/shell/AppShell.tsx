@@ -36,12 +36,12 @@ export function AppShell({ children, HelpButton = HelpMenu, moreTeams = false }:
   return (
     <div className="flex min-h-dvh">
       <a href="#content" className="sr-only z-50 rounded-control bg-primary px-4 py-3 text-control text-on-primary focus:not-sr-only focus:fixed focus:left-3 focus:top-3">{t("skip")}</a>
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col overflow-y-auto bg-nav px-3 py-4 text-on-nav lg:flex">
+      <aside data-stays="side" className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col overflow-y-auto bg-nav px-3 py-4 text-on-nav lg:flex">
         <span className="px-3 pb-5 font-heading text-title font-bold">cognee</span>
         <Places />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-1 border-b border-line bg-background px-3 sm:px-6">
+        <header data-stays="bar" className="sticky top-0 z-30 flex h-16 items-center gap-1 border-b border-line bg-background px-3 sm:px-6">
           <Button variant="ghost" size="icon" aria-label={t("openMenu")} className="lg:hidden" onClick={() => setMenuOpen(true)}><Menu aria-hidden className="size-5" /></Button>
           {app.teamId && (
             <Select quiet align="start" aria-label={t("chooseTeam")} value={app.teamId} onChange={(id) => (id === MORE ? app.go("/settings/teams") : app.selectTeam(id))} className="min-w-0 shrink font-semibold lg:-ml-3"

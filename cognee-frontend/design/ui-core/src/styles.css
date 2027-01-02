@@ -71,6 +71,12 @@
 
 @layer base {
   html { background: var(--ui-background); color: var(--ui-foreground); font-family: var(--ui-font-sans); -webkit-font-smoothing: antialiased; }
+  /* The bar at the top of a page stays and is 4rem high: what gets the focus or is scrolled to stops below it. Without the space at the bottom WebKit leaves a field that just opened cut off. */
+  html { scroll-padding-block: 5rem 1rem; }
+  /* A second row that stays below the bar. */
+  html:has([data-stays=below-bar]) { scroll-padding-top: 8rem; }
+  /* What stays is always in view: the focus on it does not move the page. */
+  [data-stays] :is(a, button) { scroll-margin-top: -8rem; }
   html:lang(ko) { word-break: keep-all; overflow-wrap: anywhere; }
   *, ::before, ::after { border-color: var(--ui-line); }
   h1, h2, h3 { font-family: var(--ui-font-heading); font-weight: var(--ui-weight-heading); text-wrap: balance; }
