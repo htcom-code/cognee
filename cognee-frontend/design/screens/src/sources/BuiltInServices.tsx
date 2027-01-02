@@ -20,7 +20,7 @@ export function BuiltInServices({ server }: { server: SourcesServer }) {
     return said.ok;
   }
   return (
-    <section aria-label={b("title")} className="mt-3 grid scroll-mt-20 gap-3">
+    <section aria-label={b("title")} className="mt-3 grid gap-3">
       <div><h2 className="text-heading">{b("title")}</h2><p className="max-w-prose text-control text-muted">{b("note")}</p></div>
       {problem && <Notice tone="danger">{t(`problems.${problem}`)}</Notice>}
       {!answer ? <Loading>{t("loading")}</Loading> : !answer.ok ? <Problem problem={answer.problem} name="" action={<Button onClick={retry}>{t("retry")}</Button>} /> : (

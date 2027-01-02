@@ -19,7 +19,7 @@ export function McpFailed({ problem, name, action }: { problem: McpProblem; name
 /** One part of the form with its name, with a sentence about it. */
 export function PartBox({ part, children, plain }: { part: Part; children: ReactNode; /** Without a frame of its own. */ plain?: boolean }) {
   const t = useTranslations("mcp.parts");
-  return <section aria-label={t(part)} className={cn("grid min-w-0 scroll-mt-20 gap-5", !plain && "rounded-card border border-line bg-surface p-4 sm:p-5")}><div><h2 className="text-heading">{t(part)}</h2><p className="max-w-prose text-control text-muted">{t(`${part}Note`)}</p></div>{children}</section>;
+  return <section aria-label={t(part)} className={cn("grid min-w-0 gap-5", !plain && "rounded-card border border-line bg-surface p-4 sm:p-5")}><div><h2 className="text-heading">{t(part)}</h2><p className="max-w-prose text-control text-muted">{t(`${part}Note`)}</p></div>{children}</section>;
 }
 export const Group = ({ label, note, children }: { label: string; note?: string; children: ReactNode }) => <div role="group" aria-label={label} className="grid min-w-0 content-start gap-2"><div><p className="text-control font-semibold">{label}</p>{note && <p className="max-w-prose text-caption text-muted">{note}</p>}</div>{children}</div>;
 
