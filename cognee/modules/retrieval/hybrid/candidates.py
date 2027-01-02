@@ -16,7 +16,8 @@ only when X is shown.
 from dataclasses import dataclass, field, replace
 
 from cognee.modules.retrieval.hybrid.facts import FactCandidates, select_facts_from_candidates
-from cognee.modules.retrieval.utils.results import result_id
+from cognee.modules.retrieval.utils.conflict_context import PASSAGE_HEADER_KEY
+from cognee.modules.retrieval.utils.results import payload, result_id
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,8 @@ class HybridCandidates:
     def finalize(self, *, chunks_limit: int, entities_limit: int) -> dict:
         """Cut to the limits and select facts against the entities kept."""
         chunks = self._first(self.chunks, self.leading_chunk_ids)[:chunks_limit]
+        if self.leading_chunk_ids:
+            self._name_documents(chunks)
         entities = list(self.entities)[:entities_limit]
         return {
             "chunks": chunks,
@@ -80,6 +83,19 @@ class HybridCandidates:
             "entities": entities,
             "facts": select_facts_from_candidates(self.fact_candidates, entities),
         }
+
+    @staticmethod
+    def _name_documents(chunks: list) -> None:
+        """Name its document above every passage that has no header yet.
+
+        Next to the document of the day that was asked for, a passage without a name reads as
+        if it were about that day too.
+        """
+        for chunk in chunks:
+            chunk_payload = payload(chunk)
+            name = chunk_payload.get("document_name")
+            if name and not chunk_payload.get(PASSAGE_HEADER_KEY):
+                chunk_payload[PASSAGE_HEADER_KEY] = name
 
     @staticmethod
     def _first(items: list, ids: set[str]) -> list:

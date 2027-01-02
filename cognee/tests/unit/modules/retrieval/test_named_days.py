@@ -154,10 +154,29 @@ def test_the_leading_chunks_stay_in_front_of_what_a_rerank_puts_first():
     assert shown == [{"id": "day", "text": "whole"}, {"id": "day2"}, {"id": "b"}]
 
 
+def test_every_passage_beside_the_day_names_its_document():
+    def other(**extra):
+        return {"id": "x", "text": "other", "document_name": "2026-08-28", **extra}
+
+    def header(found):
+        shown = found.finalize(chunks_limit=5, entities_limit=1)["chunks"]
+        return shown[-1].get(PASSAGE_HEADER_KEY)
+
+    day = [{"id": "day", PASSAGE_HEADER_KEY: "2026-08-27"}]
+    dated = other(**{PASSAGE_HEADER_KEY: "2026-08-28 (2026)"})
+
+    assert header(HybridCandidates(chunks=[other()]).lead_with(day)) == "2026-08-28"
+    assert header(HybridCandidates().lead_with(day).extend([other()])) == "2026-08-28"
+    assert header(HybridCandidates(chunks=[dated]).lead_with(day)) == "2026-08-28 (2026)"
+    assert header(HybridCandidates(chunks=[other()]).lead_with([])) is None
+
+
 @pytest.mark.asyncio
 async def test_hybrid_gives_the_model_the_document_of_the_day_first():
     engine = _engine(NOTES)
-    similar = SimpleNamespace(id="x", payload={"id": "x", "text": "similar"})
+    similar = SimpleNamespace(
+        id="x", payload={"id": "x", "text": "similar", "document_name": "2026-08-28"}
+    )
     module = "cognee.modules.retrieval.hybrid_retriever"
     engine.vector.has_collection = AsyncMock(return_value=False)
     engine.vector.embedding_engine = MagicMock()
@@ -190,3 +209,4 @@ async def test_hybrid_gives_the_model_the_document_of_the_day_first():
         "x",
     ]
     assert "source: 2026-08-27\nsecond" in context
+    assert "source: 2026-08-28\nsimilar" in context
