@@ -109,7 +109,10 @@ async def update(
     Args:
         data_id: UUID of existing data to update (current or pre-fork)
         data: The latest version of the data. ``data_id`` names the document, so the
-            replacement may carry any filename; the new name lands on the row. Can be:
+            replacement may carry any filename; the new name lands on the row. Another
+            file ending rebuilds the document only when it changes the document class,
+            the loader or the chunker; ``.txt`` and ``.md`` share all three unless a
+            per-type chunker rule names one of them. Can be:
             - Single text string: "Your text content here"
             - DLT resource or source: replaces a DLT source manifest under the same
               source name (the whole source is re-ingested and re-cognified)
@@ -184,9 +187,9 @@ async def update(
     Returns:
         One dict on every path (schema: ``UpdateResult``), a superset of the
         chunk-level summary returned before:
-            - ``status``: "incremental" (chunks replaced), "unchanged" (no content
-              change), "full_rebuild" (memory dropped and rebuilt from the new
-              content) or "failed"
+            - ``status``: "incremental" (chunks replaced, or none when only the file's
+              ending changed), "unchanged" (no content change), "full_rebuild"
+              (memory dropped and rebuilt from the new content) or "failed"
               (the rebuild's cognify run errored; ``error`` says why, and the call
               can be retried).
             - ``regions``, ``deleted_chunks``, ``added_chunks``, ``reused_chunks``,
