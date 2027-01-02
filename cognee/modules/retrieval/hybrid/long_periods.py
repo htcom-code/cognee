@@ -25,6 +25,7 @@ from cognee.modules.retrieval.hybrid.asked_periods import (
     describe_relative_periods,
     without_periods,
 )
+from cognee.modules.retrieval.hybrid.chunks import chunk_collections, dlt_rows_indexed
 from cognee.modules.retrieval.hybrid.context import NOTES, format_passage
 from cognee.modules.retrieval.hybrid.pairs import summary_id_for_chunk
 from cognee.modules.retrieval.hybrid.ranking import reciprocal_rank
@@ -48,8 +49,7 @@ async def condense_long_periods(
     query: str,
     retrieved: dict,
     fits: Callable[[dict], Awaitable[bool]],
-    vector_engine: Any,
-    collections: tuple[str, ...],
+    unified_engine: Any,
 ) -> dict:
     """``retrieved`` such that the model can answer from it, if the asked days are too long.
 
@@ -61,9 +61,10 @@ async def condense_long_periods(
     alone = {**empty_hybrid_result(), "chunks": leading}
     if not leading or await fits(alone):
         return retrieved
+    vector_engine = unified_engine.vector
     if engine_supports_id_scoring(vector_engine) and not await _needs_everything(query):
         others = [chunk for chunk in retrieved["chunks"] if not payload(chunk).get(LEADING_KEY)]
-        nearest = await _nearest_first(query, leading, vector_engine, collections)
+        nearest = await _nearest_first(query, leading, vector_engine)
         return {**retrieved, "chunks": nearest + others}
 
     texts = [text for text in map(format_passage, leading) if text]
@@ -88,9 +89,7 @@ async def _needs_everything(query: str) -> bool:
     return question.needs_everything
 
 
-async def _nearest_first(
-    query: str, chunks: list, vector_engine: Any, collections: tuple[str, ...]
-) -> list:
+async def _nearest_first(query: str, chunks: list, vector_engine: Any) -> list:
     """``chunks`` by how near they and their summaries are to ``query``, as in hybrid search."""
     (vector,) = await embed_queries(
         vector_engine.embedding_engine, [without_periods(query) or query]
@@ -101,7 +100,7 @@ async def _nearest_first(
     }
     by_text = [
         scored
-        for collection in collections
+        for collection in chunk_collections(await dlt_rows_indexed(vector_engine))
         for scored in await vector_engine.score_by_ids(collection, ids, vector)
     ]
     by_summary = await vector_engine.score_by_ids("TextSummary_text", list(summaries), vector)

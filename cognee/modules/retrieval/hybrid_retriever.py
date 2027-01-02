@@ -440,9 +440,7 @@ class HybridRetriever(BaseRetriever):
         )
 
     async def condense_to_fit(self, query: str, retrieved_objects: Any, fits) -> Any:
-        vector = self._unified_engine.vector
-        collections = chunk_collections(await dlt_rows_indexed(vector))
-        return await condense_long_periods(query, retrieved_objects, fits, vector, collections)
+        return await condense_long_periods(query, retrieved_objects, fits, self._unified_engine)
 
     def count_context_pieces(self, retrieved_objects: Any) -> int:
         return count_pieces(retrieved_objects)

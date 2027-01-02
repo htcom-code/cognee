@@ -43,12 +43,16 @@ async def _condense(query, found, fits):
             return []
         return [SimpleNamespace(id=one, score=1 / (at + 1)) for at, one in enumerate(ids)]
 
-    vector = SimpleNamespace(score_by_ids=score_by_ids, embedding_engine=None)
+    vector = SimpleNamespace(
+        score_by_ids=score_by_ids,
+        embedding_engine=None,
+        has_collection=AsyncMock(return_value=False),
+    )
     with (
         patch.object(long_periods, "engine_supports_id_scoring", return_value=True),
         patch.object(long_periods, "embed_queries", AsyncMock(return_value=[[0.1]])),
     ):
-        return await condense_long_periods(query, found, fits, vector, ("DocumentChunk_text",))
+        return await condense_long_periods(query, found, fits, SimpleNamespace(vector=vector))
 
 
 def _fits(limit):
@@ -62,6 +66,15 @@ def _fits(limit):
 async def test_days_that_fit_are_given_as_they_are():
     with _answers(lambda _: "note") as model:
         assert await _condense("8월 3~4일", FOUND, _fits(10_000)) is FOUND
+
+    model.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_a_question_without_days_asks_neither_the_model_nor_the_stores():
+    found = {**FOUND, "chunks": [OTHER]}
+    with _answers(lambda _: "note") as model:
+        assert await condense_long_periods("how old?", found, _fits(0), None) is found
 
     model.assert_not_awaited()
 
