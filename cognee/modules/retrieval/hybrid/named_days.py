@@ -14,7 +14,7 @@ from typing import Any, NamedTuple
 from cognee.modules.data.processing import document_types
 from cognee.modules.retrieval.temporal_hybrid.expansion import retrieve_in_collections
 from cognee.modules.retrieval.utils.conflict_context import PASSAGE_HEADER_KEY
-from cognee.modules.retrieval.utils.results import payload
+from cognee.modules.retrieval.utils.results import LEADING_KEY, payload
 
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 # With a capital: "may 5" is usually the verb.
@@ -129,4 +129,5 @@ async def find_chunks_of_named_days(
         document = document_of.get(str(chunk_payload.get("id") or chunk.id))
         if document:
             chunk_payload[PASSAGE_HEADER_KEY] = names[document]
+            chunk_payload[LEADING_KEY] = True
     return chunks

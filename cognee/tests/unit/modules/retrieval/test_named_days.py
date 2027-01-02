@@ -11,8 +11,12 @@ from cognee.modules.retrieval.hybrid.named_days import (
     find_chunks_of_named_days,
     read_days,
 )
+from cognee.modules.retrieval.hybrid.results import keep_pieces
 from cognee.modules.retrieval.hybrid_retriever import HybridRetriever
-from cognee.modules.retrieval.utils.conflict_context import PASSAGE_HEADER_KEY
+from cognee.modules.retrieval.utils.conflict_context import (
+    PASSAGE_HEADER_KEY,
+    public_chunk_payload,
+)
 
 CHUNKS = ("DocumentChunk_text",)
 
@@ -54,7 +58,9 @@ def test_a_year_that_was_not_written_fits_every_year():
 
 def _engine(documents: dict[str, list[str]]):
     """Documents by name, each with the texts of its chunks; chunk ids are ``<name>/<place>``."""
-    texts = {f"{name}/{at}": text for name, all_ in documents.items() for at, text in enumerate(all_)}
+    texts = {
+        f"{name}/{at}": text for name, all_ in documents.items() for at, text in enumerate(all_)
+    }
 
     async def neighborhood(ids, depth=1, edge_types=None):
         found = [chunk for chunk in reversed(texts) if chunk.split("/")[0] in ids]
@@ -96,6 +102,17 @@ async def test_finds_the_document_of_the_day_in_reading_order_and_names_it():
 
     assert ids == ["2026-08-27/0", "2026-08-27/1", "2026-08-27/2"]
     assert {chunk.payload[PASSAGE_HEADER_KEY] for chunk in chunks} == {"2026-08-27"}
+    assert set(public_chunk_payload(chunks[0])) == {"id", "text", "belongs_to_set"}
+
+
+@pytest.mark.asyncio
+async def test_the_day_is_the_last_to_be_left_out():
+    _, day = await _ids("2026-08-27", _engine(NOTES))
+    other = [{"id": "x"}, {"id": "y"}]
+    found = {"chunks": [*day, *other], "entities": other, "facts": other}
+
+    assert keep_pieces(found, 2) == {"chunks": day[:2], "entities": [], "facts": []}
+    assert keep_pieces(found, 5) == {"chunks": day, "entities": other[:1], "facts": other[:1]}
 
 
 @pytest.mark.asyncio

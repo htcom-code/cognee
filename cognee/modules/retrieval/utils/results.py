@@ -3,6 +3,10 @@
 from typing import Any
 from uuid import UUID
 
+# In the payload of a chunk that the question asked for itself (``hybrid.named_days``): it is
+# the last to be left out when the model cannot take everything. Not for callers.
+LEADING_KEY = "_leading"
+
 
 def payload(result: Any) -> dict:
     if isinstance(result, dict):
