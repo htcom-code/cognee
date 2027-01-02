@@ -154,6 +154,23 @@ def _tool_error_text(prefix: str, error: Exception) -> str:
     return text
 
 
+def _recall_error_text(error: Exception, dataset_ids: list[UUID] | None) -> str:
+    """``_tool_error_text`` for recall, plainer where the error itself says little."""
+    # By name, which the API quotes too: other refusals also answer 403.
+    if dataset_ids and "PermissionDeniedError" in str(error):
+        return (
+            "Recall failed: a dataset you asked for is not shared with you, or it no longer "
+            "exists. list_datasets shows the ones you can read; the owner of the dataset can "
+            "share it with you."
+        )
+    if _api_client() and isinstance(error, httpx.TransportError):
+        return (
+            "Recall failed: the Cognee server could not be reached, or did not answer in time. "
+            "Try again later."
+        )
+    return _tool_error_text("Recall failed", error)
+
+
 # Per-dataset error ring buffer (bounded so long-running servers don't accumulate
 # unbounded memory). Each entry is (iso_timestamp, error_message). Keyed by the
 # caller too: dataset names repeat across users, and an error names its data.
@@ -788,13 +805,13 @@ async def remember(
         is already fast. Errors surface via cognify_status, not the return
         value.
     node_set : list[str], optional
-        Node-set names to file the data under, the same names recall filters
-        on with node_name. Permanent memory tags the ingested data. With
-        session_id the first write that carries one pins it on the session;
-        later writes must repeat it or omit it, and a different set is
-        refused, so one session never spans two node sets. improve() keeps
-        the pinned set on everything it bridges from the session into the
-        graph. Used for per-project memory.
+        Tags (node-set names) to file the data under. Pass the same names to
+        recall as node_name to search only this data. Permanent memory tags
+        the ingested data. With session_id the first write that carries one
+        pins it on the session; later writes must repeat it or omit it, and a
+        different set is refused, so one session never spans two node sets.
+        improve() keeps the pinned set on everything it bridges from the
+        session into the graph. Used for per-project memory.
     name : str, optional
         The name people see for a stored text, such as its title. A file
         keeps its filename. Permanent memory only.
@@ -952,6 +969,7 @@ async def recall(
     only_context: bool = False,
     retriever_specific_config: dict | None = None,
     dataset_ids: DatasetIds = None,
+    node_name: list[str] | None = None,
 ) -> list:
     """Search memory with auto-routing and session awareness.
 
@@ -989,6 +1007,14 @@ async def recall(
     dataset_ids : str, optional
         Comma-separated UUIDs from list_datasets. Omit to search across
         the datasets you can read.
+    node_name : list[str], optional
+        Tags to narrow the search to: the node_set names remember stored the
+        data under, spelled the same. Data with any one of them is searched.
+        With dataset_ids both apply: only data in those datasets that also has
+        a tag. Without dataset_ids, the tags are looked for across the datasets
+        you can read. Turns of a session are not narrowed by tags, so omit
+        session_id. Search types that cannot narrow by tags (such as SUMMARIES,
+        CHUNKS_LEXICAL and CYPHER) refuse the call.
     session_id : str, optional
         Session ID for session-first search: a stored turn that shares a word
         with the query answers it instead of the graph, and an answer written
@@ -1054,6 +1080,7 @@ async def recall(
     result text. Status markers do not count as hits. Empty-state checks are
     best-effort; indexing progress is shown only when available.
     """
+    ids = None
     with redirect_stdout(sys.stderr):
         try:
             normalized_top_k = validate_top_k(top_k) if top_k is not None else None
@@ -1088,6 +1115,7 @@ async def recall(
                 include_references=include_references,
                 only_context=only_context,
                 retriever_specific_config=retriever_specific_config,
+                node_name=node_name,
             )
             empty_state = recall_marker_state(results)
             items = recall_items(results)
@@ -1127,7 +1155,7 @@ async def recall(
                 )
             ]
         except Exception as e:
-            error_msg = _tool_error_text("Recall failed", e)
+            error_msg = _recall_error_text(e, ids)
             logger.exception(error_msg)
             return [types.TextContent(type="text", text=f"Error: {error_msg}")]
 

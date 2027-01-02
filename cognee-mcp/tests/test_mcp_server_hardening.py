@@ -826,6 +826,7 @@ async def test_mcp_recall_forwards_system_prompt(monkeypatch):
         "include_references": False,
         "only_context": False,
         "retriever_specific_config": None,
+        "node_name": None,
     }
 
 

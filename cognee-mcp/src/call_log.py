@@ -65,14 +65,11 @@ def leave_to_background() -> None:
 
 
 class ErrorMiddleware(Middleware):
-    """Mark the answer of a failed tool as an error, so that a client need not read its text.
-
-    Not for ``recall``: what a refused or failed search answers is still to be decided.
-    """
+    """Mark the answer of a failed tool as an error, so that a client need not read its text."""
 
     async def on_call_tool(self, context, call_next):
         result = await call_next(context)
-        if context.message.name != "recall" and not result.is_error and _failed(result):
+        if not result.is_error and _failed(result):
             return ToolResult(content=result.content, meta=result.meta, is_error=True)
         return result
 

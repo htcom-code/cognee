@@ -836,8 +836,8 @@ The MCP server exposes its functionality through tools. Call them from any MCP c
 
 By default, clients see `remember`, `recall`, `forget`, `list_datasets`, `code_search`, `create_session`, `remember_turn` and `improve`. The other tools are discoverable through `search_tools`.
 
-- **remember**: Store data in memory. Pass `data` for text, or `filename` + `content_base64` to ingest an uploaded file (up to 10 MB). With `session_id`: fast session cache (text only). Without `session_id`: permanent graph memory; `name` and `external_metadata` then give the document a title and facts to keep with it
-- **recall**: Search memory with auto-routing. Searches session cache first when `session_id` is provided, then falls through to the permanent graph. `only_context=True` returns the retrieved context instead of the answer. `retriever_specific_config` passes retriever options such as `max_subqueries` for `HYBRID_COMPLETION_DECOMPOSITION`; see [Recall defaults](#recall-defaults) for server-side defaults
+- **remember**: Store data in memory. Pass `data` for text, or `filename` + `content_base64` to ingest an uploaded file (up to 10 MB). With `session_id`: fast session cache (text only). Without `session_id`: permanent graph memory; `name` and `external_metadata` then give the document a title and facts to keep with it. `node_set` files the data under tags, which `recall` takes as `node_name`
+- **recall**: Search memory with auto-routing. Searches session cache first when `session_id` is provided, then falls through to the permanent graph. `node_name` narrows the search to data stored with one of these `node_set` tags; with `dataset_ids` both apply. `only_context=True` returns the retrieved context instead of the answer. `retriever_specific_config` passes retriever options such as `max_subqueries` for `HYBRID_COMPLETION_DECOMPOSITION`; see [Recall defaults](#recall-defaults) for server-side defaults
 - **forget**: Delete memory by dataset UUID, a single data item by `data_id` (paired with its `dataset_id`, both shown by `recall` with `include_references=True`), one session with `session_id`, or delete all owned memory with `everything=True`
 - **cognify_status**: Check the progress of background ingestion started by `remember(background=True)`. Unadvertised by default; discoverable via `search_tools` and callable by name
 - **improve**: Run the improve loop over a dataset and report each stage. With `session_ids` it writes those sessions into the graph: their Q&A turns, and lessons distilled from them and from the comments `add_feedback` stored. Without a dataset, sessions are improved in the dataset they belong to. Pass `dataset_id` to select a dataset. It must match the sessions’ existing dataset. With `run_in_background=True` it returns at once and the run goes on; its outcome is then only in the log
@@ -849,7 +849,7 @@ By default, clients see `remember`, `recall`, `forget`, `list_datasets`, `code_s
 - **list_datasets** lists the datasets you can read, their UUIDs and whether each is owned or shared.
 - **create_dataset** creates an empty dataset under your account and returns its UUID. Find it through `search_tools`.
 
-A tool that fails sets `isError` in its answer. `recall` does not yet: it answers with a text that starts with `Error:`.
+A tool that fails sets `isError` in its answer, and its text says why. A `recall` that finds nothing has not failed.
 
 ### Document tools
 
@@ -1005,7 +1005,8 @@ can read `content[0]._meta["cognee/memory"]`, containing `count` and `state`.
 | `none` | nothing to return |
 
 `indexing` additionally carries `completed`/`total` when the pipeline reports
-them. Tool errors retain their existing `Error:` response.
+them. A refused or failed recall has no summary: it sets `isError`, and its text
+starts with `Error:`.
 
 ### Recall defaults
 
