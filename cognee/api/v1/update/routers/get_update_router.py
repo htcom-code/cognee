@@ -103,7 +103,8 @@ def get_update_router() -> APIRouter:
         ## Response
         One body on every path (`UpdateResult`), a superset of the chunk-level summary
         returned before:
-        - **status**: `"incremental"` (chunks replaced; none when only the file's ending changed),
+        - **status**: `"incremental"` (chunks replaced; none when only the file's name or ending
+          changed),
           `"unchanged"` (no content change),
           `"full_rebuild"` (memory dropped and rebuilt from the new content) or `"failed"` (the rebuild's
           cognify run errored; `error` says why, and the call can be retried).

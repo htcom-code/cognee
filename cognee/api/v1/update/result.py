@@ -38,7 +38,7 @@ class UpdateResult(BaseModel):
     """Per-document outcome of ``update()``.
 
     ``status`` says what happened: the chunk-level path replaced chunks
-    (``incremental``; none when only the file's ending changed) or found
+    (``incremental``; none when only the file's name or ending changed) or found
     nothing to change (``unchanged``), the whole document was rebuilt
     (``full_rebuild``), or the rebuild's cognify run errored
     (``failed``, with ``error`` naming the cause so the call can be retried).

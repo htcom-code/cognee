@@ -173,8 +173,19 @@ async def test_the_same_file_again_is_still_unchanged(run_update):
 
 
 @pytest.mark.asyncio
-async def test_a_new_name_reaches_the_document_and_every_kept_chunk(run_update):
-    calls = await run_update(_version("txt"), _version("md", name="report"))
+async def test_the_same_text_pasted_is_still_unchanged(run_update):
+    old = _version("txt")
+
+    calls = await run_update(old, _version("txt", name=f"text_{old['content_hash']}"))
+
+    assert calls.bundle["status"] == "unchanged"
+    calls.store.assert_not_awaited()
+
+
+@pytest.mark.parametrize("ending", ["txt", "md"])
+@pytest.mark.asyncio
+async def test_a_new_name_reaches_the_document_and_every_kept_chunk(run_update, ending):
+    calls = await run_update(_version("txt"), _version(ending, name="report"))
 
     calls.extract.assert_not_awaited()
     document_write, chunk_write = calls.store.await_args_list

@@ -1037,10 +1037,13 @@ async def _stage_and_plan(
         # another one than the call's. Compared, planned and extracted with it below.
         chunker = chunker_for_document(document, chunker)
 
-        # The same text under another content type (a .txt sent as .md) goes on: the
-        # chunker of the new type must be the one that cut the stored chunks. Its plan
+        # A pasted text has no name of its own: it is stored under its hash.
+        renamed = staged.name not in (old_data.name, f"text_{staged.content_hash}")
+
+        # The same text under another content type (a .txt sent as .md) or name goes on:
+        # the chunker of the new type must be the one that cut the stored chunks. Its plan
         # then replaces no chunk, and the write changes the document's own fields only.
-        if content_unchanged and not changed_type:
+        if content_unchanged and not changed_type and not renamed:
             # Same content re-submitted. One thing can still be stale, and it is
             # reported rather than repaired here: chunk indexes left behind by a
             # crash between an earlier delete and its renumbering (a write, so it
