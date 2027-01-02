@@ -669,6 +669,11 @@ def _require_same_document_class(
         )
 
 
+def _has_new_name(old_data: Data, staged: StagedContent) -> bool:
+    """Whether a file came under another name. A pasted text has none, only its hash."""
+    return staged.name not in (old_data.name, f"text_{staged.content_hash}")
+
+
 def _unchanged_result(reindexed: int, kept: int) -> dict:
     """The no-op result, shaped like the incremental one.
 
@@ -1037,13 +1042,10 @@ async def _stage_and_plan(
         # another one than the call's. Compared, planned and extracted with it below.
         chunker = chunker_for_document(document, chunker)
 
-        # A pasted text has no name of its own: it is stored under its hash.
-        renamed = staged.name not in (old_data.name, f"text_{staged.content_hash}")
-
         # The same text under another content type (a .txt sent as .md) or name goes on:
         # the chunker of the new type must be the one that cut the stored chunks. Its plan
         # then replaces no chunk, and the write changes the document's own fields only.
-        if content_unchanged and not changed_type and not renamed:
+        if content_unchanged and not changed_type and not _has_new_name(old_data, staged):
             # Same content re-submitted. One thing can still be stale, and it is
             # reported rather than repaired here: chunk indexes left behind by a
             # crash between an earlier delete and its renumbering (a write, so it
